@@ -427,23 +427,30 @@ export function MergePairCard({
 
       {mergeOpen && <MergeConfirmDialog pair={pair} open={mergeOpen} onOpenChange={setMergeOpen} />}
 
-      <ConfirmDialog
-        open={removeOpen}
-        onOpenChange={setRemoveOpen}
-        title="Remove the pair?"
-        description="The pair and its analysis are removed. The two files stay as they are."
-        confirmLabel="Remove"
-        onConfirm={async () => {
-          try {
-            await mergeApi.removePair(pair.id);
-            useAppStore.getState().removeMergePair(pair.id);
-          } catch (err) {
-            toast.error('Could not remove the pair', {
-              description: errorMessage(err),
-            });
-          }
-        }}
-      />
+      <RemovePairDialog pair={pair} open={removeOpen} onOpenChange={setRemoveOpen} />
     </Card>
+  );
+}
+
+/** "Remove the pair?": the pair and its analysis go, the two files stay */
+export function RemovePairDialog({ pair, open, onOpenChange }: { pair: MergePair; open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Remove the pair?"
+      description="The pair and its analysis are removed. The two files stay as they are."
+      confirmLabel="Remove"
+      onConfirm={async () => {
+        try {
+          await mergeApi.removePair(pair.id);
+          useAppStore.getState().removeMergePair(pair.id);
+        } catch (err) {
+          toast.error('Could not remove the pair', {
+            description: errorMessage(err),
+          });
+        }
+      }}
+    />
   );
 }

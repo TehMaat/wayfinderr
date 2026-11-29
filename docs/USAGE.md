@@ -243,7 +243,7 @@ A twin torrent that is the **release of a film Wayfinderr already sent** (by its
 - **Hold every new file**, the switch on the **Merge** page: while on, everything that arrives is held. Rough, but handy while many films to merge come in;
 - **Plan a pair…** on the **Merge** page: two downloads, among the rips not finished, the torrents of the clients and the files not uploaded yet, that will become a pair. Each file is held as it arrives (*Planned pair*); once both are there the pair is created and analyzed on its own. The confirmation before the merge stays. bookrr does the same through the API when it sends the two torrents of a merge (`POST /api/merge/plans`, with the API key, see [API.md](API.md#planned-pairs)), by their info hashes.
 
-A held file is never uploaded, deleted, released locally, cleaned up with its archive or its torrent, until you choose on the **Merge** page, or on its upload page: **Pair…**, **Upload as it is** (the server's media policy still applies) or **Delete file…**. Leaving it there waits for the twin, with no time limit. The page and the upload say why it was held, and which twin was found. **Held for a merge** (and the count next to **Merge** in the sidebar) lists only the held files not in a pair: once paired, a file is followed on its pair's card, and comes back to the list when the pair is removed (trash icon). Deleting a held file removes its pairs too, except a merged one.
+A held file is never uploaded, deleted, released locally, cleaned up with its archive or its torrent, until you choose on the **Merge** page, or on its upload page: **Pair…**, **Upload as it is** (the server's media policy still applies) or **Delete file…**. Leaving it there waits for the twin, with no time limit. The page and the upload say why it was held, and which twin was found. **Held for a merge** (and the count next to **Merge** in the sidebar) lists only the held files not in a pair: once paired, a file is followed on its pair's card, and comes back to the list when the pair is removed (trash icon). The held files of a refused, failed or stopped pair are on its card in the **Refused** tab (see *The page* below). Deleting a held file removes its pairs too, except a merged one.
 
 **Pairing and analysis.** **Pair…** on a held file (or **Pair files…** at the top of the page) pairs it with its twin: any two files still on the disk and not being uploaded, held or not; the likely twin is listed first. A film **released locally** is there too, with a *seeding* badge, when its release folder is mounted (`SEEDING_DIR`, [Configuration](CONFIGURATION.md#docker-compose)): Dyadrr reads it where it seeds, read only. It is never moved or deleted, its upload stays completed after the merge, and its torrent keeps seeding. Dyadrr tells which one is the better video and which one the Italian file, and runs its analysis in its container: it measures how the Italian lines up with the video along the whole film, without writing anything. The page follows it live, then shows what it found: the offset, how much of the film the two files have in common, where the Italian audio goes, the Italian tracks, the warnings, and the choices still to make with what each value would do; or why the pair was refused (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), with Dyadrr's full report a click away. On a pair Dyadrr is not running (ready, refused, failed or stopped), each held file of it has its own line at the bottom of the card, with what it could do in the list: **Pair with another…**, **Upload as it is**, **Delete file…**. In **Pair…**, a file already paired with the first one is marked: *Refused* with Dyadrr's code (and listed last), or the pair's status. Choosing it does not pair the two files twice: their pair is analyzed again (**Analyze again**), with the original language typed in, or the one it had. The original language (the sync is measured on it when both files have it, else on English) comes from the rip or TMDB, or is typed in. A file being analyzed cannot be uploaded or deleted until it ends or is stopped.
 
@@ -253,9 +253,21 @@ A held file is never uploaded, deleted, released locally, cleaned up with its ar
 
 ![Merge choices, with the (i) of a value open](assets/screenshots/merge-choices.png)
 
+**The page.** The **Merge** page has three tabs, each with its count:
+
+- **Active**, the one that opens: the pairs Dyadrr is analyzing or merging (or waiting their turn), the ones ready to merge, the planned pairs and the files held for a merge;
+- **Refused**: the pairs refused, failed or stopped, with the reason, *Analyze again*, and their held files with what each can do. Its count is in amber while there is one, so a pair stuck there is not missed from the other tabs;
+- **Merged**: a table of every merged pair, newest first: the film, the two files it was merged from, the upload of the merged file (its status, a click away), whether the two files were kept or deleted, when, and the merge report, the analysis report, the logs and remove. A row opens the pair's page.
+
+A pair moves to its tab by itself when its status changes (*Analyze again* on a refused pair brings it back to Active). The tab is in the address (`/merge?tab=refused`, `/merge?tab=merged`), and **← Merge** on a pair's page goes back to the pair's tab.
+
 The `dyadrr` service mounts the watch folder writable as `/data/watch` (the job files in `<watch folder>/.wayfinderr/dyadrr/jobs`, the merged film and Dyadrr's temporary files) the downloads read-only as `/data/downloads` and the release folder of the local releases read-only as `/data/seeding`. It keeps the fixed host name `dyadrr`: Dyadrr recognizes its own temporary files by host name, so the ones left by a job stopped abruptly are removed by the next job only if the name stays the same. Only one Dyadrr container per watch folder.
 
-![Merge](assets/screenshots/merge.png)
+![Merge: the Active tab](assets/screenshots/merge.png)
+
+![Merge: the Refused tab](assets/screenshots/merge-refused.png)
+
+![Merge: the Merged tab](assets/screenshots/merge-merged.png)
 
 ## Logs
 

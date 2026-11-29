@@ -54,6 +54,8 @@ export const shots = [
   },
   { name: 'clients', path: '/clients' },
   { name: 'merge', path: '/merge' },
+  { name: 'merge-refused', path: '/merge?tab=refused' },
+  { name: 'merge-merged', path: '/merge?tab=merged' },
   {
     // The Choices dialog, with the (i) of a value open: what it does
     name: 'merge-choices',

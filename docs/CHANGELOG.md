@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- The **Merge** page in three tabs (issue #115), like the filters of the Rips page, each with its count: **Active** (in progress, ready to merge, planned, held for a merge; the one that opens), **Refused** (refused, failed or stopped, as cards with their held files; its count in amber while there is one) and **Merged**, now a table of every merged pair, newest first (no more *Show all*): the film, the two files it was merged from, the merged file's upload, whether the two files were kept or deleted, when, and the reports, logs and remove. A row opens the pair's page. The tab is in the address (`/merge?tab=refused`, `/merge?tab=merged`), and **← Merge** on a pair's page goes back to the pair's tab
 - An (i) next to every merge choice (issue #113): in **Choices**, in **Merge…** and in the pair card's *To choose before the merge*, each value (and *Ask each time*, and keeping or deleting the two files) says what it does to the merged file. It opens on hover with a mouse, on a tap on a phone and with Enter from the keyboard; the texts live with the choices in `frontend/lib/merge.ts`
 
 ### Fixed
