@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- An (i) next to every merge choice (issue #113): in **Choices**, in **Merge…** and in the pair card's *To choose before the merge*, each value (and *Ask each time*, and keeping or deleting the two files) says what it does to the merged file. It opens on hover with a mouse, on a tap on a phone and with Enter from the keyboard; the texts live with the choices in `frontend/lib/merge.ts`
+
 ### Fixed
 - The merged file's default name drawn from a file's own name (no rip, no TMDB film) lost the year: only the ` (2)` of a name already taken comes off, not `(2014)`
 - The *Version* of the rip's *Choose…* dialog takes any text too (issue #110): **Other…** with a field, as in the other version choices; a version typed by hand opens there as *Other…* with its text

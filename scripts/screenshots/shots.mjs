@@ -68,5 +68,20 @@ export const shots = [
       await page.waitForTimeout(600);
     },
   },
+  {
+    // The Choices dialog, with the (i) of a value open: what it does
+    name: 'merge-choices',
+    path: '/merge',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Choices' }).first().click();
+      await page.getByRole('dialog').waitFor();
+      await page.getByRole('radiogroup', { name: 'Italian audio over a different intro or ending' }).waitFor();
+      // Opened as a tap or Enter does: the mouse leaves before the shot
+      await page.getByRole('button', { name: 'What “Leave it out” does' }).focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('dialog').getByText('the Italian track is silent').waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'login', path: '/', signedOut: true },
 ];
