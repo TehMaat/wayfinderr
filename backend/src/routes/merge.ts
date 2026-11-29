@@ -88,10 +88,20 @@ router.get('/pairs', async (req: Request, res: Response) => {
   }
 });
 
-// POST pair two files and analyze them: { uploadIds: [a, b], originalLanguage? }
+// GET what pairing two files renames: ?uploadIds=a,b
+router.get('/input-names', async (req: Request, res: Response) => {
+  try {
+    const ids = typeof req.query.uploadIds === 'string' ? req.query.uploadIds.split(',') : req.query.uploadIds;
+    res.json(await mergePairs.inputNames(ids));
+  } catch (error) {
+    fail(res, error, 'propose the names of the files');
+  }
+});
+
+// POST pair two files and analyze them: { uploadIds: [a, b], originalLanguage?, inputNames?: [a, b] }
 router.post('/pairs', async (req: Request, res: Response) => {
   try {
-    res.status(201).json(await mergePairs.create(req.body?.uploadIds, req.body?.originalLanguage));
+    res.status(201).json(await mergePairs.create(req.body?.uploadIds, req.body?.originalLanguage, req.body?.inputNames));
   } catch (error) {
     fail(res, error, 'pair the files');
   }

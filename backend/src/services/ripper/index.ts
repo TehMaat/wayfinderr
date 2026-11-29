@@ -236,6 +236,8 @@ class Ripper extends EventEmitter {
   private remuxing: Remuxing | null = null;
   private joining: Remuxing | null = null;
   private identifyTimer: NodeJS.Timeout | null = null;
+  // The label of a rip's file in a planned merge (setFileLabel)
+  private fileLabel: ((rip: Rip, file: string) => Promise<string | null>) | null = null;
   // The rip loop and the exclusion rules change the same rips: one at a time
   private lock: Promise<unknown> = Promise.resolve();
 
@@ -587,8 +589,9 @@ class Ripper extends EventEmitter {
     const from = unpackedFilm(rip)!;
     const done = { status: 'DONE', progress: 100, completedAt: new Date(), reason: null };
 
+    const base = await this.fileBase(rip, from);
     if (rip.unpackedTo === 'watch') {
-      const target = await this.freeName(config.WATCH_DIR, outputName(rip));
+      const target = await this.freeName(config.WATCH_DIR, base);
       await rename(from, target);
       await rm(unpackDir('watch', rip.id), { recursive: true, force: true });
       await this.update(rip.id, { ...done, outputFile: target, unpackedTo: null });
@@ -596,7 +599,7 @@ class Ripper extends EventEmitter {
       return;
     }
 
-    const target = await this.freeName(path.dirname(from), outputName(rip), from);
+    const target = await this.freeName(path.dirname(from), base, from);
     if (target !== from) await rename(from, target);
     const { size } = await stat(target);
     const { upload } = await db.updateRipWithUpload(
@@ -607,6 +610,27 @@ class Ripper extends EventEmitter {
     this.changed({ ...rip, status: 'DONE' });
     this.emit('file-ready', { uploadId: upload.id, filepath: target, filename: path.basename(target) });
     logger.info({ ripId: rip.id, file: target, uploadId: upload.id }, 'Unpacked film sent to the upload queue');
+  }
+
+  /**
+   * What tells a rip's file from its twin, when the rip is one side of a planned merge
+   * (issue #112): "ITA" or its resolution, added to its name. Set by index.ts.
+   */
+  setFileLabel(fn: (rip: Rip, file: string) => Promise<string | null>): void {
+    this.fileLabel = fn;
+  }
+
+  /** The name of a rip's file, without .mkv: "Title (Year)", plus its label in a planned merge. */
+  private async fileBase(rip: Rip, file: string): Promise<string> {
+    const base = outputName(rip);
+    if (!this.fileLabel) return base;
+    try {
+      const label = await this.fileLabel(rip, file);
+      return label ? safeFileName(`${base} ${label}`) : base;
+    } catch (error) {
+      logger.warn({ ripId: rip.id, file, error: (error as Error).message }, 'Rip of a planned merge: no label, named as usual');
+      return base;
+    }
   }
 
   /**
@@ -887,7 +911,7 @@ class Ripper extends EventEmitter {
   private async handOver(rip: Rip, file: string) {
     // Same filesystem: the watcher sees the complete file appear at once. Ripped
     // again: the earlier film's name, so that the upload replaces it on the server
-    const target = await this.freeName(config.WATCH_DIR, outputName(rip), undefined, rip.outputFile);
+    const target = await this.freeName(config.WATCH_DIR, await this.fileBase(rip, file), undefined, rip.outputFile);
     await rename(file, target);
     // Ripped: the disc unpacked from an archive is not needed any more
     await this.discardUnpacked(rip);

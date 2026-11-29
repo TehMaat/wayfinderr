@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useAuthStore } from './auth';
 import type { DyadrrReport } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
-import type { MergeCandidate, MergeChoiceSettings, MergeInputsAfter, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
+import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputsAfter, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
 // The session is an HttpOnly cookie the browser sends on its own.
@@ -225,8 +225,11 @@ export const mergeApi = {
   listPairs: () => apiClient.get<MergePair[]>('/api/merge/pairs'),
   getPair: (id: string) => apiClient.get<MergePair>(`/api/merge/pairs/${id}`),
   // TMDB lookups for the original language can take a while
-  createPair: (uploadIds: [string, string], originalLanguage?: string | null) =>
-    apiClient.post<MergePair>('/api/merge/pairs', { uploadIds, originalLanguage }, { timeout: 60000 }),
+  createPair: (uploadIds: [string, string], originalLanguage?: string | null, inputNames?: [string | null, string | null]) =>
+    apiClient.post<MergePair>('/api/merge/pairs', { uploadIds, originalLanguage, inputNames }, { timeout: 60000 }),
+  // What pairing the two files renames (TMDB lookups for the film's name)
+  inputNames: (uploadIds: [string, string]) =>
+    apiClient.get<MergeInputNames>('/api/merge/input-names', { params: { uploadIds: uploadIds.join(',') }, timeout: 60000 }),
   analyzePair: (id: string, originalLanguage?: string | null) =>
     apiClient.post<MergePair>(`/api/merge/pairs/${id}/analyze`, originalLanguage === undefined ? {} : { originalLanguage }),
   cancelPair: (id: string) => apiClient.post<MergePair>(`/api/merge/pairs/${id}/cancel`),

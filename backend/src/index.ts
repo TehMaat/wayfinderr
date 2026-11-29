@@ -36,6 +36,7 @@ import { checkHold, HoldDecision } from './services/merge/hold.js';
 import { mergePairs } from './services/merge/pairs.js';
 import { HOLD_ALL_MESSAGE, manualHolds, RIP_MESSAGE } from './services/merge/manual.js';
 import { mergePlans } from './services/merge/plans.js';
+import { fileLabel } from './services/merge/inputNames.js';
 import { logSeedingState } from './services/seeding.js';
 
 // Prisma returns BigInt for sizes: serialize them as strings in JSON responses
@@ -277,6 +278,7 @@ mergePairs.on('pair-updated', ({ pairId, status }) => broadcast({ type: 'merge-p
 mergePairs.on('pair-removed', ({ pairId }) => broadcast({ type: 'merge-pair-removed', pairId }));
 mergePairs.on('pair-progress', (event) => broadcast({ type: 'merge-pair-progress', ...event }));
 mergePairs.on('upload-merged', ({ uploadId }) => broadcast({ type: 'upload-merged', uploadId }));
+mergePairs.on('upload-renamed', ({ uploadId }) => broadcast({ type: 'upload-renamed', uploadId }));
 // Held by hand (an upload, or a file of a planned pair already there)
 manualHolds.on('upload-held', ({ uploadId, kind }) => broadcast({ type: 'upload-held', uploadId, kind }));
 // Planned pairs: the Merge page refetches them
@@ -423,6 +425,10 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
 
 fileWatcher.on('file-detected', (event: FileDetectedEvent) => processFile(event));
 ripper.on('file-ready', ({ uploadId, filepath, filename }) => processFile({ filepath, filename }, uploadId));
+// The rip of a planned merge is named after what it brings: "<film> ITA" or "<film> 2160p" (issue #112)
+ripper.setFileLabel(async (rip, file) =>
+  mergeActive() && (await mergePlans.plannedDownload(rip.downloadName)) ? fileLabel(await mediaInfoParser.parseFile(file)) : null
+);
 
 // Error handling
 fileWatcher.on('error', (error) => {

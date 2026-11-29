@@ -16,7 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { mergeApi } from '@/lib/api';
 import { PAIR_STATUS, pairedPartners } from '@/lib/merge';
-import { useAppStore, type MergeCandidate, type MergePair } from '@/lib/store';
+import { useAppStore, type MergeCandidate, type MergeInputNames, type MergePair } from '@/lib/store';
 import { cn, errorMessage, formatBytes } from '@/lib/utils';
 
 // Words of a file name, for putting the likely twin first
@@ -107,9 +107,62 @@ function CandidateRow({
 }
 
 /**
+ * The names the two files get when paired (issue #112): "<film> 2160p" and "<film> ITA",
+ * editable, so that the merged file can have the film's usual name. A file read where it
+ * seeds or in the downloads keeps its name.
+ */
+function InputNames({
+  names,
+  error,
+  values,
+  onChange,
+}: {
+  names: MergeInputNames | null;
+  error: string | null;
+  values: string[];
+  onChange: (values: string[]) => void;
+}) {
+  if (error) return <p className="text-xs text-muted-foreground">Could not propose the names ({error}): they are chosen when pairing.</p>;
+  if (!names) return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+  if (names.again) return <p className="text-xs text-muted-foreground">Already a pair: the two files keep their names.</p>;
+  return (
+    <div className="space-y-2">
+      {names.files.map((f, i) =>
+        f.proposed === null ? (
+          <p key={f.uploadId} className="text-xs text-muted-foreground">
+            <span className="text-foreground">{f.current}.mkv</span> keeps its name (read where it seeds, or in the
+            downloads).
+          </p>
+        ) : (
+          <div key={f.uploadId} className="space-y-0.5">
+            <p className="truncate text-xs text-muted-foreground" title={`${f.current}.mkv`}>
+              {f.current}.mkv →
+            </p>
+            <div className="flex items-center gap-1">
+              <Input
+                value={values[i] ?? ''}
+                onChange={(e) => onChange(values.map((v, j) => (j === i ? e.target.value : v)))}
+                className="h-8 text-sm"
+                aria-label={`New name of ${f.current}.mkv`}
+              />
+              <span className="text-sm text-muted-foreground">.mkv</span>
+            </div>
+          </div>
+        )
+      )}
+      <p className="text-xs text-muted-foreground">
+        Named after what each brings, so that the merged file can have the film&apos;s usual name
+        {names.film ? ` (${names.film}.mkv)` : ''}.
+      </p>
+    </div>
+  );
+}
+
+/**
  * Pairs two files of the same film for Dyadrr: the better video and the Italian one,
  * in any order (Dyadrr tells which is which). The analysis starts right away. Two files
- * already paired are not paired twice: their pair is analyzed again.
+ * already paired are not paired twice: their pair is analyzed again. The files in the
+ * watch folder are renamed first (see InputNames).
  */
 export function MergePairDialog({
   open,
@@ -126,6 +179,9 @@ export function MergePairDialog({
   const [language, setLanguage] = useState('');
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState(false);
+  const [names, setNames] = useState<MergeInputNames | null>(null);
+  const [namesError, setNamesError] = useState<string | null>(null);
+  const [nameValues, setNameValues] = useState<string[]>([]);
   const pairs = useAppStore((s) => s.mergePairs);
   // The files already paired with the first one: marked, and a refused one listed last
   const partners = useMemo(() => (first ? pairedPartners(pairs, first) : new Map<string, MergePair>()), [pairs, first]);
@@ -149,6 +205,35 @@ export function MergePairDialog({
       });
   }, [open, firstId, onOpenChange]);
 
+  // The names the two files would get, once both are chosen
+  useEffect(() => {
+    setNames(null);
+    setNamesError(null);
+    setNameValues([]);
+    if (!open || !first || !second) return;
+    let current = true;
+    mergeApi
+      .inputNames([first, second])
+      .then(({ data }) => {
+        if (!current) return;
+        setNames(data);
+        setNameValues(data.files.map((f) => f.proposed ?? ''));
+      })
+      .catch((err) => current && setNamesError(errorMessage(err)));
+    return () => {
+      current = false;
+    };
+  }, [open, first, second]);
+
+  // Names to rename: null where the proposed one stays (the backend proposes it again)
+  const chosenNames: [string | null, string | null] | undefined =
+    names && !names.again
+      ? (names.files.map((f, i) =>
+          f.proposed === null || (nameValues[i] ?? '').trim() === f.proposed ? null : (nameValues[i] ?? '').trim()
+        ) as [string | null, string | null])
+      : undefined;
+  const blankName = Boolean(names && !names.again && names.files.some((f, i) => f.proposed !== null && !(nameValues[i] ?? '').trim()));
+
   const firstFile = candidates?.find((c) => c.id === first) ?? null;
   // The second file: the likely twin first (similar name, the other side of the Italian audio),
   // the ones already refused with the first file last
@@ -167,7 +252,7 @@ export function MergePairDialog({
     if (!first || !second) return;
     setBusy(true);
     try {
-      const { data } = await mergeApi.createPair([first, second], language.trim() || undefined);
+      const { data } = await mergeApi.createPair([first, second], language.trim() || undefined, chosenNames);
       await useAppStore.getState().refreshMergePair(data.id);
       toast.success(again ? 'Analysis started again' : 'Analysis started', {
         description: again
@@ -192,7 +277,7 @@ export function MergePairDialog({
           <DialogDescription>
             Two rips of the same film, same cut: one with the better video, one with the Italian audio. Dyadrr tells
             which is which, measures how the Italian lines up with the video and says whether they can be merged.
-            Nothing is written yet.
+            Nothing is merged yet: the files are only renamed, as shown below.
           </DialogDescription>
         </DialogHeader>
 
@@ -248,6 +333,13 @@ export function MergePairDialog({
               </div>
             )}
 
+            {firstFile && second && (
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium">File names</p>
+                <InputNames names={names} error={namesError} values={nameValues} onChange={setNameValues} />
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <p className="text-sm font-medium">Original language</p>
               <Input
@@ -269,7 +361,7 @@ export function MergePairDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={analyze} disabled={!first || !second || busy}>
+          <Button onClick={analyze} disabled={!first || !second || busy || blankName}>
             {busy && <Loader2 className="animate-spin" />}
             {again ? 'Analyze again' : 'Analyze'}
           </Button>

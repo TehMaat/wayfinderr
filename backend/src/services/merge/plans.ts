@@ -315,6 +315,22 @@ class MergePlans extends EventEmitter {
     });
   }
 
+  /**
+   * Whether a download is a side of a plan still waiting for its file: its rip is then
+   * named after what it brings (issue #112). The same match as claim(), by download name.
+   */
+  async plannedDownload(downloadName: string): Promise<boolean> {
+    for (const plan of await db.getMergePlansByStatus(['WAITING'])) {
+      for (const key of ['A', 'B'] as SideKey[]) {
+        const side = sideOf(plan, key);
+        if (side.uploadId) continue;
+        if (side.name === downloadName) return true;
+        if (side.infoHash && sideMatches(side, { infoHash: null, names: [downloadName] }, await this.torrentNames(side.infoHash))) return true;
+      }
+    }
+    return false;
+  }
+
   /** Once a claimed file is held: the pair, when the other file is there too. */
   async pairIfArrived(planId: string): Promise<void> {
     await this.exclusive(async () => {
