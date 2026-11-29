@@ -111,6 +111,15 @@ export class FileWatcher extends EventEmitter {
     this.emit('file-detected', { filepath, filename } as FileDetectedEvent);
   }
 
+  /**
+   * A file Wayfinderr is about to rename in the watch folder (the inputs of a merge): the
+   * new path is already handled, so the watcher and the rescan do not take it for a new file.
+   */
+  moved(from: string, to: string): void {
+    this.forget(from);
+    this.known.set(path.resolve(to), 'detected');
+  }
+
   private forget(filepath: string): void {
     const key = path.resolve(filepath);
     this.known.delete(key);

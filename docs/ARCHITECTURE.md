@@ -83,7 +83,7 @@ backend/
         ├── auth.ts           account, sessions, setup code, API key (loginLimiter.ts)
         ├── database.ts       Prisma queries
         ├── ripper/           downloads scan, RAR, TMDB, title choice, MakeMKV jobs, remux, joins
-        ├── merge/            holding, pairs, planned pairs, Dyadrr jobs
+        ├── merge/            holding, pairs, planned pairs, names of the paired files, Dyadrr jobs
         ├── release/          release name and its version, tracker command in tmux, its output and .torrent
         └── logs/             log history on disk, retention, Dyadrr logs
 

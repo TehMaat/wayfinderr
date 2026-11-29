@@ -519,6 +519,14 @@ export interface MergeCandidate {
   mediaInfo: string | null;
 }
 
+/** What pairing two files renames (issue #112): each file's name now and the one it gets (null: it stays) */
+export interface MergeInputNames {
+  // Already a pair: analyzed again, not renamed
+  again: boolean;
+  film: string | null;
+  files: { uploadId: string; current: string; proposed: string | null }[];
+}
+
 interface Transfer {
   bytes: number;
   time: number;

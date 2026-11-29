@@ -280,6 +280,15 @@ export class DatabaseService {
     return this.prisma.rip.findMany({ where: { outputFile } });
   }
 
+  // A file renamed (the inputs of a merge): the rips that made it and the pairs that read it follow
+  async moveFileReferences(from: string, to: string): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.rip.updateMany({ where: { outputFile: from }, data: { outputFile: to } }),
+      this.prisma.mergePair.updateMany({ where: { fileA: from }, data: { fileA: to } }),
+      this.prisma.mergePair.updateMany({ where: { fileB: from }, data: { fileB: to } }),
+    ]);
+  }
+
   // Every rip of one download (a film can span several discs)
   async getRipsByDownloadName(downloadName: string): Promise<Rip[]> {
     return this.prisma.rip.findMany({ where: { downloadName } });

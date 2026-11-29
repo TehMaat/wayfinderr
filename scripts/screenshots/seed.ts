@@ -8,6 +8,7 @@
  * DATABASE_URL pointing at a throwaway database.
  */
 import { createHash } from 'crypto';
+import { writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
 import { fromProbe, type ProbeData } from '../../backend/src/services/mediaInfo';
@@ -100,6 +101,7 @@ const films = [
   { title: 'Sabbia e Rame', year: 2012, lang: 'spa', gb: 27.3, minutes: 118 },
   { title: 'Il Mercante di Nuvole', year: 2010, lang: 'jpn', gb: 31.8, minutes: 126 },
   { title: 'Il Treno delle Sei', year: 1987, lang: 'ita', gb: 21.5, minutes: 101 },
+  { title: 'Le Vele di Corallo', year: 1994, lang: 'eng', gb: 23.4, uhd: true, hdr: true, minutes: 115 },
 ];
 const fileOf = (f: (typeof films)[number]) => `${f.title} (${f.year}).mkv`;
 const torrentOf = (f: (typeof films)[number], tag = 'DEMO') =>
@@ -169,7 +171,7 @@ async function main() {
     },
   });
 
-  const [orbita, lanterne, aurora, faro, lago, gelsi, sabbia, mercante, treno] = films;
+  const [orbita, lanterne, aurora, faro, lago, gelsi, sabbia, mercante, treno, vele] = films;
   const hash = (seed: number) => createHash('sha1').update(`wayfinderr-demo-${seed}`).digest('hex');
 
   // Uploaded, torrent removed, released on the tracker
@@ -246,11 +248,14 @@ async function main() {
     },
   });
 
-  // Held for a merge: the UHD without Italian and the Italian Blu-ray of the same film
+  // Held for a merge: the UHD without Italian and the Italian Blu-ray of the same film, paired
+  // and so renamed after what each brings (issue #112)
+  const lagoUhdName = `${lago.title} (${lago.year}) 2160p.mkv`;
+  const lagoItaName = `${lago.title} (${lago.year}) ITA.mkv`;
   const lagoUhd = await prisma.upload.create({
     data: {
-      filename: `${lago.title.replace(/ /g, '.')}.${lago.year}.2160p.UHD.BluRay.HEVC-EXAMPLE.mkv`,
-      filepath: watch(`${lago.title.replace(/ /g, '.')}.${lago.year}.2160p.UHD.BluRay.HEVC-EXAMPLE.mkv`),
+      filename: lagoUhdName,
+      filepath: watch(lagoUhdName),
       size: BigInt(Math.round(58.3 * GB)),
       mediaInfo: media({ ...lago, uhd: true, hdr: true, original: 'deu', italian: false, title: lago.title }),
       status: 'HELD',
@@ -261,8 +266,8 @@ async function main() {
   });
   const lagoIta = await prisma.upload.create({
     data: {
-      filename: fileOf(lago),
-      filepath: watch(fileOf(lago)),
+      filename: lagoItaName,
+      filepath: watch(lagoItaName),
       size: BigInt(Math.round(lago.gb * GB)),
       mediaInfo: media({ ...lago, original: 'deu', title: lago.title }),
       hasItalianAudio: true,
@@ -332,6 +337,39 @@ async function main() {
     },
   });
 
+  // Two rips of one film held and not paired yet, named by the ripper ("(2)" for the second):
+  // the pairing dialog proposes "<film> 2160p" and "<film> ITA" (issue #112). Their files are
+  // on the disk (empty), so that they can be paired
+  const veleUhdName = fileOf(vele);
+  const veleItaName = `${vele.title} (${vele.year}) (2).mkv`;
+  for (const name of [veleUhdName, veleItaName]) writeFileSync(watch(name), '');
+  const veleUhd = await prisma.upload.create({
+    data: {
+      filename: veleUhdName,
+      filepath: watch(veleUhdName),
+      size: BigInt(Math.round(66.2 * GB)),
+      mediaInfo: media({ ...vele, uhd: true, hdr: true, original: 'eng', italian: false, title: vele.title }),
+      status: 'HELD',
+      holdKind: 'NO_ITALIAN',
+      holdMessage: `No Italian audio: kept as the better video of a merge. Its twin may be the file "${veleItaName}"`,
+      createdAt: ago(35),
+    },
+  });
+  await prisma.upload.create({
+    data: {
+      filename: veleItaName,
+      filepath: watch(veleItaName),
+      size: BigInt(Math.round(vele.gb * GB)),
+      mediaInfo: media({ ...vele, uhd: false, hdr: false, original: 'eng', title: vele.title }),
+      hasItalianAudio: true,
+      hasItalianSubtitles: true,
+      status: 'HELD',
+      holdKind: 'TWIN',
+      holdMessage: `Twin found: ${veleUhd.filename}`,
+      createdAt: ago(25),
+    },
+  });
+
   // Rips: done (their uploads above), one waiting for a choice, one skipped by a rule
   const rip = (f: (typeof films)[number], data: Record<string, unknown>) =>
     prisma.rip.create({
@@ -367,6 +405,7 @@ async function main() {
   // Its version disagrees with bookrr's (below): the rename waits for a choice
   await rip(aurora, { status: 'DONE', titles: titles(aurora), titleIndex: 1, progress: 100, outputFile: watch(fileOf(aurora)), startedAt: ago(520), completedAt: ago(470), version: 'Extended' });
   await rip(faro, { status: 'DONE', titles: titles(faro), titleIndex: 0, progress: 100, outputFile: watch(fileOf(faro)), startedAt: ago(30), completedAt: ago(3), version: "Director's Cut" });
+  await rip(vele, { status: 'DONE', titles: titles(vele), titleIndex: 0, progress: 100, outputFile: veleUhd.filepath, startedAt: ago(80), completedAt: ago(35) });
   // Shown as ripping by the screenshots (fixtures.mjs)
   await rip(sabbia, { status: 'DONE', titles: titles(sabbia), titleIndex: 0, progress: 100, startedAt: ago(12), completedAt: ago(1) });
   await rip(mercante, {

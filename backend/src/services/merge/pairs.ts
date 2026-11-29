@@ -1,11 +1,12 @@
 import { EventEmitter } from 'events';
 import { existsSync } from 'fs';
-import { mkdir, rm, writeFile } from 'fs/promises';
+import { mkdir, rename, rm, writeFile } from 'fs/promises';
 import path from 'path';
 import { MergePair, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../database.js';
+import { fileWatcher } from '../fileWatcher.js';
 import { mkvNames } from '../torrentCleanup.js';
 import { describeMiss, lookupUploadFile, UploadFile } from '../seeding.js';
 import { filmByName } from '../filmLookup.js';
@@ -14,6 +15,8 @@ import { logs } from '../logs/index.js';
 import { dyadrr, mergeActive } from './index.js';
 import { currentProgress, DyadrrChoices, DyadrrEvent, DyadrrReport, jobOutcome } from './jobs.js';
 import { reportFileName, ReportStep } from './reportName.js';
+import { InputFile, InputNameTaken, orderMoves, pairLabels, planInputTargets, sideMedia, withoutLabel } from './inputNames.js';
+import { MediaInfo } from '../../types/index.js';
 
 /**
  * Pairs of files of the same film, merged with Dyadrr. The user pairs two files by
@@ -34,6 +37,10 @@ import { reportFileName, ReportStep } from './reportName.js';
  * A file released locally and seeding (seeding.ts) is paired where it seeds, in the
  * release folder mounted read only: it is read there, never moved or deleted, and its
  * upload stays COMPLETED after the merge.
+ *
+ * When two files are paired, the ones in the watch folder are renamed after what each
+ * brings (issue #112, inputNames.ts): "<film> 2160p" and "<film> ITA", so that the merged
+ * file can have the film's usual name. The names can be chosen by hand when pairing.
  */
 
 export class MergeError extends Error {
@@ -69,6 +76,15 @@ const POLL_MS = 2000;
 
 /** A pair still to act on: not being analyzed or merged, not merged. A held file deleted takes it along. */
 export const pairToForget = (status: string): boolean => !ACTIVE.includes(status) && status !== 'MERGED';
+
+/** Whether a path is inside the watch folder (not the folder itself). */
+const inWatchDir = (file: string): boolean => {
+  const relative = path.relative(config.WATCH_DIR, file);
+  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+};
+
+/** A file name given by hand, without .mkv: what is left once made safe for a file system ("" when nothing). */
+const cleanName = (name: string): string => safeFileName(name.trim().replace(/\.mkv$/i, '')).trim();
 
 /** The pair of these two uploads, in either order, that can be analyzed again (not merged): pairing them again reuses it. */
 export const pairOfUploads = <P extends { uploadAId: string; uploadBId: string; status: string }>(
@@ -323,21 +339,25 @@ class MergePairs extends EventEmitter {
       }));
   }
 
-  /** Pairs two files and starts their analysis. */
-  async create(uploadIds: unknown, originalLanguage?: unknown): Promise<PublicPair> {
+  /**
+   * Pairs two files and starts their analysis. The files in the watch folder are renamed
+   * first (issue #112): `inputNames` are the names chosen by hand, in the order of the
+   * uploads (null or missing: the proposed one).
+   */
+  async create(uploadIds: unknown, originalLanguage?: unknown, inputNames?: unknown): Promise<PublicPair> {
     if (!mergeActive()) throw new MergeError('Merging is off (MERGE_ENABLED, RIP_LANGUAGE=it)');
-    if (!Array.isArray(uploadIds) || uploadIds.length !== 2 || uploadIds.some((id) => typeof id !== 'string')) {
-      throw new MergeError('uploadIds must be two upload ids', 400);
-    }
-    if (uploadIds[0] === uploadIds[1]) throw new MergeError('Pick two different files', 400);
+    const ids = this.checkUploadIds(uploadIds);
     const language = this.checkLanguage(originalLanguage);
+    const given = this.checkInputNames(inputNames);
     // Already a pair (refused, stopped, failed or ready): analyzed again, never a second pair of the same files
-    const existing = pairOfUploads(await db.getMergePairsOfUpload(uploadIds[0]), [uploadIds[0], uploadIds[1]]);
+    const existing = pairOfUploads(await db.getMergePairsOfUpload(ids[0]), ids);
     if (existing) {
       logger.info({ pairId: existing.id, files: [existing.fileA, existing.fileB], originalLanguage: language }, 'Merge pair already there: analyzed again');
       return this.analyze(existing.id, originalLanguage);
     }
-    const sides = await Promise.all(uploadIds.map((id: string) => this.pairable(id)));
+    const sides = await Promise.all(ids.map((id) => this.pairable(id)));
+    const { targets } = await this.inputTargets(sides, given);
+    await this.renameInputs(sides, targets);
     const uploads = sides.map((side) => side.upload);
     const pair = await db.createMergePair({
       uploadAId: uploads[0].id,
@@ -353,6 +373,27 @@ class MergePairs extends EventEmitter {
     });
     logger.info({ pairId: pair.id, files: [pair.fileA, pair.fileB], originalLanguage: pair.originalLanguage }, 'Merge pair created');
     return this.analyze(pair.id);
+  }
+
+  /**
+   * What pairing two files would rename (issue #112): for each, its name now and the one it
+   * would get (null: it stays as it is, read where it seeds or in the downloads). Two files
+   * already a pair are analyzed again and not renamed (`again`).
+   */
+  async inputNames(uploadIds: unknown) {
+    const ids = this.checkUploadIds(uploadIds);
+    const existing = pairOfUploads(await db.getMergePairsOfUpload(ids[0]), ids);
+    const sides = await Promise.all(ids.map((id) => this.pairable(id, existing?.id)));
+    const { film, targets } = existing ? { film: null, targets: [null, null] } : await this.inputTargets(sides);
+    return {
+      again: Boolean(existing),
+      film,
+      files: sides.map((side, i) => ({
+        uploadId: side.upload.id,
+        current: path.basename(side.file, path.extname(side.file)),
+        proposed: targets[i] ? path.basename(targets[i]!, '.mkv') : null,
+      })),
+    };
   }
 
   /** Runs (again) the analysis of a pair that is not analyzing. */
@@ -438,18 +479,110 @@ class MergePairs extends EventEmitter {
       const upload = await db.getUploadById(uploadId);
       if (upload) uploadPath.set(file, upload.filepath);
     }
-    for (const file of order) {
-      const rip = await db.getRipByOutputFile(uploadPath.get(file) ?? file);
+    return this.filmName(order.map((file) => ({ file, uploadPath: uploadPath.get(file) ?? file })));
+  }
+
+  /** The film's usual name from its files, the first one first: its rip, its TMDB title, else its file name. */
+  private async filmName(files: { file: string; uploadPath: string }[]): Promise<string> {
+    for (const { uploadPath } of files) {
+      const rip = await db.getRipByOutputFile(uploadPath);
       if (rip) return outputName(rip);
     }
-    for (const file of order) {
+    for (const { file } of files) {
       for (const name of mkvNames(file)) {
         const film = await filmByName({ title: name.title, year: name.year ?? null });
         if (film) return safeFileName(film.label);
       }
     }
-    // The file's own name, without the " (2)" the ripper adds to a name already used
-    return safeFileName(path.basename(order[0], path.extname(order[0])).replace(/ \(\d+\)$/, ''));
+    // The file's own name, without the label a merge gave it and the " (2)" the ripper adds to a name already used
+    const first = files[0].file;
+    return safeFileName(withoutLabel(path.basename(first, path.extname(first))).replace(/ \(\d{1,3}\)$/, ''));
+  }
+
+  /**
+   * The paths the two files of a new pair get (issue #112), null for a file that stays where
+   * it is: "<film> <label>" in its own folder, numbered when the name is taken. `given`:
+   * names chosen by hand, refused when taken.
+   */
+  private async inputTargets(
+    sides: { upload: Upload; file: string }[],
+    given: (string | null)[] = [null, null]
+  ): Promise<{ film: string; targets: (string | null)[] }> {
+    const film = await this.filmName(sides.map((side) => ({ file: side.file, uploadPath: side.upload.filepath })));
+    const [a, b] = sides.map((side) => sideMedia(parseJson<MediaInfo>(side.upload.mediaInfo), Number(side.upload.size)));
+    const labels = pairLabels(a, b);
+    const files = sides.map((side, i) => ({
+      file: path.resolve(side.file),
+      movable: this.renamable(side.upload, side.file),
+      label: labels[i],
+      given: given[i],
+    })) as [InputFile, InputFile];
+    let targets: (string | null)[];
+    try {
+      targets = planInputTargets(safeFileName(film), files, existsSync, path.join, path.dirname);
+    } catch (error) {
+      if (!(error instanceof InputNameTaken)) throw error;
+      throw new MergeError(`${error.fileName} is already there: choose another name for ${sides[error.index].upload.filename}`);
+    }
+    if (targets[0] && targets[1] && path.resolve(targets[0]) === path.resolve(targets[1])) {
+      throw new MergeError('The two files must not get the same name', 400);
+    }
+    return { film, targets };
+  }
+
+  /** A file of a pair can be renamed: its upload's own file, in the watch folder (not where it seeds, not in the downloads). */
+  private renamable(upload: Upload, file: string): boolean {
+    return !upload.localClientId && path.resolve(file) === path.resolve(upload.filepath) && inWatchDir(file);
+  }
+
+  /**
+   * Renames the files of a new pair to their targets; each side's `file` follows. The upload,
+   * the rips that made the file and the pairs that read it follow too; an upload already on
+   * a server keeps the name it has there. A rename that fails leaves that file as it was.
+   */
+  private async renameInputs(sides: { upload: Upload; file: string }[], targets: (string | null)[]): Promise<void> {
+    const { moves, swapped } = orderMoves(
+      sides.map((side) => path.resolve(side.file)),
+      targets
+    );
+    if (swapped) {
+      // Swapped names: the first one out of the way first, under a name the watcher ignores
+      const [first, second] = moves.map((m) => ({ side: sides[m.index], to: m.to }));
+      const temp = path.join(path.dirname(first.side.file), `.${path.basename(first.side.file)}.renaming`);
+      if (!(await this.renameInput(first.side, temp, first.to))) return;
+      if (!(await this.renameInput(second.side, second.to))) {
+        await this.renameInput(first.side, first.side.upload.filepath);
+        return;
+      }
+      await this.renameInput(first.side, first.to);
+      return;
+    }
+    for (const move of moves) await this.renameInput(sides[move.index], move.to);
+  }
+
+  /** One rename (`final`: where the file ends up, when `to` is a step on the way). False when it failed. */
+  private async renameInput(side: { upload: Upload; file: string }, to: string, final = to): Promise<boolean> {
+    const from = side.file;
+    try {
+      fileWatcher.moved(from, final);
+      await rename(from, to);
+    } catch (error) {
+      logger.warn({ uploadId: side.upload.id, from, to, error: (error as Error).message }, `Merge input not renamed: ${path.basename(from)}`);
+      return false;
+    }
+    side.file = to;
+    const original = side.upload.filepath;
+    // A step on the way, or back where it was
+    if (to !== final || path.resolve(to) === path.resolve(original)) return true;
+    side.upload = await db.updateUpload(side.upload.id, {
+      filepath: to,
+      // On a server it keeps the name it has there
+      ...(side.upload.status === 'COMPLETED' ? {} : { filename: path.basename(to) }),
+    });
+    await db.moveFileReferences(original, to);
+    logger.info({ uploadId: side.upload.id, from: original, to }, `Merge input renamed: ${path.basename(original)} → ${path.basename(to)}`);
+    this.emit('upload-renamed', { uploadId: side.upload.id });
+    return true;
   }
 
   /**
@@ -648,6 +781,27 @@ class MergePairs extends EventEmitter {
     const pair = await db.getMergePairById(id);
     if (!pair) throw new MergeError('Pair not found', 404);
     return pair;
+  }
+
+  private checkUploadIds(uploadIds: unknown): [string, string] {
+    if (!Array.isArray(uploadIds) || uploadIds.length !== 2 || uploadIds.some((id) => typeof id !== 'string' || !id)) {
+      throw new MergeError('uploadIds must be two upload ids', 400);
+    }
+    if (uploadIds[0] === uploadIds[1]) throw new MergeError('Pick two different files', 400);
+    return [uploadIds[0], uploadIds[1]];
+  }
+
+  /** The names chosen by hand for the two files, without .mkv (null: the proposed one). */
+  private checkInputNames(value: unknown): [string | null, string | null] {
+    if (value === undefined || value === null) return [null, null];
+    if (!Array.isArray(value) || value.length !== 2) throw new MergeError('inputNames must be two names (null: the proposed one)', 400);
+    return value.map((name) => {
+      if (name === null || name === undefined || name === '') return null;
+      if (typeof name !== 'string') throw new MergeError('inputNames must be two names (null: the proposed one)', 400);
+      const clean = cleanName(name);
+      if (!clean || clean.startsWith('.')) throw new MergeError(`"${name}" is not a file name`, 400);
+      return clean;
+    }) as [string | null, string | null];
   }
 
   private checkLanguage(value: unknown): string | null | undefined {

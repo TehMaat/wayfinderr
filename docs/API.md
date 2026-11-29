@@ -1072,7 +1072,8 @@ The uploads that can be paired: held, completed, skipped, failed or stopped, wit
 ```
 GET /api/merge/pairs
 GET /api/merge/pairs/:id
-POST /api/merge/pairs              { "uploadIds": ["a", "b"], "originalLanguage": "en" }
+GET /api/merge/input-names?uploadIds=a,b
+POST /api/merge/pairs              { "uploadIds": ["a", "b"], "originalLanguage": "en", "inputNames": [null, "Le Vele di Corallo (1994) video"] }
 POST /api/merge/pairs/:id/analyze  { "originalLanguage": "ja" }
 POST /api/merge/pairs/:id/cancel
 DELETE /api/merge/pairs/:id
@@ -1080,6 +1081,8 @@ GET /api/merge/pairs/:id/report[?download=1]
 ```
 
 Two files of the same film, analyzed by Dyadrr (`dyadrr analyze` in the `dyadrr` container, through a file job). `POST /api/merge/pairs` pairs two candidates (in any order: Dyadrr picks the better video, the *reference*, and the Italian file, the *donor*) and queues the analysis; two files already paired (a pair not merged, in either order) are not paired twice: that pair is analyzed again, as with `/analyze`, and returned (without `originalLanguage`, it keeps its own); `originalLanguage` (ISO 639-1 or 639-2, an IETF tag) is optional: without it, it comes from a rip of either file, else TMDB, else none (the sync is then measured on English). The fixed choices of the settings are passed along. 409 with merging off, a file not pairable (uploading, gone from the disk, released locally without its release folder mounted, outside the watch folder, the downloads and the release folder, already in a pair being analyzed); 400 for two equal ids or a bad language.
+
+Pairing renames the two files in the watch folder first (issue #112), so that the merged file can have the film's usual name: `<film> <label>.mkv` in its own folder, the label `ITA` for the file with Italian audio and the resolution (`2160p`, `1080p`…) for the other (both with Italian audio: the lower resolution is `ITA`, the smaller file when the same; no media info: `video`); a name taken by another file is numbered (` (2)`). `<film>` is the merged file's default name (as `merge-preview` gives it). `GET /api/merge/input-names` says what pairing two uploads would rename: `{ "again": false, "film": "Le Vele di Corallo (1994)", "files": [{ "uploadId": "a", "current": "Le Vele di Corallo (1994)", "proposed": "Le Vele di Corallo (1994) 2160p" }, …] }`, names without `.mkv`, in the order given; `proposed` is `null` for a file that keeps its name (read where it seeds, or not in the watch folder), and `again` is `true` (both `null`) for two files already a pair, which are analyzed again and not renamed. `inputNames` on `POST /api/merge/pairs`, in the order of `uploadIds`, are names chosen by hand (without `.mkv`; `null` or missing: the proposed one); 409 when a name chosen is already taken in that folder, 400 when it is not a file name or both are the same. The upload's `filepath` and `filename` follow the rename (the `filename` stays for an upload already on a server, the name it has there), and so do its rip's `outputFile` and the pairs that read it; an `upload-renamed` event is sent for each. A rename that fails leaves that file as it was, logged.
 
 A pair:
 
@@ -1206,7 +1209,7 @@ POST /api/merge/pairs/:id/merge   { "choices": { "edgeMismatch": "drop" }, "outp
 GET /api/merge/pairs/:id/merge-report[?download=1]
 ```
 
-`merge-preview` gives the merged file's default name (`outputName`, without `.mkv`: the rip's `Title (Year)`, else the film's TMDB title, else the better video's file name without a trailing ` (2)`), whether a file with that name is in the watch folder (`existsLocally`) or was uploaded to a server (`existsOnServer`), and the `inputsAfter` setting; `?name=` checks another name.
+`merge-preview` gives the merged file's default name (`outputName`, without `.mkv`: the rip's `Title (Year)`, else the film's TMDB title, else the better video's file name without the label a pairing gave it and a trailing ` (2)`), whether a file with that name is in the watch folder (`existsLocally`) or was uploaded to a server (`existsOnServer`), and the `inputsAfter` setting; `?name=` checks another name.
 
 `merge` merges an `ELIGIBLE` pair with `dyadrr merge --expect` (the analysis report, written to `<watch folder>/.wayfinderr/dyadrr/expect/<pair id>.json`): `choices` must give every choice the analysis left pending (400 `Choose before the merge: ...`); the ones it decided are passed again. The merged file goes to `<watch folder>/<outputName>.mkv` (400 for an empty name or one of the two files'). When a file with that name is already there, 409 with `{ "code": "OUTPUT_EXISTS", "fileName", "existsLocally", "existsOnServer" }` unless `replaceExisting` is true: the local file is then deleted (409 while it is being uploaded), and the upload replaces the one on the server. The pair becomes `MERGING` (with `phase` and `progress`); while a rip, an unpacking or a join is writing, the job waits (`jobId` null) and starts once they end, and the rips wait for a running merge in turn (`cancel` on a waiting merge makes the pair `ELIGIBLE` again, `mergeReasonCode: "CANCELLED"`). Then:
 
@@ -1329,6 +1332,9 @@ A planned pair changed (`{ "type": "merge-plan-updated", "planId": "plan123", "s
 
 #### upload-merged
 An upload became `MERGED`: an input of a verified merge.
+
+#### upload-renamed
+An upload's file was renamed when paired for a merge (`{ "type": "upload-renamed", "uploadId": "upload123" }`): its `filepath` and `filename` changed.
 
 #### merge-pair-updated, merge-pair-progress, merge-pair-removed
 A merge pair changed `status` (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE" }`), its analysis moved on (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), or it was removed.
