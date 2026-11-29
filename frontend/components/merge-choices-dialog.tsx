@@ -12,37 +12,47 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { InfoHint } from '@/components/ui/info-hint';
 import { mergeApi } from '@/lib/api';
-import { MERGE_CHOICES, MERGE_CHOICE_NAMES } from '@/lib/merge';
+import { ASK_EACH_TIME, INPUTS_AFTER, MERGE_CHOICES, MERGE_CHOICE_NAMES } from '@/lib/merge';
 import type { MergeChoiceSettings, MergeInputsAfter } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 
-/** One segmented control: each value, or "Ask each time" */
+/** One segmented control: each value, or "Ask each time", with an (i) saying what it does */
 function ChoiceButtons({
   options,
   value,
   onChange,
   ask = true,
+  label,
 }: {
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; hint: string }[];
   value: string;
   onChange: (v: string) => void;
   ask?: boolean;
+  label: string;
 }) {
   return (
-    <div className="flex flex-wrap gap-1">
-      {[...options, ...(ask ? [{ value: 'ask', label: 'Ask each time' }] : [])].map((o) => (
-        <button
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
+      {[...options, ...(ask ? [ASK_EACH_TIME] : [])].map((o) => (
+        <div
           key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
           className={cn(
-            'rounded-md border px-2.5 py-1 text-xs transition-colors',
+            'flex items-center rounded-md border pr-2 text-xs transition-colors',
             value === o.value ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-accent'
           )}
         >
-          {o.label}
-        </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={value === o.value}
+            onClick={() => onChange(o.value)}
+            className="py-1 pl-2.5 pr-1.5"
+          >
+            {o.label}
+          </button>
+          <InfoHint label={`What “${o.label}” does`}>{o.hint}</InfoHint>
+        </div>
       ))}
     </div>
   );
@@ -115,6 +125,7 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
                   <p className="text-xs text-muted-foreground">{MERGE_CHOICES[name].when}</p>
                 </div>
                 <ChoiceButtons
+                  label={MERGE_CHOICES[name].label}
                   options={MERGE_CHOICES[name].values}
                   value={choices[name]}
                   onChange={(value) => setChoices({ ...choices, [name]: value })}
@@ -131,10 +142,8 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
               </div>
               <ChoiceButtons
                 ask={false}
-                options={[
-                  { value: 'keep', label: 'Keep them (delete them later)' },
-                  { value: 'delete', label: 'Delete them' },
-                ]}
+                label="The two files after a merge"
+                options={INPUTS_AFTER}
                 value={inputs}
                 onChange={(value) => setInputs(value as MergeInputsAfter)}
               />

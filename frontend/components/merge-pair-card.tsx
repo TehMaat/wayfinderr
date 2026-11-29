@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { InfoHint } from '@/components/ui/info-hint';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -27,6 +28,7 @@ import { CheckpointStrip } from '@/components/report/checkpoint-chart';
 import { CHECKPOINT_OUTCOMES, withClock } from '@/lib/dyadrr';
 import { mergeApi } from '@/lib/api';
 import {
+  choiceValueHint,
   choiceValueLabel,
   fileName,
   formatMs,
@@ -160,8 +162,16 @@ function Result({ summary }: { summary: MergeSummary }) {
               <ul className="space-y-0.5 text-muted-foreground">
                 {c.effects.map((e) => (
                   <li key={e.value}>
-                    <span className="text-foreground">{choiceValueLabel(c.name, e.value)}</span>: Italian{' '}
-                    {formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
+                    <span className="text-foreground">{choiceValueLabel(c.name, e.value)}</span>
+                    {choiceValueHint(c.name, e.value) && (
+                      <InfoHint
+                        label={`What “${choiceValueLabel(c.name, e.value)}” does`}
+                        className="ml-1 align-[-2px]"
+                      >
+                        {choiceValueHint(c.name, e.value)}
+                      </InfoHint>
+                    )}
+                    : Italian {formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
                     {e.warnings.length > 0 && <span> · {e.warnings.join(', ')}</span>}
                   </li>
                 ))}
