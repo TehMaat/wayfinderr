@@ -55,7 +55,7 @@ film.
 | | |
 |---|---|
 | ![Rips](docs/assets/screenshots/rips.png) **Rips**: discs found in the downloads, ripped or waiting for a choice | ![Upload details](docs/assets/screenshots/upload-details.png) **Upload details**: transfer, media info, source torrent, release |
-| ![Merge](docs/assets/screenshots/merge.png) **Merge**: files held for a merge, pairs being analyzed | ![Servers](docs/assets/screenshots/servers.png) **Servers**: free space, type and status of every server |
+| ![Merge](docs/assets/screenshots/merge.png) **Merge**: pairs being analyzed and files held for a merge, the refused and the merged ones in their own tabs | ![Servers](docs/assets/screenshots/servers.png) **Servers**: free space, type and status of every server |
 
 All screenshots use made-up data. More in the [User guide](docs/USAGE.md).
 

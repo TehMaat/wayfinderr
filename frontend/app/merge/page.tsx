@@ -11,13 +11,14 @@ import { HeldNotice } from '@/components/held-notice';
 import { MergeChoicesDialog } from '@/components/merge-choices-dialog';
 import { MergePairCard } from '@/components/merge-pair-card';
 import { MergePairDialog } from '@/components/merge-pair-dialog';
+import { MergedTable } from '@/components/merge-table';
 import { MergePlanCard, MergePlanDialog } from '@/components/merge-plan';
 import { Switch } from '@/components/ui/switch';
 import { PageHeader } from '@/components/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip } from '@/components/ui/tooltip';
 import { mergeApi } from '@/lib/api';
-import { unpairedHeld } from '@/lib/merge';
+import { isMergeTab, MERGE_TABS, mergeTabHref, unpairedHeld, type MergeTab } from '@/lib/merge';
 import { languageName } from '@/lib/rips';
 import { useAppStore, type MergePair, type MergePairStatus, type MergePlan, type MergeStatus, type Upload } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
@@ -140,8 +141,6 @@ const GROUPS: { key: string; title: string; hint: string; statuses: MergePairSta
   { key: 'stuck', title: 'Refused, errors and stopped', hint: 'Open the report to see why; analyze again once sorted out', statuses: ['REFUSED', 'ERROR', 'CANCELLED'] },
   { key: 'merged', title: 'Merged', hint: 'The merged file goes to the upload queue', statuses: ['MERGED'] },
 ];
-// Merged pairs shown before "Show all"
-const MERGED_SHOWN = 3;
 
 function GroupTitle({ title, count, hint, action }: { title: string; count: number; hint: string; action?: React.ReactNode }) {
   return (
@@ -157,55 +156,128 @@ function GroupTitle({ title, count, hint, action }: { title: string; count: numb
   );
 }
 
-/** The pairs in groups, with the held files between the ones to act on and the rest */
-function Pairs({
+const inGroup = (pairs: MergePair[], key: string) =>
+  pairs.filter((p) => GROUPS.find((g) => g.key === key)!.statuses.includes(p.status));
+
+/** Active, Refused, Merged, with their counts, like the filters of the Rips page */
+function MergeTabBar({ tab, onTab, counts }: { tab: MergeTab; onTab: (tab: MergeTab) => void; counts: Record<MergeTab, number> }) {
+  return (
+    <div role="tablist" aria-label="Merge" className="flex gap-1 overflow-x-auto scrollbar-thin">
+      {MERGE_TABS.map((t) => {
+        const active = t.value === tab;
+        return (
+          <button
+            key={t.value}
+            role="tab"
+            aria-selected={active}
+            onClick={() => onTab(t.value)}
+            className={cn(
+              'flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
+              active ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+            )}
+          >
+            {t.label}
+            <span
+              className={cn(
+                'text-xs tabular opacity-80',
+                // Refused pairs keep their files held: not to be missed from the other tabs
+                t.value === 'refused' && counts.refused > 0 && !active && 'font-semibold text-warning opacity-100'
+              )}
+            >
+              {counts[t.value]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TabEmpty({ title, description }: { title: string; description: string }) {
+  return (
+    <Card>
+      <EmptyState icon={Merge} title={title} description={description} className="py-8" />
+    </Card>
+  );
+}
+
+/** One tab: the pairs to follow and the held files, the pairs stuck, or the merged ones in a table */
+function TabContent({
+  tab,
   pairs,
   plans = [],
   held,
   runnerAlive,
   onPair,
 }: {
+  tab: MergeTab;
   pairs: MergePair[];
   plans?: MergePlan[];
   held: Upload[];
   runnerAlive: boolean;
   onPair?: (uploadId: string) => void;
 }) {
-  const [allMerged, setAllMerged] = useState(false);
-  const group = (key: string) => pairs.filter((p) => GROUPS.find((g) => g.key === key)!.statuses.includes(p.status));
+  const cards = (list: MergePair[]) =>
+    list.map((pair) => <MergePairCard key={pair.id} pair={pair} runnerAlive={runnerAlive} onPair={onPair} />);
+
+  if (tab === 'refused') {
+    const list = inGroup(pairs, 'stuck');
+    if (list.length === 0) {
+      return <TabEmpty title="Nothing refused" description="A pair Dyadrr refuses, or whose analysis fails or is stopped, shows here." />;
+    }
+    return (
+      <section className="flex flex-col gap-3">
+        <p className="text-xs text-muted-foreground">
+          Refused, failed or stopped: open the report to see why, analyze again once sorted out. Their files stay held
+          until you pair them with another, upload them as they are, or delete them.
+        </p>
+        {cards(list)}
+      </section>
+    );
+  }
+
+  if (tab === 'merged') {
+    const list = inGroup(pairs, 'merged');
+    if (list.length === 0) return <TabEmpty title="Nothing merged yet" description="Once merged, a pair shows here." />;
+    return (
+      <section className="flex flex-col gap-3">
+        <p className="text-xs text-muted-foreground">
+          Newest first; a row opens the pair, with its reports and logs. The merged file goes to the upload queue.
+        </p>
+        <Card className="overflow-hidden">
+          <MergedTable pairs={list} />
+        </Card>
+      </section>
+    );
+  }
+
   const section = (key: string) => {
     const { title, hint } = GROUPS.find((g) => g.key === key)!;
-    const list = group(key);
+    const list = inGroup(pairs, key);
     if (list.length === 0) return null;
-    const shown = key === 'merged' && !allMerged ? list.slice(0, MERGED_SHOWN) : list;
     return (
       <section key={key} className="flex flex-col gap-3">
-        <GroupTitle
-          title={title}
-          count={list.length}
-          hint={hint}
-          action={
-            key === 'merged' && list.length > MERGED_SHOWN ? (
-              <Button variant="ghost" size="sm" className="h-7" onClick={() => setAllMerged(!allMerged)}>
-                {allMerged ? 'Show fewer' : `Show all ${list.length}`}
-              </Button>
-            ) : undefined
-          }
-        />
-        {shown.map((pair) => (
-          <MergePairCard key={pair.id} pair={pair} runnerAlive={runnerAlive} onPair={onPair} />
-        ))}
+        <GroupTitle title={title} count={list.length} hint={hint} />
+        {cards(list)}
       </section>
     );
   };
+  const active = section('active');
+  const ready = section('ready');
+  if (!active && !ready && plans.length === 0 && held.length === 0) {
+    return (
+      <TabEmpty
+        title="Nothing held for a merge"
+        description="A new file without Italian audio, or with a twin of the same film around, waits here instead of being uploaded."
+      />
+    );
+  }
   return (
     <>
-      {section('active')}
-      {section('ready')}
+      {active}
+      {ready}
       {plans.length > 0 && <PlannedPairs plans={plans} />}
       {held.length > 0 && <HeldFiles uploads={held} onPair={onPair} />}
-      {section('stuck')}
-      {section('merged')}
     </>
   );
 }
@@ -225,6 +297,24 @@ export default function MergePage() {
   const [planOpen, setPlanOpen] = useState(false);
   const [pairFirst, setPairFirst] = useState<string | null>(null);
   const [choicesOpen, setChoicesOpen] = useState(false);
+  const [tab, setTab] = useState<MergeTab>('active');
+  const counts: Record<MergeTab, number> = {
+    active: inGroup(pairs, 'active').length + inGroup(pairs, 'ready').length + plans.length + held.length,
+    refused: inGroup(pairs, 'stuck').length,
+    merged: inGroup(pairs, 'merged').length,
+  };
+
+  // /merge?tab=refused, /merge?tab=merged (the back link of a pair's page): that tab; else Active
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab');
+    if (isMergeTab(asked)) setTab(asked);
+  }, []);
+
+  // Kept in the address, so reload and Back come back to it
+  const openTab = (next: MergeTab) => {
+    setTab(next);
+    window.history.replaceState(null, '', mergeTabHref(next));
+  };
 
   const openPair = (uploadId: string | null) => {
     setPairFirst(uploadId);
@@ -315,23 +405,15 @@ export default function MergePage() {
             <SetupStrip status={status} />
             {status.languageSupported && <HoldAllSwitch />}
           </div>
-          <Pairs
+          <MergeTabBar tab={tab} onTab={openTab} counts={counts} />
+          <TabContent
+            tab={tab}
             pairs={pairs}
             plans={plans}
             held={held}
             runnerAlive={status.runnerAlive}
             onPair={status.languageSupported ? openPair : undefined}
           />
-          {held.length > 0 || pairs.length > 0 || plans.length > 0 ? null : (
-            <Card>
-              <EmptyState
-                icon={Merge}
-                title="Nothing held for a merge"
-                description="A new file without Italian audio, or with a twin of the same film around, waits here instead of being uploaded."
-                className="py-8"
-              />
-            </Card>
-          )}
         </>
       ) : (
         <Card>
@@ -351,7 +433,12 @@ export default function MergePage() {
       )}
 
       {/* Held and paired while merging was on: still here to upload, delete or look at */}
-      {status && !status.enabled && <Pairs pairs={pairs} plans={plans} held={held} runnerAlive={status.runnerAlive} />}
+      {status && !status.enabled && (held.length > 0 || pairs.length > 0 || plans.length > 0) && (
+        <>
+          <MergeTabBar tab={tab} onTab={openTab} counts={counts} />
+          <TabContent tab={tab} pairs={pairs} plans={plans} held={held} runnerAlive={status.runnerAlive} />
+        </>
+      )}
 
       <MergePairDialog open={pairOpen} onOpenChange={setPairOpen} firstId={pairFirst} />
       <MergeChoicesDialog open={choicesOpen} onOpenChange={setChoicesOpen} />

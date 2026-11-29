@@ -117,6 +117,24 @@ export const PAIR_STATUS: Record<
   MERGED: { label: 'Merged', tone: 'success' },
 };
 
+// The tabs of the Merge page: what to follow, the pairs stuck, the history
+export type MergeTab = 'active' | 'refused' | 'merged';
+
+export const MERGE_TABS: { value: MergeTab; label: string }[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'refused', label: 'Refused' },
+  { value: 'merged', label: 'Merged' },
+];
+
+/** The tab a pair is in: refused, failed and stopped in Refused, merged in Merged, the rest in Active */
+export const mergeTabOf = (status: MergePairStatus): MergeTab =>
+  status === 'MERGED' ? 'merged' : status === 'REFUSED' || status === 'ERROR' || status === 'CANCELLED' ? 'refused' : 'active';
+
+/** The Merge page on a tab (Active without parameter) */
+export const mergeTabHref = (tab: MergeTab) => (tab === 'active' ? '/merge' : `/merge?tab=${tab}`);
+
+export const isMergeTab = (value: string | null): value is MergeTab => MERGE_TABS.some((t) => t.value === value);
+
 // Dyadrr's progress phases (its docs/REPORT.md, "Avanzamento")
 export const PHASE_LABELS: Record<string, string> = {
   read: 'Reading the files',

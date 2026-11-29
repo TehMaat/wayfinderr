@@ -54,6 +54,8 @@ export const shots = [
   },
   { name: 'clients', path: '/clients' },
   { name: 'merge', path: '/merge' },
+  { name: 'merge-refused', path: '/merge?tab=refused' },
+  { name: 'merge-merged', path: '/merge?tab=merged' },
   {
     // Two rips of one film paired: the names they get, so that the merged file has the usual one (issue #112)
     name: 'merge-pair',

@@ -1,0 +1,184 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { FileText, FileVideo, ScrollText, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Tooltip } from '@/components/ui/tooltip';
+import { ColGroup, ColumnHeader } from '@/components/column-layout';
+import { RemovePairDialog } from '@/components/merge-pair-card';
+import { StatusBadge } from '@/components/status-badge';
+import { useColumnLayout, type Column } from '@/lib/columns';
+import { fileName } from '@/lib/merge';
+import { useAppStore, type MergePair } from '@/lib/store';
+import { timeAgo } from '@/lib/utils';
+
+/** The page a row opens: the merge report, else the analysis report (both with the logs) */
+const pairHref = (pair: MergePair) => `/merge/pairs/${pair.id}/${pair.mergeSummary ? 'merge-report' : 'report'}`;
+
+/** The merged file's name: the file written, else the Italian side's */
+const filmName = (pair: MergePair) => fileName(pair.outputPath ?? pair.fileB);
+
+/** The merged file's upload, or that the watch folder has not picked it up yet */
+function UploadCell({ pair }: { pair: MergePair }) {
+  const upload = useAppStore((s) => (pair.outputUploadId ? s.uploads.find((u) => u.id === pair.outputUploadId) : undefined));
+  if (!upload) return <span className="text-xs text-muted-foreground">Waiting for the watch folder</span>;
+  return (
+    <Link href={`/uploads/${upload.id}`} className="inline-flex" title={upload.filename} onClick={(e) => e.stopPropagation()}>
+      <StatusBadge status={upload.status} />
+    </Link>
+  );
+}
+
+function Sources({ pair }: { pair: MergePair }) {
+  return (
+    <div className="min-w-0 text-xs text-muted-foreground">
+      <div className="truncate" title={fileName(pair.fileA)}>
+        {fileName(pair.fileA)}
+      </div>
+      <div className="truncate" title={fileName(pair.fileB)}>
+        {fileName(pair.fileB)}
+      </div>
+    </div>
+  );
+}
+
+function Actions({ pair }: { pair: MergePair }) {
+  const [removeOpen, setRemoveOpen] = useState(false);
+  return (
+    // The row opens the pair: the buttons do their own thing
+    <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+      {pair.mergeSummary && (
+        <Tooltip content="Dyadrr's merge report">
+          <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
+            <Link href={`/merge/pairs/${pair.id}/merge-report`} aria-label="Merge report">
+              <FileVideo />
+            </Link>
+          </Button>
+        </Tooltip>
+      )}
+      {pair.summary && (
+        <Tooltip content="Dyadrr's analysis report">
+          <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
+            <Link href={`/merge/pairs/${pair.id}/report`} aria-label="Report">
+              <FileText />
+            </Link>
+          </Button>
+        </Tooltip>
+      )}
+      <Tooltip content="The pair's logs">
+        <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
+          <Link href={`/merge/pairs/${pair.id}/logs`} aria-label="Logs">
+            <ScrollText />
+          </Link>
+        </Button>
+      </Tooltip>
+      <Tooltip content="Remove the pair (the files stay)">
+        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Remove" onClick={() => setRemoveOpen(true)}>
+          <Trash2 />
+        </Button>
+      </Tooltip>
+      <RemovePairDialog pair={pair} open={removeOpen} onOpenChange={setRemoveOpen} />
+    </div>
+  );
+}
+
+const COLUMNS: Column[] = [
+  { id: 'film', width: '28%', minWidth: 140 },
+  { id: 'sources', flex: true, minWidth: 180 },
+  { id: 'upload', width: 160, minWidth: 96 },
+  { id: 'files', width: 112, minWidth: 80 },
+  { id: 'merged', width: 96, minWidth: 64 },
+  { id: 'actions', width: 136, fixed: true },
+];
+
+/** The merged pairs, newest first, one row each: a row opens the pair's page */
+export function MergedTable({ pairs }: { pairs: MergePair[] }) {
+  const router = useRouter();
+  const layout = useColumnLayout(COLUMNS, { storageKey: 'merged', resizable: true, alwaysFixed: true });
+  const rows = [...pairs].sort((a, b) => (b.mergedAt ?? b.createdAt).localeCompare(a.mergedAt ?? a.createdAt));
+  const files = (pair: MergePair) => (pair.inputsAfter === 'delete' ? 'Deleted' : 'Kept');
+
+  return (
+    <>
+      {/* Desktop: scrolls sideways when narrow */}
+      <div className="hidden overflow-x-auto scrollbar-thin md:block">
+        <table className="w-full table-fixed text-sm" style={{ minWidth: layout.minWidth }}>
+          <ColGroup layout={layout} />
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground [&>th]:h-9 [&>th]:whitespace-nowrap [&>th]:bg-card [&>th]:px-3 [&>th]:font-medium [&>th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
+              <ColumnHeader layout={layout} id="film">
+                Film
+              </ColumnHeader>
+              <ColumnHeader layout={layout} id="sources">
+                Merged from
+              </ColumnHeader>
+              <ColumnHeader layout={layout} id="upload">
+                Upload
+              </ColumnHeader>
+              <ColumnHeader layout={layout} id="files">
+                The two files
+              </ColumnHeader>
+              <ColumnHeader layout={layout} id="merged">
+                Merged
+              </ColumnHeader>
+              <ColumnHeader layout={layout} id="actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((pair) => (
+              <tr
+                key={pair.id}
+                onClick={() => router.push(pairHref(pair))}
+                className="cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-accent/50 [&>td]:h-14 [&>td]:px-3"
+              >
+                <td>
+                  <Link
+                    href={pairHref(pair)}
+                    className="block truncate font-medium hover:text-primary"
+                    title={filmName(pair)}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {filmName(pair)}
+                  </Link>
+                </td>
+                <td>
+                  <Sources pair={pair} />
+                </td>
+                <td>
+                  <UploadCell pair={pair} />
+                </td>
+                <td className="text-xs text-muted-foreground">{files(pair)}</td>
+                <td className="overflow-hidden text-ellipsis whitespace-nowrap text-xs tabular text-muted-foreground">
+                  {timeAgo(pair.mergedAt ?? pair.completedAt)}
+                </td>
+                <td>
+                  <Actions pair={pair} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile */}
+      <div className="divide-y divide-border/60 md:hidden">
+        {rows.map((pair) => (
+          <div key={pair.id} className="space-y-2 p-3">
+            <Link href={pairHref(pair)} className="block truncate text-sm font-medium hover:text-primary">
+              {filmName(pair)}
+            </Link>
+            <Sources pair={pair} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <UploadCell pair={pair} />
+              <span>Files {files(pair).toLowerCase()}</span>
+              <span className="tabular">{timeAgo(pair.mergedAt ?? pair.completedAt)}</span>
+            </div>
+            <Actions pair={pair} />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

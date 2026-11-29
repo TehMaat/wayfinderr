@@ -217,7 +217,7 @@ async function main() {
     releaseTorrentHash: hash(11),
     tmdbId: 900001,
   });
-  await done(lanterne, beta.id, 180, 2);
+  const lanterneUpload = await done(lanterne, beta.id, 180, 2);
   const auroraUpload = await done(aurora, alpha.id, 420, 3);
   await done(gelsi, beta.id, 1500, 4, { torrentStatus: 'REVIEW', torrentScore: 82, torrentMessage: 'Two torrents could be its source: choose one' });
   await prisma.upload.create({
@@ -321,6 +321,33 @@ async function main() {
       completedAt: ago(118),
     },
   });
+
+  // Merged pairs, for the Merged tab, their two files named after what each brings: one on a server (the two files deleted), one the watch folder has not picked up yet
+  const uhdName = (f: (typeof films)[number]) => `${f.title} (${f.year}) 2160p.mkv`;
+  const itaName = (f: (typeof films)[number]) => `${f.title} (${f.year}) ITA.mkv`;
+  for (const [f, upload, minutesAgo, inputsAfter] of [
+    [lanterne, lanterneUpload, 230, 'delete'],
+    [sabbia, null, 2, 'keep'],
+  ] as const) {
+    await prisma.mergePair.create({
+      data: {
+        // The two files are gone from the uploads (deleted after the merge): their paths stay on the pair
+        uploadAId: `demo-merged-${f.year}-a`,
+        uploadBId: `demo-merged-${f.year}-b`,
+        fileA: watch(uhdName(f)),
+        fileB: watch(itaName(f)),
+        originalLanguage: f.lang.slice(0, 2),
+        status: 'MERGED',
+        dyadrrVersion: '0.21.1',
+        outputPath: watch(fileOf(f)),
+        outputUploadId: upload?.id ?? null,
+        inputsAfter,
+        mergedAt: ago(minutesAgo),
+        startedAt: ago(minutesAgo + 40),
+        completedAt: ago(minutesAgo + 25),
+      },
+    });
+  }
 
   // Held and not paired yet: waiting for its twin, the rip still to choose
   const mercanteUhdName = `${mercante.title.replace(/ /g, '.')}.${mercante.year}.2160p.UHD.BluRay.HEVC-EXAMPLE.mkv`;

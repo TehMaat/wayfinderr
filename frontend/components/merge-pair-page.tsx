@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ReportView } from '@/components/report/report-view';
 import { mergeApi } from '@/lib/api';
 import type { DyadrrReport } from '@/lib/dyadrr';
-import { fileName, PAIR_STATUS } from '@/lib/merge';
+import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS } from '@/lib/merge';
 import { useAppStore, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 
@@ -47,7 +47,7 @@ export function MergePairShell({ id, tab, actions, children }: { id: string; tab
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
-      <Link href="/merge" className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+      <Link href={pair ? mergeTabHref(mergeTabOf(pair.status)) : '/merge'} className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-3.5 w-3.5" /> Merge
       </Link>
       {missing && !pair ? (
