@@ -12,9 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { InfoHint } from '@/components/ui/info-hint';
 import { Input } from '@/components/ui/input';
 import { mergeApi } from '@/lib/api';
-import { choiceValueLabel, fileName, formatMs, MERGE_CHOICES } from '@/lib/merge';
+import { choiceValueHint, choiceValueLabel, fileName, formatMs, MERGE_CHOICES } from '@/lib/merge';
 import { useAppStore, type MergeInputsAfter, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 
@@ -117,24 +118,38 @@ export function MergeConfirmDialog({
             {pending.map((c) => (
               <div key={c.name} className="space-y-1.5">
                 <p className="text-sm font-medium">{MERGE_CHOICES[c.name]?.label ?? c.name}</p>
-                <div className="space-y-1">
-                  {c.effects.map((e) => (
-                    <button
-                      key={e.value}
-                      type="button"
-                      onClick={() => setValues({ ...values, [c.name]: e.value })}
-                      className={cn(
-                        'flex w-full flex-col items-start rounded-md border px-3 py-2 text-left text-xs transition-colors',
-                        values[c.name] === e.value ? 'border-primary bg-primary/10' : 'hover:bg-accent'
-                      )}
-                    >
-                      <span className="text-sm text-foreground">{choiceValueLabel(c.name, e.value)}</span>
-                      <span className="text-muted-foreground">
-                        Italian {formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
-                        {e.warnings.length > 0 && ` · ${e.warnings.join(', ')}`}
-                      </span>
-                    </button>
-                  ))}
+                <div role="radiogroup" aria-label={MERGE_CHOICES[c.name]?.label ?? c.name} className="space-y-1">
+                  {c.effects.map((e) => {
+                    const hint = choiceValueHint(c.name, e.value);
+                    return (
+                      <div
+                        key={e.value}
+                        className={cn(
+                          'flex items-start rounded-md border pr-3 transition-colors',
+                          values[c.name] === e.value ? 'border-primary bg-primary/10' : 'hover:bg-accent'
+                        )}
+                      >
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={values[c.name] === e.value}
+                          onClick={() => setValues({ ...values, [c.name]: e.value })}
+                          className="flex min-w-0 flex-1 flex-col items-start px-3 py-2 text-left text-xs"
+                        >
+                          <span className="text-sm text-foreground">{choiceValueLabel(c.name, e.value)}</span>
+                          <span className="text-muted-foreground">
+                            Italian {formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
+                            {e.warnings.length > 0 && ` · ${e.warnings.join(', ')}`}
+                          </span>
+                        </button>
+                        {hint && (
+                          <InfoHint label={`What “${choiceValueLabel(c.name, e.value)}” does`} className="mt-2.5">
+                            {hint}
+                          </InfoHint>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}
