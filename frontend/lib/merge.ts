@@ -1,45 +1,102 @@
-import type { MergeChoiceName, MergePair, MergePairStatus, Upload } from './store';
+import type { MergeChoiceName, MergeInputsAfter, MergePair, MergePairStatus, Upload } from './store';
 
 // Dyadrr's four choices (its docs/CLI.md, "Scelte"): what each one decides and what each value does
 export const MERGE_CHOICES: Record<
   MergeChoiceName,
-  { label: string; when: string; values: { value: string; label: string }[] }
+  { label: string; when: string; values: { value: string; label: string; hint: string }[] }
 > = {
   tail: {
     label: 'Italian past the end of the video',
     when: 'The Italian file goes on after the better video ends',
     values: [
-      { value: 'trim', label: 'Cut it' },
-      { value: 'keep', label: 'Keep it' },
+      {
+        value: 'trim',
+        label: 'Cut it',
+        hint: 'The Italian audio stops where the better video ends: what goes on after it is dropped.',
+      },
+      {
+        value: 'keep',
+        label: 'Keep it',
+        hint: 'The Italian audio is kept to its end, past the end of the picture.',
+      },
     ],
   },
   italian: {
     label: 'Italian audio tracks',
     when: 'The Italian file has more than one Italian audio track',
     values: [
-      { value: 'all', label: 'All of them' },
-      { value: 'main', label: 'Main one only' },
+      {
+        value: 'all',
+        label: 'All of them',
+        hint: 'Every Italian audio track of the Italian file goes into the merged file.',
+      },
+      {
+        value: 'main',
+        label: 'Main one only',
+        hint: 'Only the main Italian track goes into the merged file: the others (commentary, other mixes) are left out.',
+      },
     ],
   },
   referenceItalianSubs: {
     label: 'Italian PGS subtitles already in the better video',
     when: 'The better video already has Italian image subtitles',
     values: [
-      { value: 'keep', label: 'Keep them (never default)' },
-      { value: 'drop', label: 'Drop them' },
+      {
+        value: 'keep',
+        label: 'Keep them (never default)',
+        hint: 'The Italian image subtitles of the better video stay in the merged file, never marked as default.',
+      },
+      {
+        value: 'drop',
+        label: 'Drop them',
+        hint: 'The Italian image subtitles of the better video are removed: only the Italian subtitles of the Italian file are kept.',
+      },
     ],
   },
   edgeMismatch: {
     label: 'Italian audio over a different intro or ending',
     when: 'The two files start or end differently (logos, credits)',
     values: [
-      { value: 'drop', label: 'Leave it out' },
-      { value: 'keep', label: 'Keep it (out of sync there)' },
+      {
+        value: 'drop',
+        label: 'Leave it out',
+        hint: 'Where the two files differ (logos, credits), the Italian track is silent.',
+      },
+      {
+        value: 'keep',
+        label: 'Keep it (out of sync there)',
+        hint: 'The Italian audio covers those parts too, out of sync where the two files differ.',
+      },
     ],
   },
 };
 
+/** "Ask each time", the value every choice also has in Choices */
+export const ASK_EACH_TIME = {
+  value: 'ask',
+  label: 'Ask each time',
+  hint: 'The analysis leaves it pending and shows what each value would do: you choose before the merge.',
+};
+
+/** What happens to the two files once the merged file is verified */
+export const INPUTS_AFTER: { value: MergeInputsAfter; label: string; hint: string }[] = [
+  {
+    value: 'keep',
+    label: 'Keep them (delete them later)',
+    hint: 'The two files stay in the watch folder once the merged file is verified: delete them later.',
+  },
+  {
+    value: 'delete',
+    label: 'Delete them',
+    hint: 'Once the merged file is verified, the two files in the watch folder are deleted. The downloads are never deleted.',
+  },
+];
+
 export const MERGE_CHOICE_NAMES = Object.keys(MERGE_CHOICES) as MergeChoiceName[];
+
+/** What a value of a choice does, for its (i) */
+export const choiceValueHint = (name: MergeChoiceName, value: string | null) =>
+  (value === ASK_EACH_TIME.value ? ASK_EACH_TIME : MERGE_CHOICES[name]?.values.find((v) => v.value === value))?.hint ?? null;
 
 export const choiceValueLabel = (name: MergeChoiceName, value: string | null) =>
   MERGE_CHOICES[name]?.values.find((v) => v.value === value)?.label ?? value ?? '—';
