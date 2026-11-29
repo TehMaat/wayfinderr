@@ -225,8 +225,9 @@ export const useRealtime = () => {
             break;
           }
 
-          // An input of a merge: done through the merged file
+          // An input of a merge: done through the merged file; renamed when paired
           case 'upload-merged':
+          case 'upload-renamed':
             await store.refreshUpload(uploadId);
             scheduleStats();
             break;

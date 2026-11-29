@@ -57,6 +57,20 @@ export const shots = [
   { name: 'merge-refused', path: '/merge?tab=refused' },
   { name: 'merge-merged', path: '/merge?tab=merged' },
   {
+    // Two rips of one film paired: the names they get, so that the merged file has the usual one (issue #112)
+    name: 'merge-pair',
+    path: '/merge',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: /^Pair files/ }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: /Le Vele di Corallo \(1994\)\.mkv/ }).first().click();
+      await dialog.getByRole('button', { name: /Le Vele di Corallo \(1994\) \(2\)\.mkv/ }).first().click();
+      await dialog.getByLabel(/^New name of /).first().waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
     // The Choices dialog, with the (i) of a value open: what it does
     name: 'merge-choices',
     path: '/merge',

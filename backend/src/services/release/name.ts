@@ -106,7 +106,7 @@ const byLanguage = (a: string, b: string) =>
   (LANGUAGE_ORDER[a] ?? 99) - (LANGUAGE_ORDER[b] ?? 99) || (a < b ? -1 : a > b ? 1 : 0);
 
 /** moverr's resolution from the height; a film cropped to a wide ratio (1920×800) counts by its width */
-const resolutionOf = (width: number, height: number): string | null => {
+export const resolutionOf = (width: number, height: number): string | null => {
   if (!width && !height) return null;
   if (height >= 2160 || width >= 3200) return '2160P';
   if (height >= 1080 || width >= 1800) return '1080P';
