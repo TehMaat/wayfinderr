@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Full%20Vibe%20Coded-100%25-8b5cf6" alt="Full Vibe Coded">
   <a href="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml"><img src="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml/badge.svg" alt="Docker images"></a>
   <img src="https://img.shields.io/github/package-json/v/TehMaat/wayfinderr?filename=backend%2Fpackage.json&label=version" alt="Version">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 License"></a>
 </p>
 
 > [!NOTE]
@@ -90,7 +90,7 @@ source, local run on Windows without Docker), MakeMKV and Dyadrr in Docker, upda
 | [Architecture](docs/ARCHITECTURE.md) | How it is built |
 | [API](docs/API.md) | HTTP endpoints and WebSocket events |
 | [Development](docs/DEVELOPMENT.md) | Checks, screenshots, diagrams, branches |
-| [Changelog](docs/CHANGELOG.md) | What changed in every version |
+| [Changelog](CHANGELOG.md) | What changed in every version |
 
 ## Contributing
 
@@ -99,4 +99,4 @@ documentation and the screenshots it touches, and raises the version.
 
 ## License
 
-MIT: see [LICENSE](LICENSE).
+[AGPL-3.0](LICENSE): you can use, study, change and share Wayfinderr; if you distribute a changed version, or offer it as a service over a network, you share its source code under the same license.

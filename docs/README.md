@@ -13,7 +13,7 @@
 | [Architecture](ARCHITECTURE.md) | Components, data flow, code layout, data model, security model |
 | [API](API.md) | Every HTTP endpoint and WebSocket event |
 | [Development](DEVELOPMENT.md) | Running from source, checks, screenshots, diagrams, branches |
-| [Changelog](CHANGELOG.md) | What changed in every version |
+| [Changelog](../CHANGELOG.md) | What changed in every version |
 
 ![How a film goes through Wayfinderr](assets/diagrams/workflow.svg)
 

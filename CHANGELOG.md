@@ -1,8 +1,16 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+Every version of Wayfinderr, newest first. Versions follow [semver](https://semver.org).
 
 ## [Unreleased]
+
+## [0.46.0] - 2026-11-30
+
+The changes collected up to 0.46.0, the first version released with its own tag and images.
+
+### New
+- **License**: Wayfinderr is released under the [AGPL-3.0](LICENSE) (issue #119).
+- **Releases**: every version merged on `main` gets its tag, its release notes and its images (`X.Y.Z`, `X.Y`, `latest`) by itself (issue #119).
 
 ### Changed
 - The **Merge** page in three tabs (issue #115), like the filters of the Rips page, each with its count: **Active** (in progress, ready to merge, planned, held for a merge; the one that opens), **Refused** (refused, failed or stopped, as cards with their held files; its count in amber while there is one) and **Merged**, now a table of every merged pair, newest first (no more *Show all*): the film, the two files it was merged from, the merged file's upload, whether the two files were kept or deleted, when, and the reports, logs and remove. A row opens the pair's page. The tab is in the address (`/merge?tab=refused`, `/merge?tab=merged`), and **← Merge** on a pair's page goes back to the pair's tab
@@ -52,7 +60,7 @@ All notable changes to this project will be documented in this file.
 - The torrent of any release made by Wayfinderr (on a server, or locally) is never a source torrent (issue #86) and is never removed, by the cleanup or by hand: before, only a file's own release was left out, so the merged file of an upgrade could match the release of its older version by name
 - Every proposal gets a GitHub issue (issue #82), opened before the work starts or kept for later, so nothing proposed is lost and every pull request closes one (CLAUDE.md, CONTRIBUTING.md)
 - A proposal is analyzed in its issue (what it touches, how, what changes, acceptance points, open questions), and the work starts only at the maintainer's go-ahead (CLAUDE.md, CONTRIBUTING.md)
-- Documentation rewritten (issues #40, #41): a shorter README with screenshots and the **Full Vibe Coded** note; new [Installation](INSTALLATION.md) (every way to install), [Configuration](CONFIGURATION.md) (every variable), [User guide](USAGE.md) (every page, with screenshots) and [Development](DEVELOPMENT.md) pages; the architecture and the workflow drawn as SVG diagrams instead of ASCII art; Deployment and Troubleshooting brought up to date; QUICK-START, SETUP, FRONTEND and TESTING, out of date, removed. Every film, torrent and tracker name in the docs and the UI examples is made up. The docs and the screenshots are now updated with every change (CONTRIBUTING.md, CLAUDE.md, pull request template)
+- Documentation rewritten (issues #40, #41): a shorter README with screenshots and the **Full Vibe Coded** note; new [Installation](docs/INSTALLATION.md) (every way to install), [Configuration](docs/CONFIGURATION.md) (every variable), [User guide](docs/USAGE.md) (every page, with screenshots) and [Development](docs/DEVELOPMENT.md) pages; the architecture and the workflow drawn as SVG diagrams instead of ASCII art; Deployment and Troubleshooting brought up to date; QUICK-START, SETUP, FRONTEND and TESTING, out of date, removed. Every film, torrent and tracker name in the docs and the UI examples is made up. The docs and the screenshots are now updated with every change (CONTRIBUTING.md, CLAUDE.md, pull request template)
 - Every request (`Request received`) and WebSocket connection is logged at `debug` instead of `info`: the pages poll, and they filled the log
 - Passwords, keys and the headers and body of failed HTTP requests (an axios error carries the qBittorrent cookie) are redacted from the log
 
