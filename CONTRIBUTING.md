@@ -212,57 +212,62 @@ A pull request that changes what the user sees, sets or calls is not done until:
   and a new page or dialog gets its shot in `scripts/screenshots/shots.mjs` and its place in the docs
   (look at every PNG before committing it);
 - the diagrams in `docs/assets/diagrams` (SVG, never ASCII art) still match the flow;
-- [docs/CHANGELOG.md](docs/CHANGELOG.md) has the change.
+- [CHANGELOG.md](CHANGELOG.md) has the change under `## [Unreleased]`.
 
 Every name in the docs, the screenshots and the demo data is made up: no real films, torrents,
 release groups or trackers. How the screenshots are made: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#screenshots).
 
 ## Versioning
 
-Wayfinderr uses [semantic versioning](https://semver.org). The version lives in
-`backend/package.json` and `frontend/package.json` (always the same number) and is
-shown in the sidebar, next to the user.
+Wayfinderr uses [semantic versioning](https://semver.org), with the rules of the shared standard
+of all the maintainer's projects (`.github/standard/versioni.md`). The version lives in `VERSION`,
+`backend/package.json` and `frontend/package.json` (always the same number) and is shown in the
+sidebar, next to the user.
 
-Every pull request to `main` raises the version, never lowers it:
+Every pull request that changes Wayfinderr raises the version, never lowers it; pull requests with
+only docs, tests, CI or Dependabot updates don't:
 
 - **patch** (`0.8.0` → `0.8.1`): bug fixes only
 - **minor** (`0.8.1` → `0.9.0`): new features or changes in behavior
 - **major** (`0.x` → `1.0.0`): only when the maintainer decides
 
-Raise it in both packages with:
+Write the entries under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) (`### New`, `### Fixed`,
+`### Upgrade notes`), then:
 
 ```bash
-npm version <new-version> --no-git-tag-version --prefix backend
-npm version <new-version> --no-git-tag-version --prefix frontend
+python3 .github/standard/bump.py patch   # or minor
 ```
 
-After the merge, tag the release on `main` (`git tag v0.8.1 && git push origin v0.8.1`):
-the Docker workflow publishes the images as `0.8.1` and `0.8`.
+It turns `Unreleased` into the new version and updates `VERSION` and both packages. When the pull
+request is merged, the **Release** workflow creates the `vX.Y.Z` tag and the release with the
+changelog notes, and starts the Docker workflow on the tag: the images are published as `X.Y.Z`,
+`X.Y` and `latest`. No tag by hand.
 
 ## Pull Request Process
 
 1. Make sure the work has an issue (every proposal gets one) and say `Closes #N` in the pull request
 2. Update the documentation and take the screenshots again (see [Documentation and screenshots](#documentation-and-screenshots))
-3. Update `docs/CHANGELOG.md` with notes on your changes
-4. Raise the version in both packages
+3. Update `CHANGELOG.md` with notes on your changes
+4. Raise the version if the pull request changes Wayfinderr
 5. Add tests if applicable
 6. Ensure all checks pass
 7. Request review from maintainers
 8. Address feedback and comments
 
-Merged branches are deleted by the **Branch cleanup** workflow (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#branches)).
+Merged branches are deleted by the **Standard** workflow (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#branches)).
 
 ## Additional Notes
 
 ### Issue and Pull Request Labels
 
-- `bug` - Something isn't working
-- `enhancement` - New feature or request
-- `documentation` - Improvements or additions to documentation
-- `good first issue` - Good for newcomers
-- `help wanted` - Extra attention is needed
-- `question` - Further information is requested
-- `wontfix` - This will not be worked on
+The labels are shared by all the maintainer's projects (`.github/standard/processo.md`):
+
+- `novità` - a new feature or a change in behavior
+- `correzione` - something that doesn't work as it should
+- `docs` - documentation only
+- `manutenzione` - dependencies, CI, cleanup
+- `idea` - to look at later
+- `da-approvare`, `approvata`, `in-corso`, `in-revisione` - where the work stands
 
 ## Recognition
 

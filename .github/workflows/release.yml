@@ -1,0 +1,32 @@
+# Al merge su main: se la versione di VERSION non ha ancora un tag, crea il tag vX.Y.Z e la
+# release con le note del CHANGELOG, poi avvia «Docker images» sul tag, che pubblica le immagini
+# X.Y.Z, X.Y e latest. Il tag creato con il token del workflow non avvia da solo altri workflow.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(cat VERSION)"
+          tag="v$version"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag esiste già: niente da rilasciare." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 .github/standard/bump.py controlla
+          python3 .github/standard/bump.py note "$version" > notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+          gh workflow run docker-publish.yml --ref "$tag"
+          echo "Release $tag creata; immagini in pubblicazione." >> "$GITHUB_STEP_SUMMARY"

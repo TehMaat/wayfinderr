@@ -1,15 +1,18 @@
-## What and why
+<!-- File comune di TehMaat/unified-docs: non modificare qui. -->
 
-<!-- What changes, and the issue it closes (Closes #…) -->
+Closes #
 
-## How it was checked
+**Versione**: X.Y.Z (oppure: nessun cambio, solo docs / test / CI)
 
-<!-- Tests, typecheck, build, tried in the app -->
+## Cosa cambia
 
-## Checklist
+## Perché
 
-- [ ] Version raised in `backend/package.json` and `frontend/package.json` (patch: fixes; minor: features or behavior)
-- [ ] Docs updated for what changed (README, `docs/`: Configuration, API, User guide, Architecture, Troubleshooting) — or nothing user-facing changed
-- [ ] Screenshots taken again with `node scripts/screenshots/run.mjs` and checked — or the UI did not change
-- [ ] `docs/CHANGELOG.md` updated
-- [ ] Only made-up film, torrent and tracker names in docs, screenshots and examples
+## Controlli
+
+- [ ] Versione alzata con `bump.py` e voce in `CHANGELOG.md` (o non serve)
+- [ ] Docs aggiornate in inglese e in italiano
+- [ ] Testi nuovi dell'interfaccia in inglese e in italiano
+- [ ] Screenshot e diagrammi rifatti se cambia quello che mostrano
+- [ ] Solo dati inventati
+- [ ] Test verdi

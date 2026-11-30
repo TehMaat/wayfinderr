@@ -1,0 +1,23 @@
+# Regole in .github/standard/versioni.md: un controllo al mese, aggiornamenti raggruppati.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /backend
+    schedule: { interval: monthly }
+    groups: { backend: { patterns: ["*"] } }
+    labels: [manutenzione]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups: { frontend: { patterns: ["*"] } }
+    labels: [manutenzione]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+    labels: [manutenzione]
+  - package-ecosystem: docker
+    directories: [/backend, /frontend, /makemkv]
+    schedule: { interval: monthly }
+    groups: { docker: { patterns: ["*"] } }
+    labels: [manutenzione]

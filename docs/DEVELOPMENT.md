@@ -69,7 +69,7 @@ request.** A pull request that changes what the user sees or does is not done un
   knowing in [TROUBLESHOOTING.md](TROUBLESHOOTING.md);
 - the screenshots are taken again when the UI changed (below), and a new page or dialog gets its
   own shot in `scripts/screenshots/shots.mjs` and its place in the docs;
-- [CHANGELOG.md](CHANGELOG.md) has the change under the new version.
+- [CHANGELOG.md](../CHANGELOG.md) has the change under `## [Unreleased]`.
 
 Names in the docs, the screenshots and the demo data are made up: never real films, torrents,
 release groups or trackers (`example.invalid` hosts, invented titles).
@@ -107,19 +107,22 @@ when the flow or the architecture changes, and check it in a browser in both the
 
 ## Versioning
 
-Every pull request to `main` raises the version in `backend/package.json` and
-`frontend/package.json`: see [CONTRIBUTING.md](../CONTRIBUTING.md#versioning).
+Every pull request that changes Wayfinderr raises the version in `VERSION`, `backend/package.json`
+and `frontend/package.json`: see [CONTRIBUTING.md](../CONTRIBUTING.md#versioning).
 
 ## Branches
 
-The [`Branch cleanup`](../.github/workflows/branch-cleanup.yml) workflow deletes:
+The **Standard** workflow (`.github/workflows/standard.yml`), shared by all the maintainer's
+projects through [TehMaat/unified-docs](https://github.com/TehMaat/unified-docs), deletes:
 
 - the branch of a pull request as soon as it is merged (unless it got new commits after);
-- every Monday: branches whose last commit was merged, branches whose pull request was closed
-  without merging more than 14 days ago, and branches with no pull request and no commit for 90 days.
+- every Monday: branches already in `main`, branches whose pull request was closed without merging
+  more than 14 days ago, and work branches (`claude/`, `feature/`, `fix/`, `docs/`, `chore/`,
+  `standard/`) with no pull request and no commit for 30 days.
 
-It never deletes the default branch, protected branches, branches with an open pull request, or
-names matching `KEEP` (`main release/* keep/* gh-pages`). Run it by hand from **Actions** → **Branch
-cleanup** → **Run workflow**: by default it only lists what it would delete (*dry run*). Every
-deleted branch is in the run summary with its last commit; restore one with
-`git push origin <sha>:refs/heads/<branch>`.
+It never deletes the default branch, protected branches, branches with an open pull request or a
+commit in the last 7 days, or `keep/…` branches. Run it by hand from **Actions** → **Standard** →
+**Run workflow**: by default the branch cleanup only lists what it would delete (*dry run*). The
+same workflow checks the shared files, keeps the issue labels in sync and opens a pull request when
+a new version of the standard is out. Dependabot opens a pull request a month to update the
+dependencies (`.github/dependabot.yml`).

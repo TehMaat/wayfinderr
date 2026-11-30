@@ -1,35 +1,31 @@
 # Wayfinderr
 
-## Issues
+<!-- standard:inizio · TehMaat/unified-docs v1.1.1 · non modificare qui: si cambia in TehMaat/unified-docs -->
+## Standard comune
 
-Every proposal from the maintainer ("there's this thing…": a feature, a change, a bug, a doc fix,
-an idea for later) gets a GitHub issue on `TehMaat/wayfinderr`, and no code is written for it:
+Queste regole valgono in tutti i repo di TehMaat e arrivano da `TehMaat/unified-docs`. Non si cambiano qui: per cambiarne una si apre una issue su `TehMaat/unified-docs`. Se in questo repo una regola non va bene, l'eccezione si scrive, con il motivo, nella parte locale di questo file (sezione «Eccezioni allo standard»). I file comuni sono elencati in `.github/standard/file.txt` e non si modificano qui; la CI lo controlla. I dettagli stanno in `.github/standard/`: aprili solo quando servono.
 
-1. search the open issues first: when one already covers it, add to that issue instead of opening
-   another;
-2. analyze the proposal against the code and the docs: what it touches, how it could be done,
-   risks, open questions;
-3. open the issue with the analysis: what is asked and why, what changes (code, docs,
-   screenshots), the acceptance points, the open questions; a proposal too large for one pull
-   request becomes a parent issue with sub-issues;
-4. give the maintainer the issue's link and **stop**: go ahead only when the maintainer says so.
+- **Lingua**: con il maintainer, nelle issue, nelle PR e nei commit si scrive in italiano. README e docs in due lingue: `README.md` e `docs/en/` in inglese, `README.it.md` e `docs/it/` in italiano. L'interfaccia è in italiano e in inglese, con i testi nei file di traduzione e mai scritti nel codice. Il CHANGELOG è solo in inglese. Dettagli in `lingue.md`.
+- **Proposte → issue**: ogni proposta del maintainer (funzione, modifica, problema, idea) diventa una issue con le sezioni dei moduli in `.github/ISSUE_TEMPLATE/` e l'etichetta `da-approvare`. Prima si cerca una issue aperta sullo stesso tema. Dai il link e **fermati**: si scrive codice solo dopo l'okay (etichetta `approvata` o un commento), oppure subito se la proposta dice esplicitamente «vai». Le idee nate durante il lavoro diventano issue nuove. Dettagli in `processo.md`.
+- **PR**: un branch per issue. La PR segue `.github/pull_request_template.md`, scrive `Closes #N` e la versione. Codice, test, docs nelle due lingue, screenshot e CHANGELOG cambiano nella stessa PR.
+- **Versione**: sta in `VERSION`. Ogni PR che cambia l'app la alza con `python3 .github/standard/bump.py patch|minor` (patch per sole correzioni, minor per novità o cambi di comportamento, major solo se lo chiede il maintainer). Le PR di sole docs, test, CI o Dependabot non la cambiano. Al merge la CI crea tag e release. Dettagli in `versioni.md`.
+- **CHANGELOG**: `CHANGELOG.md` nella radice, in inglese, per chi usa l'app. Le voci vanno in `## [Unreleased]`, sotto `### New`, `### Fixed` e `### Upgrade notes`, con il numero della issue o della PR.
+- **Commit**: una riga breve in italiano; il corpo solo se serve spiegare un perché.
+- **Dati inventati**: negli esempi, nei test, nelle docs e negli screenshot mai nomi, indirizzi, email, host, chiavi o titoli veri. Domini `example.org`, IP `192.0.2.x`, `198.51.100.x`, `203.0.113.x`. Dettagli in `dati.md`.
+- **README e docs**: in cima al README ci sono il banner, i badge (con Full Vibe Coded) e l'avviso Full Vibe Coded, seguiti da sezioni fisse; le pagine sono uguali in `docs/en/` e `docs/it/`; le immagini stanno in `docs/img/`. Dettagli in `readme.md`.
+- **Branch**: si cancellano da soli dopo il merge e, se abbandonati, dopo 30 giorni. Mai quelli con una PR aperta o un commit negli ultimi 7 giorni; mai quelli `keep/…`.
+- **Altri repo**: le loro issue si citano come `TehMaat/<repo>#N`.
+<!-- standard:fine -->
 
-The pull request says `Closes #N` and the CHANGELOG entry cites `(issue #N)`.
+## Questo progetto
 
-## Versioning
+Wayfinderr fa il rip dei dischi dei film, controlla le tracce italiane e carica ogni MKV sul server con più spazio libero: backend Node in `backend/`, frontend Next.js in `frontend/`, runner di MakeMKV in `makemkv/`, Docker Compose.
 
-Every pull request to `main` raises the version in both `backend/package.json` and
-`frontend/package.json` (same number, never lower): patch for fixes only, minor for
-new features or behavior changes, major only when the maintainer asks. See
-"Versioning" in CONTRIBUTING.md for the commands and the release tag.
+- **Versione**: in `VERSION`, `backend/package.json` e `frontend/package.json`, sempre lo stesso numero; `bump.py` li aggiorna insieme. Al merge il workflow «Release» crea tag e release e avvia «Docker images» sul tag.
+- **Documentazione e screenshot** nella stessa PR: README e pagine di `docs/` (CONFIGURATION per le impostazioni, con `.env.example` e il compose; API per gli endpoint; USAGE per funzioni e comportamento; ARCHITECTURE e i suoi diagrammi SVG per la struttura; TROUBLESHOOTING). Quando cambia l'interfaccia, screenshot di nuovo con `node scripts/screenshots/run.mjs` (una pagina o un dialogo nuovo ha il suo scatto in `scripts/screenshots/shots.mjs`), guardali e committa i PNG. Dettagli in «Documentation and screenshots» di `CONTRIBUTING.md`.
+- **Nomi inventati**: niente film, torrent, gruppi di release o tracker veri (host `example.invalid`, titoli di fantasia).
 
-## Documentation and screenshots
+## Eccezioni allo standard
 
-Every change updates, in the same pull request, the documentation and the screenshots it touches:
-README.md and the pages in `docs/` (CONFIGURATION for settings, with `.env.example` and the compose
-file; API for endpoints; USAGE for features and behavior; ARCHITECTURE and its SVG diagrams for
-structure; TROUBLESHOOTING; CHANGELOG always). When the UI changes, take the screenshots again with
-`node scripts/screenshots/run.mjs` (a new page or dialog gets its shot in
-`scripts/screenshots/shots.mjs`), look at them, and commit the PNGs. Diagrams are SVG, never ASCII
-art. Every name in docs, screenshots and demo data is made up: no real films, torrents, release
-groups or trackers. See "Documentation and screenshots" in CONTRIBUTING.md.
+- **Una lingua sola**: README, docs e interfaccia sono in inglese finché non si chiude #120, con la struttura di oggi (`docs/MAIUSCOLO.md`, immagini in `docs/assets/`, diagrammi SVG scritti a mano in `docs/assets/diagrams/`).
+- **Host d'esempio**: `example.invalid` oltre a `example.org`, come nei dati demo di oggi.
