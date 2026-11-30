@@ -7,7 +7,7 @@ FROM ghcr.io/linuxserver/unrar:7.2.7-ls18 AS unrar
 # mesa and LLVM into mkvtoolnix, and ffmpeg has no DVD input)
 
 # Build stage
-FROM node:22-alpine3.24 AS builder
+FROM node:26-alpine3.24 AS builder
 
 WORKDIR /build
 
@@ -21,7 +21,7 @@ COPY . .
 RUN npm run build && npm prune --omit=dev && npx prisma generate
 
 # Runtime stage
-FROM node:22-alpine3.24
+FROM node:26-alpine3.24
 
 WORKDIR /app
 
