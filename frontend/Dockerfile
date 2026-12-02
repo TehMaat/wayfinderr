@@ -31,7 +31,7 @@ COPY --from=builder /build/next.config.js ./
 COPY --from=builder /build/node_modules ./node_modules
 COPY --from=builder /build/.next ./.next
 COPY --from=builder /build/public ./public
-# Starts next start, and HTTPS in front of it when HTTPS_DOMAIN is set (docs/DEPLOYMENT.md)
+# Starts next start, and HTTPS in front of it when HTTPS_DOMAIN is set (docs/en/deployment.md)
 COPY --from=builder /build/server.js ./
 COPY --from=builder /build/https ./https
 

@@ -1,0 +1,293 @@
+# Guida all'uso
+
+[English](../en/usage.md)
+
+Cosa fa ogni pagina di Wayfinderr, e come si imposta ogni funzione. Per installarlo, prima vedi
+[Installazione](installation.md); ogni impostazione è in [Configurazione](configuration.md).
+
+> Gli screenshot mostrano dati inventati (film, server, torrent): li prende
+> `scripts/screenshots/run.mjs` dall'app vera, e si rifanno ogni volta che cambia l'interfaccia.
+> L'interfaccia è in inglese finché non si chiude #120: i nomi di pagine e pulsanti qui sono quelli
+> inglesi che vedi sullo schermo.
+
+- [Come funziona](#come-funziona)
+- [Creare l'account](#creare-laccount)
+- [Dashboard](#dashboard)
+- [Caricamenti](#caricamenti)
+- [Server](#server)
+- [Rip automatico](#rip-automatico)
+- [Togliere il torrent d'origine](#togliere-il-torrent-dorigine)
+- [File .torrent d'origine da bookrr](#file-torrent-dorigine-da-bookrr)
+- [Pubblicazione sul tracker](#pubblicazione-sul-tracker)
+- [Pubblicazione locale](#pubblicazione-locale)
+- [Merge con Dyadrr](#merge-con-dyadrr)
+- [Log](#log)
+- [Aspetto](#aspetto)
+
+## Come funziona
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../img/diagrams/workflow.it-dark.svg">
+  <img src="../img/diagrams/workflow.it-light.svg" alt="Come passa un film in Wayfinderr">
+</picture>
+
+1. **Rip** (facoltativo): un disco di un film (ISO, cartella Blu-ray o DVD, o un archivio RAR che ne contiene uno) che finisce di scaricare viene riconosciuto su TMDB e passato a MakeMKV, che lo scrive nella cartella osservata. Anche MakeMKV usato a mano salva lì.
+2. **Controllo**: ogni `.mkv` nuovo nella cartella osservata viene letto con ffprobe. Con il merge acceso, un file senza audio italiano, o con un gemello dello stesso film in giro, viene tenuto finché non decidi.
+3. **Caricamento**: lo prende via SFTP, con nuovi tentativi, il server con più spazio libero in cui il file ci sta. Poi il torrent d'origine si può togliere da qBittorrent e il file si può pubblicare sul tracker.
+
+## Creare l'account
+
+Wayfinderr resta chiuso finché non esiste il suo unico account.
+
+1. Apri http://localhost:3000: alla prima visita compare la schermata di configurazione.
+2. Copia il **codice di configurazione** (valido una volta) dal log del backend: `docker compose logs wayfinderr-backend | grep "setup code"` (`docker logs wayfinderr-backend` se il container ha quel nome; in locale, il terminale del backend). Per scegliere tu il codice, imposta `WAYFINDERR_SETUP_CODE` nel backend.
+3. Scegli un nome utente e una password (almeno 8 caratteri).
+
+Chiunque abbia il codice può creare l'account: tratta quella riga del log come un segreto, e crea l'account prima di rendere l'app raggiungibile da fuori della LAN.
+
+Le sessioni durano 30 giorni (cookie HttpOnly). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Change password** (esce da tutti gli altri dispositivi), **API key** (per bookrr e gli script, mandata come `X-Api-Key`), **Sign out** e **Sign out everywhere**. Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
+
+**Password dimenticata**: cancella l'account, poi riapri la pagina e ricrealo con il codice nuovo del log (server e cronologia restano):
+
+```bash
+docker compose exec wayfinderr-backend node dist/cli.js reset-auth   # or: docker exec wayfinderr-backend node dist/cli.js reset-auth
+# in locale: cd backend && npm run build && npm run reset-auth
+```
+
+![Schermata di accesso](../img/screenshot/en/login-dark.png)
+
+## Dashboard
+
+![Dashboard](../img/screenshot/en/dashboard-dark.png)
+
+La prima pagina: cosa si sta caricando adesso (avanzamento, velocità, tempo mancante), i contatori (completati, in caricamento, in coda, falliti), lo spazio libero di ogni server e dei dischi di questa macchina (cartella osservata, download, database; una barra per disco). Un avviso mostra i rip e i merge che aspettano una scelta. La barra in basso mostra la velocità totale, la coda, i server collegati e se gli aggiornamenti dal vivo sono attivi.
+
+## Caricamenti
+
+![Caricamenti](../img/screenshot/en/uploads-dark.png)
+
+Ogni file che Wayfinderr ha visto, dal più recente: stato, dimensione, server, tracce italiane, torrent d'origine e pubblicazione. Cerca per nome del file, della pubblicazione o del torrent, o per hash; filtra per stato; scegli le colonne da mostrare. Seleziona più caricamenti per riprovarli, fermarli o cancellarli insieme.
+
+Un file viene preso quando la sua dimensione è ferma da 30 secondi. La cartella osservata, sottocartelle comprese, viene anche riletta ogni 30 secondi, così i file che l'osservatore perde (Docker Desktop, condivisioni di rete) vengono presi comunque entro un minuto o due. Vanno insieme fino a `MAX_CONCURRENT_UPLOADS` caricamenti, uno per server. Un caricamento si scrive in un file temporaneo `.part`, se ne controlla la dimensione, poi si rinomina; uno fallito si riprova con attese crescenti, e i caricamenti non finiti quando Wayfinderr si ferma ripartono all'avvio successivo. Con `DELETE_AFTER_UPLOAD=true` il file locale si cancella quando è arrivato sul server.
+
+Apri un caricamento per i dettagli: il trasferimento, il file e le sue tracce (video, ogni traccia audio e di sottotitoli), il torrent d'origine e la pubblicazione sul tracker.
+
+![Dettagli del caricamento](../img/screenshot/en/upload-details-dark.png)
+
+## Server
+
+![Server](../img/screenshot/en/servers-dark.png)
+
+1. **Servers** → **Add server**
+2. Scegli il **tipo di server**:
+   - **Ultra.cc**: lo spazio libero arriva dall'Ultra-API (via SSH quando l'API non risponde)
+   - **Other seedbox** (Whatbox, Feral…) o **Plain server** (VPS, NAS, una macchina della LAN): niente API, lo spazio libero si legge via SSH (la quota dell'account, altrimenti il disco della cartella remota)
+3. Compila:
+   - **Solo Ultra.cc: Username e Host** (`demo` e `alpha` per `alpha.usbx.me`): riempiono l'accesso SSH e l'**endpoint Ultra-API**, `https://user.host.usbx.me/ultra-api/get_diskquota`; aggiungi il **token Ultra-API** dallo [script Storage/Traffic API](https://docs.ultra.cc/unofficial-ssh-utilities/storagetraffic-api-endpoint) di Ultra.cc
+   - **SSH Host / Port / Username / Password**: l'accesso SSH (lascia vuota la password per usare la chiave in `SSH_PRIVATE_KEY_PATH`)
+   - **Remote Folder**: dove vanno i file, per esempio `/home/<utente>/media/movies` (creata se manca)
+   - **Media Policy**: salta i file senza audio/sottotitoli italiani, o carica sempre
+4. Premi **Test**: legge lo spazio libero (l'API, o via SSH) e prova l'accesso SSH/SFTP
+5. Ripeti per ogni server
+
+Da qui in poi ogni `.mkv` nuovo nella cartella osservata, sottocartelle comprese, si carica da solo. Un file viene preso quando la sua dimensione è ferma da 30 secondi. La cartella viene anche riletta ogni 30 secondi, così i file che l'osservatore perde (può succedere su Docker Desktop e sulle condivisioni di rete) vengono presi comunque, entro un minuto o due. Con `DELETE_AFTER_UPLOAD=true` il file locale si cancella quando è arrivato sul server.
+
+![Dialogo per aggiungere un server](../img/screenshot/en/server-dialog-dark.png)
+
+**Chiave dell'host SSH:** alla prima connessione Wayfinderr tiene la chiave dell'host del server (la sua impronta `SHA256:…`, mostrata sotto l'accesso SSH quando modifichi il server) e la controlla a ogni connessione successiva: un server che risponde con un'altra chiave non riceve né la password né alcun file, e il caricamento, il test o la pubblicazione falliscono con `SSH host key of … changed`. Se il server è stato reinstallato, lì premi **Forget** sulla chiave: la connessione successiva tiene quella nuova. Anche cambiare host o porta la dimentica. Lo stesso vale per la macchina della pubblicazione locale di un client (**Clients** → modifica il client).
+
+Ogni scheda di server mostra lo spazio libero e dove è stato letto (l'API, o via SSH: la quota dell'account o il disco) e, per uno slot Ultra.cc, la voce **Restart Ultra-API** (può anche riavviarsi da sola quando l'API smette di rispondere).
+
+## Rip automatico
+
+Per i film scaricati come dischi: ogni `.iso`, cartella Blu-ray (`BDMV`) o cartella DVD (`VIDEO_TS`) che finisce di scaricare diventa un MKV e viene caricata.
+
+1. In `.env`: `RIP_ENABLED=true`, `DOWNLOADS_DIR` (la cartella di download del client torrent), `TMDB_API_KEY` (chiave API o token di accesso in lettura di [themoviedb.org](https://www.themoviedb.org/settings/api)) e `MAKEMKV_KEY` (la tua chiave di registrazione, o `BETA`).
+2. Avvia anche il servizio MakeMKV: `docker compose --profile makemkv up -d`. La sua immagine, `wayfinderr-makemkv`, è [jlesage/makemkv](https://github.com/jlesage/docker-makemkv) (interfaccia web sulla porta 5800) più un runner che esegue i rip chiesti da Wayfinderr.
+
+Per ogni disco Wayfinderr:
+
+1. aspetta che il download sia completo (niente file `.!qB`/`.part`, niente cambiato per `RIP_QUIET_MINUTES`);
+2. legge i suoi titoli (`makemkvcon info`);
+3. trova il film su TMDB dal nome del download (titolo e anno), o dall'etichetta del disco;
+4. sceglie il titolo del film: l'unico lungo almeno `RIP_MIN_LENGTH` (45 minuti; gli extra più corti si ignorano);
+5. ne fa il rip tenendo video, audio e sottotitoli in italiano e nella lingua originale del film (prima l'italiano); quando il disco non ha audio nella lingua originale ma ne ha in un'altra (un anime doppiato in inglese), chiede quale tenere al suo posto;
+6. lo sposta nella cartella osservata come `Titolo (Anno).mkv`, con il titolo italiano di TMDB: segue il caricamento.
+
+Con il merge acceso (`MERGE_ENABLED`, vedi *Merge con Dyadrr*), si fa il rip anche di un disco senza italiano, come video migliore di un merge: tiene la lingua originale e l'inglese (Dyadrr misura la sincronia su una lingua che hanno tutti e due i file), e il suo file viene tenuto per il merge.
+
+Non tira mai a indovinare: quando un disco ha più di un titolo lungo (più film o versioni) e più di uno (o nessuno) ha l'audio italiano, molte playlist simili, nessuna traccia italiana (con il merge spento), nessun audio nella lingua originale (*Choose…* → *Second language*), più dischi nello stesso download, un riconoscimento TMDB incerto, o non c'è abbastanza spazio, il rip si ferma in **Rips** → *Needs attention*: lì con *Choose…* scegli il titolo e/o il film e va avanti. Un film che TMDB non conosce si può passare al rip lo stesso: tiene tutte le lingue e prende il nome del download. Quando parte il backend, i rip che aspettano ancora il loro film si cercano di nuovo su TMDB (e ancora 10 minuti dopo se TMDB non risponde), così un aggiornamento che riconosce più titoli vale anche per loro: quelli riconosciuti vanno avanti da soli, o aspettano solo la scelta del titolo. I download già nella cartella la prima volta compaiono come saltati (*Rip anyway* dalla pagina, o `RIP_EXISTING=true`).
+
+Il rip di un film già fatto si può rifare finché il suo disco è ancora nei download (dopo un cambio delle tracce da tenere, per esempio): il menu del rip → *Rip again…* rifà lo stesso titolo come lo stesso film con le impostazioni di adesso. Il file precedente nella cartella osservata si cancella subito; quello nuovo prende lo stesso nome, e il suo caricamento sostituisce la copia sul server. Un film unito da più dischi si rifà da ogni disco e si riunisce. Non mentre il suo caricamento è ancora in corso.
+
+Se il client torrent tiene i download in corso in una cartella dentro i download (per esempio *Keep incomplete torrents in* `/downloads/torrents` di qBittorrent) e li sposta nella cartella dei download quando sono completi, scegli quella cartella in **Rips** → *Exclusions* → *Ignored folders*: non viene mai cercata, e i dischi elencati da lì escono dalla lista. Spunta anche *Downloads arrive complete*: quello che compare nei download viene allora gestito entro un minuto o due invece di aspettare `RIP_QUIET_MINUTES` senza cambiamenti.
+
+Per non fare il rip di alcuni dischi (serie TV, dischi di extra...), aggiungi regole in **Rips** → *Exclusions*: un disco il cui percorso nei download contiene una di queste (`Serie TV/`, `S0*E`; `*` vale per qualsiasi testo, maiuscole e minuscole sono uguali) compare come saltato. Il dialogo mostra quali dischi prende ogni regola. Una regola nuova salta anche i dischi non ancora passati al rip; toglierla rimette in coda i dischi che aveva saltato.
+
+I rip girano uno alla volta nel container di MakeMKV; Wayfinderr scambia con lui solo piccoli file di lavoro in `<cartella osservata>/.wayfinderr`. Imposta `USER_ID`/`GROUP_ID` del container di MakeMKV sul proprietario della cartella osservata: all'avvio prende la proprietà di `/output` se non riesce a scriverci.
+
+### Archivi RAR
+
+Gli archivi RAR nei download (`.rar`, `.part1.rar` + `.part2.rar`..., `.rar` + `.r00`...) si estraggono con `unrar` (incluso nell'immagine Docker; in locale installalo, o imposta `UNRAR_PATH`, per esempio `C:/Program Files/WinRAR/UnRAR.exe`). Quando il download è completo, Wayfinderr elenca il contenuto dell'archivio senza estrarlo:
+
+- un film dentro, un disco (ISO, `BDMV`, `VIDEO_TS`) o un `.mkv` (campioni a parte): si estrae;
+- nient'altro viene gestito: un archivio senza film (sottotitoli, extra), con più film, protetto da password o con dei collegamenti compare come saltato, con il motivo.
+
+**Dove si estrae.** Wayfinderr controlla lo spazio libero del disco dei download e di quello della cartella osservata, ed estrae l'archivio su quello a cui resta più spazio dopo (2 GB restano sempre liberi). Un disco estratto accanto alla cartella osservata lì conta due volte, perché anche il suo rip va lì. Senza spazio su nessuno dei due dischi l'archivio si ferma in *Needs attention* con lo spazio libero di ciascuno: libera un po' di spazio, poi *Retry*.
+
+- Accanto ai download: `<download>/.wayfinderr/unpack/`. Con Docker i download sono in sola lettura per il backend tranne questa cartella, montata scrivibile da `docker-compose.yml`; senza quella riga gli archivi si estraggono solo accanto alla cartella osservata (la pagina Rips dice quali dischi si usano).
+- Accanto alla cartella osservata: `<cartella osservata>/.wayfinderr/unpack/`.
+
+**Poi:**
+
+- di un disco si fa il rip come di ogni altro (MakeMKV lo legge dove è stato estratto); la copia estratta si cancella quando il rip è finito;
+- un `.mkv` prende il nome `Titolo (Anno).mkv` come un rip (titolo TMDB, o il nome del download). Estratto accanto alla cartella osservata, viene spostato lì e caricato come ogni altro file. Estratto accanto ai download, si carica da lì (spostarlo vorrebbe dire copiarlo sull'altro disco) e si cancella quando è sul server, o quando lo salta la regola sulle tracce del server, o quando si cancella il suo caricamento; fino ad allora un caricamento fallito o fermato si può riprovare.
+
+Gli archivi si estraggono uno alla volta, tra un rip e l'altro. *Skip* ferma un'estrazione e cancella quello che era stato estratto. Gli archivi già nei download quando è arrivata questa funzione compaiono come saltati (*Rip anyway*, o `RIP_EXISTING=true`). Per non estrarli mai, aggiungi la regola di esclusione `.rar`.
+
+### Rip senza MakeMKV
+
+Quando MakeMKV non riesce a fare il rip di un disco (makemkvcon si blocca, la chiave `BETA` è scaduta, il runner non è collegato), **Rips** → il menu del rip → *Rip without MakeMKV* lo fa invece con gli strumenti del backend, inclusi nell'immagine Docker:
+
+| Disco | Strumento | Note |
+|---|---|---|
+| Cartella Blu-ray (`BDMV`) | `mkvmerge` sulla playlist del film (`.mpls`) | unisce le sue clip; lingue da `CLIPINF`, capitoli dalla playlist |
+| `.iso` Blu-ray | i file della playlist estratti con 7-Zip (`7zz`), poi `mkvmerge` | serve il doppio della dimensione del film libero sul disco della cartella osservata |
+| DVD (`VIDEO_TS` o `.iso`) | `ffmpeg` (ingresso `dvdvideo`, ffmpeg 7+ compilato con libdvdnav) | lingue, sottotitoli (VobSub) e capitoli dai file IFO |
+
+I titoli del disco si rileggono senza MakeMKV (un titolo Blu-ray è il numero della sua playlist, per esempio *Title 800* è `00800.mpls`; un titolo DVD è quello del DVD), poi il rip va avanti come sempre: il titolo del film si sceglie da solo o in *Choose…* (un titolo Blu-ray già scelto sulla lettura di MakeMKV resta), le tracce tenute sono le stesse (prima l'italiano e predefinito, più la lingua originale) e il file si sposta nella cartella osservata come `Titolo (Anno).mkv`. *Retry with MakeMKV* torna a MakeMKV.
+
+Limiti: non si decifra niente, quindi funzionano solo i dischi non cifrati (come di solito sono i dischi scaricati); un Blu-ray con più angolazioni tiene la prima, il 3D tiene solo l'immagine 2D, e i sottotitoli forzati non si distinguono. Nessuno dei due strumenti segnala un download rovinato, quindi le clip della playlist devono esserci tutte e intere, e il file del rip deve essere lungo quanto il titolo: una clip mancante o tagliata fa fallire il rip con il motivo. Un pezzo rovinato dentro una clip passa inosservato (quella parte del film si salta). In locale (senza Docker), installa MKVToolNix, 7-Zip e ffmpeg 7+, o imposta `MKVMERGE_PATH`, `SEVENZIP_PATH`, `FFMPEG_PATH`, `FFPROBE_PATH`; la pagina Rips mostra di quali dischi si può fare il rip senza MakeMKV.
+
+![Rip](../img/screenshot/en/rips-dark.png)
+
+![Scelta di cosa passare al rip](../img/screenshot/en/rip-choose-dark.png)
+
+## Togliere il torrent d'origine
+
+Se i film arrivano da qBittorrent, Wayfinderr può togliere ogni torrent quando il suo MKV è caricato.
+
+1. In qBittorrent accendi la WebUI (Strumenti → Opzioni → WebUI). Facoltativo: metti i torrent dei dischi in una categoria come `rip`
+2. Apri **Clients** → **Add client**: URL (`http://localhost:8080`; da Docker `http://host.docker.internal:8080`), utente/password (o una chiave API con qBittorrent 5.2+, o vuoti se la WebUI non chiede l'accesso per questo host), categoria, e se tenere o cancellare i file scaricati
+3. Premi **Test connection**
+4. Per gli MKV di cui non ha fatto il rip Wayfinderr, imposta `TMDB_API_KEY` (la chiave del rip, vedi sopra) perché `LA_CITTA_SOMMERSA_t00.mkv` corrisponda a `The.Sunken.City.2019.1080p.BluRay`
+
+Come si riconosce e si toglie un torrent:
+
+- **Il suo .torrent mandato prima** (da [bookrr](https://github.com/TehMaat/bookrr), o aggiunto in **Clients** → *Source .torrent files*): copiato nel caricamento appena finisce il rip del suo download, il torrent è quello con proprio quell'info hash, in qualsiasi client sia. Vedi sotto
+- **Rip fatto da Wayfinderr** (rip automatico, sopra): il torrent è quello la cui cartella o il cui file è il download del rip, una corrispondenza esatta qualunque siano i nomi. Con più dischi in un download, aspetta tutti
+- **Ogni altro MKV**: il nome dell'MKV e le sue cartelle dentro la cartella osservata (`_t00`, `DISC_1`, i tag delle release e l'articolo iniziale si ignorano) si confrontano con il nome, la cartella dei contenuti e i titoli TMDB di ogni torrent finito. I nomi generici come `title_t00.mkv` non corrispondono mai: rinomina il file o fai il rip in una cartella con il nome del film
+- **Automatico** solo quando è al 100% quel torrent: il download del rip, o per una corrispondenza di nome proprio lo stesso titolo (punteggio 100) con un anno sia nel nome dell'MKV (file o cartella, per esempio `La città sommersa (2019)`) sia nel torrent (il suo nome, o il suo film TMDB) che coincide, e nessun altro torrent che corrisponda in qualche modo. Tutto il resto (`Sunken City` contro `Sunken City 2`, `LA_CITTA_SOMMERSA_t00.mkv` senza anno, il titolo scritto diversamente, due torrent dello stesso film) mostra solo un suggerimento e un pulsante **Remove torrent now** nella pagina del caricamento
+- La rimozione aspetta 5 minuti, poi finché non c'è più nessun altro rip o caricamento dello stesso download in corso (per un MKV riconosciuto dal nome: nessun altro MKV dello stesso film in coda o in caricamento, e nessun MKV nella cartella osservata scritto negli ultimi 2 minuti, perché MakeMKV potrebbe ancora fare il rip degli altri titoli di quella ISO)
+- Si considerano solo i torrent finiti. Ricorda che togliere un torrent ferma il seeding: sui tracker privati controlla le regole sul rapporto, o lascia **When matched** su "Only suggest"
+
+## File .torrent d'origine da bookrr
+
+[bookrr](https://github.com/TehMaat/bookrr) può mandare il .torrent del torrent d'origine di un film che ha scaricato, così il caricamento lo tiene (per scaricarlo di nuovo) senza aggiungerlo a mano:
+
+1. Menu dell'account (il tuo nome utente in fondo alla barra laterale) → **API key** → copiala
+2. In bookrr, dai a quel client l'indirizzo di Wayfinderr e la chiave
+
+Quando il download è completo bookrr manda il .torrent (`POST /api/source-torrents`); Wayfinderr lo tiene e lo copia nel caricamento appena finisce il rip di quel download (il download del rip ha il nome del torrent), o quando un file nella cartella osservata sta sotto quel nome. **Clients** → *Source .torrent files* li elenca (con quelli che aspettano ancora il loro rip), li scarica e li cancella, e prende anche file .torrent a mano. Si tengono per sempre. Con un merge, ognuno dei due file ha il suo; la pagina del file unito li mostra tutti e due. La versione del film (*Extended*, *Director's Cut*…) scelta in bookrr arriva con lui e precompila la rinomina (vedi [La versione](#la-versione-extended-directors-cut)).
+
+La chiave API vale per tutte le API: tienila segreta, e rigenerala dallo stesso dialogo se finisce in giro.
+
+## Pubblicazione sul tracker
+
+Un caricamento completato si può pubblicare su un tracker dal server dove si trova: la scheda **Tracker** del caricamento propone un nome di pubblicazione dalle sue tracce (`NOME.ANNO.RISOLUZIONE.AUDIO.SOTTOTITOLI-TAG`, modificabile), rinomina il file sul server in `<cartella di pubblicazione>/<nome>/<nome>.mkv`, poi lancia lì via SSH il **comando del tracker** del server dentro `tmux`, così sopravvive a una connessione caduta o a un riavvio di Wayfinderr. La scheda segue la sua uscita dal vivo e risponde alle sue domande (l'id TMDB, un doppione, un trailer); quando ha finito tiene il `.torrent` restituito dal tracker.
+
+Quando il tracker la accetta (su un server o in locale, la prima volta o rifatta), Wayfinderr controlla dove si trova ora il file, dalla sua dimensione esatta: dove è stato pubblicato, altrimenti nelle cartelle di pubblicazione e di caricamento (come fa **Link**). Se il comando del tracker l'ha spostato, il **Remote path** lo segue e il log dice `Release moved by the tracker command: <old> → <new>`; se non è da nessuna parte, il percorso resta e il file risulta mancante. Un errore SSH non cambia niente. Oltre alla rinomina e a **Link**, che impostano il percorso dove hanno appena spostato o trovato il file, è l'unico momento in cui si controlla: mai all'avvio, mai a intervalli.
+
+Si imposta per server in **Servers** → modifica: la cartella di pubblicazione, il tag della release (`-TAG` in fondo al nome) e il comando del tracker (per esempio `uploader -u {path}`; `{path}`, `{folder}` e `{name}` si sostituiscono). Con **After each upload** → *Ask for the release name right away*, la scheda lo chiede subito dopo ogni caricamento. Il server deve avere `tmux` e `bash`. Vedi la [Release API](api.md#release-api) per ogni dettaglio.
+
+### La versione: Extended, Director's Cut…
+
+Il nome della pubblicazione ha la versione del film dopo l'anno (`NOME.ANNO.EXTENDED…`). Si può scegliere nel dialogo di rinomina, oppure **prima**, così il dialogo si apre già con lei:
+
+- sul rip: **Version…** nel suo menu, o *Version* nel suo dialogo *Choose…* (comodo quando il disco ha più versioni della stessa durata), in qualsiasi momento, anche dopo che è finito; compare come etichetta accanto al disco;
+- sul file: **Version…** nel menu del caricamento, o *Change…* nella sua scheda **Tracker**;
+- da [bookrr](#file-torrent-dorigine-da-bookrr): la versione scelta sul film nel suo piano di pubblicazione arriva con il .torrent d'origine e con il piano di merge.
+
+Ogni scelta (menu del rip e dialogo *Choose…*, il caricamento, il dialogo di rinomina) propone le versioni solite, *None (standard version)* e *Other…* per un testo qualsiasi fino a 60 caratteri: `US Version` dà `….1997.US.VERSION.…`. L'elenco dei caricamenti mostra come etichetta la versione che verrà usata, con da dove arriva nel suo suggerimento.
+
+Quando questi posti non sono d'accordo (il rip dice *Extended*, bookrr dice *Theatrical*), nessuno vince: il caricamento mostra **Version to choose**, e il dialogo di rinomina si apre senza versione scelta, dice cosa dice ciascuno, e non rinomina finché non ne scegli una. Quella scelta resta sul file. Se più tardi cambia la versione di un rip, o bookrr ne manda un'altra, il suo file la segue (a meno che il file non sia già rinominato: la versione nuova vale per la rinomina successiva).
+
+Quello che dice il nome del file (`…Extended.Cut…`, `…Directors.Cut…`) viene solo proposto: *The file name says Extended: use it* sotto la versione, mai scelto da solo.
+
+**Theatrical** è la versione standard, e alcune release la scrivono mentre altre lasciano il nome senza versione: quando la versione è *Theatrical*, il dialogo chiede ogni volta se scrivere `THEATRICAL` nel nome, e rinomina solo dopo la risposta.
+
+![Dialogo di rinomina con una versione da scegliere](../img/screenshot/en/release-version-dark.png)
+
+## Pubblicazione locale
+
+Con spazio su questa macchina, un file si può pubblicare dal client qBittorrent di qui invece di caricarlo su un server: la stessa rinomina e lo stesso comando del tracker che su un server (la scheda **Tracker**), lanciati via SSH sulla macchina dove gira qBittorrent.
+
+1. Su quella macchina: un accesso SSH, `tmux`, e il comando di upload del tracker impostato per fare il seeding in questo qBittorrent. Il comando passa a qBittorrent la cartella del file come la vede lui, quindi qBittorrent deve vedere la cartella di pubblicazione allo stesso percorso: con qBittorrent in Docker, montala anche lì (per esempio `- /mnt/data/downloads/releases:/mnt/data/downloads/releases`); se l'uploader può mettere tutte le pubblicazioni in una cartella fissa (`SHARED_QBIT_PATH` negli uploader in stile Unit3Dup), spegnilo (`no_path`)
+2. **Clients** → modifica il client → **Local release** acceso: host SSH (da Docker, l'indirizzo dell'host sulla rete Docker) e accesso, la **cartella osservata** come la vede quella macchina (per esempio `/mnt/data/extracted-mkv` per la `/makemkv-output` di un container), la **cartella di pubblicazione** (per esempio `/mnt/data/downloads/releases`, una cartella che vede anche qBittorrent), il tag della release e il comando del tracker (per esempio `uploader -u {path}`). La cartella osservata e quella di pubblicazione devono stare sullo stesso disco: il file si sposta, non si copia
+3. **Test connection** controlla anche l'accesso SSH, le due cartelle, tmux e il comando
+
+Poi **Release locally…** compare nel menu di un caricamento che non è ancora su un server (in coda, in caricamento, fallito, saltato o fermato) e nella sua scheda **Tracker**: il caricamento si ferma, il file si sposta in `<cartella di pubblicazione>/<nome>/<nome>.mkv` su quella macchina e il comando del tracker lo carica e ne fa il seeding lì. Il caricamento conta allora come completato (sul client, "qBittorrent (local)"), e il suo torrent d'origine si pulisce come dopo un caricamento. Il torrent di una pubblicazione, locale o su un server, resta in seeding per sempre: la pulizia dei torrent non lo prende mai per un torrent d'origine e non lo toglie mai, neanche a mano. Per unire più tardi un film pubblicato in locale (arriva un video migliore), monta la cartella di pubblicazione con `SEEDING_DIR`.
+
+## Merge con Dyadrr
+
+[Dyadrr](https://github.com/TehMaat/dyadrr) unisce due rip dello stesso film in un solo file: il video migliore (una UHD straniera, per esempio) con l'audio e i sottotitoli italiani dell'altro (il Blu-ray italiano), allineati e aggiunti senza ricodificare. Gira nel suo container; Wayfinderr gli passa i lavori tramite la cartella osservata.
+
+1. In `.env`: `MERGE_ENABLED=true` (serve `RIP_LANGUAGE=it`: Dyadrr lavora solo con l'italiano).
+2. Avvia anche il servizio Dyadrr: `docker compose --profile merge up -d`. La sua immagine è `ghcr.io/tehmaat/dyadrr` (`DYADRR_TAG`, di base `latest`).
+
+Con il merge acceso, un file nuovo nella cartella osservata può essere **tenuto** invece di caricato, così tutti e due i file di una coppia sono ancora sul disco quando si uniscono:
+
+- un file **senza audio italiano** viene sempre tenuto: potrebbe essere il video migliore di un merge (altrimenti verrebbe saltato, o caricato senza italiano);
+- un file **con audio italiano** viene tenuto quando c'è in giro un **gemello** dello stesso film, sicuro o dubbio: un file tenuto senza italiano, un rip non ancora finito, o un torrent dei client di download (in download o no; quello da cui è stato fatto il rip del file escluso). I nomi si confrontano con tutti i titoli TMDB del film (traduzioni, titoli alternativi), così il Blu-ray italiano di *Notte sul Lago Ferro* trova la UHD tedesca `Nacht.am.Eisensee.1998`. Anche un client di download irraggiungibile conta come dubbio;
+- senza gemello si carica come prima.
+
+Un torrent gemello che è la **pubblicazione di un film che Wayfinderr ha già mandato** (dal suo info hash, o per una pubblicazione locale dal suo nome su quel client) è quel film: il file tenuto lo nomina, dice se ha l'audio italiano, e se si può mettere in coppia dove è in seeding. È il caso solito di aggiornamento: il disco 1080p con l'italiano è stato passato al rip e pubblicato in locale, ora arriva la UHD senza italiano, *Its twin may be the file "Notte sul Lago Ferro (1998).mkv" (with Italian audio), released locally and seeding as "Lago.Ferro.1998.1080p.REMUX-NOI.mkv" in qBittorrent: it can be paired where it seeds*.
+
+**Tenere a mano.** Quando Wayfinderr non può capirlo da solo (l'altro torrent non è ancora nel client, il suo nome non dice niente, il rip del secondo disco arriva dopo), diglielo tu:
+
+- **Hold for merge** nel menu di un caricamento, o nella sua pagina, per un file non ancora su un server (in attesa, in coda, fallito, saltato o fermato): esce dalla coda dei caricamenti e viene tenuto (*Held by hand*). Se è già in caricamento, prima fermalo;
+- **Hold for merge** nel menu di un rip, in qualsiasi momento prima che finisca (anche mentre il torrent sta ancora scaricando): il suo file viene tenuto appena arriva, senza cercare un gemello, comprese tutte le parti di un'unione e il `.mkv` di un archivio. Il rip mostra l'etichetta *Hold*;
+- **Hold every new file**, l'interruttore nella pagina **Merge**: finché è acceso, tutto quello che arriva viene tenuto. Grossolano, ma comodo mentre arrivano tanti film da unire;
+- **Plan a pair…** nella pagina **Merge**: due download, tra i rip non finiti, i torrent dei client e i file non ancora caricati, che diventeranno una coppia. Ogni file viene tenuto appena arriva (*Planned pair*); quando ci sono tutti e due la coppia si crea e si analizza da sola. La conferma prima del merge resta. Il rip di un download previsto arriva già con un nome che dice cosa porta (vedi *Nomi dei file* sotto): `Le Vele di Corallo (1994) ITA.mkv` quando ha l'audio italiano, altrimenti la sua risoluzione, `Le Vele di Corallo (1994) 2160p.mkv`, mai `Le Vele di Corallo (1994).mkv`, che resta libero per il file unito. Quando il ripper non riesce a leggerne le tracce, prende il nome solito e si rinomina quando va in coppia. bookrr fa lo stesso tramite l'API quando manda i due torrent di un merge (`POST /api/merge/plans`, con la chiave API, vedi [API](api.md#coppie-previste)), con i loro info hash.
+
+Un file tenuto non viene mai caricato, cancellato, pubblicato in locale, pulito con il suo archivio o il suo torrent, finché non scegli nella pagina **Merge**, o nella sua pagina del caricamento: **Pair…**, **Upload as it is** (la regola sulle tracce del server vale comunque) o **Delete file…**. Lasciarlo lì vuol dire aspettare il gemello, senza limiti di tempo. La pagina e il caricamento dicono perché è stato tenuto, e quale gemello è stato trovato. **Held for a merge** (e il numero accanto a **Merge** nella barra laterale) elenca solo i file tenuti che non sono in una coppia: una volta in coppia, un file si segue nella scheda della sua coppia, e torna nella lista quando si toglie la coppia (icona del cestino). I file tenuti di una coppia rifiutata, fallita o fermata sono nella sua scheda nella scheda **Refused** (vedi *La pagina* sotto). Cancellare un file tenuto toglie anche le sue coppie, tranne una già unita.
+
+**Coppia e analisi.** **Pair…** su un file tenuto (o **Pair files…** in cima alla pagina) lo mette in coppia con il suo gemello: due file qualsiasi ancora sul disco e non in caricamento, tenuti o no; il gemello probabile compare per primo.
+
+**Nomi dei file.** Mettere in coppia rinomina i due file nella cartella osservata secondo cosa porta ciascuno, così il file unito può avere il nome solito del film: due rip chiamati dal ripper `Le Vele di Corallo (1994).mkv` e `Le Vele di Corallo (1994) (2).mkv` diventano `Le Vele di Corallo (1994) 2160p.mkv` (il video migliore: la sua risoluzione, `2160p`, `1080p`, `720p`…) e `Le Vele di Corallo (1994) ITA.mkv` (l'audio italiano). Quando tutti e due hanno l'audio italiano, è `ITA` quello con la risoluzione più bassa (il file più piccolo a parità di risoluzione); un nome già preso riceve ` (2)`. Il dialogo mostra i nomi appena sono scelti tutti e due i file, e si possono cambiare; le coppie previste ricevono quelli proposti. I file già chiamati così restano come sono, e due file che hanno preso da soli la stessa etichetta (due rip di una coppia prevista con l'audio italiano tutti e due: `… ITA` e `… ITA (2)`) vengono corretti. Il nome del film è quello del file unito (il `Titolo (Anno)` del rip, altrimenti il suo titolo TMDB, altrimenti il nome del file). Un file letto dove è in seeding, o nei download, tiene il suo nome; due file che sono già una coppia (**Analyze again**) non si rinominano di nuovo, e togliere o rifiutare una coppia lascia i nomi nuovi. Il caricamento, il suo rip e le sue coppie seguono il percorso nuovo; un caricamento già su un server tiene il nome che ha lì.
+
+![Coppia di due file: i nomi che ricevono](../img/screenshot/en/merge-pair-dark.png)
+
+C'è anche un film **pubblicato in locale**, con l'etichetta *seeding*, quando la sua cartella di pubblicazione è montata (`SEEDING_DIR`, [Configurazione](configuration.md#docker-compose)): Dyadrr lo legge dove è in seeding, in sola lettura. Non viene mai spostato né cancellato, il suo caricamento resta completato dopo il merge, e il suo torrent continua il seeding. Dyadrr dice quale dei due è il video migliore e quale il file italiano, e fa la sua analisi nel suo container: misura come l'italiano si allinea al video lungo tutto il film, senza scrivere niente. La pagina la segue dal vivo, poi mostra cosa ha trovato: lo spostamento, quanto del film hanno in comune i due file, dove va l'audio italiano, le tracce italiane, gli avvisi, e le scelte ancora da fare con cosa farebbe ogni valore; oppure perché la coppia è stata rifiutata (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), con il report completo di Dyadrr a un clic. Su una coppia che Dyadrr non sta elaborando (pronta, rifiutata, fallita o fermata), ogni suo file tenuto ha la sua riga in fondo alla scheda, con quello che potrebbe fare nella lista: **Pair with another…**, **Upload as it is**, **Delete file…**. In **Pair…**, un file già in coppia con il primo è segnato: *Refused* con il codice di Dyadrr (e in fondo alla lista), o lo stato della coppia. Sceglierlo non mette in coppia due volte gli stessi file: la loro coppia si analizza di nuovo (**Analyze again**), con la lingua originale scritta a mano, o quella che aveva. La lingua originale (la sincronia si misura su di lei quando ce l'hanno tutti e due i file, altrimenti sull'inglese) arriva dal rip o da TMDB, o si scrive a mano. Un file in analisi non si può caricare né cancellare finché l'analisi non finisce o non si ferma.
+
+**Merge.** **Merge…** su una coppia che si può unire chiede le scelte rimaste in sospeso (ciascuna con cosa fa) e il nome del file unito: il nome solito del film (il `Titolo (Anno)` del rip, altrimenti il suo titolo TMDB, altrimenti il nome del file del video migliore senza la sua etichetta e senza ` (2)`), nella cartella osservata, libero da quando i due file sono stati rinominati in coppia. Quando un file con quel nome c'è già nella cartella osservata o su un server, chiede se sostituirlo (il file locale si cancella, il caricamento sostituisce quello sul server) o fermarsi a controllare. Dyadrr controlla allora che non sia cambiato niente dall'analisi (`--expect`), unisce senza ricodificare e verifica il risultato; la pagina lo segue dal vivo. Il file unito va nella coda dei caricamenti come ogni rip (mai tenuto); i due file diventano **Merged**, e si tengono o si cancellano come impostato in **Choices** (solo quelli nella cartella osservata: i download sono del client torrent, e un film pubblicato in locale continua il seeding); quando il file unito è su un server, si puliscono i torrent d'origine di tutti e due. Un merge fermato o fallito (`NO_SPACE`, `INPUT_CHANGED`, `VERIFY_FAILED`...) non è un rifiuto: la coppia resta da unire, con il motivo, per riprovare. Un film lo scrive una cosa alla volta: un merge aspetta che finisca il rip, l'estrazione o l'unione in corso (*Waiting for the rip in progress to end*), e il rip successivo aspetta il merge, perché nessuno dei due conta lo spazio che l'altro sta per usare.
+
+**Scelte.** Alcune coppie vogliono una decisione (le *scelte* di Dyadrr): l'italiano oltre la fine del video (tagliare o tenere), quali tracce audio italiane (tutte o la principale), i PGS italiani già nel video migliore (tenere o togliere), l'italiano sopra un'apertura o una chiusura diversa (lasciar fuori o tenere). **Choices** imposta ciascuna su un valore fisso, passato a ogni analisi, o su *Ask each time* (il predefinito): l'analisi la lascia allora in sospeso e mostra cosa fa ogni valore, e il merge la chiede. Imposta anche cosa succede ai due file dopo un merge: tenuti (il predefinito) o cancellati. Ogni valore ha accanto una **(i)** che dice cosa fa al file unito (*Leave it out*: la traccia italiana tace dove i due file sono diversi): passando con il mouse, con un tocco sul telefono, con Invio dalla tastiera. La stessa (i) è accanto a ogni valore in **Merge…** e in *To choose before the merge* nella scheda della coppia.
+
+![Scelte del merge, con la (i) di un valore aperta](../img/screenshot/en/merge-choices-dark.png)
+
+**La pagina.** La pagina **Merge** ha tre schede, ciascuna con il suo numero:
+
+- **Active**, quella che si apre: le coppie che Dyadrr sta analizzando o unendo (o che aspettano il loro turno), quelle pronte da unire, le coppie previste e i file tenuti per un merge;
+- **Refused**: le coppie rifiutate, fallite o fermate, con il motivo, *Analyze again*, e i loro file tenuti con quello che può fare ciascuno. Il suo numero è ambra finché ce n'è una, così una coppia ferma lì non sfugge dalle altre schede;
+- **Merged**: una tabella di ogni coppia unita, dalla più recente: il film, i due file da cui è stato unito, il caricamento del file unito (il suo stato, a un clic), se i due file sono stati tenuti o cancellati, quando, e il report del merge, il report dell'analisi, i log e la rimozione. Una riga apre la pagina della coppia.
+
+Una coppia passa da sola alla sua scheda quando cambia stato (*Analyze again* su una coppia rifiutata la riporta in Active). La scheda è nell'indirizzo (`/merge?tab=refused`, `/merge?tab=merged`), e **← Merge** nella pagina di una coppia torna alla scheda della coppia.
+
+Il servizio `dyadrr` monta la cartella osservata scrivibile come `/data/watch` (i file dei lavori in `<cartella osservata>/.wayfinderr/dyadrr/jobs`, il film unito e i file temporanei di Dyadrr), i download in sola lettura come `/data/downloads` e la cartella di pubblicazione delle pubblicazioni locali in sola lettura come `/data/seeding`. Tiene il nome host fisso `dyadrr`: Dyadrr riconosce i suoi file temporanei dal nome host, quindi quelli lasciati da un lavoro fermato di colpo si tolgono al lavoro successivo solo se il nome resta lo stesso. Un solo container di Dyadrr per cartella osservata.
+
+![Merge: la scheda Active](../img/screenshot/en/merge-dark.png)
+
+![Merge: la scheda Refused](../img/screenshot/en/merge-refused-dark.png)
+
+![Merge: la scheda Merged](../img/screenshot/en/merge-merged-dark.png)
+
+## Log
+
+Cosa hanno fatto Wayfinderr e Dyadrr, tenuto su disco nel volume dei dati (`/app/data/logs`, un file al giorno): il backend, il runner di Dyadrr, e ogni analisi e merge, fase per fase. Filtra per sorgente, livello, testo e giorno, e scarica quello che vedi. La pagina di una coppia mostra le sue righe. Con il merge acceso, il backend dice anche all'avvio se la cartella di pubblicazione delle pubblicazioni locali è montata e quanti film pubblicati in locale ci trova, e perché un film pubblicato in locale resta fuori da **Pair…** (vedi [Problemi comuni](troubleshooting.md#pulizia-dei-torrent-e-pubblicazione)). Per quanto tempo si tengono: `LOG_RETENTION_DAYS` e `LOG_MAX_SIZE_MB` ([Configurazione](configuration.md#log)).
+
+## Aspetto
+
+Il pulsante sole/luna in fondo alla barra laterale passa dal tema scuro a quello chiaro; il pulsante della tavolozza sceglie uno di cinque colori d'accento (viola, rosso, blu, verde, ambra), usato anche per l'icona della scheda del browser. Tutti e due restano in questo browser.
+
+![Dashboard, tema chiaro](../img/screenshot/en/dashboard-light.png)

@@ -4,8 +4,8 @@ import { DailyLog, levelName, LogEntry, SOURCE_DIRS } from './store.js';
 
 /**
  * Copies the Dyadrr runner's log into the history. The runner writes its lines to
- * `dyadrr.runner.jsonl` in the jobs folder (Dyadrr's docs/CONTAINER.md, "Log del
- * runner") and keeps only about the last MiB: past 1 MiB the file becomes
+ * `dyadrr.runner.jsonl` in the jobs folder (Dyadrr's docs/en/container.md, "Runner
+ * log") and keeps only about the last MiB: past 1 MiB the file becomes
  * `dyadrr.runner.1.jsonl` and a new one starts. Read here by offset:
  *
  * - only whole lines: a last line without its line break is still being written;

@@ -1,5 +1,7 @@
 # Configuration
 
+[Italiano](../it/configuration.md)
+
 Wayfinderr is configured with environment variables, and everything else (servers, download clients,
 rip exclusions, merge choices) from the web UI.
 
@@ -54,7 +56,7 @@ its [HTTPS settings](#frontend-https) are read at start.
 
 ### Automatic ripping
 
-See [Automatic ripping](USAGE.md#automatic-ripping). Needs the `makemkv` service.
+See [Automatic ripping](usage.md#automatic-ripping). Needs the `makemkv` service.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -85,7 +87,7 @@ All of them are in the Docker image; for a local run install them, or point thes
 
 | Variable | Default | Description |
 |---|---|---|
-| `MERGE_ENABLED` | `false` | Merge two rips of a film with Dyadrr (needs the `dyadrr` service and `RIP_LANGUAGE=it`). See [Merge with Dyadrr](USAGE.md#merge-with-dyadrr) |
+| `MERGE_ENABLED` | `false` | Merge two rips of a film with Dyadrr (needs the `dyadrr` service and `RIP_LANGUAGE=it`). See [Merge with Dyadrr](usage.md#merge-with-dyadrr) |
 | `LOCAL_RELEASE_DIR` | – | The release folder of a local release (`SEEDING_DIR`), as the backend sees it, read only: a film released locally is paired where it seeds, and Dyadrr reads it as `/data/seeding`. Empty: not mounted. *Fixed in compose* (`/seeding`) |
 
 ## Frontend (build time)
@@ -104,7 +106,7 @@ rebuilding.
 
 Read when the frontend starts (`npm start`, the Docker image). Without `HTTPS_DOMAIN` the frontend
 serves the app on its port over plain HTTP, as always; with it, the same port speaks HTTPS only, with
-the certificate copied in by hand. See [Built-in HTTPS](DEPLOYMENT.md#built-in-https).
+the certificate copied in by hand. See [Built-in HTTPS](deployment.md#built-in-https).
 
 | Variable | Default | Description |
 |---|---|---|

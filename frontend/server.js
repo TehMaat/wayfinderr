@@ -3,7 +3,7 @@
 // Starts the frontend: `next start` on PORT (3000) as always. With HTTPS_DOMAIN set, PORT
 // speaks HTTPS instead (issues #96, #107): the certificate copied by hand into
 // HTTPS_CERT_DIR, reloaded without a restart when it changes; Next.js then runs on an
-// inner port, on 127.0.0.1 only. See docs/DEPLOYMENT.md, "Built-in HTTPS".
+// inner port, on 127.0.0.1 only. See docs/en/deployment.md, "Built-in HTTPS".
 //
 // Next.js runs unchanged in its own process: a custom Next.js server does not proxy
 // the /ws WebSocket by itself, so HTTPS stays a thin layer in front of it.

@@ -1,0 +1,340 @@
+# Problemi comuni
+
+[English](../en/troubleshooting.md)
+
+I problemi frequenti e cosa fare. I comandi sono per Docker Compose; in locale leggi il terminale
+del backend invece di `docker compose logs`. La pagina **Logs** mostra lo stesso log, con i filtri,
+senza terminale.
+
+- [Installazione e avvio](#installazione-e-avvio)
+- [Accesso](#accesso)
+- [Server](#server)
+- [Caricamenti](#caricamenti)
+- [Rip](#rip)
+- [Pulizia dei torrent e pubblicazione](#pulizia-dei-torrent-e-pubblicazione)
+- [Database](#database)
+- [Chiedere aiuto](#chiedere-aiuto)
+
+## Installazione e avvio
+
+### La porta 3000 o 5800 è già occupata
+
+C'è qualcos'altro in ascolto (anche sulla 3001 del backend, in locale). Trovalo (`lsof -i :3000`,
+su Windows `netstat -ano | findstr :3000`) o pubblica un'altra porta in `docker-compose.yml`:
+
+```yaml
+services:
+  wayfinderr-frontend:
+    ports:
+      - "3100:3000"
+```
+
+### La pagina è bianca, o "The backend is not reachable right now"
+
+Il browser parla solo con il frontend, che inoltra `/api`, `/health` e `/ws` al backend su
+`BACKEND_URL`, compilato nell'immagine (predefinito `http://wayfinderr-backend:3001`).
+
+```bash
+docker compose ps
+docker compose logs --tail 50 wayfinderr-backend
+curl http://localhost:3000/health
+docker compose exec wayfinderr-frontend wget -qO- http://wayfinderr-backend:3001/health
+```
+
+I due container devono stare su una stessa rete Docker, e il backend deve essere raggiungibile come
+`wayfinderr-backend`. Per un altro indirizzo ricostruisci il frontend con `--build-arg
+BACKEND_URL=...`; in locale imposta `BACKEND_URL` in `frontend/.env` e riavvia `npm run dev` (rifai
+la build per `npm start`). Poi ricarica la pagina senza cache (Ctrl+Maiusc+R).
+
+### Il backend si ferma all'avvio
+
+```bash
+docker compose logs --tail 50 wayfinderr-backend
+```
+
+Di solito il volume dei dati non è scrivibile, la cartella osservata non è montata, o una migrazione
+è fallita (il log dice quale). In locale, `npm run db:deploy` crea o aggiorna il database.
+
+## Accesso
+
+### Dov'è il codice di configurazione?
+
+È scritto nel log del backend finché non esiste un account:
+
+```bash
+docker compose logs wayfinderr-backend | grep "setup code"
+```
+
+Viene registrato come avviso (non si vede con `LOG_LEVEL=error`). Ogni avvio senza account scrive un
+codice casuale nuovo: usa l'ultimo, o fissalo con `WAYFINDERR_SETUP_CODE`. Chi lo ha può creare
+l'account.
+
+### Password dimenticata
+
+```bash
+docker compose exec wayfinderr-backend node dist/cli.js reset-auth
+```
+
+Cancella l'account e chiude ogni sessione (server e cronologia restano). Riapri la pagina: torna la
+schermata di configurazione, e il log ha un codice nuovo. In locale:
+`cd backend && npm run build && npm run reset-auth`.
+
+### "Too many attempts: try again in N min"
+
+5 accessi falliti (o codici di configurazione, o password attuali) in 15 minuti dallo stesso client
+lo bloccano finché l'errore più vecchio non ha 15 minuti. Aspetta, o riavvia il backend (il conto è
+in memoria). Il client è l'indirizzo che il reverse proxy passa in `X-Forwarded-For` (con l'HTTPS
+integrato, l'indirizzo che vede il frontend); senza nessuno dei due, tutti i dispositivi condividono
+un solo conto.
+
+### Uscito da tutti i dispositivi
+
+È normale dopo **Change password** (esce da tutti gli altri dispositivi) o **Sign out everywhere**.
+Le sessioni finiscono anche dopo 30 giorni.
+
+### "Cross-site request refused" dietro un reverse proxy
+
+Il reverse proxy deve passare l'header `Host` originale: il backend lo confronta con l'`Origin`
+della pagina quando il browser non manda `Sec-Fetch-Site`. Traefik e Pangolin lo fanno di base; in
+nginx usa `proxy_set_header Host $host;`. Punta il proxy al frontend, mai al backend. Vedi
+[Messa in servizio](deployment.md#reverse-proxy-https). Con l'HTTPS integrato, apri l'app
+all'indirizzo che il browser mostra per lei, non con un altro nome della stessa macchina.
+
+### Niente aggiornamenti dal vivo dietro un reverse proxy
+
+Il WebSocket è `/ws` sullo stesso indirizzo della pagina. Traefik e Pangolin non vogliono altre
+impostazioni; nginx vuole `proxy_http_version 1.1` e gli header `Upgrade`/`Connection` per `/ws`
+(esempio in [Messa in servizio](deployment.md#nginx)). La barra di stato in basso dice *Live* quando
+è collegato.
+
+## HTTPS
+
+Riguardano l'[HTTPS integrato](deployment.md#https-integrato). Il suo stato è nel log del frontend:
+`docker compose logs wayfinderr-frontend | grep https`.
+
+### Il frontend si ferma all'avvio: `HTTPS_DOMAIN must be a host name` (o `not a wildcard`)
+
+`HTTPS_DOMAIN` è solo l'indirizzo dell'app: `wayfinderr.example.com`, senza `https://`, porta o
+`*`. Un certificato wildcard va bene; il dominio è il nome che copre.
+
+### La pagina non si apre, e il log dice `HTTPS on port 3000 not started yet: no certificate yet`
+
+Con `HTTPS_DOMAIN` la porta risponde solo quando il certificato è nel volume: copia `fullchain.pem`
+e `privkey.pem` (passo 4 di [HTTPS integrato](deployment.md#https-integrato)). L'HTTPS parte in pochi
+secondi, senza riavviare.
+
+### Il browser dice che la connessione è stata reimpostata, o `ERR_SSL_PROTOCOL_ERROR` su `http://`
+
+Con `HTTPS_DOMAIN` la porta parla solo HTTPS, senza redirect: apri `https://<dominio>:<porta>`.
+
+### `certificate … not used (…)`
+
+I file nuovi sono stati rifiutati, e resta il certificato in uso:
+
+- `the certificate is for …, not wayfinderr.example.com`: un altro dominio, o un wildcard di un altro
+  livello (`*.example.com` non copre `a.wayfinderr.example.com`).
+- `privkey.pem is not the key of the certificate`: la chiave di un altro certificato; oppure i due
+  file sono stati copiati uno alla volta e il secondo non c'è ancora (si sistema da solo quando
+  arriva).
+- `the certificate expired on …`, `valid only from …`: fuori dalle sue date (controlla anche
+  l'orologio).
+- `not a PEM certificate` / `not a PEM private key`: un altro formato (DER, PKCS#12): convertilo in
+  PEM.
+
+### Il browser dice che il certificato non è valido
+
+Il certificato è autofirmato o di un altro dominio, o manca la catena: `fullchain.pem` deve
+contenere il certificato **e** gli intermedi (il `fullchain.pem` di certbot, non `cert.pem`).
+
+### `the certificate expires in N days and no new one has arrived`
+
+Rinnova il certificato dove l'hai preso e copia i due file nuovi: vengono usati senza riavviare.
+
+### `… no longer used (Let's Encrypt and the ports 443 and 80 were removed)`
+
+In `.env` c'è ancora un'impostazione della 0.38–0.41 (`HTTPS_CERT_SOURCE`, `ACME_*`, `HTTPS_PORT`,
+`HTTP_PORT`; nel log del backend, `HTTPS_CERT_SSH_HOST is no longer supported`): toglila, e togli
+anche `COMPOSE_FILE`. Ora è la porta dell'app a parlare HTTPS: vedi
+[HTTPS integrato](deployment.md#https-integrato).
+
+## Server
+
+### Il test fallisce
+
+**Test** controlla lo spazio libero (Ultra-API, o via SSH) e l'accesso SSH/SFTP, e dice quale
+parte non va.
+
+- SSH: prova lo stesso accesso dalla macchina dove gira Wayfinderr (`ssh -p <porta> <utente>@<host>`).
+  Un server salvato senza password usa la chiave in `SSH_PRIVATE_KEY_PATH`: con Docker il file della
+  chiave dev'essere montato nel container del backend e leggibile da lui.
+- Ultra-API: controlla l'endpoint (`https://<utente>.<host>.usbx.me/ultra-api/get_diskquota`) e il
+  token, a mano:
+  ```bash
+  curl -H "Authorization: Bearer <token>" https://<user>.<host>.usbx.me/ultra-api/get_diskquota
+  ```
+- La cartella remota viene creata se manca: l'utente SSH deve poterlo fare.
+
+### `SSH host key of … changed: expected SHA256:…, got SHA256:…`
+
+Il server (o la macchina di una pubblicazione locale) ha risposto con una chiave dell'host SSH
+diversa da quella tenuta alla prima connessione, quindi Wayfinderr non gli ha mandato niente. O il
+server è stato reinstallato o spostato, o qualcosa tra Wayfinderr e il server si sta spacciando per
+lui.
+
+Confronta la chiave nuova con quella del server, da una console o dal pannello del provider:
+`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` (o quella `ecdsa`/`rsa`). Se corrisponde,
+**Servers** → modifica il server → **Host key** → **Forget**, poi **Test**: si tiene la chiave
+nuova. Per una pubblicazione locale: **Clients** → modifica il client. Se non corrisponde, non
+dimenticare niente.
+
+### Un server mostra "Online via SSH", o "Unreachable"
+
+**Online via SSH**: l'API dello spazio non ha risposto, quindi lo spazio libero è stato letto via
+SSH (la quota dell'utente, altrimenti il disco della cartella di caricamento) e il server accetta
+ancora caricamenti. **Unreachable**: non hanno risposto né l'API né SSH; il server non accetta
+caricamenti.
+
+Il servizio Ultra-API sul server potrebbe essersi fermato. **Restart API** nella pagina **Servers**
+lancia via SSH lo script Ultra-API di Ultra e sceglie *Restart*, come farlo a mano:
+
+```bash
+bash <(wget -qO- https://scripts.ultra.cc/util-v2/Ultra-API/main.sh)
+```
+
+(poi `3` per *Restart*). Accendi **Restart automatically when unreachable** perché lo faccia da
+solo, al massimo una volta ogni 15 minuti per server. Se il riavvio riesce ma l'API resta
+irraggiungibile, controlla l'endpoint e il token.
+
+## Caricamenti
+
+### Un file non viene preso
+
+- Dev'essere un `.mkv` dentro la cartella osservata (sottocartelle comprese) e la sua dimensione
+  dev'essere ferma da 30 secondi: MakeMKV potrebbe ancora scriverlo.
+- Docker Desktop (Windows/macOS) e le condivisioni di rete non passano gli eventi sui file: imposta
+  `WATCH_USE_POLLING=true`. La nuova scansione ogni 30 secondi prende i file comunque, entro un
+  minuto o due.
+- Controlla che la cartella in `MAKEMKV_OUTPUT_DIR` sia quella in cui scrive MakeMKV:
+  ```bash
+  docker compose exec wayfinderr-backend ls -la /makemkv-output/
+  ```
+
+### Saltato: "No Italian audio or subtitles"
+
+La regola sulle tracce del server salta i file senza italiano. Controlla le tracce:
+
+```bash
+docker compose exec wayfinderr-backend ffprobe -v error -show_entries stream=codec_type:stream_tags=language "/makemkv-output/<file>.mkv"
+```
+
+Se l'italiano manca, saltarlo è giusto. Per caricare comunque questi file, imposta la **Media
+policy** del server su *Always upload*, poi **Retry** sul caricamento. Con il merge acceso, un file
+così viene invece tenuto per un merge (vedi [Merge](usage.md#merge-con-dyadrr)).
+
+### Fermo in coda, o fallisce
+
+- Ogni server che potrebbe tenere il file potrebbe essere occupato (un caricamento per server) o
+  pieno: la dashboard mostra il loro spazio libero.
+- I caricamenti falliti mostrano l'errore nella loro pagina; **Retry** li rimette in coda.
+  Controlla l'accesso SSH con **Test** sul server.
+- "Permission denied" scrivendo il file locale (spostare un rip, `DELETE_AFTER_UPLOAD`): il
+  container del backend deve poter scrivere la cartella osservata (niente `:ro` sul suo mount).
+
+### Caricamenti lenti
+
+Il caricamento va in SFTP dalla macchina dove gira Wayfinderr: il limite è la sua banda in uscita.
+Vanno insieme `MAX_CONCURRENT_UPLOADS` caricamenti, al massimo uno per server.
+
+## Rip
+
+### Non parte nessun rip
+
+La pagina **Rips** dice in cima cosa manca: il runner di MakeMKV non collegato (avvia il servizio
+con `--profile makemkv`, `WAYFINDERR_RUNNER=1`), TMDB non configurato, la cartella dei download non
+montata. Un download passa al rip solo quando dentro non cambia niente per `RIP_QUIET_MINUTES`; i
+download già presenti quando il rip è stato acceso compaiono come saltati (*Rip anyway*). Un
+percorso che corrisponde a una regola di esclusione viene saltato apposta (**Rips** → *Exclusions*).
+
+### "Needs attention"
+
+Il rip non ha indovinato: più titoli lunghi, un riconoscimento TMDB incerto, nessuna traccia
+italiana, più dischi. Con *Choose…* scegli il titolo e/o il film, e va avanti. Vedi
+[Rip automatico](usage.md#rip-automatico).
+
+### MakeMKV fallisce
+
+Una chiave `BETA` scaduta, un crash, un download rovinato. Il menu del rip → *Rip without MakeMKV*
+fa invece il rip di un disco non cifrato con mkvmerge o ffmpeg (vedi
+[Rip senza MakeMKV](usage.md#rip-senza-makemkv)). L'interfaccia di MakeMKV sulla porta 5800 mostra
+il suo log.
+
+### Il container di MakeMKV non riesce a scrivere la cartella osservata
+
+Imposta i suoi `USER_ID`/`GROUP_ID` sul proprietario della cartella osservata: all'avvio prende la
+proprietà di `/output` se non riesce a scriverci.
+
+## Pulizia dei torrent e pubblicazione
+
+- **Il torrent non viene tolto**: si toglie da solo solo con una corrispondenza al 100%; sotto,
+  compare un suggerimento e **Remove torrent now** nella pagina del caricamento. I nomi generici
+  (`title_t00.mkv`) non corrispondono mai: rinomina il file, o fai il rip in una cartella con il
+  nome del film. Imposta `TMDB_API_KEY` per riconoscere nomi in lingue diverse. Vedi
+  [Togliere il torrent d'origine](usage.md#togliere-il-torrent-dorigine).
+- **Test connection** sul client fallisce: accendi la WebUI di qBittorrent; da Docker usa
+  `http://host.docker.internal:8080` (il compose lo mappa anche su Linux).
+- **Il torrent di una pubblicazione non viene mai tolto**: è voluto, il torrent di un film che
+  Wayfinderr ha pubblicato (su un server o in locale) resta in seeding per sempre. Il caricamento
+  dice *seeds the release of …: it is never removed*; toglilo tu da qBittorrent se vuoi.
+- **"mount its release folder (LOCAL_RELEASE_DIR) to pair it"**, o un film pubblicato in locale che
+  manca in **Pair…**: imposta `SEEDING_DIR` in `.env` sulla cartella di pubblicazione del client su
+  questa macchina (lo stesso disco della cartella osservata) e ricrea i container del backend e di
+  `dyadrr`. Se è impostata, il file in seeding lì deve avere la dimensione di quello caricato: un
+  file cambiato o spostato a mano non viene preso. Il log del backend dice quale (`docker logs
+  wayfinderr-backend`, o **Logs**, sorgente *backend*): all'avvio, `Release folder /seeding: N
+  entries, X of Y films released locally found there`, o perché la cartella non si può leggere; poi
+  una riga per ogni film lasciato fuori, `Released locally, not offered for a merge: <file>:
+  <motivo>` con il percorso guardato:
+  - `NOT_MOUNTED`: `LOCAL_RELEASE_DIR` non è impostata nel backend;
+  - `NO_REMOTE_PATH`: Wayfinderr non sa dove la pubblicazione ha spostato il file;
+  - `NOT_FOUND`: nessun file in `<cartella di pubblicazione>/<nome>/<nome>.mkv` (spostato o
+    rinominato dopo la pubblicazione, o la cartella di pubblicazione del client non è quella
+    montata);
+  - `SIZE_MISMATCH`: c'è un file, con una dimensione diversa da quello caricato;
+  - `UNREADABLE`: la cartella o il file non si possono leggere con l'utente del backend (`EACCES`).
+- **Il Remote path di una pubblicazione è sbagliato, o il file risulta mancante**: quando il comando
+  del tracker finisce con `DONE`, Wayfinderr cerca il file per la sua dimensione esatta, dove è stato
+  pubblicato, altrimenti fino a 3 livelli sotto le cartelle di pubblicazione e di caricamento. Un
+  file che il comando ha spostato lì viene seguito (`Release moved by the tracker command: <old> →
+  <new>` nel log del backend); uno spostato altrove (una cartella di seeding fissa come
+  `SHARED_QBIT_PATH`) non si trova: resta il percorso vecchio, il file risulta mancante e il log
+  dice `Release not found after the tracker command`. Fai puntare l'uploader alla cartella di
+  pubblicazione, o rimetti il file al suo posto e premi **Link**. `Cannot check where the release
+  is` è un errore SSH o SFTP: non è cambiato niente.
+- **Il comando del tracker non parte**: il server (o la macchina del client, per una pubblicazione
+  locale) deve avere `tmux` e `bash`, e il comando deve funzionare lì in una shell di login. La
+  scheda **Tracker** mostra la sua uscita.
+
+## Database
+
+### Errori del database, o file rovinato
+
+Ferma il backend, tieni una copia di `wayfinderr.db`, poi riavvialo: le migrazioni partono a ogni
+avvio. Per ripartire da zero (server, cronologia e account persi), togli il volume:
+
+```bash
+docker compose down
+docker volume rm wayfinderr_wayfinderr-data
+docker compose up -d
+```
+
+(il nome del volume è `<cartella>_wayfinderr-data`; `docker volume ls` lo mostra). Backup e
+ripristino: [Messa in servizio](deployment.md#backup).
+
+## Chiedere aiuto
+
+1. Guarda la pagina **Logs** (livello *debug* con `LOG_LEVEL=debug`) o
+   `docker compose logs --tail 200 wayfinderr-backend`.
+2. Cerca tra le [issue](https://github.com/TehMaat/wayfinderr/issues), anche quelle chiuse.
+3. Apri una issue nuova con le righe del log, i passi per riprodurre il problema, il modo di
+   installazione, il sistema operativo e la versione di Docker. Togli password, host e nomi di file
+   che non vuoi condividere.

@@ -1,0 +1,34 @@
+%% Come passa un film in Wayfinderr (README, usage.md).
+flowchart TB
+  subgraph RIP["1 · Rip (facoltativo, RIP_ENABLED)"]
+    direction LR
+    D["Download finito<br/><i>ISO · BDMV · VIDEO_TS · RAR</i>"]:::src
+    U["Estrazione<br/><i>RAR, sul disco con più spazio</i>"]
+    I["Riconoscimento<br/><i>il film su TMDB, il suo titolo</i>"]
+    R["Rip<br/><i>MakeMKV (o mkvmerge, ffmpeg)</i>"]
+    D --> U --> I
+    D -- "un disco, nessun archivio" --> I
+    I --> R
+  end
+  subgraph CHECK["2 · Controllo"]
+    direction LR
+    W["Cartella osservata<br/><i>un rip, o MakeMKV a mano</i>"]:::src
+    T["Lettura delle tracce<br/><i>ffprobe: audio e sottotitoli italiani</i>"]
+    H["Tenuto per un merge<br/><i>senza italiano, o con un gemello</i>"]:::opt
+    M["Merge con Dyadrr<br/><i>video migliore + audio italiano</i>"]:::opt
+    W --> T
+    T -.-> H -. "in coppia" .-> M
+  end
+  subgraph UP["3 · Caricamento"]
+    direction LR
+    P["Scelta del server<br/><i>più spazio libero, se ci sta</i>"]
+    S["Caricamento SFTP<br/><i>.part, controllo della dimensione, rinomina, nuovi tentativi</i>"]
+    C["Completato<br/><i>sul server, nella cronologia</i>"]:::good
+    A["Dopo<br/><i>togliere il torrent, pubblicare</i>"]:::opt
+    P --> S --> C -.-> A
+  end
+  RIP -- "l'MKV" --> CHECK
+  CHECK -- "italiano, o unito" --> UP
+  classDef src fill:#ede9fe,stroke:#8b5cf6,color:#2e1065
+  classDef good fill:#e6f4ea,stroke:#2e7d32,color:#1b3a1f
+  classDef opt stroke-dasharray:5 4

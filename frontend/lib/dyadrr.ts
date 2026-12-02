@@ -1,5 +1,5 @@
 /**
- * Dyadrr's report, as the report page reads it (Dyadrr's docs/REPORT.md, format 1;
+ * Dyadrr's report, as the report page reads it (Dyadrr's docs/en/report.md, format 1;
  * the types are `Report` in its src/report.ts). Partial and tolerant: every field
  * may be missing or null (a report written by the runner has the outcome only), and
  * fields this page does not know are left alone.
@@ -277,7 +277,7 @@ export const CHECKPOINT_OUTCOMES: { value: CheckpointOutcome; label: string; col
 export const outcomeColor = (outcome: string) =>
   CHECKPOINT_OUTCOMES.find((o) => o.value === outcome)?.color ?? 'hsl(var(--muted-foreground))';
 
-// What each code means (Dyadrr's docs/CODICI.md, in short)
+// What each code means (Dyadrr's docs/en/codes.md, in short)
 export const CODE_MEANINGS: Record<string, string> = {
   // Refusals (exit 20)
   NO_ITALIAN_AUDIO: 'Neither file has Italian audio',

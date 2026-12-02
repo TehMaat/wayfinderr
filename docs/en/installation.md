@@ -1,5 +1,7 @@
 # Installation
 
+[Italiano](../it/installation.md)
+
 Three ways to run Wayfinderr. Pick one, then [create the account](#create-the-account)
 and [add the servers](#add-the-servers).
 
@@ -9,8 +11,8 @@ and [add the servers](#add-the-servers).
 | [B. Docker Compose, built from source](#b-docker-compose-built-from-source) | changes of your own, an architecture without images | yes, locally |
 | [C. Local run, no Docker](#c-local-run-no-docker) | the Windows PC where MakeMKV runs, development | `npm` only |
 
-Every setting is listed in [Configuration](CONFIGURATION.md). To publish it on a domain with
-HTTPS, built into the frontend or behind a reverse proxy, see [Deployment](DEPLOYMENT.md#built-in-https).
+Every setting is listed in [Configuration](configuration.md). To publish it on a domain with
+HTTPS, built into the frontend or behind a reverse proxy, see [Deployment](deployment.md#built-in-https).
 
 ## Requirements
 
@@ -54,8 +56,8 @@ updates. `./scripts/setup.sh`, `./scripts/start.sh` and `./scripts/stop.sh` wrap
 
 | Profile | Service | Start it with | What it does |
 |---|---|---|---|
-| `makemkv` | `makemkv` | `docker compose --profile makemkv up -d` | MakeMKV ([jlesage/makemkv](https://github.com/jlesage/docker-makemkv), web GUI on port 5800) plus the runner of the [automatic rips](USAGE.md#automatic-ripping) |
-| `merge` | `dyadrr` | `docker compose --profile merge up -d` | [Dyadrr](https://github.com/TehMaat/dyadrr), for [merging](USAGE.md#merge-with-dyadrr) two rips of a film |
+| `makemkv` | `makemkv` | `docker compose --profile makemkv up -d` | MakeMKV ([jlesage/makemkv](https://github.com/jlesage/docker-makemkv), web GUI on port 5800) plus the runner of the [automatic rips](usage.md#automatic-ripping) |
+| `merge` | `dyadrr` | `docker compose --profile merge up -d` | [Dyadrr](https://github.com/TehMaat/dyadrr), for [merging](usage.md#merge-with-dyadrr) two rips of a film |
 
 Or set `COMPOSE_PROFILES=makemkv,merge` in `.env`, and plain `docker compose up -d` starts them too.
 To rip a physical disc with the MakeMKV container (Linux host with an optical drive), uncomment the
@@ -116,7 +118,7 @@ update (`git pull`), run `npm install`, `npm run db:deploy` (backend) and the bu
 
 The optional tools are not bundled here: install `unrar` for RAR archives, MKVToolNix, 7-Zip and
 ffmpeg 7+ to rip without MakeMKV, or point `UNRAR_PATH`, `MKVMERGE_PATH`, `SEVENZIP_PATH`,
-`FFMPEG_PATH`, `FFPROBE_PATH` at them ([Configuration](CONFIGURATION.md#tools)).
+`FFMPEG_PATH`, `FFPROBE_PATH` at them ([Configuration](configuration.md#tools)).
 
 ## Create the account
 
@@ -131,13 +133,13 @@ Wayfinderr stays closed until its single account exists.
 3. Choose a username and a password (at least 8 characters).
 
 Anyone with the setup code can create the account: create it **before** exposing the app outside the
-LAN. Forgotten password and the account menu: see the [User guide](USAGE.md#create-the-account).
+LAN. Forgotten password and the account menu: see the [User guide](usage.md#create-the-account).
 
 ## Add the servers
 
 **Servers** → **Add server**, pick the type (Ultra.cc, other seedbox, plain SSH server), fill in the
 SSH login and the remote folder, then **Test**. Every field is explained in the
-[User guide](USAGE.md#servers). From then on every new `.mkv` in the watch folder is uploaded.
+[User guide](usage.md#servers). From then on every new `.mkv` in the watch folder is uploaded.
 
 ## Check that it works
 
@@ -147,11 +149,11 @@ curl http://localhost:3000/health
 ```
 
 Then copy a small `.mkv` with an Italian audio track into the watch folder: within a minute it shows
-on the dashboard and uploads. Something wrong? See [Troubleshooting](TROUBLESHOOTING.md).
+on the dashboard and uploads. Something wrong? See [Troubleshooting](troubleshooting.md).
 
 ## Docker images
 
-The [`Docker images`](../.github/workflows/docker-publish.yml) workflow builds them on every push to
+The [`Docker images`](../../.github/workflows/docker-publish.yml) workflow builds them on every push to
 `main` and on every `v*` tag:
 
 | Image | Tags |

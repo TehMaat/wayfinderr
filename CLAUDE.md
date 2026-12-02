@@ -22,10 +22,11 @@ Queste regole valgono in tutti i repo di TehMaat e arrivano da `TehMaat/unified-
 Wayfinderr fa il rip dei dischi dei film, controlla le tracce italiane e carica ogni MKV sul server con più spazio libero: backend Node in `backend/`, frontend Next.js in `frontend/`, runner di MakeMKV in `makemkv/`, Docker Compose.
 
 - **Versione**: in `VERSION`, `backend/package.json` e `frontend/package.json`, sempre lo stesso numero; `bump.py` li aggiorna insieme. Al merge il workflow «Release» crea tag e release e avvia «Docker images» sul tag.
-- **Documentazione e screenshot** nella stessa PR: README e pagine di `docs/` (CONFIGURATION per le impostazioni, con `.env.example` e il compose; API per gli endpoint; USAGE per funzioni e comportamento; ARCHITECTURE e i suoi diagrammi SVG per la struttura; TROUBLESHOOTING). Quando cambia l'interfaccia, screenshot di nuovo con `node scripts/screenshots/run.mjs` (una pagina o un dialogo nuovo ha il suo scatto in `scripts/screenshots/shots.mjs`), guardali e committa i PNG. Dettagli in «Documentation and screenshots» di `CONTRIBUTING.md`.
+- **Documentazione e screenshot** nella stessa PR, in inglese e in italiano: i due README e le pagine di `docs/en/` e `docs/it/` (`configuration.md` per le impostazioni, con `.env.example` e il compose; `api.md` per gli endpoint; `usage.md` per funzioni e comportamento; `architecture.md` e i suoi diagrammi per la struttura; `troubleshooting.md`). Diagrammi in Mermaid in `docs/diagrams/<nome>.<lingua>.mmd`, disegnati con `node scripts/docs-diagrams.mjs`. Quando cambia l'interfaccia, screenshot di nuovo con `node scripts/screenshots/run.mjs` (in `docs/img/screenshot/en/<nome>-<tema>.png`; una pagina o un dialogo nuovo ha il suo scatto in `scripts/screenshots/shots.mjs`), guardali e committa i PNG. Dettagli in «Documentation and screenshots» di `CONTRIBUTING.md`.
+- **Banner e anteprima del link**: dati in `.github/progetto.json`, `node .github/standard/immagini.mjs`.
 - **Nomi inventati**: niente film, torrent, gruppi di release o tracker veri (host `example.invalid`, titoli di fantasia).
 
 ## Eccezioni allo standard
 
-- **Una lingua sola**: README, docs e interfaccia sono in inglese finché non si chiude #120, con la struttura di oggi (`docs/MAIUSCOLO.md`, immagini in `docs/assets/`, diagrammi SVG scritti a mano in `docs/assets/diagrams/`).
+- **Interfaccia e screenshot solo in inglese** finché non si chiude #120: le pagine italiane usano gli screenshot di `docs/img/screenshot/en/` e citano i nomi inglesi di pagine e pulsanti.
 - **Host d'esempio**: `example.invalid` oltre a `example.org`, come nei dati demo di oggi.

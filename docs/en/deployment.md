@@ -1,7 +1,9 @@
 # Deployment
 
+[Italiano](../it/deployment.md)
+
 Running Wayfinderr on an always-on server: on HTTPS, with backups, logs and updates. To install
-it first, see [Installation](INSTALLATION.md).
+it first, see [Installation](installation.md).
 
 ## Checklist
 
@@ -17,7 +19,7 @@ it first, see [Installation](INSTALLATION.md).
 ```bash
 git clone https://github.com/TehMaat/wayfinderr.git
 cd wayfinderr
-cp .env.example .env        # edit: folders, ripping, merging (see CONFIGURATION.md)
+cp .env.example .env        # edit: folders, ripping, merging (see [Configuration](configuration.md))
 docker compose pull
 docker compose up -d
 docker compose ps
@@ -117,9 +119,9 @@ HTTP again.
 `docker compose up -d`. The certificate already in the volume is kept, a Let's Encrypt one too until
 it expires; the `acme/` folder in it can be deleted.
 
-**Local run** (method C of the [Installation](INSTALLATION.md)): `npm start` in `frontend` reads the
+**Local run** (method C of the [Installation](installation.md)): `npm start` in `frontend` reads the
 same settings, `HTTPS_DOMAIN` and the certificate in `frontend/certs` (or `HTTPS_CERT_DIR`), on
-`PORT` ([Configuration](CONFIGURATION.md#frontend-https)).
+`PORT` ([Configuration](configuration.md#frontend-https)).
 
 ## Reverse Proxy (HTTPS)
 

@@ -1,20 +1,25 @@
 # Architecture
 
-How Wayfinderr is built: the pieces, how a file goes through them, the data and the security model.
-For the HTTP API see [API.md](API.md).
+[Italiano](../it/architecture.md)
 
-![Wayfinderr architecture](assets/diagrams/architecture.svg)
+How Wayfinderr is built: the pieces, how a file goes through them, the data and the security model.
+For the HTTP API see [API.md](api.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../img/diagrams/architecture.en-dark.svg">
+  <img src="../img/diagrams/architecture.en-light.svg" alt="Wayfinderr architecture">
+</picture>
 
 ## Components
 
 | Piece | Technology | Role |
 |---|---|---|
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | The web UI, and a same-origin proxy: `/api`, `/health` and the `/ws` WebSocket go to the backend (`next.config.js` rewrites, `BACKEND_URL` compiled in). The only container with published ports |
-| **Built-in HTTPS** (optional) | Node.js `https`, in the frontend container (`server.js`, `https/`) | With `HTTPS_DOMAIN`: the app's port (3000) speaks HTTPS only, with the certificate copied by hand into the `wayfinderr-certs` volume (reloaded when it changes); requests and the WebSocket go to Next.js on 3100 (`127.0.0.1`) with `X-Forwarded-*` set from the connection ([Deployment](DEPLOYMENT.md#built-in-https)) |
+| **Built-in HTTPS** (optional) | Node.js `https`, in the frontend container (`server.js`, `https/`) | With `HTTPS_DOMAIN`: the app's port (3000) speaks HTTPS only, with the certificate copied by hand into the `wayfinderr-certs` volume (reloaded when it changes); requests and the WebSocket go to Next.js on 3100 (`127.0.0.1`) with `X-Forwarded-*` set from the connection ([Deployment](deployment.md#built-in-https)) |
 | **Backend** | Node.js 20+, Express, `ws`, Prisma | Watches the watch folder, reads the tracks (ffprobe), queues and runs the uploads (SFTP), rips, merges, torrent cleanup, releases; REST API and live events |
 | **Database** | SQLite (Prisma, migrations in `backend/prisma/migrations`) | Servers, uploads, rips, clients, merge pairs, settings, the login account. In the `wayfinderr-data` volume |
 | **MakeMKV container** (optional) | jlesage/makemkv + a shell runner | Rips the discs. Shares the watch folder with the backend: the backend writes a job file in `<watch folder>/.wayfinderr`, the runner claims it, runs `makemkvcon` and writes back its progress and result |
-| **Dyadrr container** (optional) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analyzes and merges two rips of a film. Same file-job protocol, in `<watch folder>/.wayfinderr/dyadrr/jobs` ([Dyadrr's CONTAINER.md](https://github.com/TehMaat/dyadrr/blob/main/docs/CONTAINER.md)) |
+| **Dyadrr container** (optional) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analyzes and merges two rips of a film. Same file-job protocol, in `<watch folder>/.wayfinderr/dyadrr/jobs` ([Dyadrr's CONTAINER.md](https://github.com/TehMaat/dyadrr/blob/main/docs/en/container.md)) |
 
 The backend never calls the two containers over the network: they only share the watch folder, and
 each one writes an `alive` file there so the UI can tell whether it is running. The browser only
@@ -23,7 +28,10 @@ frontend container: `server.js` starts `next start` and, with `HTTPS_DOMAIN`, HT
 
 ## How a file goes through it
 
-![How a film goes through Wayfinderr](assets/diagrams/workflow.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../img/diagrams/workflow.en-dark.svg">
+  <img src="../img/diagrams/workflow.en-light.svg" alt="How a film goes through Wayfinderr">
+</picture>
 
 1. **Detection** (`services/fileWatcher.ts`): chokidar watches the watch folder, subfolders
    included; a file counts once its size has been stable for 30 seconds. A rescan every 30 seconds
@@ -112,7 +120,7 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `MergePair` / `MergePlan` | Two files merged with Dyadrr (analysis, report, merge), and pairs planned before their files arrive |
 | `Setting` | Key/value: the login account, the session key, rip exclusions, merge choices |
 
-Full schema: [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma).
+Full schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).
 
 ## Security
 

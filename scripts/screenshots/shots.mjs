@@ -1,5 +1,5 @@
 /**
- * The screenshots of the documentation: docs/assets/screenshots/<name>.png.
+ * The screenshots of the documentation: docs/img/screenshot/en/<name>-<theme>.png.
  *
  * path: the page (or a function of the API that returns it); prepare: what to click
  * before the shot (a dialog open...). theme: dark (default) or light.
@@ -7,7 +7,7 @@
  */
 export const shots = [
   { name: 'dashboard', path: '/' },
-  { name: 'dashboard-light', path: '/', theme: 'light' },
+  { name: 'dashboard', path: '/', theme: 'light' },
   { name: 'uploads', path: '/uploads' },
   {
     name: 'upload-details',

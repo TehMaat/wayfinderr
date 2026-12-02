@@ -3,11 +3,11 @@
 // Wayfinderr - Logo variants
 //
 // Writes the logo in every accent color from one drawing:
-//   docs/assets/logo-<accent>.svg   full logo (README, docs)
-//   docs/assets/logo.svg            the violet one, the default
+//   docs/img/logo-<accent>.svg   full logo (README, docs)
+//   docs/img/logo.svg            the violet one, the default
 //   frontend/public/icons/<accent>.svg   browser tab icon, thicker lines for 16 px
 // Run it after changing the drawing or a palette: node scripts/logos.mjs
-// The PNG copies in docs/assets are these SVGs exported at 512 px.
+// The PNG copies in docs/img are these SVGs exported at 512 px.
 // The accents must match frontend/lib/accents.ts and the [data-accent] rules in
 // frontend/app/globals.css.
 
@@ -107,7 +107,7 @@ const write = (path, content) => {
 };
 
 for (const [name, colors] of Object.entries(ACCENTS)) {
-  write(`docs/assets/logo-${name}.svg`, logo(colors));
+  write(`docs/img/logo-${name}.svg`, logo(colors));
   write(`frontend/public/icons/${name}.svg`, icon(colors));
 }
-write('docs/assets/logo.svg', logo(ACCENTS.violet));
+write('docs/img/logo.svg', logo(ACCENTS.violet));

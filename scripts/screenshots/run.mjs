@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Takes the screenshots of the documentation (docs/assets/screenshots) from the real
+ * Takes the screenshots of the documentation (docs/img/screenshot/en, <name>-<theme>.png) from the real
  * app, filled with made-up data:
  *
  *   1. a throwaway database in a temporary folder, migrated and seeded (seed.ts);
@@ -30,7 +30,7 @@ import { shots } from './shots.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const backendDir = path.join(root, 'backend');
 const frontendDir = path.join(root, 'frontend');
-const outDir = path.join(root, 'docs/assets/screenshots');
+const outDir = path.join(root, 'docs/img/screenshot/en');
 const only = process.argv[2];
 
 const require = createRequire(import.meta.url);
@@ -190,8 +190,9 @@ const main = async () => {
       await page.waitForTimeout(1500);
       if (shot.prepare) await shot.prepare(page);
       await page.mouse.move(0, 0);
-      await page.screenshot({ path: path.join(outDir, `${shot.name}.png`), fullPage: shot.fullPage ?? false, animations: 'disabled' });
-      console.log(`  ${shot.name}.png`);
+      const file = `${shot.name}-${shot.theme ?? 'dark'}.png`;
+      await page.screenshot({ path: path.join(outDir, file), fullPage: shot.fullPage ?? false, animations: 'disabled' });
+      console.log(`  ${file}`);
       await context.close();
     }
   } finally {

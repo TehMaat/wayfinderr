@@ -1,0 +1,1546 @@
+# Documentazione dell'API
+
+[English](../en/api.md)
+
+Riferimento completo dell'API REST del backend di Wayfinderr. Nomi dei campi, valori e messaggi
+d'errore sono quelli che l'API usa davvero, in inglese.
+
+## Indirizzo di base
+
+```
+http://localhost:3000
+```
+
+L'indirizzo del frontend: inoltra `/api`, `/health` e `/ws` al backend, che non è pubblicato (in locale ascolta su `http://localhost:3001`). Dietro un reverse proxy usa il suo indirizzo HTTPS, per esempio `https://wayfinderr.example.com`.
+
+`GET /health` non chiede l'accesso: `{"status": "ok", "queue": 0}`.
+
+## Autenticazione
+
+Un account, creato al primo accesso con il codice di configurazione del log del backend. Configurazione e accesso impostano il cookie di sessione `wayfinderr_session`: HttpOnly, SameSite=Lax, `Secure` in HTTPS, valido 30 giorni. Ogni rotta `/api` tranne `/api/auth/*` lo vuole:
+
+| Stato | `code` | Quando |
+|--------|--------|------|
+| 401 | `auth_setup_required` | L'account non esiste ancora (o è stato cancellato con `reset-auth`) |
+| 401 | `auth_required` | Nessun cookie, o una sessione scaduta o revocata (password cambiata, uscita da tutti i dispositivi); una chiave API sbagliata |
+
+**Chiave API.** Gli altri servizi (bookrr) e gli script mandano la chiave API nell'header `X-Api-Key` invece del cookie: vale come un accesso su ogni rotta `/api` e sul WebSocket. La chiave si crea al primo uso, si vede nel menu dell'account (**API key**) e lì si rigenera; quella vecchia smette subito di funzionare. Quando l'header c'è decide solo lui: una chiave sbagliata viene rifiutata anche con un cookie valido. `reset-auth` la cancella.
+
+```bash
+curl -H "X-Api-Key: $WAYFINDERR_API_KEY" http://localhost:3001/api/source-torrents
+```
+
+**Richieste cross-site.** POST, PUT, PATCH e DELETE su qualsiasi rotta, e il WebSocket, sono rifiutati con 403 `cross_site_request` quando il browser li segna come provenienti da un altro sito: `Sec-Fetch-Site` diverso da `same-origin`/`none` o, se manca, un `Origin` con un host diverso da quello della pagina. curl e gli script non mandano nessuno dei due header e passano.
+
+Gli errori di autenticazione hanno un `code` accanto al messaggio:
+
+```json
+{ "error": "Wrong username or password", "code": "auth_invalid_credentials" }
+```
+
+### Stato
+
+```
+GET /api/auth/status
+```
+
+**Risposta:** 200 OK (`username` è `null` senza una sessione valida)
+```json
+{ "configured": true, "username": "admin" }
+```
+
+Finché non c'è un account, scrive anche il codice di configurazione nel log del backend se non c'è già (per esempio dopo `reset-auth`).
+
+### Creare l'account
+
+```
+POST /api/auth/setup
+Content-Type: application/json
+
+{ "setupCode": "code-from-the-log", "username": "admin", "password": "at-least-8-chars" }
+```
+
+**Risposta:** 201 Created, con il cookie di sessione
+```json
+{ "username": "admin" }
+```
+
+| Stato | `code` | Quando |
+|--------|--------|------|
+| 400 | `auth_invalid_input` | Nome utente mancante o più lungo di 256 caratteri; password più corta di 8 o più lunga di 256 caratteri |
+| 403 | `auth_setup_code_invalid` | Codice di configurazione sbagliato |
+| 409 | `auth_already_configured` | L'account esiste già |
+| 429 | `auth_too_many_attempts` | Vedi [Limite dei tentativi](#limite-dei-tentativi) |
+
+### Accesso
+
+```
+POST /api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "your-password" }
+```
+
+**Risposta:** 200 OK, con il cookie di sessione
+```json
+{ "username": "admin" }
+```
+
+Errori: 401 `auth_invalid_credentials`, 401 `auth_setup_required` (nessun account: cancellato con `reset-auth`), 429 `auth_too_many_attempts`.
+
+### Uscita
+
+```
+POST /api/auth/logout
+```
+
+**Risposta:** 204 No Content. Toglie il cookie solo di questo client.
+
+### Cambio della password
+
+```
+POST /api/auth/change-password
+Content-Type: application/json
+
+{ "currentPassword": "your-password", "newPassword": "at-least-8-chars" }
+```
+
+Vuole una sessione. **Risposta:** 204 No Content, con un cookie nuovo: questa sessione continua, tutte le altre escono.
+
+Errori: 400 `auth_wrong_current_password`, 400 `auth_invalid_input`, 401, 429 `auth_too_many_attempts`.
+
+### Uscita da tutti i dispositivi
+
+```
+POST /api/auth/logout-everywhere
+```
+
+Vuole una sessione. **Risposta:** 204 No Content. Finiscono tutte le sessioni, compresa questa, e il cookie si toglie.
+
+### Chiave API
+
+```
+GET /api/auth/api-key
+POST /api/auth/api-key
+```
+
+Vuole una sessione (o la chiave). `GET` restituisce `{ "apiKey": "…" }`, creandola al primo uso; `POST` ne fa una nuova e la restituisce, e quella vecchia smette subito di funzionare.
+
+## Servers API
+
+### Elenco dei server
+
+```
+GET /api/servers
+```
+
+Il token dell'API e la password SSH non vengono mai restituiti: `hasApiToken` e `hasSshPassword` dicono se ce n'è uno salvato.
+
+`sshHostKey` è l'impronta SHA256 della chiave dell'host SSH del server (`SHA256:…`), tenuta alla prima connessione e controllata a ogni altra: un server che risponde con un'altra chiave viene rifiutato prima di mandare la password o un file (`SSH host key of … changed: expected …, got …` nell'errore). `null` fino alla prima connessione. Sola lettura: si svuota quando cambiano `sshHost` o `sshPort`, o con `DELETE /api/servers/:id/ssh-host-key`.
+
+`type` è il tipo di server: `ULTRA` (Ultra.cc: lo spazio libero dall'Ultra-API su `apiEndpoint`, via SSH quando è irraggiungibile; l'Ultra-API si può riavviare), `SEEDBOX` (un'altra seedbox) o `SSH` (un server qualsiasi). `SEEDBOX` e `SSH` non hanno API (`apiEndpoint` è `null`): il loro spazio libero si legge sempre via SSH, dalla quota dell'account, altrimenti dal disco di `sshPath`.
+
+**Risposta:**
+```json
+[
+  {
+    "id": "cuid123",
+    "name": "Server 1",
+    "type": "ULTRA",
+    "apiEndpoint": "https://user.host.usbx.me/ultra-api/get_diskquota",
+    "hasApiToken": true,
+    "hasSshPassword": false,
+    "sshHost": "host.usbx.me",
+    "sshPort": 22,
+    "sshHostKey": "SHA256:Xb3Kc0lYw1AqEnmz0ZcVpT9u7oRfX2gD4hJ8sLkQaM0",
+    "sshUsername": "user",
+    "maxRetries": 3,
+    "backoffStrategy": "exponential",
+    "releaseDir": "downloads/qbittorrent",
+    "releaseTag": "TAG",
+    "trackerCommand": "unit3dup -u {path}",
+    "releaseAuto": false,
+    "lastSpaceCheckAt": "2026-10-04T15:30:00Z",
+    "createdAt": "2026-10-04T10:00:00Z"
+  }
+]
+```
+
+### Creare un server
+
+```
+POST /api/servers
+Content-Type: application/json
+
+{
+  "name": "Server 1",
+  "type": "ULTRA",
+  "apiEndpoint": "https://user.host.usbx.me/ultra-api/get_diskquota",
+  "apiToken": "your-token",
+  "sshHost": "host.usbx.me",
+  "sshPort": 22,
+  "sshUsername": "user",
+  "maxRetries": 3,
+  "backoffStrategy": "exponential"
+}
+```
+
+Servono `name`, `sshHost` e `sshUsername`; per `ULTRA` anche `apiEndpoint` (un URL http(s)) e `apiToken`. Senza `type` il server è `ULTRA`. Per `SEEDBOX` e `SSH` i campi dell'API si ignorano. `400` con `error` dice cosa manca (`Missing: Ultra-API token`) o che il tipo è sconosciuto.
+
+**Risposta:** 201 Created
+```json
+{
+  "id": "cuid123",
+  "name": "Server 1",
+  ...
+}
+```
+
+### Modificare un server
+
+```
+PUT /api/servers/:id
+Content-Type: application/json
+
+{
+  "name": "Server 1 Updated",
+  "maxRetries": 5
+}
+```
+
+I campi lasciati fuori o vuoti tengono il valore salvato (quindi un `apiToken` o una `sshPassword` vuoti tengono quelli di adesso), tranne `releaseTag` e `trackerCommand`, che un valore vuoto svuota.
+
+`type` può cambiare: il server si controlla di nuovo come il tipo nuovo (un server che diventa `ULTRA` vuole `apiEndpoint` e `apiToken`), e uno che smette di essere `ULTRA` perde `apiEndpoint`, `apiToken`, `autoRestartApi` e l'ultimo riavvio. `POST /api/servers/:id/restart-api` risponde `400` per un server che non è `ULTRA`.
+
+**Campi della pubblicazione** (vedi [Release API](#release-api)): `releaseDir` la cartella dove vanno i file rinominati, come `<releaseDir>/<name>/<name>.mkv` (relativa alla home SSH, o assoluta; predefinita `downloads/qbittorrent`); `releaseTag` il `-TAG` in fondo al nome (vuoto = nessuno); `trackerCommand` lanciato sul server dopo la rinomina, con `{path}`, `{folder}` e `{name}` sostituiti dal percorso del file, dalla sua cartella e dal suo nome tra virgolette per la shell (il percorso si aggiunge in fondo quando non c'è; vuoto = solo rinomina); `releaseAuto` true per chiedere il nome subito dopo ogni caricamento (`releaseStatus` `CONFIRM`).
+
+**Risposta:** 200 OK
+
+### Cancellare un server
+
+```
+DELETE /api/servers/:id
+```
+
+**Risposta:** 204 No Content
+
+### Dimenticare la chiave dell'host SSH
+
+```
+DELETE /api/servers/:id/ssh-host-key
+```
+
+Per un server reinstallato: la connessione successiva tiene la chiave che vede. Registrato al livello `warn`.
+
+**Risposta:** 200 OK, il server con `sshHostKey: null`
+
+### Provare la connessione al server
+
+```
+POST /api/servers/:id/test
+```
+
+Legge lo spazio (l'API dello spazio, altrimenti via SSH), poi prova l'accesso SSH/SFTP e la cartella di caricamento.
+
+**Risposta:** 200 OK
+```json
+{ "ok": true, "freeSpaceGB": "745.10", "spaceSource": "api" }
+```
+
+`spaceSource` è `quota` o `disk` quando l'API dello spazio non si raggiunge e lo spazio è stato letto via SSH (vedi sotto). `502` con `error` quando né l'API né SSH danno lo spazio, o l'accesso SSH/SFTP fallisce.
+
+### Riavviare l'Ultra-API
+
+```
+POST /api/servers/:id/restart-api
+```
+
+Entra via SSH e lancia lo script Ultra-API di Ultra (`bash <(wget -qO- https://scripts.ultra.cc/util-v2/Ultra-API/main.sh)`) in uno pseudo-terminale, scegliendo la voce *Restart* del suo menu, poi controlla di nuovo l'API dello spazio (ogni 5 s, fino a 30 s). Può volerci qualche minuto.
+
+**Risposta:** 200 OK
+```json
+{ "ok": true, "message": "Ultra-API restarted, the API is reachable again", "output": "…", "freeSpaceGB": "745.10" }
+```
+
+`502` con `error` (e l'`output` dello script) quando SSH fallisce, lo script non mostra la voce *Restart* o l'API resta irraggiungibile dopo; `409` mentre è in corso un riavvio dello stesso server. Con `autoRestartApi: true` sul server (`PUT /api/servers/:id`), il backend fa lo stesso da solo quando l'API non si raggiunge (non per 401/403), al massimo una volta ogni 15 minuti per server. Ogni riavvio manda un evento WebSocket `server-api-restart` (`serverId`, `auto`, `running`, poi `ok` e `message`).
+
+## Space API
+
+### Spazio di tutti i server
+
+```
+GET /api/space
+```
+
+Restituisce lo spazio libero attuale di tutti i server (in cache per 60 s).
+
+Lo spazio arriva dall'API dello spazio del server (Ultra.cc). Quando l'API non si raggiunge, si legge invece via SSH, così il server continua ad accettare caricamenti: la quota disco dell'utente (`quota -w`, limite morbido, altrimenti rigido), altrimenti lo spazio libero del disco della cartella di caricamento (SFTP `statvfs@openssh.com`). Sul disco condiviso di una seedbox senza quota, lo spazio libero è quello di tutto il disco, non dell'account.
+
+**Risposta:**
+```json
+[
+  {
+    "id": "cuid123",
+    "name": "Server 1",
+    "reachable": true,
+    "spaceSource": "api",
+    "apiReachable": true,
+    "freeSpaceBytes": "1234567890",
+    "usedSpaceBytes": "987654321",
+    "totalSpaceBytes": "2222222211",
+    "freeSpaceGB": "1234.56",
+    "lastSpaceCheckAt": "2026-10-04T15:30:00Z"
+  }
+]
+```
+
+- `reachable`: lo spazio si è potuto leggere (API o SSH); `false` tiene il server fuori dai caricamenti
+- `spaceSource`: `api`, `quota` o `disk` (letto via SSH), `null` quando non è stato letto
+- `apiReachable`: `false` quando l'API non ha risposto (anche mentre lo spazio arriva da SSH)
+
+### Spazio di un server
+
+```
+GET /api/space/:id
+```
+
+**Risposta:** 200 OK
+```json
+{
+  "id": "cuid123",
+  "name": "Server 1",
+  "freeSpaceBytes": "1234567890",
+  "freeSpaceGB": "1234.56"
+}
+```
+
+### Aggiornare lo spazio di un server
+
+```
+POST /api/space/:id/refresh
+```
+
+Salta la cache e legge lo spazio di nuovo.
+
+**Risposta:** 200 OK
+```json
+{
+  "freeSpaceBytes": "1234567890",
+  "freeSpaceGB": "1234.56",
+  "cachedAt": "2026-10-04T15:35:00Z"
+}
+```
+
+## System API
+
+### Dischi locali
+
+```
+GET /api/system/disks
+```
+
+Spazio libero/usato della macchina dove gira il backend, per i filesystem della cartella osservata, della cartella dei download (`key: "downloads"`, con `RIP_ENABLED=true`: gli archivi RAR si estraggono lì o su quello della cartella osservata) e della cartella del database. Le cartelle sullo stesso filesystem si raggruppano in una voce, quindi `sameDisk: true` vuol dire che condividono un disco. `freeBytes` è lo spazio che si può ancora scrivere (su Linux esclude i blocchi riservati a root).
+
+`kind` è `disk` (dispositivo a blocchi: disco locale, block storage di una VPS), `network` (NFS, SMB, sshfs, percorso UNC), `shared` (cartella dell'host vista da una VM o da Docker Desktop: 9p, virtiofs...), `memory` (tmpfs) o `other` (per esempio overlay). `device` e `fsType` si conoscono solo su Linux. In Docker i percorsi sono quelli dentro il container.
+
+**Risposta:** 200 OK
+```json
+{
+  "sameDisk": false,
+  "disks": [
+    {
+      "id": "/dev/sdb1",
+      "mountPoint": "/makemkv-output",
+      "device": "/dev/sdb1",
+      "fsType": "ext4",
+      "kind": "disk",
+      "totalBytes": "1000204886016",
+      "freeBytes": "612345678848",
+      "usedBytes": "387859207168",
+      "folders": [{ "key": "watch", "label": "Watch folder", "path": "/makemkv-output" }]
+    },
+    {
+      "id": "/dev/sda1",
+      "mountPoint": "/app/data",
+      "device": "/dev/sda1",
+      "fsType": "ext4",
+      "kind": "disk",
+      "totalBytes": "250059350016",
+      "freeBytes": "180123456512",
+      "usedBytes": "69935893504",
+      "folders": [{ "key": "data", "label": "Database", "path": "/app/data" }]
+    }
+  ],
+  "missing": []
+}
+```
+
+Una cartella che non esiste (o non si può leggere) compare in `missing` con un `error`.
+
+## Uploads API
+
+### Elenco dei caricamenti
+
+```
+GET /api/uploads?limit=50&offset=0&status=COMPLETED
+```
+
+**Parametri della query:**
+- `limit`: risultati massimi (predefinito 50)
+- `offset`: scostamento per la paginazione (predefinito 0)
+- `status`: filtro per stato (PENDING, QUEUED, UPLOADING, COMPLETED, FAILED, SKIPPED, CANCELLED, HELD, MERGED)
+- `serverId`: filtro per server
+
+**Risposta:**
+```json
+[
+  {
+    "id": "upload123",
+    "filename": "movie.mkv",
+    "size": "1073741824",
+    "status": "COMPLETED",
+    "progress": 100,
+    "hasItalianAudio": true,
+    "hasItalianSubtitles": false,
+    "serverId": "server123",
+    "error": null,
+    "createdAt": "2026-10-04T10:00:00Z",
+    "completedAt": "2026-10-04T10:30:00Z"
+  }
+]
+```
+
+### Dettagli di un caricamento
+
+```
+GET /api/uploads/:id
+```
+
+**Risposta:**
+```json
+{
+  "id": "upload123",
+  "filename": "movie.mkv",
+  "filepath": "/makemkv-output/movie.mkv",
+  "size": "1073741824",
+  "status": "COMPLETED",
+  "progress": 100,
+  "progressBytes": "1073741824",
+  "hasItalianAudio": true,
+  "hasItalianSubtitles": true,
+  "mediaInfo": {
+    "container": { "format": "Matroska / WebM", "title": "La città sommersa", "duration": 10533.4, "bitrate": 38512000, "chapters": 24 },
+    "videoTracks": [
+      {
+        "index": 0, "codec": "hevc", "profile": "Main 10", "width": 3840, "height": 2160, "aspectRatio": "16:9",
+        "frameRate": 23.976, "bitDepth": 10, "pixelFormat": "yuv420p10le", "colorSpace": "bt2020nc",
+        "hdr": "Dolby Vision P8 + HDR10", "language": "und", "title": null, "default": true, "forced": false, "bitrate": 33100000
+      }
+    ],
+    "audioTracks": [
+      {
+        "index": 1, "language": "ita", "codec": "eac3", "profile": null, "channels": 6, "channelLayout": "5.1(side)",
+        "sampleRate": 48000, "bitDepth": null, "atmos": false, "title": "Italiano DD+ 5.1", "default": true, "forced": false, "bitrate": 768000
+      }
+    ],
+    "subtitles": [
+      { "index": 2, "language": "ita", "codec": "subrip", "title": "Forzati", "default": false, "forced": true, "hearingImpaired": false, "elements": 42, "bitrate": 40 }
+    ],
+    "hasItalianAudio": true,
+    "hasItalianSubtitles": true
+  },
+  "serverId": "server123",
+  "currentRetryCount": 0,
+  "retryStrategy": "exponential",
+  "error": null,
+  "startedAt": "2026-10-04T10:05:00Z",
+  "completedAt": "2026-10-04T10:30:00Z",
+  "createdAt": "2026-10-04T10:00:00Z"
+}
+```
+
+`mediaInfo` è il riassunto di ffprobe, salvato come stringa JSON. I caricamenti rilevati dalle versioni precedenti hanno solo `language`, `codec` e `index` per traccia, senza `container` e `videoTracks`.
+
+### Versione della pubblicazione
+
+La versione (*Extended*, *Director's Cut*…) da cui parte il nome della pubblicazione, scelta prima (issue #108). L'elenco e i dettagli di un caricamento hanno `version` (scelta sul file stesso: `null` non scelta, `""` nessuna) e `releaseVersion`, quella da cui parte la rinomina:
+
+```json
+"releaseVersion": {
+  "version": null,
+  "origin": null,
+  "from": null,
+  "toChoose": true,
+  "sources": [
+    { "origin": "rip", "version": "Extended", "from": "Orbita.Silenziosa.2010.COMPLETE.BLURAY-XYZ" },
+    { "origin": "torrent", "version": "Theatrical", "from": "bookrr" }
+  ]
+}
+```
+
+`sources` è quello che dice ogni posto: `rip` (il suo rip, [`PUT /api/rips/:id/version`](#versione-di-un-rip)), `torrent` (il suo .torrent d'origine, `version` in [`POST /api/source-torrents`](#file-torrent-dorigine-mandati-prima); `from` chi l'ha mandato), `plan` (il suo piano di merge, `version` in [`POST /api/merge/plans`](#coppie-previste)) e, per un file unito, `merge` (la versione di ciascuno dei suoi due file; `from` il nome del file). Vince la `version` del caricamento stesso (`origin: "upload"`); altrimenti le fonti d'accordo danno la loro (`Director's Cut` e `directors cut` sono la stessa), nessuna dà `version: null`, e fonti in disaccordo danno `toChoose: true`: il dialogo di rinomina aspetta una scelta. Quello che dice il nome del file non è mai una fonte (solo `suggestedVersion` nella [proposta di rinomina](#proposta-di-rinomina)).
+
+```
+PUT /api/uploads/:id/version   { "version": "Extended" }
+```
+
+`version`: una stringa fino a 60 caratteri (`""` nessuna), o `null` per tornare a seguire le fonti. **Risposta:** il caricamento con `releaseVersion`; `400` quando non è né l'una né l'altro, `404`. Anche una rinomina la imposta sulla versione confermata. Quando un rip, un .torrent d'origine o un piano di merge ricevono un'altra versione, i caricamenti la cui `version` è diversa la lasciano (torna `null`), così la seguono (o hanno una versione da scegliere).
+
+### Rileggere le tracce
+
+```
+POST /api/uploads/:id/media
+```
+
+Lancia di nuovo ffprobe sul file locale e salva il risultato (la pagina dei dettagli lo chiama per i caricamenti senza `container`, e il suo pulsante **Read again** in qualsiasi momento). Quando il file locale non c'è più, un caricamento `COMPLETED` si legge invece sul server (ffprobe via SSH, su `remotePath`). Restituisce il caricamento aggiornato; `409` quando il file non è in nessuno dei due posti.
+
+### Riprovare un caricamento fallito
+
+```
+POST /api/uploads/:id/retry
+```
+
+Rimette in coda un caricamento fallito, saltato o fermato.
+
+**Risposta:** 200 OK
+```json
+{
+  "status": "QUEUED",
+  "message": "Upload queued for retry"
+}
+```
+
+### Fermare un caricamento
+
+```
+POST /api/uploads/:id/cancel
+```
+
+Ferma un caricamento `QUEUED` o `UPLOADING`. Uno in coda esce dalla coda; un trasferimento in corso
+si interrompe e il file parziale `.<filename>.part` sul server si cancella. Il caricamento diventa
+`CANCELLED` e si può far ripartire con `/retry`.
+
+La richiesta aspetta che il trasferimento si fermi (fino a 10 secondi) e restituisce il
+caricamento. Il suo `status` è `CANCELLED`, o `COMPLETED` se il trasferimento è finito prima di
+poterlo fermare.
+
+**Risposta:** 200 OK (il caricamento), 409 se il caricamento non è in coda né in caricamento
+
+### File tenuti per un merge
+
+Con `MERGE_ENABLED=true` un file nuovo può essere tenuto per un merge invece di caricato: il suo `status` è `HELD`, `holdKind` dice perché (`NO_ITALIAN`: niente audio italiano; `TWIN`: c'è in giro un gemello dello stesso film; `POSSIBLE_TWIN`: forse uno, o non si sono potuti cercare i client di download) e `holdMessage` nomina il gemello trovato (un file tenuto, un rip, un torrent). Vedi *Merge con Dyadrr* nella [Guida all'uso](usage.md#merge-con-dyadrr). Un file tenuto non viene mai caricato, cancellato, pubblicato in locale o tolto dalla cronologia finché non succede una di queste:
+
+```
+POST /api/uploads/:id/hold/upload
+```
+
+Lo carica così com'è: va nella coda dei caricamenti (la regola sulle tracce del server vale comunque, quindi un file senza italiano si salta con `SKIP_NO_ITA`). **Risposta:** 200 OK (il caricamento), 404, 409 se non è tenuto.
+
+```
+POST /api/uploads/:id/hold/delete
+```
+
+Cancella il file dalla cartella osservata (uno estratto da un archivio accanto ai download lo cancella il ripper) e il suo record. Si tolgono anche le sue coppie che Dyadrr non sta elaborando e non sono unite (`ELIGIBLE`, `REFUSED`, `ERROR`, `CANCELLED`), ciascuna con `merge-pair-removed`: senza il file non si potrebbero analizzare di nuovo. **Risposta:** 200 OK `{ "ok": true }`, 404, 409 se non è tenuto o mentre una sua coppia è in analisi o in merge.
+
+`DELETE /api/uploads/:id` (togliere dalla cronologia) risponde 409 per un file tenuto: il suo file resterebbe nella cartella osservata, senza mai essere ripreso.
+
+`holdKind` è anche `MANUAL` (tenuto a mano: con la richiesta qui sotto, perché il suo rip era segnato *Hold for merge*, o mentre è acceso *Hold every new file*; `holdMessage` dice quale) o `PLANNED` (un file di una coppia prevista, vedi *Coppie previste* nella Merge API).
+
+```
+POST /api/uploads/:id/hold
+```
+
+Tiene a mano un file non ancora su un server (`PENDING`, `QUEUED`, `FAILED`, `SKIPPED`, `CANCELLED`): un caricamento in coda prima esce dalla coda, come fa `/cancel`, poi diventa `HELD` con `holdKind: "MANUAL"` e `holdMessage: "Held by hand"`, e manda `upload-held`. Da lì valgono le azioni solite di un file tenuto. **Risposta:** 200 OK (il caricamento), 404, 409 con il merge spento, mentre è `UPLOADING` (prima fermalo), una volta `COMPLETED` (anche quando il trasferimento è finito prima di poterlo fermare), quando è già tenuto, o quando il file non è più sul disco.
+
+### Riconoscere il torrent di un caricamento
+
+```
+POST /api/uploads/:id/torrent/check
+```
+
+Cerca di nuovo il torrent d'origine (per esempio dopo aver aggiunto un client). Per i caricamenti `COMPLETED` e per quelli ancora `PENDING`, `QUEUED` o `UPLOADING`: mentre il caricamento è in corso una corrispondenza è solo suggerita (`REVIEW`), mai tolta da sola; quando si completa il torrent si riconosce di nuovo come al solito. Restituisce il caricamento aggiornato; vedi `torrentStatus` sotto.
+
+### Togliere il torrent riconosciuto
+
+```
+POST /api/uploads/:id/torrent/remove
+```
+
+Toglie subito il torrent riconosciuto dal suo client (il pulsante "Remove torrent now"), anche mentre il caricamento è in corso. Usa l'impostazione `deleteFiles` del client. Restituisce il caricamento aggiornato, `502` se qBittorrent rifiuta.
+
+### Aggiungere a mano il .torrent d'origine
+
+```
+POST /api/uploads/:id/torrent/file
+POST /api/uploads/torrent-file
+Content-Type: application/x-bittorrent
+```
+
+Per i torrent d'origine tolti prima che si tenesse il loro tracker, o non trovati: il corpo è il file .torrent del torrent d'origine (fino a 10 MB), scaricato di nuovo dal suo tracker, il nome del file in `?name=` (facoltativo, altrimenti il nome del torrent). L'host del suo tracker (da `announce`, altrimenti `announce-list`) va in `torrentTracker`; il file si tiene con ogni caricamento a cui serve (`torrentFileName`), al posto di quello di prima.
+
+- `/:id/torrent/file`: per questo caricamento. `REMOVED`: riempie `torrentHash` (e `torrentName`) quando non sono noti; `409` quando il caricamento conosce un altro hash. Con qualsiasi altro `torrentStatus` (non controllato, `NO_MATCH`, `REVIEW`, `ERROR`) su un caricamento `COMPLETED`, o su uno `HELD` per un merge o `MERGED` (un ingresso di un merge): il .torrent diventa il suo torrent d'origine (`torrentName`, `torrentHash`, `torrentTracker`, `torrentScore` `null`), e si chiede il suo hash ai client attivi: ancora in uno, `REVIEW` (si toglie solo a mano, mai da solo), in nessuno `REMOVED`. `409` mentre è `WAITING` o prima che il caricamento si completi, e sul file unito di una coppia (i suoi torrent d'origine sono quelli dei suoi due ingressi: aggiungi lì ogni .torrent), `502` quando un client non si raggiunge per saperlo. Restituisce il caricamento aggiornato.
+- `/torrent-file`: per ogni caricamento `REMOVED` con l'info hash del .torrent (più .torrent si mandano uno per richiesta). Restituisce `{ name, infoHash, tracker, uploadIds }`, `404` quando nessun torrent d'origine tolto ha quell'hash.
+
+`400` quando il corpo non è un .torrent, `415` senza il content type, `422` quando il .torrent non nomina un tracker. Ogni caricamento cambiato manda `torrent-updated` con `byHand: true`.
+
+```
+GET /api/uploads/:id/torrent/file
+```
+
+Il .torrent d'origine tenuto, da scaricare (`application/x-bittorrent`); `404` quando non c'è. Si lascia quando "Check again" riconosce nel caricamento un altro torrent (e si copia il .torrent di quel torrent, quando era stato mandato prima); un controllo che non trova nessun torrent lo tiene, con il suo hash.
+
+**File uniti.** Il file unito di una coppia non ha un torrent d'origine suo: non si riconosce mai in uno (`POST /api/uploads/:id/torrent/check` risponde `409`), e le sue fonti sono i torrent dei due ingressi della coppia (`uploadAId`, `uploadBId`), ciascuno con il suo .torrent, mostrato nella sua pagina. Il suo .torrent è quello della pubblicazione, quando è sul tracker.
+
+### File .torrent d'origine mandati prima
+
+Il .torrent del torrent d'origine, mandato prima che esista il suo caricamento: da [bookrr](https://github.com/TehMaat/bookrr) quando il download è completo, o a mano (pagina **Clients**, *Source .torrent files*). Ciascuno si tiene per sempre e si copia nel suo caricamento (`torrentFileName`, più `torrentHash`, `torrentName` e `torrentTracker` quando il caricamento non li ha ancora):
+
+- appena finisce il rip del suo download: il caricamento di un rip il cui download (`downloadName`, la cartella o il file del torrent nei download) ha il nome del torrent, la stessa corrispondenza esatta che fa la pulizia dei torrent con i torrent dei client;
+- per un file nella cartella osservata che non arriva da un rip: quando la cartella (o il file, con o senza `.mkv`) in cui sta, in cima alla cartella osservata, ha il nome del torrent;
+- quando il caricamento si riconosce nel suo info hash, e subito quando il caricamento esiste già.
+
+I nomi si confrontano esattamente; due torrent tenuti con lo stesso nome non ne copiano nessuno. La pulizia dei torrent cerca poi proprio quell'hash in ogni client: trovato, una corrispondenza certa (punteggio 100, tolto come al solito quando il caricamento è su un server); in nessuno, `REMOVED`.
+
+```
+POST /api/source-torrents?name=Orbita.Silenziosa.torrent&tmdbId=900002&label=video&origin=bookrr
+Content-Type: application/x-bittorrent
+```
+
+Il corpo è il .torrent (fino a 10 MB); ogni parametro è facoltativo: `name` il nome del file, `tmdbId` il film, `label` a cosa serve (*video* o *audio ITA* di un merge, fino a 100 caratteri), `origin` chi lo manda (fino a 40), `version` la versione del film per il nome della pubblicazione del suo file (fino a 60, vuota per nessuna; vedi [Versione della pubblicazione](#versione-della-pubblicazione)). Lo stesso info hash di nuovo sostituisce il file e tiene i campi non dati. **Risposta:** `201` tenuto, `200` c'era già, con il torrent come sotto; `400` non è un .torrent, `415` senza il content type, `422` senza tracker. Ogni caricamento in cui si copia manda `torrent-updated` con `byHand: true`.
+
+```
+GET /api/source-torrents
+GET /api/source-torrents/:infoHash
+```
+
+Ogni torrent tenuto, dall'ultimo, o uno per il suo info hash v1 (`404` quando non è tenuto, `400` quando non sono 40 caratteri esadecimali):
+
+```json
+{
+  "infoHash": "edfb378dedd9bc772ded2f449f4b9219a41b5a32",
+  "name": "Orbita.Silenziosa.2023.1080p.BluRay",
+  "fileName": "Orbita.Silenziosa.torrent",
+  "size": "48318382080",
+  "tracker": "tracker.example.invalid",
+  "tmdbId": 438631,
+  "label": "video",
+  "version": "Extended",
+  "origin": "bookrr",
+  "attachedAt": "2026-11-08T10:47:00.364Z",
+  "createdAt": "2026-11-08T10:46:30.226Z",
+  "updatedAt": "2026-11-08T10:47:00.364Z",
+  "uploadIds": ["cmw7pjrb20001yofarl1zcapu"]
+}
+```
+
+`uploadIds`: i caricamenti il cui torrent d'origine ha questo hash; `attachedAt`: l'ultima volta che è stato copiato in un caricamento.
+
+```
+GET /api/source-torrents/:infoHash/file
+DELETE /api/source-torrents/:infoHash
+```
+
+Il file, da scaricare; oppure dimenticarlo (`204`; le copie già nei caricamenti restano). `404` quando non è tenuto.
+
+**Campi del torrent in un caricamento:**
+
+| Campo | Significato |
+|---|---|
+| `torrentStatus` | `null` non controllato · `NO_MATCH` · `REVIEW` corrispondenza trovata, da togliere a mano · `WAITING` rimozione programmata · `REMOVED` · `ERROR` |
+| `torrentClientId`, `torrentHash`, `torrentName` | Il torrent riconosciuto |
+| `torrentScore` | Corrispondenza, 0-100: 100 per un rip della cartella dei download (il torrent che contiene quel download), altrimenti la corrispondenza dei nomi (la rimozione automatica vuole 100 con l'anno in tutti e due i nomi) |
+| `torrentMessage` | Perché è stato tolto o no |
+| `torrentTracker` | L'host del tracker del torrent; tenuto con `torrentHash` quando il torrent si toglie |
+| `torrentFileName` | Nome del file del suo .torrent, quando aggiunto a mano (il file: `GET /api/uploads/:id/torrent/file`) |
+
+## Release API
+
+Un caricamento su un server si rinomina lì come pubblicazione, come fa moverr.py (`NAME.YEAR.{VERSION}.{HYBRID}.{REMUX}.RESOLUTION.{VU}.{DV}.{P#}.{HDR}.AUDIO.SUBS-TAG.mkv`, nella sua cartella), poi il `trackerCommand` del server (Unit3Dup) lo carica sul tracker. Il comando gira via SSH dentro tmux (sessione `wf-<uploadId>`; servono `tmux` e `bash` sul server), così sopravvive a una connessione caduta o a un riavvio di Wayfinderr; la sua uscita si legge da `~/.wayfinderr/<uploadId>.log`. Un comando alla volta per server, tranne quando si rilancia uno il cui .torrent è già fatto (vedi sotto). Solo per i caricamenti `COMPLETED`.
+
+**Pubblicazione locale** (`?local=1` sulla proposta, sull'anteprima e sulla rinomina): un caricamento non ancora su un server (qualsiasi stato tranne `COMPLETED` e `PENDING`, con il suo file locale ancora lì) si pubblica invece sulla macchina di un client di download con `localRelease` (quello del suo torrent d'origine, altrimenti il primo; vedi [Clients API](#clients-api-qbittorrent)). Lì via SSH si fanno gli stessi passi: il file locale, in `hostWatchDir` del client più il suo percorso nella cartella osservata, si sposta nella `releaseDir` del client, poi gira il suo `trackerCommand`. La rinomina prima ferma un caricamento in coda o in corso (`409` se si sta ancora fermando dopo 10 secondi), poi imposta `status` `COMPLETED`, `serverId` `null` e `localClientId`; da lì ogni chiamata funziona senza `?local=1`, su quel client. `409` quando nessun client è impostato per farlo o il file non c'è più; `502` quando lo spostamento fallisce (le due cartelle devono stare sullo stesso disco).
+
+### Proposta di rinomina
+
+```
+GET /api/uploads/:id/release
+```
+
+L'analisi delle tracce (video, il codec audio migliore di ogni lingua, sottotitoli, lingue diverse da ITA/ENG) e le risposte precompilate: nome e anno del film dal riconoscimento TMDB del rip, altrimenti dal nome del file; `remux` true per un disco passato al rip; `version` quella scelta prima (`version.version`, vuota quando non c'è o è da scegliere). `version` è la [`releaseVersion`](#versione-della-pubblicazione) del caricamento: con `toChoose` il dialogo non sceglie niente e non rinomina finché non si sceglie una versione. `suggestedVersion` è quello che dicono i nomi (il file, il download del suo rip, il suo torrent d'origine: `Extended`, `Director's Cut`, `Theatrical`…), solo proposto. I caricamenti letti prima che si salvassero i dettagli del video si rileggono, dal file locale o con ffprobe sul server.
+
+```json
+{
+  "analysis": {
+    "video": { "resolution": "2160P", "width": 3840, "height": 2160, "codec": "HEVC", "dv": true, "dvProfile": 8, "hdr": "HDR10" },
+    "audio": [{ "codec": "DTSHD.MA", "language": "ITA" }, { "codec": "TRUEHD.ATMOS", "language": "ENG" }],
+    "audioStreams": [...],
+    "subtitles": ["ITA", "ENG"],
+    "extraLanguages": { "audio": [], "subtitles": [] }
+  },
+  "defaults": { "title": "La città sommersa", "year": "2019", "version": "Extended", "remux": true },
+  "versions": ["Theatrical", "Extended", "Director's Cut", ...],
+  "version": { "version": "Extended", "origin": "torrent", "from": "bookrr", "toChoose": false, "sources": [...] },
+  "suggestedVersion": null,
+  "rip": { "tmdbId": 900001, "title": "La città sommersa", "year": 2019 },
+  "remotePath": "/home/user/uploads/La Città Sommersa (2019).mkv",
+  "releaseDir": "downloads/qbittorrent",
+  "releaseTag": "TAG",
+  "hasTrackerCommand": true,
+  "target": { "name": "Server 1", "local": false }
+}
+```
+
+### Anteprima del nome
+
+```
+POST /api/uploads/:id/release/preview
+Content-Type: application/json
+
+{ "title": "La città sommersa", "year": "2019", "version": "Extended", "remux": true }
+```
+
+Non cambia niente. Restituisce `{ filename, folder, path, autoHybrid, error }`: `autoHybrid` quando un REMUX ha uno strato Dolby Vision profilo 8 (HYBRID, niente VU); `error` quando mancano il nome o l'anno, o quando una versione *Theatrical* (`Theatrical`, `Theatrical Cut`…) arriva senza `theatrical`: `"write"` mette `THEATRICAL` nel nome, `"omit"` lascia il nome senza versione. Si chiede ogni volta, non si ricorda mai.
+
+### Rinomina e caricamento sul tracker
+
+```
+POST /api/uploads/:id/release
+Content-Type: application/json
+
+{ "title": "La città sommersa", "year": "2019", "version": "", "remux": true, "overwrite": false }
+```
+
+Stessi campi dell'anteprima (con `theatrical` per una versione Theatrical, altrimenti `400`). La versione confermata diventa la `version` del caricamento. Sposta il file sul server (rinomina SFTP) in `<releaseDir>/<name>/<name>.mkv`, poi mette in coda il comando del tracker (`releaseStatus` `QUEUED`, o `RENAMED` senza comando). `409` con `code: "exists"` quando quel file c'è già: rimanda con `overwrite: true` per sostituirlo. Rinominare di nuovo sposta il file dal suo nome attuale (e toglie la cartella di prima se è vuota).
+
+### Rispondere, fermare, rilanciare, lasciar perdere
+
+```
+POST /api/uploads/:id/release/input     { "text": "603" }
+POST /api/uploads/:id/release/stop
+POST /api/uploads/:id/release/run
+POST /api/uploads/:id/release/dismiss
+```
+
+`input` scrive il testo e Invio nel comando (`tmux send-keys`). `stop` manda Ctrl-C (Unit3Dup esce in modo pulito), e la sessione si chiude 10 secondi dopo se c'è ancora; un comando in coda si toglie e basta. `run` rilancia il comando sul file rinominato. Quando un'esecuzione precedente ha già fatto il suo .torrent (il tracker ha risposto con un errore dopo il calcolo degli hash, per esempio HTTP 403 o 404), quel .torrent è ancora in una cartella di tracker dell'archivio (`<archivio>/<TRACKER>/`, quella per cui l'uscita precedente l'aveva calcolato: `'TRK' <name> - 41.2 GB`) e l'uploader lo riusa invece di ricalcolare il file: l'esecuzione va allora in una seconda coda del server, solo per questi ricaricamenti, e non aspetta gli altri comandi (`releaseMessage` lo dice). Senza, o quando il server non si raggiunge per guardare, aspetta nella coda del server come sempre. `dismiss` lascia perdere un `CONFIRM` (il nome per ora non serve).
+
+### Il .torrent
+
+Quando il tracker accetta il caricamento (`DONE`), il .torrent che Unit3Dup ha riscaricato da lui si legge dall'archivio di Unit3Dup sul server, `<archivio>/<TRACKER>/<name>.torrent` (il nome del file senza estensione, con, o il nome della sua cartella), e si tiene con il suo info hash. L'archivio è quello scritto dall'uploader (`[*.torrent Archive] '...'`), il `TORRENT_ARCHIVE_PATH` di `~/ittup_config/ittup.json` o `~/Unit3Dup_config/Unit3Dbot.json`, o il loro predefinito `~/ittup_config/torrent_archive_path` e `~/Unit3Dup_config/torrent_archive_path`; conta solo un .torrent di proprio questo file (contiene il file con lo stesso nome e la stessa dimensione, da solo o nella sua cartella). Non trovato: `releaseMessage` lo dice e il caricamento mostra il .torrent come mancante.
+
+```
+GET /api/uploads/:id/release/torrent
+```
+
+Il .torrent tenuto, da scaricare (`application/x-bittorrent`); `404` quando non c'è.
+
+```
+PUT /api/uploads/:id/release/torrent?name=Film.2001.1080p.BluRay-TAG.torrent
+Content-Type: application/x-bittorrent
+
+<the .torrent file>
+```
+
+Un .torrent dato a mano (scaricato dal tracker), quando non è nell'archivio; sostituisce quello tenuto. Accettato quando uno dei suoi file ha la dimensione esatta del caricamento (`400` altrimenti, o quando non è un .torrent). Imposta i campi del .torrent (`releaseTorrentPath` `null`, `releaseTracker` l'host dell'announce, mai la passkey) e `releaseStatus` `DONE`. `409` mentre gira il comando del tracker.
+
+### Collegare una pubblicazione fatta prima
+
+```
+POST /api/uploads/:id/release/link
+```
+
+Per un file già rinominato sul server e caricato sul tracker (prima che lo facesse Wayfinderr, o a mano), e per guardare di nuovo più tardi. Trova il file sul server: dove è stato visto l'ultima volta, altrimenti l'unico file con la dimensione esatta (e l'estensione) del caricamento fino a 3 livelli sotto `releaseDir` e la cartella di caricamento (`409` quando ne corrispondono più di uno e nessuno è in una cartella con il suo nome). Poi il suo .torrent nell'archivio di Unit3Dup (come sopra), e ffprobe rilegge lì le sue tracce. Imposta `remotePath`, `releaseName` (quando rinominato), i campi del .torrent e `releaseStatus` `DONE` quando si trova il .torrent o il file è stato rinominato a mano; quello che non si trova lo dice `releaseMessage`. `404` quando sul server non c'è nessun file di quella dimensione (`remoteFound` diventa `false`).
+
+**Campi della pubblicazione in un caricamento:**
+
+| Campo | Significato |
+|---|---|
+| `remotePath` | Dove sta il file sul server (impostato dopo il caricamento, aggiornato dalla rinomina, da Link, e quando il comando del tracker l'ha spostato: si controlla quando finisce con `DONE`) |
+| `releaseStatus` | `null` · `CONFIRM` nome da confermare · `RENAMED` (nessun comando del tracker) · `QUEUED` · `RUNNING` · `NEEDS_INPUT` il comando aspetta una risposta · `DONE` il tracker l'ha accettato · `SKIPPED` doppione saltato · `UNKNOWN` finito senza risposta del tracker · `FAILED` · `CANCELLED` |
+| `releaseName` | Il nome del file dopo la rinomina |
+| `releasePrompt` | JSON `{ kind, text }` mentre è `NEEDS_INPUT`: `kind` è `tmdb`, `duplicate`, `trailer` (le domande di Unit3Dup) o `text` (una riga non finita che termina come una domanda, dopo 15 s di silenzio). Alla domanda su TMDB si risponde da soli, una volta, con l'id TMDB del rip |
+| `releaseLog` | L'uscita del comando, ripulita, ultimi 64 KB (solo in `GET /api/uploads/:id`) |
+| `releaseMessage` | Il risultato: la risposta del tracker, o l'errore. Unit3Dup esce con 0 anche dopo un errore del tracker, quindi decide la sua uscita |
+| `releaseStartedAt`, `releaseCompletedAt` | Quando il comando è partito e finito |
+| `remoteFound` | `null` non cercato · `true` · `false` non trovato sul server da `link` |
+| `releaseTracker` | La cartella dell'archivio dove stava il .torrent: il nome del tracker (per esempio `TRK`) |
+| `releaseTorrentName`, `releaseTorrentPath` | Il nome del file .torrent e dove sta sul server |
+| `releaseTorrentHash` | Il suo info hash v1 (quello con cui lo conoscono il tracker e i client) |
+| `tmdbId` | Il film su TMDB con cui è andato avanti il comando, letto dalla riga `'TMDB ID'........ 238` di Unit3Dup quando finisce (trovato da solo o scritto a mano; `null` quando saltato o non scritto). All'avvio si legge dall'uscita tenuta delle pubblicazioni precedenti. Un caricamento passato al rip ha anche quello del suo rip (`tmdbId` nell'elenco dei rip) |
+
+L'elenco dei caricamenti mostra quello che non si è trovato come **Missing …**: il file sul server, il .torrent di un caricamento `DONE`, le tracce (o i dettagli del video), l'hash e il tracker di un torrent d'origine tolto. La casella di ricerca trova i nomi dei file e delle pubblicazioni, i nomi dei torrent e tutti e due gli hash.
+
+## Clients API (qBittorrent)
+
+### Elenco, creazione, modifica, cancellazione
+
+```
+GET    /api/clients
+POST   /api/clients
+PUT    /api/clients/:id
+DELETE /api/clients/:id
+```
+
+**Corpo:**
+```json
+{
+  "name": "qBittorrent",
+  "url": "http://localhost:8080",
+  "username": "admin",
+  "password": "secret",
+  "apiKey": "",
+  "category": "rip",
+  "enabled": true,
+  "autoRemove": true,
+  "deleteFiles": false,
+  "minFreeGB": 20,
+  "localRelease": true,
+  "sshHost": "172.19.19.1",
+  "sshPort": 22,
+  "sshUsername": "root",
+  "sshPassword": "secret",
+  "hostWatchDir": "/mnt/data/extracted-mkv",
+  "releaseDir": "/mnt/data/downloads/releases",
+  "releaseTag": "TAG",
+  "trackerCommand": "uploader -u {path}"
+}
+```
+
+`username` vuoto = nessun accesso (la WebUI non chiede l'accesso per questo host). `apiKey` (qBittorrent 5.2+) sostituisce utente e password. In modifica una `password`/`apiKey` vuota tiene quella salvata; manda `"clearPassword": true` / `"clearApiKey": true` per toglierla. Le risposte non contengono mai i segreti, solo `hasPassword` / `hasApiKey`.
+
+`minFreeGB` (`null` = spento): quando un disco di questa macchina con la cartella osservata, i download o il database ha meno spazio libero, ogni torrent attivo del client (di qualsiasi categoria) va in pausa e riceve l'etichetta `wayfinderr-low-space` in qBittorrent; si controlla ogni 30 secondi e subito dopo un salvataggio. Quando il disco ha il 10% di spazio libero in più (almeno 1 GB in più), ripartono solo i torrent con l'etichetta, così quelli messi in pausa a mano restano in pausa. Ripartono anche quando il valore si svuota, il client si spegne o si cancella. Le risposte hanno anche `spacePausedAt` (impostato durante la pausa) e `spaceMessage` (l'ultima pausa o ripartenza, o perché è fallita).
+
+**Pubblicazione locale** (vedi [Release API](#release-api)): `localRelease` aggiunge la pubblicazione sulla macchina dove gira questo client, raggiunta via SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, vuota = la chiave in `SSH_PRIVATE_KEY_PATH`; una password vuota tiene quella salvata, `"clearSshPassword": true` la toglie, le risposte hanno solo `hasSshPassword`). `hostWatchDir` è la cartella osservata come la vede quella macchina; `releaseDir`, `releaseTag` e `trackerCommand` funzionano come su un server. Con `localRelease` acceso servono `sshHost`, `sshUsername`, `hostWatchDir` e `releaseDir` (`400`).
+
+### Provare un client
+
+```
+POST /api/clients/:id/test
+```
+
+**Risposta:** 200 OK
+```json
+{ "ok": true, "version": "v5.0.4", "completedTorrents": 12, "localRelease": true }
+```
+
+Con `localRelease` entra anche via SSH, controlla la cartella osservata, crea la cartella di pubblicazione se manca e controlla che `tmux` e il programma del comando del tracker siano installati (altrimenti `502` con il motivo).
+
+`sshHostKey` (sola lettura) è l'impronta della chiave dell'host SSH della macchina della pubblicazione locale, tenuta alla prima connessione e controllata a ogni altra, come per i server; si svuota quando cambiano `sshHost` o `sshPort`, oppure con:
+
+```
+DELETE /api/clients/:id/ssh-host-key
+```
+
+
+## Rips API
+
+Dischi dei film e archivi RAR trovati nella cartella dei download (`RIP_ENABLED=true`), vedi *Rip automatico* e *Archivi RAR* nella [Guida all'uso](usage.md#rip-automatico).
+
+### Elenco dei rip
+
+```
+GET /api/rips
+```
+
+**Risposta:** 200 OK
+```json
+{
+  "status": {
+    "enabled": true, "runnerAlive": true, "tmdbConfigured": true, "language": "it", "minLength": 2700, "exclusions": ["Serie TV/"], "ignoredFolders": ["torrents"], "arriveComplete": true,
+    "unpack": {
+      "unrar": true,
+      "disks": [{ "disk": "watch", "freeBytes": 412316860416 }, { "disk": "downloads", "freeBytes": 1288490188800 }],
+      "downloadsWritable": true
+    },
+    "remux": { "mkvmerge": true, "sevenZip": true, "dvd": true }
+  },
+  "rips": [
+    {
+      "id": "rip123",
+      "sourcePath": "Le.Film.2019.BluRay/movie.iso",
+      "sourceType": "ISO",
+      "downloadName": "Le.Film.2019.BluRay",
+      "status": "NEEDS_ATTENTION",
+      "reason": "Several long titles (1h52, 1h38): more than one film or cut, choose one",
+      "engine": "makemkv",
+      "contentType": null,
+      "contentPath": null,
+      "unpackBytes": null,
+      "unpackedTo": null,
+      "discName": "LE_FILM",
+      "titles": [
+        {
+          "index": 0,
+          "durationSec": 6720,
+          "sizeBytes": 32212254720,
+          "chapters": 24,
+          "segmentsMap": "1-5",
+          "streams": [{ "type": "audio", "lang": "ita", "codec": "DTS", "forced": false, "commentary": false }]
+        }
+      ],
+      "titleIndex": null,
+      "joinId": null,
+      "joinPart": null,
+      "tmdbId": 101,
+      "title": "Il film",
+      "originalTitle": "Le Film",
+      "originalLanguage": "fr",
+      "year": 2019,
+      "filmChosen": false,
+      "secondLanguage": null,
+      "progress": 0,
+      "outputFile": null,
+      "upload": null,
+      "suggestion": { "title": "Le Film", "year": 2019 },
+      "canRipAgain": false
+    }
+  ]
+}
+```
+
+`status`: `WAITING` (ancora in download), `QUEUED`, `UNPACKING` (un archivio RAR, `progress` 0-100), `SCANNING`, `RIPPING` (`progress` 0-100), `JOINING` (una parte di un'unione: passata al rip, in attesa delle altre parti, o in unione: `progress` 0-100 sulla prima parte), `DONE` (`outputFile` nella cartella osservata, `upload` quando è stato preso), `NEEDS_ATTENTION` (`reason` dice cosa scegliere, o che non c'è spazio per estrarre un archivio), `FAILED`, `SKIPPED`. `suggestion` è il titolo e l'anno letti dal nome del download, per cercare su TMDB. `canRipAgain` è true per un rip `DONE` il cui disco (un archivio: il suo primo volume) è ancora nei download, vedi *Rifare il rip*.
+
+Un archivio RAR ha `sourceType` `RAR` e `sourcePath` il suo primo volume. Una volta elencato, `contentType` (`ISO`, `BDMV`, `DVD` o `MKV`) e `contentPath` (dentro l'archivio) dicono il suo film, `unpackBytes` (stringa) la dimensione di tutti i suoi file. `unpackedTo` è il disco dove è estratto (o si sta estraendo), `downloads` o `watch`, e `null` quando la copia estratta è cancellata. Un `.mkv` estratto accanto ai download si carica da lì: `outputFile` è in `<downloads>/.wayfinderr/unpack/`.
+
+`engine` è quello che fa il rip del disco: `makemkv`, o `remux` dopo *Rip without MakeMKV* (allora `RIPPING` è mkvmerge o ffmpeg che gira nel backend, e i `titles` sono stati letti senza MakeMKV: l'`index` di un titolo Blu-ray è il numero della sua playlist, `sourceFile` il suo `.mpls`; l'`index` di un titolo DVD è il numero del titolo del DVD).
+
+`secondLanguage` (ISO 639-2, `eng`) è la lingua audio tenuta al posto di quella originale del film quando il disco non ha audio in quella, scelta a mano (vedi *Scegliere e fare il rip*); le sue tracce si tengono come quelle della lingua originale, dopo la lingua tenuta.
+
+`joinId` e `joinPart` (1, 2...) sono impostati sui dischi uniti in un film (vedi *Unire i dischi*): `joinId` è l'`id` della prima parte.
+
+`status.remux` (con il rip acceso): quali strumenti del rip senza MakeMKV si possono lanciare: `mkvmerge` (Blu-ray), `sevenZip` (immagini ISO), `dvd` (ffmpeg con l'ingresso `dvdvideo`).
+
+`status.unpack` (con il rip acceso): `unrar` se il comando si può lanciare, `disks` dove si possono estrarre gli archivi con il loro spazio libero (una voce per disco: solo `watch` quando i download sono sullo stesso disco o in sola lettura), `downloadsWritable` se si può scrivere la cartella `.wayfinderr` dei download.
+
+### Scegliere e fare il rip
+
+```
+POST /api/rips/:id/choose
+Content-Type: application/json
+
+{ "titleIndex": 1, "tmdbId": 101, "secondLanguage": "eng", "queue": true }
+```
+
+Ogni campo si può lasciare fuori per tenere quello attuale. Permesso quando il rip è `NEEDS_ATTENTION`, `FAILED` o `SKIPPED`; il rip va in coda con quel titolo e quel film, senza chiedere di nuovo. Con `"queue": false` (predefinito `true`) la scelta si salva soltanto, per fare il rip più tardi: il rip tiene il suo stato, e un rip in `NEEDS_ATTENTION` con un disco letto riceve il motivo `Film saved: rip it from Choose… when you want` (o `Film saved · ` e quello che è ancora incerto sul suo titolo). Un film scelto qui o con *Unire i dischi* imposta `filmChosen`, e Retry lo tiene. `secondLanguage` è una lingua audio del titolo (ISO 639-2) tenuta accanto alla lingua tenuta, per un titolo senza audio nella lingua originale del film (`null`: nessuna). Da solo, un rip il cui titolo non ha audio nella lingua originale ma ne ha in un'altra lingua aspetta questa scelta in `NEEDS_ATTENTION`. Il film e la seconda lingua scelti su una parte di un'unione si impostano anche sulle altre parti, e quelle che aspettano in `NEEDS_ATTENTION` tornano in coda: il loro titolo si sceglie di nuovo con il film (o chiedono quello che è ancora incerto); con `"queue": false` continuano ad aspettare, con il motivo qui sopra. Errori: 400 (non interi, `secondLanguage` non è un codice di tre lettere, `queue` non è un booleano), 404, 409 (`No such title on the disc`, `No eng audio on the title`, rip in un altro stato).
+
+### Tenere per un merge
+
+```
+PUT /api/rips/:id/hold   { "hold": true }
+```
+
+Con il merge acceso: il file del rip viene tenuto per un merge appena arriva (`holdKind: "MANUAL"`), senza cercare un gemello. Si imposta in qualsiasi momento prima che il rip sia `DONE` (anche `WAITING`, mentre il torrent scarica), su ogni parte di un'unione; vale per il film unito e per il `.mkv` di un archivio. Campo `holdForMerge` del rip. **Risposta:** 200 OK (il rip), 400 quando `hold` non è un booleano, 404, 409 quando il rip è finito (tieni invece il suo caricamento) o, per `true`, con il merge spento.
+
+### Versione di un rip
+
+```
+PUT /api/rips/:id/version   { "version": "Director's Cut" }
+```
+
+La versione del film per il nome della pubblicazione del suo file (vedi [Versione della pubblicazione](#versione-della-pubblicazione)): una stringa fino a 60 caratteri, `""` nessuna, `null` non scelta. In qualsiasi momento, anche a rip finito; su ogni parte di un'unione. Campo `version` del rip; `suggestion.version` è quello che dice il nome del download. **Risposta:** 200 OK (il rip), 400 quando non è nessuno dei due, 404.
+
+### Riprovare, saltare
+
+```
+POST /api/rips/:id/retry
+POST /api/rips/:id/skip
+```
+
+Retry ricomincia con MakeMKV (lettura e scelte automatiche; un archivio non ancora estratto si elenca e si estrae di nuovo), tenendo un film scelto a mano (`filmChosen`) e la sua seconda lingua; non durante l'estrazione, la lettura, il rip o l'unione. Una parte di un'unione fallita durante l'unione riunisce invece le sue parti già fatte. Skip non fa mai il rip del disco, ferma un rip o un'estrazione in corso, e cancella quello che era stato estratto di un archivio; su una parte di un'unione salta tutti i dischi dell'unione e cancella le parti già fatte.
+
+### Rifare il rip
+
+```
+POST /api/rips/:id/rip-again
+```
+
+Rifà il rip di un film `DONE` dal suo disco, ancora nei download, con le impostazioni di adesso (le tracce tenute...): stesso film, titolo e motore, messo in coda come `QUEUED` senza una nuova lettura. Il suo `outputFile` nella cartella osservata si cancella subito, così il nuovo rip si prende come un file nuovo; prende lo stesso nome, e il suo caricamento sostituisce la copia sul server. Un film unito si rifà da ogni disco e si riunisce; un archivio si estrae di nuovo. Restituisce il rip. Errori: 404, 409 (rip in un altro stato, `The archive holds an .mkv, not a disc`, `The disc is no longer in the downloads: ...`, `The film is still being uploaded: ...` mentre il suo caricamento è in attesa, in coda o in corso).
+
+### Rip senza MakeMKV
+
+```
+POST /api/rips/:id/remux
+```
+
+Fa il rip del disco con mkvmerge (Blu-ray; una ISO prima estratta con 7-Zip) o ffmpeg (DVD) nel backend invece che con MakeMKV: `engine` diventa `remux` e il rip va in coda; i suoi titoli si rileggono, poi va avanti come ogni rip (scelta automatica o `NEEDS_ATTENTION`, `RIPPING`, `DONE`). Un titolo Blu-ray scelto sulla lettura di MakeMKV resta (stessa playlist). Permesso quando il rip è `FAILED`, `NEEDS_ATTENTION`, `SKIPPED` o `QUEUED`; non serve il runner di MakeMKV. Errori: 404, 409 (rip in un altro stato, un archivio con un `.mkv`, `Cannot rip without MakeMKV: mkvmerge (Blu-ray) not installed`). Un disco che non si legge, una clip mancante o tagliata, o un file più corto del suo titolo finiscono `FAILED` con il motivo.
+
+### Unire i dischi
+
+```
+POST /api/rips/join
+Content-Type: application/json
+
+{ "ripIds": ["rip123", "rip456"], "tmdbId": 770 }
+```
+
+Unisce i dischi di un download in un film (un film lungo su "Disc 1" e "Disc 2"), nell'ordine dato. Ogni disco va in coda con `joinId` e `joinPart` e passa al rip come al solito, con MakeMKV o senza (un titolo non certo aspetta ancora in `NEEDS_ATTENTION`; gli altri dischi del download non contano più); una volta fatto aspetta come `JOINING`. Quando tutte le parti sono fatte, mkvmerge le accoda (`part1.mkv + part2.mkv`) nella cartella di lavoro e il film unico va nella cartella osservata: ogni parte è `DONE` con lo stesso `outputFile`. Il film è `tmdbId` quando c'è (facoltativo), altrimenti quello della prima parte riconosciuta, per tutte; senza, si cerca su TMDB a ogni disco fatto, e una parte riconosciuta così, o un film scelto su una parte qualsiasi, lo imposta anche sulle altre (vedi *Scegliere e fare il rip*). Le parti devono avere le stesse tracce (tipo, codec, lingua, nello stesso ordine): altrimenti, o quando il file unito è più corto delle parti insieme, la prima parte è `FAILED` con il motivo e Retry riunisce. I dischi già in un'altra unione la lasciano (gli altri dischi di quell'unione tornano a `NEEDS_ATTENTION`). Permesso per almeno due dischi dello stesso download, ciascuno `QUEUED`, `NEEDS_ATTENTION`, `FAILED` o `SKIPPED`, nessuno un archivio con un `.mkv`. Restituisce le parti. Errori: 400 (non è una lista di id, `tmdbId` non è un intero), 404, 409 (`Choose at least two discs`, `The discs are not in the same download`, un rip in un altro stato). Una regola di esclusione o una cartella ignorata che prende uno dei dischi annulla l'unione.
+
+### Togliere dalla lista i rip saltati
+
+```
+DELETE /api/rips/:id
+POST /api/rips/clear-skipped
+```
+
+Toglie dalla lista un rip `SKIPPED` (204; 409 in qualsiasi altro stato), o tutti (`{ "removed": 3 }`). I file nei download non si toccano: i rip si nascondono, non si cancellano, così la scansione dei download non elenca di nuovo quei dischi. Un rip tolto non è più restituito da `GET /api/rips` (404 su `GET /api/rips/:id`), e le regole di esclusione lo lasciano stare.
+
+### Esclusioni
+
+```
+PUT /api/rips/exclusions
+Content-Type: application/json
+
+{ "patterns": ["Serie TV/", "S0*E"], "folders": ["torrents"], "arriveComplete": true }
+```
+
+Ogni campo è facoltativo: uno lasciato fuori resta com'è.
+
+`folders` sostituisce le cartelle ignorate (anche in `status.ignoredFolders`): cartelle dei download, relative con separatori `/`, che non si cercano mai. Salvare toglie dalla lista i rip lì dentro che sono `WAITING`, `QUEUED`, `NEEDS_ATTENTION`, `FAILED` o `SKIPPED` (quello che era stato estratto di un archivio si cancella); quelli in rip o già fatti restano. I `/` iniziali e finali si tolgono, `.` e `..` si rifiutano, una cartella dentro un'altra già ignorata si toglie; al massimo 20.
+
+`arriveComplete` (anche in `status.arriveComplete`): il client torrent sposta i download nella cartella dei download quando sono completi, quindi un download conta come completo dopo un minuto senza cambiamenti invece di `RIP_QUIET_MINUTES` (i file ancora segnati come incompleti aspettano sempre).
+
+`patterns` sostituisce le regole di esclusione (elencate anche in `status.exclusions`). Un disco il cui percorso nella cartella dei download contiene una regola non passa al rip: si crea come `SKIPPED` con il motivo `Excluded by the rule “…”`. Maiuscole e minuscole sono uguali e `*` vale per qualsiasi testo. Salvare salta i rip `WAITING`, `QUEUED` e `NEEDS_ATTENTION` presi da una regola nuova, e rimette a `WAITING` i rip saltati da una regola che nessuna regola prende più; i rip saltati a mano restano come sono. Le regole si ripuliscono dagli spazi, quelle vuote e i doppioni si tolgono; al massimo 100, di 200 caratteri ciascuna.
+
+**Risposta:** 200 OK: `{ "exclusions": ["Serie TV/", "S0*E"], "ignoredFolders": ["torrents"], "arriveComplete": true, "removed": 3, "skipped": 2, "restored": 0 }`. 400 quando `patterns` o `folders` non è un array di stringhe, è troppo lungo o contiene una cartella non valida, o `arriveComplete` non è un booleano.
+
+### Cartelle dei download
+
+```
+GET /api/rips/folders?path=Serie%20TV
+```
+
+Le sottocartelle di una cartella dei download (`path` relativo, lasciato fuori per la cartella dei download stessa), senza quelle nascoste, per scegliere le cartelle ignorate.
+
+**Risposta:** 200 OK: `{ "path": "Serie TV", "folders": ["Show.S01", "Show.S02"] }`. 400 per un percorso non valido, 404 quando la cartella non esiste.
+
+### Cercare su TMDB
+
+```
+GET /api/rips/tmdb/search?query=Le%20Film&year=2019
+```
+
+**Risposta:** 200 OK: `[{ "id": 101, "title": "Il film", "originalTitle": "Le Film", "originalLanguage": "fr", "year": 2019 }]`. 502 quando TMDB non risponde.
+
+## Merge API
+
+Unione di due rip dello stesso film con [Dyadrr](https://github.com/TehMaat/dyadrr) (`MERGE_ENABLED=true`), vedi *Merge con Dyadrr* nella [Guida all'uso](usage.md#merge-con-dyadrr).
+
+### Stato del merge
+
+```
+GET /api/merge
+```
+
+**Risposta:** 200 OK:
+
+```json
+{
+  "status": {
+    "enabled": true,
+    "languageSupported": true,
+    "language": "it",
+    "runnerAlive": true,
+    "runnerLastSeen": 3,
+    "held": 2
+  }
+}
+```
+
+`runnerAlive`: il runner nel container `dyadrr` ha riscritto `<cartella osservata>/.wayfinderr/dyadrr/jobs/dyadrr.alive` negli ultimi 30 secondi; `runnerLastSeen` è quanti secondi fa (`null` quando non l'ha mai fatto, o il merge è spento). `languageSupported`: Dyadrr lavora solo con l'italiano, quindi è `false` a meno che `RIP_LANGUAGE` non sia `it`. `held`: i caricamenti tenuti per un merge (`HELD`), anche quando il merge nel frattempo è stato spento.
+
+### Scelte del merge
+
+```
+GET /api/merge/settings
+PUT /api/merge/settings
+```
+
+Le quattro scelte di Dyadrr (il suo `docs/en/cli.md`, *Choices*), ciascuna un valore fisso passato a ogni analisi o `ask` (il predefinito): `tail` (`trim` | `keep`), `italian` (`all` | `main`), `referenceItalianSubs` (`keep` | `drop`), `edgeMismatch` (`drop` | `keep`). Una scelta lasciata su `ask` resta in sospeso nell'analisi, con cosa fa ogni valore.
+
+`inputs`: cosa succede ai due file dopo un merge verificato, `keep` (il predefinito) o `delete` (solo quelli nella cartella osservata).
+
+`holdAll`: *Hold every new file*, di base `false`. Finché è `true`, ogni file che arriva viene tenuto per un merge (`holdKind: "MANUAL"`), qualunque sia il suo audio.
+
+**Corpo (PUT):** `{ "choices": { "tail": "trim", "edgeMismatch": "ask" }, "inputs": "delete", "holdAll": true }`, uno qualsiasi. **Risposta:** 200 OK `{ "choices": { "tail": "trim", "italian": "ask", "referenceItalianSubs": "ask", "edgeMismatch": "ask" }, "inputs": "delete", "holdAll": true }`; 400 per una scelta o un valore sconosciuti.
+
+### File da mettere in coppia
+
+```
+GET /api/merge/candidates
+```
+
+I caricamenti che si possono mettere in coppia: tenuti, completati, saltati, falliti o fermati, con il loro file ancora sul disco (un film pubblicato in locale: in seeding nella cartella di pubblicazione montata, `LOCAL_RELEASE_DIR`, con la stessa dimensione), e non in una coppia in analisi; prima quelli tenuti. Ciascuno: `id`, `filename`, `filepath` (dove si legge il file: per un film pubblicato in locale, nella cartella di pubblicazione), `seeding` (pubblicato in locale, letto dove è in seeding, mai cancellato), `size`, `status`, `hasItalianAudio`, `holdKind`, `holdMessage`, `mediaInfo`.
+
+### Coppie da unire
+
+```
+GET /api/merge/pairs
+GET /api/merge/pairs/:id
+GET /api/merge/input-names?uploadIds=a,b
+POST /api/merge/pairs              { "uploadIds": ["a", "b"], "originalLanguage": "en", "inputNames": [null, "Le Vele di Corallo (1994) video"] }
+POST /api/merge/pairs/:id/analyze  { "originalLanguage": "ja" }
+POST /api/merge/pairs/:id/cancel
+DELETE /api/merge/pairs/:id
+GET /api/merge/pairs/:id/report[?download=1]
+```
+
+Due file dello stesso film, analizzati da Dyadrr (`dyadrr analyze` nel container `dyadrr`, tramite un lavoro a file). `POST /api/merge/pairs` mette in coppia due candidati (in qualsiasi ordine: Dyadrr sceglie il video migliore, il *riferimento*, e il file italiano, il *donatore*) e mette in coda l'analisi; due file già in coppia (una coppia non unita, in qualsiasi ordine) non si mettono in coppia due volte: quella coppia si analizza di nuovo, come con `/analyze`, e viene restituita (senza `originalLanguage`, tiene la sua); `originalLanguage` (ISO 639-1 o 639-2, un tag IETF) è facoltativo: senza, arriva da un rip di uno dei due file, altrimenti da TMDB, altrimenti nessuna (la sincronia si misura allora sull'inglese). Le scelte fisse delle impostazioni si passano insieme. 409 con il merge spento, un file che non si può mettere in coppia (in caricamento, sparito dal disco, pubblicato in locale senza la sua cartella di pubblicazione montata, fuori dalla cartella osservata, dai download e dalla cartella di pubblicazione, già in una coppia in analisi); 400 per due id uguali o una lingua sbagliata.
+
+Mettere in coppia prima rinomina i due file nella cartella osservata (issue #112), così il file unito può avere il nome solito del film: `<film> <etichetta>.mkv` nella sua cartella, l'etichetta `ITA` per il file con l'audio italiano e la risoluzione (`2160p`, `1080p`…) per l'altro (tutti e due con l'audio italiano: è `ITA` la risoluzione più bassa, il file più piccolo a parità; senza tracce lette: `video`); un nome già preso da un altro file si numera (` (2)`). `<film>` è il nome predefinito del file unito (come lo dà `merge-preview`). `GET /api/merge/input-names` dice cosa rinominerebbe la coppia di due caricamenti: `{ "again": false, "film": "Le Vele di Corallo (1994)", "files": [{ "uploadId": "a", "current": "Le Vele di Corallo (1994)", "proposed": "Le Vele di Corallo (1994) 2160p" }, …] }`, nomi senza `.mkv`, nell'ordine dato; `proposed` è `null` per un file che tiene il suo nome (letto dove è in seeding, o non nella cartella osservata), e `again` è `true` (tutti e due `null`) per due file già in coppia, che si analizzano di nuovo e non si rinominano. `inputNames` in `POST /api/merge/pairs`, nell'ordine di `uploadIds`, sono nomi scelti a mano (senza `.mkv`; `null` o assente: quello proposto); 409 quando un nome scelto è già preso in quella cartella, 400 quando non è un nome di file o sono uguali. `filepath` e `filename` del caricamento seguono la rinomina (il `filename` resta per un caricamento già su un server, il nome che ha lì), e così l'`outputFile` del suo rip e le coppie che lo leggono; per ciascuno si manda un evento `upload-renamed`. Una rinomina che fallisce lascia quel file com'era, e lo scrive nel log.
+
+Una coppia:
+
+```json
+{
+  "id": "pair123",
+  "uploadAId": "upload1",
+  "uploadBId": "upload2",
+  "fileA": "/makemkv-output/Il Mercante di Nuvole (2010).mkv",
+  "fileB": "/downloads/Il.Mercante.di.Nuvole.2010.2160p/Il.Mercante.di.Nuvole.mkv",
+  "originalLanguage": "en",
+  "status": "ELIGIBLE",
+  "phase": null,
+  "progress": null,
+  "reasonCode": null,
+  "reasonMessage": null,
+  "dyadrrVersion": "0.21.1",
+  "summary": {
+    "decision": "eligible",
+    "roles": { "reference": 1, "donor": 0 },
+    "offsetMs": 667,
+    "coverage": 0.98,
+    "italian": { "startMs": 0, "endMs": 5625000 },
+    "choices": [{ "name": "edgeMismatch", "needed": true, "status": "pending", "value": null, "effects": [] }],
+    "warnings": [{ "code": "EDGE_CONTINUES_ELSEWHERE", "message": "..." }]
+  }
+}
+```
+
+`status`: `ANALYZING` (il lavoro è in coda, o in corso: `phase` è la fase di avanzamento di Dyadrr e `progress` 0-100 dentro la fase, quando si sa), poi `ELIGIBLE`, `REFUSED`, `ERROR` o `CANCELLED`, la decisione di Dyadrr; `reasonCode` e `reasonMessage` dicono perché (i codici di Dyadrr, o `NO_REPORT` / `JOB_LOST` quando il suo lavoro è finito senza report o i suoi file non ci sono più). `summary` è quello che la pagina mostra del report (`roles` sono indici: 0 è il file A, 1 il file B; anche `measureLanguage`, `dispersionMs`, `film`, `commonMaterial`, `audio`, `failedChecks`, `reasons`, e `checkpoints`, ciascuno con `positionMs` e `outcome`); `/report` restituisce il report intero come l'ha scritto Dyadrr (404 prima che finisca), come file da salvare con `?download=1`, chiamato `<film> - analyze - <decisione> - <AAAA-MM-GG>.json` (per esempio `Il Mercante di Nuvole (2010) - analyze - refused - 2026-11-17.json`): il film è il nome del file unito quando è stato chiesto un merge, altrimenti il suo nome predefinito (come lo dà `merge-preview`); la decisione è `eligible`, `refused`, `error` o `cancelled`; il giorno è il `finishedAt` del report (altrimenti `startedAt`), in UTC, lasciato fuori quando il report non ha nessuno dei due. `Content-Disposition` dà un `filename` ASCII (senza accenti) e il nome com'è in `filename*` (UTF-8). I file dei lavori tengono i loro nomi. La pagina della coppia (`/merge/pairs/:id/report`) lo mostra in sezioni. `analyze` rilancia una coppia che non è `ANALYZING` (409 altrimenti); `cancel` la ferma: un lavoro ancora in coda (il runner ne fa uno alla volta) si ritira subito e la coppia finisce subito `CANCELLED`; uno in corso riceve SIGTERM e finisce `CANCELLED` con il suo report; `DELETE` toglie la coppia (204; 409 mentre Dyadrr la sta elaborando), mai i file. Mentre una coppia è `ANALYZING`, i suoi file non si possono caricare, riprovare o cancellare (409).
+
+### Coppie previste
+
+Una coppia prevista prima che arrivino i suoi due file: a mano (*Plan a pair…* nella pagina Merge), o da [bookrr](https://github.com/TehMaat/bookrr) quando manda al client i due torrent di un merge. Ogni file viene tenuto appena arriva (`holdKind: "PLANNED"`), senza cercare un gemello; quando ci sono tutti e due la coppia si crea e si analizza come con `POST /api/merge/pairs`. Il merge vero e proprio aspetta comunque una conferma.
+
+```
+POST /api/merge/plans
+Content-Type: application/json
+X-Api-Key: <the API key>
+```
+
+```json
+{
+  "files": [
+    { "infoHash": "edfb378dedd9bc772ded2f449f4b9219a41b5a32", "name": "Orbita.Silenziosa.2023.2160p.UHD.BluRay", "label": "video" },
+    { "infoHash": "0123456789abcdef0123456789abcdef01234567", "label": "audio ITA" }
+  ],
+  "tmdbId": 438631,
+  "originalLanguage": "en",
+  "version": "Extended",
+  "origin": "bookrr"
+}
+```
+
+`files`: i due download, in qualsiasi ordine. Ciascuno vuole almeno uno di:
+
+| Campo | Cosa |
+|---|---|
+| `infoHash` | L'info hash v1 del torrent (40 caratteri esadecimali) |
+| `name` | Il nome del download: la cartella del torrent, o il suo file per un torrent di un solo file (senza cartelle) |
+| `ripId` | Un rip della pagina Rips: il suo download (e il suo file, quando il rip è fatto) |
+| `uploadId` | Un file che c'è già, non ancora su un server (`PENDING`, `QUEUED`, `FAILED`, `SKIPPED`, `CANCELLED`) o tenuto: viene tenuto subito per la coppia |
+
+e facoltativamente `label` (a cosa serve, per esempio `video`, `audio ITA`, fino a 100 caratteri). Sono facoltativi `tmdbId`, `originalLanguage` (passata alla coppia; senza, la lingua originale del film su TMDB quando c'è `tmdbId`, altrimenti come per una coppia), `version` (la versione del film per il nome della pubblicazione del file unito, fino a 60 caratteri, `""` nessuna: vedi [Versione della pubblicazione](#versione-della-pubblicazione)) e `origin` (chi la prevede, fino a 40 caratteri). La stessa coppia prevista di nuovo con un'altra `version` prende quella.
+
+Un file nuovo è un lato di un piano quando:
+
+- il suo caricamento ha l'info hash del lato: il suo .torrent d'origine è stato mandato prima (`POST /api/source-torrents`), quindi l'hash si copia nel caricamento appena arriva;
+- oppure il download da cui arriva ha il `name` del lato, o il nome che il torrent con l'`infoHash` del lato ha in un client (la sua cartella, o il suo file) o come .torrent mandato prima. Il download da cui arriva un file è il download del suo rip (`downloadName`), altrimenti la cartella (o il file, con o senza `.mkv`) in cui sta in cima alla cartella osservata. I nomi si confrontano esattamente.
+
+Così bookrr può mandare solo i due info hash mentre aggiunge i torrent: i nomi si leggono dai client quando arrivano i file. I file che ci sono già quando si fa il piano (per hash o per nome) vengono tenuti subito, e messi in coppia appena ci sono tutti e due.
+
+**Risposta:** `201` il piano, `200` il piano che c'era già quando si prevedono di nuovo gli stessi due download (bookrr che manda due volte); `400` per un corpo sbagliato (non due file, un lato senza hash, nome, rip o caricamento, un hash o una lingua sbagliati, lo stesso download due volte); `404` un rip o un caricamento sconosciuti; `409` con il merge spento, un download già in un altro piano aperto, o un file dato che non può aspettare (in caricamento, su un server, in una coppia in analisi).
+
+```
+GET /api/merge/plans
+GET /api/merge/plans/:id
+POST /api/merge/plans/:id/pair
+DELETE /api/merge/plans/:id
+GET /api/merge/plans/candidates
+```
+
+Un piano:
+
+```json
+{
+  "id": "plan123",
+  "status": "WAITING",
+  "files": [
+    {
+      "infoHash": "edfb378dedd9bc772ded2f449f4b9219a41b5a32",
+      "name": "Orbita.Silenziosa.2023.2160p.UHD.BluRay",
+      "label": "video",
+      "uploadId": null,
+      "upload": null,
+      "rip": { "id": "rip1", "status": "RIPPING", "progress": 40 }
+    },
+    {
+      "infoHash": null,
+      "name": "Orbita.Silenziosa.2023.ITA",
+      "label": "audio ITA",
+      "uploadId": "upload2",
+      "upload": { "id": "upload2", "filename": "Orbita Silenziosa (2023).mkv", "status": "HELD" },
+      "rip": null
+    }
+  ],
+  "tmdbId": 438631,
+  "originalLanguage": "en",
+  "origin": "bookrr",
+  "pairId": null,
+  "message": null,
+  "createdAt": "2026-11-11T10:55:13.695Z",
+  "updatedAt": "2026-11-11T10:56:46.215Z"
+}
+```
+
+`status`: `WAITING` (manca ancora un file), `PAIRED` (sono arrivati tutti e due, la coppia è `pairId`: si segue con `GET /api/merge/pairs/:id`), `ERROR` (sono arrivati tutti e due ma la coppia non si è potuta creare: `message` dice perché, per esempio un file che non è più sul disco). `upload` è il file di ogni lato quando è arrivato, `rip` l'ultimo rip del suo download, quando c'è. `pair` crea di nuovo la coppia di un piano `ERROR` (409 mentre manca un file, o una volta in coppia); `DELETE` dimentica un piano (204): i suoi file già tenuti restano tenuti, da mettere in coppia, caricare o cancellare a mano; un file tenuto di un piano cancellato con `/hold/delete` libera il suo lato, che aspetta di nuovo un file. `candidates` elenca con cosa si può prevedere una coppia: `rips` (non finiti, uno per download: `id`, `downloadName`, `status`, `title`, `year`), `torrents` (dei client attivi: `infoHash`, `name`, `downloadName`, `client`, `progress` 0-100), `uploads` (tenuti o non ancora su un server, ancora sul disco) e `problems` (client che non si sono potuti raggiungere).
+
+### Unire una coppia
+
+```
+GET /api/merge/pairs/:id/merge-preview?name=
+POST /api/merge/pairs/:id/merge   { "choices": { "edgeMismatch": "drop" }, "outputName": "Il Mercante di Nuvole (2010)", "replaceExisting": false }
+GET /api/merge/pairs/:id/merge-report[?download=1]
+```
+
+`merge-preview` dà il nome predefinito del file unito (`outputName`, senza `.mkv`: il `Titolo (Anno)` del rip, altrimenti il titolo TMDB del film, altrimenti il nome del file del video migliore senza l'etichetta data dalla coppia e senza un ` (2)` in fondo), se un file con quel nome è nella cartella osservata (`existsLocally`) o è stato caricato su un server (`existsOnServer`), e l'impostazione `inputsAfter`; `?name=` controlla un altro nome.
+
+`merge` unisce una coppia `ELIGIBLE` con `dyadrr merge --expect` (il report dell'analisi, scritto in `<cartella osservata>/.wayfinderr/dyadrr/expect/<id della coppia>.json`): `choices` deve dare ogni scelta che l'analisi ha lasciato in sospeso (400 `Choose before the merge: ...`); quelle che ha deciso si ripassano. Il file unito va in `<cartella osservata>/<outputName>.mkv` (400 per un nome vuoto o uguale a uno dei due file). Quando un file con quel nome c'è già, 409 con `{ "code": "OUTPUT_EXISTS", "fileName", "existsLocally", "existsOnServer" }` a meno che `replaceExisting` non sia true: il file locale si cancella allora (409 mentre è in caricamento), e il caricamento sostituisce quello sul server. La coppia diventa `MERGING` (con `phase` e `progress`); mentre un rip, un'estrazione o un'unione stanno scrivendo, il lavoro aspetta (`jobId` null) e parte quando finiscono, e a loro volta i rip aspettano un merge in corso (`cancel` su un merge in attesa rimette la coppia `ELIGIBLE`, `mergeReasonCode: "CANCELLED"`). Poi:
+
+- `MERGED`: unito e verificato. `outputPath`, `mergedAt`, `mergeSummary` (`delivered`, `sizeBytes`, `durationMs`, `expect`, `warnings`), `outputUploadId` quando l'osservatore prende il file (mai tenuto: si carica così com'è). I due caricamenti diventano `MERGED` (`holdMessage` dice in quale file), i loro file si cancellano con `inputsAfter: "delete"` (solo nella cartella osservata); quando il caricamento del file unito si completa, si puliscono i torrent d'origine di tutti e due gli ingressi come dopo un caricamento.
+- `REFUSED`: Dyadrr ha analizzato di nuovo e la coppia non passa più (`reasonCode`, `reasonMessage`).
+- di nuovo `ELIGIBLE`, con `mergeReasonCode` e `mergeReasonMessage`: fermato (`CANCELLED`) o fallito (`NO_SPACE`, `INPUT_CHANGED`, `MERGE_FAILED`, `VERIFY_FAILED`, `INTERRUPTED`...). Non è un rifiuto: si riprova il merge.
+
+`merge-report` restituisce il report intero del merge (404 prima che ne finisca uno); con `?download=1` come file chiamato come quello del report dell'analisi, `<film> - merge - <esito> - <AAAA-MM-GG>.json`, dove l'esito è `merged` (il file consegnato), `cancelled` (fermato) o `failed` (tutto il resto, rifiuto compreso). Mentre una coppia è `MERGING` i suoi file non si possono caricare, riprovare o cancellare, e `cancel` ferma il merge.
+
+## Logs API
+
+```
+GET /api/logs?source=wayfinderr,dyadrr-runner,dyadrr-job&level=info&q=&from=&to=&pair=&job=&limit=200&before=
+GET /api/logs/info
+GET /api/logs/download?<same filters>
+```
+
+Lo storico dei log (vedi [Messa in servizio](deployment.md#storico-dei-log-la-pagina-logs)): il log del backend (`wayfinderr`), quello del runner di Dyadrr (`dyadrr-runner`) e quelli dei lavori di Dyadrr (`dyadrr-job`, ogni evento di `--progress json` come una riga: fasi a `info`, avanzamento a `debug`, la fine e l'esito letto da Wayfinderr, con `job`, `pairId`, `command` e l'`event` grezzo).
+
+`GET /api/logs` restituisce `{ entries, next }`, dalla più recente. Ogni voce: `id` (stabile, ordina le voci dello stesso ms), `time` (ISO, UTC), `source`, `level` (`trace` … `fatal`), `msg`, poi i suoi campi strutturati. Filtri, tutti facoltativi: `source` (separati da virgole, di base tutte), `level` (il più basso mostrato, di base `trace`), `q` (testo nel messaggio o in un campo qualsiasi, maiuscole o minuscole), `from` e `to` (un giorno `AAAA-MM-GG`, UTC, o un'ora ISO), `pair` (le righe di una coppia: quelle di Wayfinderr su di lei e quelle dei suoi lavori), `job` (l'id di un lavoro di Dyadrr), `limit` (di base 200, al massimo 1000). `next` è null alla fine; passalo come `before` per la pagina più vecchia. 400 per una sorgente o un livello sconosciuti, o una data sbagliata.
+
+`/info`: `retentionDays`, `maxSizeMb`, `usedBytes`, `oldestDay`, `days` (i giorni tenuti, dal più recente) e `sources` (`bytes`, `oldestDay`, `days` di ciascuna).
+
+`/download`: le voci che corrispondono ai filtri (al massimo 100 000), dalla più vecchia, come file JSON Lines; con `from` e `to` lo stesso giorno, tutto quel giorno.
+
+## WebSocket
+
+### Connessione
+
+```javascript
+const ws = new WebSocket('ws://localhost:3000/ws'); // wss://<domain>/ws behind HTTPS
+```
+
+Solo su `/ws`, da una pagina dello stesso sito con un cookie di sessione valido. L'upgrade si rifiuta con 404 su un altro percorso, 403 per una pagina di un altro sito e 401 senza una sessione valida. Il server manda un ping ogni 30 secondi e scollega i client che smettono di rispondere. Quando cambia la password o si esce da tutte le sessioni, le connessioni aperte si chiudono con il codice `4401`; lo stesso succede entro 30 secondi quando la sessione scade o l'account si cancella con `reset-auth`.
+
+### Eventi
+
+#### upload-detected
+File nuovo trovato nella cartella osservata.
+```json
+{
+  "type": "upload-detected",
+  "data": {
+    "id": "upload123",
+    "filename": "movie.mkv",
+    "size": "1073741824"
+  }
+}
+```
+
+#### upload-queued
+Caricamento messo in coda.
+```json
+{
+  "type": "upload-queued",
+  "data": {
+    "uploadId": "upload123",
+    "position": 1
+  }
+}
+```
+
+#### progress
+Aggiornamento dell'avanzamento di un caricamento.
+```json
+{
+  "type": "progress",
+  "data": {
+    "uploadId": "upload123",
+    "progress": 45,
+    "progressBytes": "500000000",
+    "speed": "5.2 MB/s"
+  }
+}
+```
+
+#### released-locally
+`{ "type": "released-locally", "uploadId": "upload123" }`: un file non caricato è stato invece spostato sulla macchina di un client di download (pubblicazione locale, vedi [Release API](#release-api)); il caricamento ora è `COMPLETED` lì.
+
+#### upload-completed
+Caricamento finito bene.
+```json
+{
+  "type": "upload-completed",
+  "data": {
+    "uploadId": "upload123",
+    "serverId": "server123",
+    "completedAt": "2026-10-04T10:30:00Z"
+  }
+}
+```
+
+#### upload-failed
+Caricamento fallito.
+```json
+{
+  "type": "upload-failed",
+  "data": {
+    "uploadId": "upload123",
+    "error": "SSH connection timeout",
+    "retryCount": 0
+  }
+}
+```
+
+#### upload-held
+Un file nuovo tenuto per un merge invece di caricato (`MERGE_ENABLED`): `kind` è il suo `holdKind`.
+```json
+{
+  "type": "upload-held",
+  "uploadId": "upload123",
+  "kind": "TWIN"
+}
+```
+
+Si manda anche quando un file viene tenuto a mano (`POST /api/uploads/:id/hold`) o per una coppia prevista: `kind` è allora `MANUAL` o `PLANNED`.
+
+#### merge-plan-updated, merge-plan-removed
+Una coppia prevista è cambiata (`{ "type": "merge-plan-updated", "planId": "plan123", "status": "PAIRED" }`: è arrivato un file, la coppia è stata creata o non si è potuta creare), o è stata tolta.
+
+#### upload-merged
+Un caricamento è diventato `MERGED`: un ingresso di un merge verificato.
+
+#### upload-renamed
+Il file di un caricamento è stato rinominato mettendolo in coppia per un merge (`{ "type": "upload-renamed", "uploadId": "upload123" }`): sono cambiati `filepath` e `filename`.
+
+#### merge-pair-updated, merge-pair-progress, merge-pair-removed
+Una coppia ha cambiato `status` (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE" }`), la sua analisi è andata avanti (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), o è stata tolta.
+
+#### upload-skipped
+Caricamento saltato (niente contenuto italiano).
+```json
+{
+  "type": "upload-skipped",
+  "data": {
+    "uploadId": "upload123",
+    "reason": "No Italian audio or subtitles"
+  }
+}
+```
+
+#### torrent-updated
+Il torrent d'origine di un caricamento è stato riconosciuto, programmato, tolto, o non si è potuto togliere.
+```json
+{
+  "type": "torrent-updated",
+  "uploadId": "upload123",
+  "torrentStatus": "REMOVED"
+}
+```
+
+#### release-updated, release-output
+La pubblicazione di un caricamento ha cambiato stato (`prompt` c'è con `NEEDS_INPUT`), o il comando del tracker ha scritto qualcosa (`log`: tutta l'uscita ripulita fin qui, ultimi 64 KB).
+```json
+{ "type": "release-updated", "uploadId": "upload123", "releaseStatus": "NEEDS_INPUT", "prompt": { "kind": "duplicate", "text": "Press (C) to continue, (S) to SKIP.. (Q) Quit -" } }
+{ "type": "release-output", "uploadId": "upload123", "log": "..." }
+```
+
+#### client-updated
+I torrent di un client sono stati messi in pausa o fatti ripartire per lo spazio su disco. `first` è false quando sono stati rimessi in pausa torrent partiti durante la pausa.
+```json
+{
+  "type": "client-updated",
+  "clientId": "client123",
+  "paused": true,
+  "first": true,
+  "message": "/data has 9.2 GB free, less than 10 GB: paused 4 torrent(s)"
+}
+```
+
+#### upload-cancelled
+Caricamento fermato dall'utente.
+```json
+{
+  "type": "upload-cancelled",
+  "uploadId": "upload123"
+}
+```
+
+#### rip-updated, rip-progress
+Un rip è cambiato (`status` è `DELETED` quando è stato tolto: il suo download è sparito prima di finire), o un rip o un'estrazione in corso sono andati avanti (`status`: `RIPPING` o `UNPACKING`).
+```json
+{ "type": "rip-updated", "ripId": "rip123", "status": "RIPPING" }
+{ "type": "rip-progress", "ripId": "rip123", "progress": 42, "status": "RIPPING" }
+```
+
+## Risposte d'errore
+
+Gli errori sono JSON con un messaggio `error` fisso (gli errori di autenticazione e sicurezza hanno anche un `code`). I dettagli degli errori interni restano nel log del backend.
+
+### 400 Bad Request
+
+```json
+{
+  "error": "Missing required fields"
+}
+```
+
+### 401 Unauthorized
+
+```json
+{
+  "error": "Login required",
+  "code": "auth_required"
+}
+```
+
+### 403 Forbidden
+
+```json
+{
+  "error": "Cross-site request refused",
+  "code": "cross_site_request"
+}
+```
+
+### 404 Not Found
+
+```json
+{
+  "error": "Server not found"
+}
+```
+
+### 500 Internal Server Error
+
+```json
+{
+  "error": "Internal server error"
+}
+```
+
+## Codici di stato
+
+| Codice | Significato |
+|------|---------|
+| 200 | Riuscito |
+| 201 | Creato |
+| 204 | Nessun contenuto |
+| 400 | Richiesta sbagliata |
+| 401 | Serve l'accesso (o l'account non è ancora creato) |
+| 403 | Richiesta cross-site, o codice di configurazione sbagliato |
+| 404 | Non trovato |
+| 409 | Conflitto (l'account esiste già, caricamento occupato) |
+| 429 | Troppi tentativi falliti |
+| 500 | Errore del server |
+| 502 | API di Ultra.cc o SSH irraggiungibili |
+
+## Limite dei tentativi
+
+Gli accessi falliti, i codici di configurazione sbagliati e le password attuali sbagliate (al cambio della password) sono limitati a 5 ogni 15 minuti per client. Poi l'endpoint risponde 429 `auth_too_many_attempts` con un header `Retry-After` (secondi) finché l'errore più vecchio non esce dalla finestra. Un successo azzera il conto; un riavvio del backend lo azzera.
+
+Il client è l'ultimo indirizzo in `X-Forwarded-For`, impostato dal reverse proxy (vedi [Messa in servizio](deployment.md#reverse-proxy-https)). Senza reverse proxy il backend vede solo il frontend: i client che non mandano quell'header condividono un solo conto, e un client può mandarne uno suo, quindi tieni un'installazione così nella LAN. Gli altri endpoint non hanno limiti.
+
+## Paginazione
+
+Usa i parametri della query `limit` e `offset`:
+
+```
+GET /api/uploads?limit=20&offset=40
+```
+
+Restituisce i record da 40 a 59 (20 record per pagina).
+
+## Esempi
+
+### cURL
+
+Entra una volta e tieni il cookie di sessione in un cookie jar (`-c` lo salva, `-b` lo manda). Usa l'URL del frontend, o l'indirizzo HTTPS dietro un reverse proxy.
+
+```bash
+URL=http://localhost:3000
+
+# Log in (saves the cookie in cookies.txt)
+curl -c cookies.txt -H "Content-Type: application/json" \
+  -d '{"username": "admin", "password": "your-password"}' \
+  $URL/api/auth/login
+
+# List servers
+curl -b cookies.txt $URL/api/servers
+
+# Create server
+curl -b cookies.txt -X POST $URL/api/servers \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Server 1",
+    "apiEndpoint": "https://user.host.usbx.me/ultra-api/get_diskquota",
+    "apiToken": "token123",
+    "sshHost": "host.usbx.me",
+    "sshPort": 22,
+    "sshUsername": "user"
+  }'
+
+# Get uploads
+curl -b cookies.txt "$URL/api/uploads?limit=10"
+
+# Retry upload
+curl -b cookies.txt -X POST $URL/api/uploads/upload123/retry
+
+# Stop upload
+curl -b cookies.txt -X POST $URL/api/uploads/upload123/cancel
+
+# Log out
+curl -b cookies.txt -c cookies.txt -X POST $URL/api/auth/logout
+```
+
+Il cookie jar contiene una sessione valida per 30 giorni: tienilo privato, e cancellalo quando hai finito.
+
+### JavaScript/Fetch
+
+Da una pagina servita da Wayfinderr stesso (stessa origine: il browser manda da solo il cookie di sessione):
+
+```javascript
+// List servers
+const servers = await fetch('/api/servers')
+  .then(r => r.json());
+
+// Get space info
+const space = await fetch('/api/space')
+  .then(r => r.json());
+
+// WebSocket listener
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+ws.onmessage = (event) => {
+  const msg = JSON.parse(event.data);
+  console.log('Upload event:', msg.type, msg.data);
+};
+```
+
+## Versioni dell'API
+
+Per ora l'API non ha versioni. Le versioni future potrebbero introdurre `/api/v2/` e simili.
