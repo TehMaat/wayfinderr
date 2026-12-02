@@ -1,0 +1,96 @@
+<p align="right"><a href="README.md">English</a> · <b>Italiano</b></p>
+
+<p align="center"><img src="docs/img/banner.it.jpg" alt="Wayfinderr: fa il rip dei dischi dei film, controlla le tracce italiane e carica ogni MKV sul server con più spazio libero"></p>
+
+<p align="center">
+  <a href="https://github.com/TehMaat/wayfinderr/releases"><img src="https://img.shields.io/github/v/release/TehMaat/wayfinderr?label=versione&color=6d28d9" alt="Versione"></a>
+  <a href="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml"><img src="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml/badge.svg" alt="CI"></a>
+  <a href="docs/it/installation.md"><img src="https://img.shields.io/badge/ghcr.io-wayfinderr-2496ED?logo=docker&logoColor=white" alt="Immagini Docker"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licenza-AGPL--3.0-blue" alt="Licenza AGPL-3.0"></a>
+  <a href="docs/it/how-its-made.md"><img src="https://img.shields.io/badge/Full-Vibe%20Coded-8a2be2" alt="Full Vibe Coded"></a>
+</p>
+
+> [!NOTE]
+> **Full Vibe Coded.** Wayfinderr è scritto interamente con un assistente AI, guidato e controllato dal maintainer. [Come è fatto](docs/it/how-its-made.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/screenshot/en/dashboard-dark.png">
+  <img src="docs/img/screenshot/en/dashboard-light.png" alt="La dashboard di Wayfinderr">
+</picture>
+
+<sub>Screenshot con dati inventati. L'interfaccia è in inglese finché non si chiude #120.</sub>
+
+## Cosa fa
+
+Wayfinderr osserva la cartella dove MakeMKV salva i suoi `.mkv`. Ogni file nuovo viene controllato
+(audio e sottotitoli italiani, con ffprobe) e caricato via SFTP sul server con più spazio libero,
+con nuovi tentativi se qualcosa va storto. Se vuoi, fa anche il rip dei dischi dei film appena
+scaricati, toglie il torrent d'origine da qBittorrent, pubblica il file su un tracker e unisce due
+rip dello stesso film.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/diagrams/workflow.it-dark.svg">
+  <img src="docs/img/diagrams/workflow.it-light.svg" alt="Come passa un film in Wayfinderr: rip, controllo, caricamento">
+</picture>
+
+- 🎯 **Scelta del server**: quello con più spazio libero in cui il file ci sta. Slot Ultra.cc (Ultra-API, o SSH quando non risponde), altre seedbox e server SSH (quota dell'account, altrimenti il disco, via SSH)
+- 🔍 **Controllo delle tracce**: audio e sottotitoli italiani letti con ffprobe; per ogni server si può saltare chi non li ha
+- 📤 **Trasferimenti affidabili**: SFTP su un file temporaneo `.part`, controllo della dimensione, rinomina; nuovi tentativi con attese crescenti; i caricamenti interrotti ripartono dopo un riavvio
+- 📊 **Dashboard dal vivo**: avanzamento, velocità e tempo mancante via WebSocket; spazio libero di ogni server e dei dischi locali
+- 💿 **Rip automatico**: i dischi (ISO, Blu-ray, DVD, anche dentro archivi RAR) riconosciuti su TMDB e passati a MakeMKV, italiano + lingua originale; quando c'è un dubbio aspetta una scelta. I dischi non cifrati si possono fare anche senza MakeMKV (mkvmerge, ffmpeg)
+- 🧲 **Pulizia dei torrent**: dopo il caricamento il torrent d'origine viene trovato (il suo download, o i nomi e i titoli TMDB in ogni lingua) e tolto da qBittorrent
+- 🏷️ **Pubblicazione sul tracker**: rinomina sul server e lancia il tuo comando di upload in `tmux`, seguendone l'uscita; oppure pubblica in locale dalla macchina di qBittorrent. La versione (Extended, Director's Cut…) si può scegliere prima, sul rip o da bookrr
+- 🔀 **Merge** (in corso): due rip di un film, video migliore e audio italiano, uniti da [Dyadrr](https://github.com/TehMaat/dyadrr) senza ricodificare
+- 🔐 **Accesso**: un account, sessioni, chiave API per gli script; basta una voce nel reverse proxy
+- 🔒 **HTTPS integrato**: con un certificato copiato a mano, la porta dell'app parla HTTPS, senza altri container o porte; un certificato nuovo si usa senza riavviare
+- 🌗 **Tema scuro e chiaro**, cinque colori d'accento
+
+**Tecnologie**: Node.js 20 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (facoltativo)
+
+## Screenshot
+
+| | |
+|---|---|
+| ![Rip](docs/img/screenshot/en/rips-dark.png) **Rip**: i dischi trovati nei download, già fatti o in attesa di una scelta | ![Dettagli del caricamento](docs/img/screenshot/en/upload-details-dark.png) **Dettagli del caricamento**: trasferimento, tracce, torrent d'origine, pubblicazione |
+| ![Merge](docs/img/screenshot/en/merge-dark.png) **Merge**: coppie in analisi e file tenuti per un merge, con i rifiutati e gli uniti nelle loro schede | ![Server](docs/img/screenshot/en/servers-dark.png) **Server**: spazio libero, tipo e stato di ogni server |
+
+Altre nella [Guida all'uso](docs/it/usage.md).
+
+## Avvio rapido
+
+1. Scarica il Compose e imposta la cartella osservata:
+   ```bash
+   git clone https://github.com/TehMaat/wayfinderr.git && cd wayfinderr
+   cp .env.example .env        # imposta MAKEMKV_OUTPUT_DIR (e WATCH_USE_POLLING=true su Windows/macOS)
+   ```
+2. Avvialo: `docker compose up -d`, poi apri http://localhost:3000.
+3. Crea l'account con il codice di configurazione di `docker compose logs wayfinderr-backend | grep "setup code"`, poi **Servers** → **Add server** → **Test**.
+
+Da lì ogni `.mkv` nuovo nella cartella osservata viene caricato. Gli altri modi di installarlo
+(compilato dal sorgente, in locale su Windows senza Docker), MakeMKV e Dyadrr in Docker, gli
+aggiornamenti: **[Installazione](docs/it/installation.md)**.
+
+## Documentazione
+
+| | |
+|---|---|
+| [Installazione](docs/it/installation.md) | Docker Compose, avvio in locale, primo account e primo server |
+| [Configurazione](docs/it/configuration.md) | Ogni variabile d'ambiente con il suo predefinito |
+| [Guida all'uso](docs/it/usage.md) | Ogni pagina e funzione, con gli screenshot |
+| [Messa in servizio](docs/it/deployment.md) | HTTPS integrato o reverse proxy, backup, log, aggiornamenti |
+| [Problemi comuni](docs/it/troubleshooting.md) | Cosa fare quando qualcosa non va |
+| [Architettura](docs/it/architecture.md) | Come è costruito |
+| [API](docs/it/api.md) | Endpoint HTTP ed eventi WebSocket |
+| [Sviluppo](docs/it/development.md) | Controlli, screenshot, diagrammi, branch |
+| [Come è fatto](docs/it/how-its-made.md) | Full Vibe Coded: chi scrive cosa |
+| [Changelog](CHANGELOG.md) | Cosa è cambiato in ogni versione (in inglese) |
+
+## Come è fatto
+
+Wayfinderr è **Full Vibe Coded**: codice, test e documentazione li scrive un assistente AI
+(Claude Code), mentre il maintainer decide, controlla e approva. I dettagli sono in
+[Come è fatto](docs/it/how-its-made.md). I contributi sono benvenuti: vedi [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licenza
+
+[AGPL-3.0](LICENSE): puoi usare, studiare, modificare e condividere Wayfinderr; se distribuisci una versione modificata, o la offri come servizio in rete, ne condividi il codice sorgente con la stessa licenza.

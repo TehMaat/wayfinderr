@@ -1,5 +1,7 @@
 # API Documentation
 
+[Italiano](../it/api.md)
+
 Complete REST API reference for Wayfinderr backend.
 
 ## Base URL
@@ -1051,7 +1053,7 @@ GET /api/merge/settings
 PUT /api/merge/settings
 ```
 
-Dyadrr's four choices (its `docs/CLI.md`, *Scelte*), each a fixed value passed to every analysis or `ask` (the default): `tail` (`trim` | `keep`), `italian` (`all` | `main`), `referenceItalianSubs` (`keep` | `drop`), `edgeMismatch` (`drop` | `keep`). A choice left to `ask` is pending in the analysis, with what each value does.
+Dyadrr's four choices (its `docs/en/cli.md`, *Choices*), each a fixed value passed to every analysis or `ask` (the default): `tail` (`trim` | `keep`), `italian` (`all` | `main`), `referenceItalianSubs` (`keep` | `drop`), `edgeMismatch` (`drop` | `keep`). A choice left to `ask` is pending in the analysis, with what each value does.
 
 `inputs`: what happens to the two files after a verified merge, `keep` (the default) or `delete` (the ones in the watch folder only).
 
@@ -1227,7 +1229,7 @@ GET /api/logs/info
 GET /api/logs/download?<same filters>
 ```
 
-The log history (see [Deployment](DEPLOYMENT.md#log-history-the-logs-page)): the backend's own log (`wayfinderr`), the Dyadrr runner's (`dyadrr-runner`) and the Dyadrr jobs' (`dyadrr-job`, each `--progress json` event as a line: phases at `info`, progress at `debug`, the end and the outcome Wayfinderr read, with `job`, `pairId`, `command` and the raw `event`).
+The log history (see [Deployment](deployment.md#log-history-the-logs-page)): the backend's own log (`wayfinderr`), the Dyadrr runner's (`dyadrr-runner`) and the Dyadrr jobs' (`dyadrr-job`, each `--progress json` event as a line: phases at `info`, progress at `debug`, the end and the outcome Wayfinderr read, with `job`, `pairId`, `command` and the raw `event`).
 
 `GET /api/logs` returns `{ entries, next }`, newest first. Each entry: `id` (stable, orders entries of the same ms), `time` (ISO, UTC), `source`, `level` (`trace` … `fatal`), `msg`, then its structured fields. Filters, all optional: `source` (comma-separated, default all), `level` (the lowest shown, default `trace`), `q` (text in the message or any field, any case), `from` and `to` (a day `YYYY-MM-DD`, UTC, or an ISO time), `pair` (a merge pair's lines: Wayfinderr's about it and its jobs'), `job` (a Dyadrr job id), `limit` (default 200, at most 1000). `next` is null at the end; pass it as `before` for the older page. 400 for an unknown source or level, or a bad date.
 
@@ -1462,7 +1464,7 @@ Errors are JSON with a fixed `error` message (auth and security errors also have
 
 Failed logins, wrong setup codes and wrong current passwords (on password change) are limited to 5 per 15 minutes per client. Then the endpoint answers 429 `auth_too_many_attempts` with a `Retry-After` header (seconds) until the oldest failure leaves the window. A success clears the count; a backend restart resets it.
 
-The client is the last address in `X-Forwarded-For`, set by the reverse proxy (see [DEPLOYMENT.md](./DEPLOYMENT.md#reverse-proxy-https)). Without a reverse proxy the backend only sees the frontend: clients that send no such header share one count, and a client can send its own, so keep such a setup on the LAN. Other endpoints are not rate limited.
+The client is the last address in `X-Forwarded-For`, set by the reverse proxy (see [DEPLOYMENT.md](deployment.md#reverse-proxy-https)). Without a reverse proxy the backend only sees the frontend: clients that send no such header share one count, and a client can send its own, so keep such a setup on the LAN. Other endpoints are not rate limited.
 
 ## Pagination
 

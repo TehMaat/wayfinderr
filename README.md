@@ -1,28 +1,24 @@
-<p align="center">
-  <img src="docs/assets/logo.svg" alt="Wayfinderr logo" width="128" height="128">
-</p>
+<p align="right"><b>English</b> · <a href="README.it.md">Italiano</a></p>
 
-<h1 align="center">Wayfinderr</h1>
+<p align="center"><img src="docs/img/banner.en.jpg" alt="Wayfinderr: rips your film discs, checks the Italian tracks and uploads every MKV to the server with the most free space"></p>
 
 <p align="center">
-  Rips your film discs, checks the Italian tracks and uploads every MKV to the server with the most free space.
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Full%20Vibe%20Coded-100%25-8b5cf6" alt="Full Vibe Coded">
-  <a href="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml"><img src="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml/badge.svg" alt="Docker images"></a>
-  <img src="https://img.shields.io/github/package-json/v/TehMaat/wayfinderr?filename=backend%2Fpackage.json&label=version" alt="Version">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 License"></a>
+  <a href="https://github.com/TehMaat/wayfinderr/releases"><img src="https://img.shields.io/github/v/release/TehMaat/wayfinderr?label=version&color=6d28d9" alt="Version"></a>
+  <a href="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml"><img src="https://github.com/TehMaat/wayfinderr/actions/workflows/docker-publish.yml/badge.svg" alt="CI"></a>
+  <a href="docs/en/installation.md"><img src="https://img.shields.io/badge/ghcr.io-wayfinderr-2496ED?logo=docker&logoColor=white" alt="Docker images"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License AGPL-3.0"></a>
+  <a href="docs/en/how-its-made.md"><img src="https://img.shields.io/badge/Full-Vibe%20Coded-8a2be2" alt="Full Vibe Coded"></a>
 </p>
 
 > [!NOTE]
-> **Full Vibe Coded.** Wayfinderr is written entirely with AI coding assistants, from the first line
-> of code to this README. Read the code, try it on your own setup, and keep backups.
+> **Full Vibe Coded.** Wayfinderr is written entirely with an AI coding assistant, directed and reviewed by its maintainer. [How it's made](docs/en/how-its-made.md).
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/dashboard-light.png">
-  <img src="docs/assets/screenshots/dashboard.png" alt="Wayfinderr dashboard">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/screenshot/en/dashboard-dark.png">
+  <img src="docs/img/screenshot/en/dashboard-light.png" alt="Wayfinderr dashboard">
 </picture>
+
+<sub>Screenshots with made-up data.</sub>
 
 ## What it does
 
@@ -32,11 +28,10 @@ space, with retries. Optionally it also rips the film discs that finish download
 source torrent from qBittorrent, releases the file on a tracker and merges two rips of the same
 film.
 
-![How a film goes through Wayfinderr](docs/assets/diagrams/workflow.svg)
-
-**Stack**: Node.js 20 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (optional)
-
-## Features
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/diagrams/workflow.en-dark.svg">
+  <img src="docs/img/diagrams/workflow.en-light.svg" alt="How a film goes through Wayfinderr: rip, check, upload">
+</picture>
 
 - 🎯 **Smart server choice**: the server with the most free space that can hold the file. Ultra.cc slots (Ultra-API, or SSH while it is down), other seedboxes and plain SSH servers (account quota, else the disk, over SSH)
 - 🔍 **Media check**: Italian audio and subtitles read with ffprobe; a per-server policy skips files without them
@@ -50,52 +45,51 @@ film.
 - 🔒 **Built-in HTTPS**: with a certificate you copy in, the app's own port speaks HTTPS, no other container or port; a new certificate is taken up without a restart
 - 🌗 **Dark and light theme**, five accent colors
 
+**Stack**: Node.js 20 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (optional)
+
 ## Screenshots
 
 | | |
 |---|---|
-| ![Rips](docs/assets/screenshots/rips.png) **Rips**: discs found in the downloads, ripped or waiting for a choice | ![Upload details](docs/assets/screenshots/upload-details.png) **Upload details**: transfer, media info, source torrent, release |
-| ![Merge](docs/assets/screenshots/merge.png) **Merge**: pairs being analyzed and files held for a merge, the refused and the merged ones in their own tabs | ![Servers](docs/assets/screenshots/servers.png) **Servers**: free space, type and status of every server |
+| ![Rips](docs/img/screenshot/en/rips-dark.png) **Rips**: discs found in the downloads, ripped or waiting for a choice | ![Upload details](docs/img/screenshot/en/upload-details-dark.png) **Upload details**: transfer, media info, source torrent, release |
+| ![Merge](docs/img/screenshot/en/merge-dark.png) **Merge**: pairs being analyzed and files held for a merge, the refused and the merged ones in their own tabs | ![Servers](docs/img/screenshot/en/servers-dark.png) **Servers**: free space, type and status of every server |
 
-All screenshots use made-up data. More in the [User guide](docs/USAGE.md).
+More in the [User guide](docs/en/usage.md).
 
 ## Quick start
 
-With Docker Compose and the prebuilt images:
-
-```bash
-git clone https://github.com/TehMaat/wayfinderr.git
-cd wayfinderr
-cp .env.example .env        # set MAKEMKV_OUTPUT_DIR (and WATCH_USE_POLLING=true on Windows/macOS)
-docker compose up -d
-```
-
-1. Open http://localhost:3000.
-2. Create the account with the setup code from `docker compose logs wayfinderr-backend | grep "setup code"`.
-3. **Servers** → **Add server** → **Test**.
+1. Get the Compose file and set the watch folder:
+   ```bash
+   git clone https://github.com/TehMaat/wayfinderr.git && cd wayfinderr
+   cp .env.example .env        # set MAKEMKV_OUTPUT_DIR (and WATCH_USE_POLLING=true on Windows/macOS)
+   ```
+2. Start it: `docker compose up -d`, then open http://localhost:3000.
+3. Create the account with the setup code from `docker compose logs wayfinderr-backend | grep "setup code"`, then **Servers** → **Add server** → **Test**.
 
 Every new `.mkv` in the watch folder is then uploaded. Other ways to install it (built from
 source, local run on Windows without Docker), MakeMKV and Dyadrr in Docker, updates:
-**[Installation](docs/INSTALLATION.md)**.
+**[Installation](docs/en/installation.md)**.
 
 ## Documentation
 
 | | |
 |---|---|
-| [Installation](docs/INSTALLATION.md) | Docker Compose, local run, first account and server |
-| [Configuration](docs/CONFIGURATION.md) | Every environment variable with its default |
-| [User guide](docs/USAGE.md) | Every page and feature, with screenshots |
-| [Deployment](docs/DEPLOYMENT.md) | Built-in HTTPS or a reverse proxy, backups, logs, updates |
-| [Troubleshooting](docs/TROUBLESHOOTING.md) | Common problems |
-| [Architecture](docs/ARCHITECTURE.md) | How it is built |
-| [API](docs/API.md) | HTTP endpoints and WebSocket events |
-| [Development](docs/DEVELOPMENT.md) | Checks, screenshots, diagrams, branches |
+| [Installation](docs/en/installation.md) | Docker Compose, local run, first account and server |
+| [Configuration](docs/en/configuration.md) | Every environment variable with its default |
+| [User guide](docs/en/usage.md) | Every page and feature, with screenshots |
+| [Deployment](docs/en/deployment.md) | Built-in HTTPS or a reverse proxy, backups, logs, updates |
+| [Troubleshooting](docs/en/troubleshooting.md) | Common problems |
+| [Architecture](docs/en/architecture.md) | How it is built |
+| [API](docs/en/api.md) | HTTP endpoints and WebSocket events |
+| [Development](docs/en/development.md) | Checks, screenshots, diagrams, branches |
+| [How it's made](docs/en/how-its-made.md) | Full Vibe Coded: who writes what |
 | [Changelog](CHANGELOG.md) | What changed in every version |
 
-## Contributing
+## How it's made
 
-Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Every pull request updates the
-documentation and the screenshots it touches, and raises the version.
+Wayfinderr is **Full Vibe Coded**: code, tests and documentation are written by an AI coding
+assistant (Claude Code), while the maintainer decides, checks and approves. The details are in
+[How it's made](docs/en/how-its-made.md). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

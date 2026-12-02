@@ -65,7 +65,7 @@ services:
       # e.g. "8443:3000"
       - "3000:3000"
     environment:
-      # Optional HTTPS (docs/DEPLOYMENT.md, "Built-in HTTPS"): the app's domain; the port
+      # Optional HTTPS (docs/en/deployment.md, "Built-in HTTPS"): the app's domain; the port
       # above then speaks HTTPS with the certificate copied into the wayfinderr-certs volume
       - HTTPS_DOMAIN=${HTTPS_DOMAIN:-}
     volumes:

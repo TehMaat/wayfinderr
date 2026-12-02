@@ -6,7 +6,7 @@ import path from 'path';
  * Talks to the runner in the Dyadrr container (ghcr.io/tehmaat/dyadrr) through
  * the watch folder, the folder both containers see. Dyadrr merges the Italian
  * audio of one rip into the better video of another, without re-encoding; its
- * file job protocol is in Dyadrr's docs/CONTAINER.md:
+ * file job protocol is in Dyadrr's docs/en/container.md:
  *
  *   <id>.job     written here: command, inputs, output and options (key=value lines)
  *   <id>.run     the runner renamed .job to claim it (one job at a time)
@@ -25,7 +25,7 @@ import path from 'path';
 
 export type DyadrrCommand = 'analyze' | 'merge';
 
-// The user's choices (Dyadrr's docs/CLI.md, "Scelte"): always passed, so the report
+// The user's choices (Dyadrr's docs/en/cli.md, "Choices"): always passed, so the report
 // records the value used
 export interface DyadrrChoices {
   tail?: 'trim' | 'keep';
@@ -62,7 +62,7 @@ export interface DyadrrReport {
   [field: string]: unknown;
 }
 
-// One line of `--progress json` (Dyadrr's docs/REPORT.md, "Avanzamento")
+// One line of `--progress json` (Dyadrr's docs/en/report.md, "Progress")
 export interface DyadrrEvent {
   event: 'phase' | 'progress' | 'end' | string;
   phase?: string;
@@ -86,7 +86,7 @@ export type DyadrrJobState =
 // The container counts as stopped when dyadrr.alive is older than this (six missed writes)
 export const ALIVE_LIMIT_S = 30;
 
-// Exit codes (Dyadrr's docs/CODICI.md): anything else is an error
+// Exit codes (Dyadrr's docs/en/codes.md): anything else is an error
 export const EXIT_CODES: Record<number, DyadrrDecision> = {
   0: 'eligible',
   20: 'refused',

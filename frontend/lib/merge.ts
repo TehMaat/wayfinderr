@@ -1,6 +1,6 @@
 import type { MergeChoiceName, MergeInputsAfter, MergePair, MergePairStatus, Upload } from './store';
 
-// Dyadrr's four choices (its docs/CLI.md, "Scelte"): what each one decides and what each value does
+// Dyadrr's four choices (its docs/en/cli.md, "Choices"): what each one decides and what each value does
 export const MERGE_CHOICES: Record<
   MergeChoiceName,
   { label: string; when: string; values: { value: string; label: string; hint: string }[] }
@@ -135,7 +135,7 @@ export const mergeTabHref = (tab: MergeTab) => (tab === 'active' ? '/merge' : `/
 
 export const isMergeTab = (value: string | null): value is MergeTab => MERGE_TABS.some((t) => t.value === value);
 
-// Dyadrr's progress phases (its docs/REPORT.md, "Avanzamento")
+// Dyadrr's progress phases (its docs/en/report.md, "Progress")
 export const PHASE_LABELS: Record<string, string> = {
   read: 'Reading the files',
   anchors: 'First measure',

@@ -1,7 +1,9 @@
 # User guide
 
+[Italiano](../it/usage.md)
+
 What every page of Wayfinderr does, and how to set up each feature. To install it first, see
-[Installation](INSTALLATION.md); every setting is in [Configuration](CONFIGURATION.md).
+[Installation](installation.md); every setting is in [Configuration](configuration.md).
 
 > The screenshots show made-up data (films, servers, torrents): they are taken by
 > `scripts/screenshots/run.mjs` from the real app, and taken again whenever the UI changes.
@@ -22,7 +24,10 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 
 ## How it works
 
-![How a film goes through Wayfinderr](assets/diagrams/workflow.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../img/diagrams/workflow.en-dark.svg">
+  <img src="../img/diagrams/workflow.en-light.svg" alt="How a film goes through Wayfinderr">
+</picture>
 
 1. **Rip** (optional): a film disc (ISO, Blu-ray or DVD folder, or a RAR archive holding one) that finishes downloading is identified on TMDB and ripped with MakeMKV into the watch folder. MakeMKV used by hand saves there too.
 2. **Check**: every new `.mkv` in the watch folder is read with ffprobe. With merging on, a file without Italian audio, or with a twin of the same film around, is held until you decide.
@@ -47,17 +52,17 @@ docker compose exec wayfinderr-backend node dist/cli.js reset-auth   # or: docke
 # local run: cd backend && npm run build && npm run reset-auth
 ```
 
-![Sign-in screen](assets/screenshots/login.png)
+![Sign-in screen](../img/screenshot/en/login-dark.png)
 
 ## Dashboard
 
-![Dashboard](assets/screenshots/dashboard.png)
+![Dashboard](../img/screenshot/en/dashboard-dark.png)
 
 The first page: what is uploading now (progress, speed, time left), the counters (completed, uploading, queued, failed), the free space of every server and the disks of this machine (watch folder, downloads, database; one bar per disk). A banner shows the rips and merges waiting for a choice. The bar at the bottom shows the total speed, the queue, the servers online and whether live updates are connected.
 
 ## Uploads
 
-![Uploads](assets/screenshots/uploads.png)
+![Uploads](../img/screenshot/en/uploads-dark.png)
 
 Every file Wayfinderr has seen, newest first: its status, size, server, Italian tracks, source torrent and release. Search by file, release or torrent name or hash; filter by status; pick the columns to show. Select several uploads to retry, stop or delete them together.
 
@@ -65,11 +70,11 @@ A file is picked up once its size has been stable for 30 seconds. The watch fold
 
 Open an upload for its details: the transfer, the file and its media info (video, every audio and subtitle track), the source torrent and the tracker release.
 
-![Upload details](assets/screenshots/upload-details.png)
+![Upload details](../img/screenshot/en/upload-details-dark.png)
 
 ## Servers
 
-![Servers](assets/screenshots/servers.png)
+![Servers](../img/screenshot/en/servers-dark.png)
 
 1. **Servers** → **Add server**
 2. Pick the **server type**:
@@ -85,7 +90,7 @@ Open an upload for its details: the transfer, the file and its media info (video
 
 From now on every new `.mkv` in the watch folder, subfolders included, is uploaded automatically. A file is picked up once its size has been stable for 30 seconds. The folder is also rescanned every 30 seconds, so files the watcher misses (it can happen on Docker Desktop and network shares) are still picked up, within a minute or two. With `DELETE_AFTER_UPLOAD=true` the local file is deleted once it is on the server.
 
-![Add server dialog](assets/screenshots/server-dialog.png)
+![Add server dialog](../img/screenshot/en/server-dialog-dark.png)
 
 **SSH host key:** at the first connection Wayfinderr keeps the server's host key (its `SHA256:…` fingerprint, shown under the SSH login when you edit the server) and checks it at every other one: a server answering with another key gets neither the password nor any file, and the upload, the test or the release fails with `SSH host key of … changed`. If the server was reinstalled, **Forget** the key there: the next connection keeps the new one. Changing the host or the port forgets it too. The same goes for the machine of a client's local release (**Clients** → edit the client).
 
@@ -152,9 +157,9 @@ The disc's titles are read again without MakeMKV (a Blu-ray title is its playlis
 
 Limits: nothing is decrypted, so only unencrypted discs work (as downloaded discs usually are); a Blu-ray played through several angles keeps the first one, 3D keeps only the 2D picture, and forced subtitles are not told apart. Neither tool reports a damaged download, so the playlist's clips must all be there and whole, and the ripped file must be as long as the title: a missing or cut clip fails the rip with the reason. A damaged chunk inside a clip goes unnoticed (that part of the film is skipped). Running locally (no Docker), install MKVToolNix, 7-Zip and ffmpeg 7+, or set `MKVMERGE_PATH`, `SEVENZIP_PATH`, `FFMPEG_PATH`, `FFPROBE_PATH`; the Rips page shows which discs can be ripped without MakeMKV.
 
-![Rips](assets/screenshots/rips.png)
+![Rips](../img/screenshot/en/rips-dark.png)
 
-![Choose what to rip](assets/screenshots/rip-choose.png)
+![Choose what to rip](../img/screenshot/en/rip-choose-dark.png)
 
 ## Remove the source torrent
 
@@ -191,7 +196,7 @@ A completed upload can be released on a tracker from the server it is on: the **
 
 Once the tracker accepts it (on a server or locally, the first run or a run again), Wayfinderr checks where the file is now, by its exact size: where it was released, else in the release and upload folders (as **Link** does). If the tracker command moved it, the **Remote path** follows it and the log says `Release moved by the tracker command: <old> → <new>`; if it is nowhere, the path is kept and the file shows as missing. An SSH error changes nothing. Besides the rename and **Link**, which set the path where they just moved or found the file, this is the only time it is checked: never at start, never on a timer.
 
-Set it per server in **Servers** → edit: the release folder, the release tag (`-TAG` at the end of the name) and the tracker command (e.g. `uploader -u {path}`; `{path}`, `{folder}` and `{name}` are replaced). With **After each upload** → *Ask for the release name right away*, the card asks right after every upload. The server needs `tmux` and `bash`. See the [Release API](API.md#release-api) for every detail.
+Set it per server in **Servers** → edit: the release folder, the release tag (`-TAG` at the end of the name) and the tracker command (e.g. `uploader -u {path}`; `{path}`, `{folder}` and `{name}` are replaced). With **After each upload** → *Ask for the release name right away*, the card asks right after every upload. The server needs `tmux` and `bash`. See the [Release API](api.md#release-api) for every detail.
 
 ### The version: Extended, Director's Cut…
 
@@ -209,7 +214,7 @@ What the file name says (`…Extended.Cut…`, `…Directors.Cut…`) is only of
 
 **Theatrical** is the standard cut, and some releases write it while others leave the name without a version: when the version is *Theatrical*, the dialog asks every time whether to write `THEATRICAL` in the name, and renames only once you answered.
 
-![Rename dialog with a version to choose](assets/screenshots/release-version.png)
+![Rename dialog with a version to choose](../img/screenshot/en/release-version-dark.png)
 
 ## Release locally
 
@@ -241,7 +246,7 @@ A twin torrent that is the **release of a film Wayfinderr already sent** (by its
 - **Hold for merge** in an upload's menu, or on its page, for a file not on a server yet (pending, queued, failed, skipped or stopped): it leaves the upload queue and is held (*Held by hand*). Once it is uploading, stop it first;
 - **Hold for merge** in a rip's menu, at any time before it is done (also while the torrent is still downloading): its file is held as it arrives, without looking for a twin, every part of a join and the `.mkv` of an archive included. The rip shows a *Hold* badge;
 - **Hold every new file**, the switch on the **Merge** page: while on, everything that arrives is held. Rough, but handy while many films to merge come in;
-- **Plan a pair…** on the **Merge** page: two downloads, among the rips not finished, the torrents of the clients and the files not uploaded yet, that will become a pair. Each file is held as it arrives (*Planned pair*); once both are there the pair is created and analyzed on its own. The confirmation before the merge stays. The rip of a planned download arrives already named after what it brings (see *File names* below): `Le Vele di Corallo (1994) ITA.mkv` when it has Italian audio, else its resolution, `Le Vele di Corallo (1994) 2160p.mkv`, never `Le Vele di Corallo (1994).mkv`, which stays free for the merged file. When the ripper cannot read its tracks, it gets the usual name and is renamed when paired. bookrr does the same through the API when it sends the two torrents of a merge (`POST /api/merge/plans`, with the API key, see [API.md](API.md#planned-pairs)), by their info hashes.
+- **Plan a pair…** on the **Merge** page: two downloads, among the rips not finished, the torrents of the clients and the files not uploaded yet, that will become a pair. Each file is held as it arrives (*Planned pair*); once both are there the pair is created and analyzed on its own. The confirmation before the merge stays. The rip of a planned download arrives already named after what it brings (see *File names* below): `Le Vele di Corallo (1994) ITA.mkv` when it has Italian audio, else its resolution, `Le Vele di Corallo (1994) 2160p.mkv`, never `Le Vele di Corallo (1994).mkv`, which stays free for the merged file. When the ripper cannot read its tracks, it gets the usual name and is renamed when paired. bookrr does the same through the API when it sends the two torrents of a merge (`POST /api/merge/plans`, with the API key, see [API.md](api.md#planned-pairs)), by their info hashes.
 
 A held file is never uploaded, deleted, released locally, cleaned up with its archive or its torrent, until you choose on the **Merge** page, or on its upload page: **Pair…**, **Upload as it is** (the server's media policy still applies) or **Delete file…**. Leaving it there waits for the twin, with no time limit. The page and the upload say why it was held, and which twin was found. **Held for a merge** (and the count next to **Merge** in the sidebar) lists only the held files not in a pair: once paired, a file is followed on its pair's card, and comes back to the list when the pair is removed (trash icon). The held files of a refused, failed or stopped pair are on its card in the **Refused** tab (see *The page* below). Deleting a held file removes its pairs too, except a merged one.
 
@@ -249,14 +254,14 @@ A held file is never uploaded, deleted, released locally, cleaned up with its ar
 
 **File names.** Pairing renames the two files in the watch folder after what each brings, so that the merged file can have the film's usual name: two rips named `Le Vele di Corallo (1994).mkv` and `Le Vele di Corallo (1994) (2).mkv` by the ripper become `Le Vele di Corallo (1994) 2160p.mkv` (the better video: its resolution, `2160p`, `1080p`, `720p`…) and `Le Vele di Corallo (1994) ITA.mkv` (the Italian audio). When both have Italian audio, the one with the lower resolution is `ITA` (the smaller file when the resolution is the same); a name already taken gets ` (2)`. The dialog shows the names once both files are chosen, and they can be changed; the planned pairs get the proposed ones. Files already named that way stay as they are, and two files that got the same label on their own (two rips of a planned pair both with Italian audio: `… ITA` and `… ITA (2)`) are corrected. The film's name is the one of the merged file (the rip's `Title (Year)`, else its TMDB title, else the file's name). A file read where it seeds, or in the downloads, keeps its name; two files already a pair (**Analyze again**) are not renamed again, and removing or refusing a pair leaves the new names. The upload, its rip and its pairs follow the new path; an upload already on a server keeps the name it has there.
 
-![Pairing two files: the names they get](assets/screenshots/merge-pair.png)
- A film **released locally** is there too, with a *seeding* badge, when its release folder is mounted (`SEEDING_DIR`, [Configuration](CONFIGURATION.md#docker-compose)): Dyadrr reads it where it seeds, read only. It is never moved or deleted, its upload stays completed after the merge, and its torrent keeps seeding. Dyadrr tells which one is the better video and which one the Italian file, and runs its analysis in its container: it measures how the Italian lines up with the video along the whole film, without writing anything. The page follows it live, then shows what it found: the offset, how much of the film the two files have in common, where the Italian audio goes, the Italian tracks, the warnings, and the choices still to make with what each value would do; or why the pair was refused (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), with Dyadrr's full report a click away. On a pair Dyadrr is not running (ready, refused, failed or stopped), each held file of it has its own line at the bottom of the card, with what it could do in the list: **Pair with another…**, **Upload as it is**, **Delete file…**. In **Pair…**, a file already paired with the first one is marked: *Refused* with Dyadrr's code (and listed last), or the pair's status. Choosing it does not pair the two files twice: their pair is analyzed again (**Analyze again**), with the original language typed in, or the one it had. The original language (the sync is measured on it when both files have it, else on English) comes from the rip or TMDB, or is typed in. A file being analyzed cannot be uploaded or deleted until it ends or is stopped.
+![Pairing two files: the names they get](../img/screenshot/en/merge-pair-dark.png)
+ A film **released locally** is there too, with a *seeding* badge, when its release folder is mounted (`SEEDING_DIR`, [Configuration](configuration.md#docker-compose)): Dyadrr reads it where it seeds, read only. It is never moved or deleted, its upload stays completed after the merge, and its torrent keeps seeding. Dyadrr tells which one is the better video and which one the Italian file, and runs its analysis in its container: it measures how the Italian lines up with the video along the whole film, without writing anything. The page follows it live, then shows what it found: the offset, how much of the film the two files have in common, where the Italian audio goes, the Italian tracks, the warnings, and the choices still to make with what each value would do; or why the pair was refused (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), with Dyadrr's full report a click away. On a pair Dyadrr is not running (ready, refused, failed or stopped), each held file of it has its own line at the bottom of the card, with what it could do in the list: **Pair with another…**, **Upload as it is**, **Delete file…**. In **Pair…**, a file already paired with the first one is marked: *Refused* with Dyadrr's code (and listed last), or the pair's status. Choosing it does not pair the two files twice: their pair is analyzed again (**Analyze again**), with the original language typed in, or the one it had. The original language (the sync is measured on it when both files have it, else on English) comes from the rip or TMDB, or is typed in. A file being analyzed cannot be uploaded or deleted until it ends or is stopped.
 
 **Merge.** **Merge…** on a pair that can be merged asks the choices left pending (each with what it does) and the merged file's name: the film's usual name (the rip's `Title (Year)`, else its TMDB title, else the better video's file name without its label and ` (2)`), in the watch folder, free since the two files were renamed when paired. When a file with that name is already in the watch folder or on a server, it asks whether to replace it (the local file is deleted, the upload replaces the one on the server) or stop to check. Dyadrr then checks that nothing changed since the analysis (`--expect`), merges without re-encoding and verifies the result; the page follows it live. The merged file goes to the upload queue like any rip (never held); the two files become **Merged**, and are kept or deleted as set in **Choices** (only the ones in the watch folder: the downloads belong to the torrent client, and a film released locally seeds on); once the merged file is on a server, the source torrents of both are cleaned up. A merge stopped or failed (`NO_SPACE`, `INPUT_CHANGED`, `VERIFY_FAILED`...) is not a refusal: the pair stays mergeable, with the reason, to merge again. Only one thing writes a film at a time: a merge waits for the rip, unpacking or join in progress to end (*Waiting for the rip in progress to end*), and the next rip waits for the merge, since neither counts the space the other is about to use.
 
 **Choices.** Some pairs need a decision (Dyadrr's *scelte*): the Italian past the end of the video (cut or keep), which Italian audio tracks (all or the main one), Italian PGS already in the better video (keep or drop), the Italian over a different intro or ending (leave out or keep). **Choices** sets each one to a fixed value, passed to every analysis, or to *Ask each time* (the default): the analysis then leaves it pending and shows what each value does, and the merge asks it. It also sets what happens to the two files after a merge: kept (the default) or deleted. Every value has an **(i)** next to it that says what it does to the merged file (*Leave it out*: the Italian track is silent where the two files differ): on hover with a mouse, on a tap on a phone, with Enter from the keyboard. The same (i) is next to each value in **Merge…** and in the pair card's *To choose before the merge*.
 
-![Merge choices, with the (i) of a value open](assets/screenshots/merge-choices.png)
+![Merge choices, with the (i) of a value open](../img/screenshot/en/merge-choices-dark.png)
 
 **The page.** The **Merge** page has three tabs, each with its count:
 
@@ -268,18 +273,18 @@ A pair moves to its tab by itself when its status changes (*Analyze again* on a 
 
 The `dyadrr` service mounts the watch folder writable as `/data/watch` (the job files in `<watch folder>/.wayfinderr/dyadrr/jobs`, the merged film and Dyadrr's temporary files) the downloads read-only as `/data/downloads` and the release folder of the local releases read-only as `/data/seeding`. It keeps the fixed host name `dyadrr`: Dyadrr recognizes its own temporary files by host name, so the ones left by a job stopped abruptly are removed by the next job only if the name stays the same. Only one Dyadrr container per watch folder.
 
-![Merge: the Active tab](assets/screenshots/merge.png)
+![Merge: the Active tab](../img/screenshot/en/merge-dark.png)
 
-![Merge: the Refused tab](assets/screenshots/merge-refused.png)
+![Merge: the Refused tab](../img/screenshot/en/merge-refused-dark.png)
 
-![Merge: the Merged tab](assets/screenshots/merge-merged.png)
+![Merge: the Merged tab](../img/screenshot/en/merge-merged-dark.png)
 
 ## Logs
 
-What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](TROUBLESHOOTING.md#torrent-cleanup-and-release)). How long they are kept: `LOG_RETENTION_DAYS` and `LOG_MAX_SIZE_MB` ([Configuration](CONFIGURATION.md#logs)).
+What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)). How long they are kept: `LOG_RETENTION_DAYS` and `LOG_MAX_SIZE_MB` ([Configuration](configuration.md#logs)).
 
 ## Look and feel
 
 The sun/moon button at the bottom of the sidebar switches between the dark and the light theme; the palette button picks one of five accent colors (violet, red, blue, green, amber), also used for the browser tab icon. Both are kept in this browser.
 
-![Dashboard, light theme](assets/screenshots/dashboard-light.png)
+![Dashboard, light theme](../img/screenshot/en/dashboard-light.png)

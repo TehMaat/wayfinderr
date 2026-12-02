@@ -107,7 +107,7 @@ npm run build
 docker compose -f docker-compose.yml -f docker-compose.build.yml build
 ```
 
-More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+More in [docs/en/development.md](docs/en/development.md).
 
 ## Styleguides
 
@@ -200,22 +200,24 @@ Types:
 **Every change updates the documentation and the screenshots it touches, in the same pull request.**
 A pull request that changes what the user sees, sets or calls is not done until:
 
-- the docs say what the code now does: [README.md](README.md), and in `docs/` the
-  [Configuration](docs/CONFIGURATION.md) (with `.env.example` and `docker-compose.yml`) for a
-  setting, the [API](docs/API.md) for an endpoint or event, the [User guide](docs/USAGE.md) for a
-  feature or a change in behavior, the [Architecture](docs/ARCHITECTURE.md) and its diagrams for a
-  new service or module, [Troubleshooting](docs/TROUBLESHOOTING.md) for a problem worth knowing;
+- the docs say what the code now does, in English and Italian (same file names in `docs/en/` and
+  `docs/it/`; `python3 .github/standard/lingue.py` checks that every page has both): the two READMEs, and the
+  [Configuration](docs/en/configuration.md) (with `.env.example` and `docker-compose.yml`) for a
+  setting, the [API](docs/en/api.md) for an endpoint or event, the [User guide](docs/en/usage.md) for a
+  feature or a change in behavior, the [Architecture](docs/en/architecture.md) and its diagrams for a
+  new service or module, [Troubleshooting](docs/en/troubleshooting.md) for a problem worth knowing;
 - the screenshots are taken again when the UI changed:
   ```bash
   node scripts/screenshots/run.mjs
   ```
   and a new page or dialog gets its shot in `scripts/screenshots/shots.mjs` and its place in the docs
   (look at every PNG before committing it);
-- the diagrams in `docs/assets/diagrams` (SVG, never ASCII art) still match the flow;
+- the diagrams still match the flow: Mermaid sources in `docs/diagrams/<name>.<lang>.mmd`, drawn
+  with `node scripts/docs-diagrams.mjs` (never ASCII art);
 - [CHANGELOG.md](CHANGELOG.md) has the change under `## [Unreleased]`.
 
 Every name in the docs, the screenshots and the demo data is made up: no real films, torrents,
-release groups or trackers. How the screenshots are made: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#screenshots).
+release groups or trackers. How the screenshots are made: [docs/en/development.md](docs/en/development.md#screenshots).
 
 ## Versioning
 
@@ -254,7 +256,7 @@ changelog notes, and starts the Docker workflow on the tag: the images are publi
 7. Request review from maintainers
 8. Address feedback and comments
 
-Merged branches are deleted by the **Standard** workflow (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#branches)).
+Merged branches are deleted by the **Standard** workflow (see [docs/en/development.md](docs/en/development.md#branches)).
 
 ## Additional Notes
 

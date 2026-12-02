@@ -1,0 +1,157 @@
+# Architettura
+
+[English](../en/architecture.md)
+
+Come è costruito Wayfinderr: i pezzi, come li attraversa un file, i dati e la sicurezza. Per l'API
+HTTP vedi [API](api.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../img/diagrams/architecture.it-dark.svg">
+  <img src="../img/diagrams/architecture.it-light.svg" alt="Architettura di Wayfinderr">
+</picture>
+
+## Componenti
+
+| Pezzo | Tecnologia | Ruolo |
+|---|---|---|
+| **Frontend** | Next.js 14, React, Tailwind, Zustand | L'interfaccia web, e un proxy sulla stessa origine: `/api`, `/health` e il WebSocket `/ws` vanno al backend (rewrite di `next.config.js`, `BACKEND_URL` compilato dentro). L'unico container con porte pubblicate |
+| **HTTPS integrato** (facoltativo) | `https` di Node.js, nel container del frontend (`server.js`, `https/`) | Con `HTTPS_DOMAIN`: la porta dell'app (3000) parla solo HTTPS, con il certificato copiato a mano nel volume `wayfinderr-certs` (ricaricato quando cambia); le richieste e il WebSocket vanno a Next.js sulla 3100 (`127.0.0.1`) con gli `X-Forwarded-*` presi dalla connessione ([Messa in servizio](deployment.md#https-integrato)) |
+| **Backend** | Node.js 20+, Express, `ws`, Prisma | Osserva la cartella, legge le tracce (ffprobe), mette in coda e fa i caricamenti (SFTP), i rip, i merge, la pulizia dei torrent, le pubblicazioni; API REST ed eventi dal vivo |
+| **Database** | SQLite (Prisma, migrazioni in `backend/prisma/migrations`) | Server, caricamenti, rip, client, coppie da unire, impostazioni, l'account. Nel volume `wayfinderr-data` |
+| **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide la cartella osservata con il backend: il backend scrive un file di lavoro in `<cartella osservata>/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
+| **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `<cartella osservata>/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
+
+Il backend non chiama mai i due container in rete: condividono solo la cartella osservata, e
+ciascuno ci scrive un file `alive` perché l'interfaccia sappia se è in funzione. Il browser parla
+solo con il frontend, quindi a un reverse proxy basta una voce, e l'HTTPS integrato sta nel
+container del frontend: `server.js` avvia `next start` e, con `HTTPS_DOMAIN`, l'HTTPS davanti a lui
+sulla porta dell'app.
+
+## Come lo attraversa un file
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../img/diagrams/workflow.it-dark.svg">
+  <img src="../img/diagrams/workflow.it-light.svg" alt="Come passa un film in Wayfinderr">
+</picture>
+
+1. **Rilevamento** (`services/fileWatcher.ts`): chokidar osserva la cartella, sottocartelle
+   comprese; un file conta quando la sua dimensione è ferma da 30 secondi. Una nuova scansione ogni
+   30 secondi prende quello che l'osservatore perde (Docker Desktop, condivisioni di rete).
+2. **Tracce** (`services/mediaInfo.ts`): ffprobe legge ogni traccia video, audio e di sottotitoli;
+   il caricamento registra se ci sono audio o sottotitoli italiani.
+3. **Tenuto per un merge** (`services/merge/hold.ts`, solo con `MERGE_ENABLED`): un file senza
+   audio italiano, o con un gemello dello stesso film in giro (un file tenuto, un rip non fatto, un
+   torrent dei client, riconosciuto da ogni titolo TMDB), viene tenuto invece di andare in coda.
+4. **Scelta del server** (`services/serverManager.ts`): lo spazio libero di ogni server (Ultra-API
+   per Ultra.cc, altrimenti via SSH: la quota dell'account o il disco; tenuto in cache 60 secondi);
+   lo prende il server raggiungibile con più spazio libero in cui il file ci sta e che non è
+   occupato. La sua regola sulle tracce può saltare un file senza italiano.
+5. **Caricamento** (`services/jobQueue.ts`, `services/uploadManager.ts`): SFTP in `<nome>.part`,
+   controllo della dimensione, rinomina. Se c'è un errore, fino ai tentativi del server (3) con
+   attese crescenti: esponenziali 5 s, 10 s, 20 s… o lineari 10 s, 20 s, 30 s. I caricamenti
+   interrotti da uno stop ripartono all'avvio successivo.
+6. **Dopo**: il torrent d'origine viene riconosciuto e tolto (`services/torrentCleanup.ts`), e il
+   file si può pubblicare sul tracker (`services/release`).
+
+Ogni passo manda un evento sul WebSocket (`upload-started`, `progress`, `upload-completed`,
+`rip-updated`, `merge-pair-progress`…): l'interfaccia si aggiorna senza interrogare il server.
+
+## Concorrenza
+
+- Una sola coda dei caricamenti (p-queue): al massimo `MAX_CONCURRENT_UPLOADS` (2) caricamenti
+  insieme, e uno per server; un file aspetta mentre ogni server che potrebbe tenerlo è occupato.
+- I rip girano uno alla volta nel container di MakeMKV; l'estrazione dei RAR, i rip senza MakeMKV e
+  le unioni dei dischi uno alla volta nel backend, tra un rip e l'altro.
+- Un film lo scrive una cosa alla volta: un merge aspetta il rip, l'estrazione o l'unione in corso,
+  e il rip successivo aspetta il merge.
+- Un comando del tracker alla volta per server.
+
+## Struttura del codice
+
+```
+backend/
+├── prisma/                   schema.prisma + migrazioni (applicate all'avvio in Docker)
+└── src/
+    ├── index.ts              app Express, WebSocket (/ws), avvio e arresto
+    ├── cli.ts                reset-auth (password dimenticata)
+    ├── config/               variabili d'ambiente, logger pino
+    ├── middleware/           blocco delle richieste cross-site, controllo di sessione / chiave API
+    ├── routes/               API REST: auth, servers, space, uploads, release, clients,
+    │                         source-torrents, rips, merge, system, logs
+    └── services/
+        ├── fileWatcher.ts    la cartella osservata
+        ├── mediaInfo.ts      ffprobe
+        ├── serverManager.ts  spazio dei server (ultraApi.ts, sshSpace.ts, serverTypes.ts)
+        ├── jobQueue.ts       la coda dei caricamenti
+        ├── uploadManager.ts  caricamento SFTP, nuovi tentativi
+        ├── torrentCleanup.ts riconoscimento e rimozione in qBittorrent (qbittorrent.ts, nameMatch.ts)
+        ├── sourceTorrents.ts file .torrent mandati prima (bookrr)
+        ├── seeding.ts        film pubblicati: dove sono in seeding, i loro torrent mai tolti
+        ├── spaceGuard.ts     mette in pausa i torrent quando questa macchina resta senza spazio
+        ├── diskUsage.ts      i dischi di questa macchina
+        ├── filmLookup.ts     i titoli TMDB di un film in ogni lingua
+        ├── auth.ts           account, sessioni, codice di configurazione, chiave API (loginLimiter.ts)
+        ├── database.ts       query Prisma
+        ├── ripper/           scansione dei download, RAR, TMDB, scelta del titolo, lavori MakeMKV, remux, unioni
+        ├── merge/            file tenuti, coppie, coppie previste, nomi dei file in coppia, lavori Dyadrr
+        ├── release/          nome della pubblicazione e sua versione, comando del tracker in tmux, uscita e .torrent
+        └── logs/             storico dei log su disco, conservazione, log di Dyadrr
+
+frontend/
+├── server.js                 avvia next start, e l'HTTPS integrato con HTTPS_DOMAIN
+├── https/                    HTTPS integrato: impostazioni, controlli del certificato, proxy verso
+│                             Next.js, ricarica quando cambia (test: node --test)
+├── app/                      pagine: dashboard, uploads (+ dettagli), servers, rips, clients,
+│                             merge (+ coppia, report, log), logs
+├── components/               pezzi dell'interfaccia (dialoghi, tabelle, schede; ui/ = componenti di base)
+└── lib/                      client dell'API, store Zustand, hook del WebSocket, funzioni di supporto
+
+makemkv/                      l'immagine wayfinderr-makemkv: jlesage/makemkv + il runner dei rip
+scripts/                      aiuti per Docker, loghi, diagrammi e screenshot delle docs
+```
+
+## Modello dei dati
+
+| Modello | Cosa contiene |
+|---|---|
+| `Server` | Un server di destinazione: tipo (`ULTRA`, `SEEDBOX`, `SSH`), accesso SSH e chiave dell'host, cartella remota, Ultra-API, tentativi, regola sulle tracce, impostazioni di pubblicazione, spazio libero in cache |
+| `Upload` | Un file: percorso, dimensione, tracce, stato (`PENDING`, `QUEUED`, `UPLOADING`, `COMPLETED`, `FAILED`, `SKIPPED`, `CANCELLED`, `HELD`, `MERGED`), avanzamento, server, torrent d'origine, pubblicazione, motivo per cui è tenuto |
+| `Rip` | Un disco o un archivio nei download: stato (`WAITING` … `DONE`, `NEEDS_ATTENTION`, `FAILED`, `SKIPPED`), titoli letti, il titolo e il film TMDB scelti, avanzamento, il file d'uscita |
+| `TorrentClient` | Un client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale (accesso SSH e chiave dell'host) |
+| `SourceTorrent` | Un .torrent mandato prima che esista il suo caricamento, tenuto per sempre |
+| `MergePair` / `MergePlan` | Due file uniti con Dyadrr (analisi, report, merge), e coppie previste prima che arrivino i loro file |
+| `Setting` | Chiave/valore: l'account, la chiave delle sessioni, le esclusioni dei rip, le scelte del merge |
+
+Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).
+
+## Sicurezza
+
+- **Un account** (nome utente + hash scrypt) in `Setting`. Finché non esiste, ogni altra rotta
+  `/api` risponde 401 `auth_setup_required`, e per crearlo serve il codice di configurazione (valido
+  una volta) scritto nel log del backend (o `WAYFINDERR_SETUP_CODE`).
+- **Sessioni**: un token firmato HMAC nel cookie HttpOnly, SameSite=Lax `wayfinderr_session`
+  (`Secure` in HTTPS, da `X-Forwarded-Proto`), valido 30 giorni. Cambiare la password o "esci
+  ovunque" invalida ogni sessione più vecchia e chiude i suoi WebSocket.
+- **Chiave API** (`X-Api-Key`) per gli script e per bookrr, rigenerabile dal menu dell'account.
+- Serve una sessione o la chiave per ogni rotta `/api` tranne `/api/auth`, e per `/ws`.
+- Le **richieste cross-site** (metodi non sicuri e WebSocket) sono rifiutate: `Sec-Fetch-Site`,
+  altrimenti `Origin` confrontato con `X-Forwarded-Host`/`Host`.
+- **Limite degli accessi**: 5 errori ogni 15 minuti per client (`X-Forwarded-For` dal reverse proxy).
+- **HTTPS integrato**: il frontend è il primo passaggio, quindi scarta gli `X-Forwarded-*`,
+  `Forwarded` e `X-Real-IP` mandati dal client e imposta `X-Forwarded-For`, `-Proto` e `-Host` dalla
+  connessione; la porta dell'app parla solo HTTPS e Next.js ascolta su `127.0.0.1`. Un certificato
+  si usa solo se copre `HTTPS_DOMAIN`, corrisponde alla sua chiave ed è nelle sue date. Niente HSTS.
+- **Chiavi degli host SSH**: la prima chiave che mostra un server (o una macchina di pubblicazione
+  locale) viene tenuta (`sshHostKey`, impronta SHA256) e controllata a ogni connessione
+  (`uploadManager.connect`); un'altra viene rifiutata prima di mandare la password, un file o un
+  comando. Si svuota quando cambiano host o porta, o con **Forget** nell'interfaccia.
+- I **segreti** (password SSH, token delle API, password di qBittorrent) stanno nel database e l'API
+  non li restituisce mai (`hasSshPassword`, `hasApiToken`…); i log li oscurano.
+- I backup del database contengono l'hash della password e la chiave delle sessioni: tienili
+  privati.
+
+## Limiti
+
+- Un solo processo backend e SQLite: va bene per un'installazione di casa e decine di migliaia di
+  caricamenti, non è fatto per scalare.
+- Un solo container di Dyadrr per cartella osservata.

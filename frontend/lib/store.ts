@@ -378,7 +378,7 @@ export interface MergeStatus {
   held: number; // files held for a merge
 }
 
-// Dyadrr's four choices (its docs/CLI.md): a fixed value for every merge, or 'ask' each time
+// Dyadrr's four choices (its docs/en/cli.md): a fixed value for every merge, or 'ask' each time
 export type MergeChoiceName = 'tail' | 'italian' | 'referenceItalianSubs' | 'edgeMismatch';
 export type MergeChoiceSettings = Record<MergeChoiceName, string>;
 

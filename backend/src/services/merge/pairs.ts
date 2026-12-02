@@ -53,7 +53,7 @@ export type ChoiceName = keyof DyadrrChoices;
 export type ChoiceSetting = 'ask' | string;
 export type ChoiceSettings = Record<ChoiceName, ChoiceSetting>;
 
-// The values of each choice (Dyadrr's docs/CLI.md, "Scelte"), the default first
+// The values of each choice (Dyadrr's docs/en/cli.md, "Choices"), the default first
 export const CHOICE_VALUES: Record<ChoiceName, readonly string[]> = {
   tail: ['trim', 'keep'],
   italian: ['all', 'main'],

@@ -1,0 +1,26 @@
+%% Components of Wayfinderr (architecture.md).
+flowchart LR
+  B["Browser<br/><i>LAN, or HTTPS: built in or a reverse proxy</i>"]
+  subgraph HOST["Docker host (or this PC, without Docker)"]
+    F["Frontend<br/><i>Next.js · port 3000, HTTP or HTTPS</i><br/>pages + proxy /api, /ws"]
+    K["Backend<br/><i>Express · port 3001</i><br/>watcher, queue, ripper"]
+    DB[("SQLite<br/><i>Prisma · data volume</i><br/>uploads, rips, servers, login")]
+    W["Watch folder<br/><i>the .mkv files</i><br/>+ .wayfinderr/ job files"]
+    MK["MakeMKV container<br/><i>optional · rips the discs</i><br/>GUI on port 5800"]:::opt
+    DY["Dyadrr container<br/><i>optional · merges</i><br/>two rips of a film"]:::opt
+  end
+  subgraph NET["On the network"]
+    S["Upload servers<br/><i>Ultra.cc, seedboxes, SSH servers</i><br/>SFTP · space via API or SSH"]
+    Q["qBittorrent<br/><i>WebUI API · downloads</i><br/>torrent cleanup, local release"]
+    T["TMDB<br/><i>film titles in every language</i><br/>file names, name matching"]
+  end
+  B -- "pages, /api, /ws (HTTP or HTTPS)" --> F
+  F -- "proxy" --> K
+  K --> DB
+  K -- "watches" --> W
+  MK <-- "jobs" --> W
+  DY <-- "jobs" --> W
+  K -- "SFTP upload" --> S
+  K -- "HTTP APIs" --> Q
+  K -- "HTTP APIs" --> T
+  classDef opt stroke-dasharray:5 4

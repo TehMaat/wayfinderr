@@ -1,0 +1,10 @@
+{
+  "nome": "Wayfinderr",
+  "repo": "TehMaat/wayfinderr",
+  "logo": "docs/img/logo.svg",
+  "colori": ["#6d28d9", "#1c1631", "#c4b5fd"],
+  "descrizione": {
+    "en": "Rips your film discs, checks the Italian tracks and uploads every MKV to the server with the most free space.",
+    "it": "Fa il rip dei dischi dei film, controlla le tracce italiane e carica ogni MKV sul server con più spazio libero."
+  }
+}

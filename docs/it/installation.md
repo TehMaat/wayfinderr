@@ -1,0 +1,178 @@
+# Installazione
+
+[English](../en/installation.md)
+
+Tre modi di avviare Wayfinderr. Scegline uno, poi [crea l'account](#creare-laccount)
+e [aggiungi i server](#aggiungere-i-server).
+
+| Modo | Per | Compila qualcosa? |
+|---|---|---|
+| [A. Docker Compose, immagini pronte](#a-docker-compose-immagini-pronte) | un server Linux o un NAS, Docker Desktop | no: immagini da `ghcr.io` |
+| [B. Docker Compose, dal sorgente](#b-docker-compose-dal-sorgente) | modifiche tue, un'architettura senza immagini | sì, in locale |
+| [C. In locale, senza Docker](#c-in-locale-senza-docker) | il PC Windows dove gira MakeMKV, lo sviluppo | solo `npm` |
+
+Ogni impostazione è in [Configurazione](configuration.md). Per pubblicarlo su un dominio con
+HTTPS, integrato nel frontend o dietro un reverse proxy, vedi [Messa in servizio](deployment.md#https-integrato).
+
+## Requisiti
+
+- **Server di destinazione** raggiungibili via SSH/SFTP: slot Ultra.cc, altre seedbox (Whatbox,
+  Feral…) o un server SSH qualsiasi (VPS, NAS, una macchina della LAN). Una password o una chiave
+  SSH per ciascuno.
+- **Docker** con Compose v2 (modi A e B), oppure **Node.js 20+** e **ffmpeg/ffprobe** nel `PATH`
+  (modo C).
+- Facoltativi: **MakeMKV** (una chiave di registrazione, o la chiave gratuita `BETA`) per il rip dei
+  dischi, **qBittorrent** con la sua WebUI per la pulizia dei torrent, una chiave API di **TMDB**
+  per dare un nome ai rip, **Dyadrr** per unire due rip di un film.
+
+## A. Docker Compose, immagini pronte
+
+Le immagini le costruisce GitHub Actions per `linux/amd64` e `linux/arm64` (Raspberry Pi 4/5, NAS
+ARM) e le pubblica su `ghcr.io` (vedi [Immagini Docker](#immagini-docker)).
+
+```bash
+git clone https://github.com/TehMaat/wayfinderr.git
+cd wayfinderr
+cp .env.example .env
+```
+
+Modifica `.env`: almeno `MAKEMKV_OUTPUT_DIR`, la cartella dove arrivano i `.mkv` (la cartella
+osservata). Su Windows/macOS (Docker Desktop) o su una condivisione di rete imposta anche
+`WATCH_USE_POLLING=true`: da lì gli eventi sui file non arrivano al container.
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose logs -f wayfinderr-backend
+```
+
+Apri http://localhost:3000, o `http://<ip-dell-host>:3000` dalla LAN. Il browser parla solo con il
+frontend, che inoltra `/api`, `/health` e il WebSocket `/ws` al backend sulla rete del compose; il
+backend non pubblica nessuna porta. Le migrazioni partono da sole a ogni avvio.
+
+I dati (server, cronologia, account, log) stanno nel volume `wayfinderr-data` e restano dopo gli
+aggiornamenti. `./scripts/setup.sh`, `./scripts/start.sh` e `./scripts/stop.sh` lanciano gli stessi
+comandi.
+
+### Servizi facoltativi
+
+| Profilo | Servizio | Si avvia con | Cosa fa |
+|---|---|---|---|
+| `makemkv` | `makemkv` | `docker compose --profile makemkv up -d` | MakeMKV ([jlesage/makemkv](https://github.com/jlesage/docker-makemkv), interfaccia web sulla porta 5800) più il runner dei [rip automatici](usage.md#rip-automatico) |
+| `merge` | `dyadrr` | `docker compose --profile merge up -d` | [Dyadrr](https://github.com/TehMaat/dyadrr), per [unire](usage.md#merge-con-dyadrr) due rip di un film |
+
+Oppure imposta `COMPOSE_PROFILES=makemkv,merge` in `.env`, e basta `docker compose up -d` per
+avviare anche loro. Per fare il rip di un disco fisico con il container di MakeMKV (host Linux con
+un lettore ottico), togli il commento alla sezione `devices` del servizio `makemkv`. Imposta i suoi
+`USER_ID`/`GROUP_ID` sul proprietario della cartella osservata.
+
+### Aggiornare
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+(con `--profile …` in tutti e due i comandi per i servizi facoltativi, se `COMPOSE_PROFILES` non è
+impostata). Per restare su una versione, metti `WAYFINDERR_TAG=0.32.1` in `.env` invece di `latest`.
+
+## B. Docker Compose, dal sorgente
+
+Come A, ma le immagini si costruiscono su questa macchina:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+Per raggiungere il backend a un indirizzo diverso da `http://wayfinderr-backend:3001`, l'immagine
+del frontend vuole l'argomento di build `BACKEND_URL` (viene compilato dentro):
+
+```bash
+docker build --build-arg BACKEND_URL=http://my-backend:3001 -t wayfinderr-frontend:local ./frontend
+```
+
+## C. In locale, senza Docker
+
+Il modo più semplice sul PC Windows dove gira MakeMKV. Requisiti: [Node.js 20+](https://nodejs.org)
+e ffmpeg/ffprobe nel `PATH`.
+
+```bash
+# 1. Backend
+cd backend
+cp .env.example .env        # poi imposta WATCH_DIR sulla cartella di uscita di MakeMKV
+npm install
+npm run db:deploy           # crea il database SQLite
+npm run dev                 # API su http://localhost:3001
+
+# 2. Frontend (secondo terminale)
+cd frontend
+npm install
+npm run dev                 # http://localhost:3000
+```
+
+Apri http://localhost:3000. Il frontend inoltra `/api`, `/health` e `/ws` al backend su
+`http://localhost:3001`; per un altro indirizzo imposta `BACKEND_URL` in `frontend/.env` (vedi
+`frontend/.env.example`).
+
+Per un'installazione sempre accesa usa `npm run build && npm start` nelle due cartelle invece di
+`npm run dev`. `BACKEND_URL` viene compilato da `npm run build`: dopo averlo cambiato, rifai la
+build. Dopo un aggiornamento (`git pull`), lancia `npm install`, `npm run db:deploy` (backend) e di
+nuovo la build.
+
+Gli strumenti facoltativi qui non sono inclusi: installa `unrar` per gli archivi RAR, MKVToolNix,
+7-Zip e ffmpeg 7+ per il rip senza MakeMKV, oppure indica dove stanno con `UNRAR_PATH`,
+`MKVMERGE_PATH`, `SEVENZIP_PATH`, `FFMPEG_PATH`, `FFPROBE_PATH` ([Configurazione](configuration.md#strumenti)).
+
+## Creare l'account
+
+Wayfinderr resta chiuso finché non esiste il suo unico account.
+
+1. Apri l'app: alla prima visita compare la schermata di configurazione.
+2. Copia il **codice di configurazione** (valido una volta) dal log del backend:
+   ```bash
+   docker compose logs wayfinderr-backend | grep "setup code"
+   ```
+   (in locale, dal terminale del backend). Per sceglierlo tu, imposta `WAYFINDERR_SETUP_CODE`.
+3. Scegli un nome utente e una password (almeno 8 caratteri).
+
+Chiunque abbia il codice può creare l'account: crealo **prima** di rendere l'app raggiungibile da
+fuori della LAN. Password dimenticata e menu dell'account: vedi la [Guida all'uso](usage.md#creare-laccount).
+
+## Aggiungere i server
+
+**Servers** → **Add server**, scegli il tipo (Ultra.cc, altra seedbox, server SSH), compila
+l'accesso SSH e la cartella remota, poi **Test**. Ogni campo è spiegato nella
+[Guida all'uso](usage.md#server). Da quel momento ogni `.mkv` nuovo nella cartella osservata viene
+caricato.
+
+## Controllare che funzioni
+
+```bash
+curl http://localhost:3000/health
+# {"status":"ok","queue":0}
+```
+
+Poi copia un `.mkv` piccolo con una traccia audio italiana nella cartella osservata: entro un minuto
+compare nella dashboard e parte il caricamento. Qualcosa non va? Vedi [Problemi comuni](troubleshooting.md).
+
+## Immagini Docker
+
+Il workflow [`Docker images`](../../.github/workflows/docker-publish.yml) le costruisce a ogni push su
+`main` e a ogni tag `v*`:
+
+| Immagine | Tag |
+|---|---|
+| `ghcr.io/tehmaat/wayfinderr-backend` | `latest`, `sha-<commit>`, `1.2.3` / `1.2` per i tag git `v1.2.3` |
+| `ghcr.io/tehmaat/wayfinderr-frontend` | gli stessi |
+| `ghcr.io/tehmaat/wayfinderr-makemkv` | gli stessi (jlesage/makemkv + il runner dei rip) |
+
+**Pacchetti privati.** Su GitHub i pacchetti nuovi sono privati. Per scaricare un'immagine privata,
+accedi una volta con un [personal access token (classic)](https://github.com/settings/tokens/new?scopes=read:packages)
+con il permesso `read:packages`:
+
+```bash
+docker login ghcr.io -u <utente-github>
+```
+
+Per rendere pubblica un'immagine: GitHub → il tuo profilo → **Packages** → l'immagine → **Package
+settings** → **Change visibility** → Public. Non si torna indietro.

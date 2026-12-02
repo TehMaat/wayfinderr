@@ -4,6 +4,9 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+### New
+- **Documentation in English and Italian**: `README.md` and `docs/en/` in English, `README.it.md` and `docs/it/` in Italian, with banner, badges and the diagrams drawn from Mermaid sources in both languages; images moved to `docs/img/` (#120).
+
 ## [0.46.0] - 2026-11-30
 
 The changes collected up to 0.46.0, the first version released with its own tag and images.

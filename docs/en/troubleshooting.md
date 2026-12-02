@@ -1,5 +1,7 @@
 # Troubleshooting
 
+[Italiano](../it/troubleshooting.md)
+
 Common problems and what to do. The commands are for Docker Compose; in a local run read the
 backend terminal instead of `docker compose logs`. The **Logs** page shows the same log, with
 filters, without a terminal.
@@ -94,18 +96,18 @@ Sessions also end after 30 days.
 The reverse proxy must pass the original `Host` header: the backend compares it with the page's
 `Origin` when the browser sends no `Sec-Fetch-Site`. Traefik and Pangolin do by default; in nginx
 use `proxy_set_header Host $host;`. Point the proxy at the frontend, never at the backend. See
-[Deployment](DEPLOYMENT.md#reverse-proxy-https). With the built-in HTTPS, open the app at the
+[Deployment](deployment.md#reverse-proxy-https). With the built-in HTTPS, open the app at the
 address the browser shows for it, not at another name of the same machine.
 
 ### No live updates behind a reverse proxy
 
 The WebSocket is `/ws` on the same address as the page. Traefik and Pangolin need no extra settings;
 nginx needs `proxy_http_version 1.1` and the `Upgrade`/`Connection` headers for `/ws` (example in
-[Deployment](DEPLOYMENT.md#nginx)). The status bar at the bottom says *Live* when it is connected.
+[Deployment](deployment.md#nginx)). The status bar at the bottom says *Live* when it is connected.
 
 ## HTTPS
 
-These are about the [built-in HTTPS](DEPLOYMENT.md#built-in-https). Its state is in the frontend log:
+These are about the [built-in HTTPS](deployment.md#built-in-https). Its state is in the frontend log:
 `docker compose logs wayfinderr-frontend | grep https`.
 
 ### The frontend stops at start: `HTTPS_DOMAIN must be a host name` (or `not a wildcard`)
@@ -116,7 +118,7 @@ These are about the [built-in HTTPS](DEPLOYMENT.md#built-in-https). Its state is
 ### The page does not open, and the log says `HTTPS on port 3000 not started yet: no certificate yet`
 
 With `HTTPS_DOMAIN` the port answers only once the certificate is in the volume: copy `fullchain.pem`
-and `privkey.pem` (step 4 of [Built-in HTTPS](DEPLOYMENT.md#built-in-https)). HTTPS starts within
+and `privkey.pem` (step 4 of [Built-in HTTPS](deployment.md#built-in-https)). HTTPS starts within
 seconds, without a restart.
 
 ### The browser says the connection was reset, or `ERR_SSL_PROTOCOL_ERROR` on `http://`
@@ -148,7 +150,7 @@ restart.
 
 A setting of 0.38–0.41 is still in `.env` (`HTTPS_CERT_SOURCE`, `ACME_*`, `HTTPS_PORT`, `HTTP_PORT`;
 in the backend log, `HTTPS_CERT_SSH_HOST is no longer supported`): remove it, and `COMPOSE_FILE` too.
-The app's port now speaks HTTPS: see [Built-in HTTPS](DEPLOYMENT.md#built-in-https).
+The app's port now speaks HTTPS: see [Built-in HTTPS](deployment.md#built-in-https).
 
 ## Servers
 
@@ -218,7 +220,7 @@ docker compose exec wayfinderr-backend ffprobe -v error -show_entries stream=cod
 
 If Italian is missing the skip is right. To upload such files anyway, set the server's **Media
 policy** to *Always upload*, then **Retry** the upload. With merging on, such a file is held for a
-merge instead (see [Merge](USAGE.md#merge-with-dyadrr)).
+merge instead (see [Merge](usage.md#merge-with-dyadrr)).
 
 ### Stuck in queue, or failing
 
@@ -248,12 +250,12 @@ exclusion rule is skipped on purpose (**Rips** → *Exclusions*).
 
 The rip did not guess: several long titles, an unsure TMDB match, no Italian track, several discs.
 *Choose…* the title and/or the film, and it goes on. See
-[Automatic ripping](USAGE.md#automatic-ripping).
+[Automatic ripping](usage.md#automatic-ripping).
 
 ### MakeMKV fails
 
 An expired `BETA` key, a crash, a damaged download. The rip's menu → *Rip without MakeMKV* rips an
-unencrypted disc with mkvmerge or ffmpeg instead (see [Rip without MakeMKV](USAGE.md#rip-without-makemkv)).
+unencrypted disc with mkvmerge or ffmpeg instead (see [Rip without MakeMKV](usage.md#rip-without-makemkv)).
 The MakeMKV GUI on port 5800 shows its own log.
 
 ### The MakeMKV container cannot write the watch folder
@@ -266,7 +268,7 @@ Set its `USER_ID`/`GROUP_ID` to the owner of the watch folder: at start it takes
 - **The torrent is not removed**: only a 100% match is removed by itself; anything less shows a
   suggestion and **Remove torrent now** on the upload page. Generic names (`title_t00.mkv`) never
   match: rename the file, or rip into a folder named after the film. Set `TMDB_API_KEY` to match
-  names in different languages. See [Remove the source torrent](USAGE.md#remove-the-source-torrent).
+  names in different languages. See [Remove the source torrent](usage.md#remove-the-source-torrent).
 - **Test connection** on the client fails: enable qBittorrent's WebUI; from Docker use
   `http://host.docker.internal:8080` (the compose file maps it on Linux too).
 - **A release's torrent is never removed**: by design, the torrent of a film Wayfinderr released
@@ -312,7 +314,7 @@ docker compose up -d
 ```
 
 (the volume name is `<folder>_wayfinderr-data`; `docker volume ls` shows it). Backups and restore:
-[Deployment](DEPLOYMENT.md#backups).
+[Deployment](deployment.md#backups).
 
 ## Asking for help
 

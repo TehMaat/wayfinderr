@@ -1,0 +1,26 @@
+%% Componenti di Wayfinderr (architecture.md).
+flowchart LR
+  B["Browser<br/><i>LAN, o HTTPS: integrato o reverse proxy</i>"]
+  subgraph HOST["Host Docker (o questo PC, senza Docker)"]
+    F["Frontend<br/><i>Next.js · porta 3000, HTTP o HTTPS</i><br/>pagine + proxy /api, /ws"]
+    K["Backend<br/><i>Express · porta 3001</i><br/>osservatore, coda, ripper"]
+    DB[("SQLite<br/><i>Prisma · volume dei dati</i><br/>caricamenti, rip, server, accesso")]
+    W["Cartella osservata<br/><i>i file .mkv</i><br/>+ file dei lavori in .wayfinderr/"]
+    MK["Container MakeMKV<br/><i>facoltativo · fa il rip dei dischi</i><br/>interfaccia sulla porta 5800"]:::opt
+    DY["Container Dyadrr<br/><i>facoltativo · merge</i><br/>due rip di un film"]:::opt
+  end
+  subgraph NET["In rete"]
+    S["Server di destinazione<br/><i>Ultra.cc, seedbox, server SSH</i><br/>SFTP · spazio via API o SSH"]
+    Q["qBittorrent<br/><i>API della WebUI · download</i><br/>pulizia dei torrent, pubblicazione locale"]
+    T["TMDB<br/><i>titoli dei film in ogni lingua</i><br/>nomi dei file, confronto dei nomi"]
+  end
+  B -- "pagine, /api, /ws (HTTP o HTTPS)" --> F
+  F -- "proxy" --> K
+  K --> DB
+  K -- "osserva" --> W
+  MK <-- "lavori" --> W
+  DY <-- "lavori" --> W
+  K -- "caricamento SFTP" --> S
+  K -- "API HTTP" --> Q
+  K -- "API HTTP" --> T
+  classDef opt stroke-dasharray:5 4

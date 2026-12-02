@@ -1,0 +1,143 @@
+# Configurazione
+
+[English](../en/configuration.md)
+
+Wayfinderr si configura con le variabili d'ambiente, e tutto il resto (server, client di download,
+esclusioni dei rip, scelte del merge) dall'interfaccia web.
+
+Dove vanno:
+
+- **Docker Compose**: in `.env` accanto a `docker-compose.yml` (copia `.env.example`). Il compose le
+  passa ai container; quelle segnate *fissa nel compose* sono impostate lì e conviene lasciarle come
+  sono, perché sono percorsi dentro i container.
+- **In locale**: il backend legge `backend/.env` (copia `backend/.env.example`), il frontend
+  `frontend/.env` (copia `frontend/.env.example`).
+
+Dopo una modifica riavvia il backend (`docker compose up -d` ricrea i container le cui impostazioni
+sono cambiate). Le impostazioni del frontend vengono compilate da `npm run build`: dopo una modifica
+rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all'avvio.
+
+## Docker Compose
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Cartella dell'host con i `.mkv` (la cartella osservata), montata come `/makemkv-output` nel backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
+| `DOWNLOADS_DIR` | `./downloads` | Cartella dell'host con i download (dischi, archivi RAR): in sola lettura nel backend (`/downloads`, tranne la sua cartella `.wayfinderr` dove si estraggono gli archivi), in MakeMKV (`/storage`) e in Dyadrr (`/data/downloads`) |
+| `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Clients**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
+| `WAYFINDERR_TAG` | `latest` | Versione delle immagini: `latest` (ultimo commit su `main`), una release come `0.32.1`, o `sha-<commit>` |
+| `WAYFINDERR_REGISTRY` | `ghcr.io/tehmaat` | Da dove arrivano le immagini di Wayfinderr (il registry di un fork, un mirror) |
+| `DYADRR_TAG` | `latest` | Versione dell'immagine di Dyadrr: `latest`, una release come `0.21.0`, o `sha-<commit>` |
+| `DYADRR_REGISTRY` | `ghcr.io/tehmaat` | Da dove arriva l'immagine di Dyadrr |
+| `COMPOSE_PROFILES` | – | Servizi facoltativi avviati da un semplice `docker compose up -d`: `makemkv`, `merge`, o tutti e due (`makemkv,merge`) |
+| `HTTPS_DOMAIN` | – | Il dominio dell'app, passato al frontend: la sua porta parla HTTPS con il certificato copiato a mano ([Frontend (HTTPS)](#frontend-https)). Vuota: HTTP semplice |
+
+## Backend
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `WATCH_DIR` | `/makemkv-output` | Cartella osservata per i `.mkv` nuovi, sottocartelle comprese. *Fissa nel compose* |
+| `WATCH_USE_POLLING` | `false` | Controlla la cartella a intervalli invece di usare gli eventi sui file: serve su Docker Desktop (Windows/macOS) e sulle condivisioni di rete |
+| `DATABASE_URL` | `file:./data/wayfinderr.db` | File SQLite, relativo a `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fissa nel compose*: `/app/data`, il volume `wayfinderr-data` |
+| `PORT` | `3001` | Porta del backend. *Fissa nel compose* (non pubblicata) |
+| `NODE_ENV` | `development` | `production` nell'immagine Docker |
+| `MAX_CONCURRENT_UPLOADS` | `2` | Caricamenti in corso insieme (mai più di uno per server) |
+| `DELETE_AFTER_UPLOAD` | `false` | Cancella il `.mkv` locale quando è arrivato sul server |
+| `SSH_PRIVATE_KEY_PATH` | – | Chiave privata SSH per i server e i client di download salvati senza password. Con Docker, aggiungila all'`environment` del backend e monta il file della chiave in sola lettura |
+| `WAYFINDERR_SETUP_CODE` | casuale | Codice di configurazione fisso per creare l'account, invece di quello scritto nel log |
+
+### Log
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn`, `error`, `fatal` |
+| `LOG_RETENTION_DAYS` | `30` | Giorni di storico dei log tenuti su disco (la pagina **Logs**), oggi compreso. `0`: per sempre |
+| `LOG_MAX_SIZE_MB` | `500` | Spazio massimo di tutta la cartella dei log; oltre, si tolgono prima i giorni più vecchi. `0`: nessun limite |
+| `LOG_DIR` | `<cartella del database>/logs` | Dove si tiene lo storico dei log |
+
+### Rip automatico
+
+Vedi [Rip automatico](usage.md#rip-automatico). Serve il servizio `makemkv`.
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `RIP_ENABLED` | `false` | Fa il rip dei dischi dei film che finiscono di scaricare nella cartella dei download |
+| `RIP_SOURCE_DIR` | `/downloads` | La cartella dei download, come la vede il backend. *Fissa nel compose* |
+| `RIP_WORK_DIR` | `<WATCH_DIR>/.wayfinderr` | Cartella condivisa con il runner di MakeMKV (lavori, rip in corso) |
+| `RIP_EXISTING` | `false` | Fa il rip anche dei download già presenti quando il rip si accende la prima volta |
+| `RIP_QUIET_MINUTES` | `10` | Un download è completo quando dentro non cambia niente per questo tempo |
+| `RIP_MIN_LENGTH` | `2700` | Secondi: i titoli più corti non sono mai il film |
+| `RIP_LANGUAGE` | `it` | Lingua tenuta sempre (ISO 639-1), oltre a quella originale del film. Il merge vuole `it` |
+| `TMDB_API_KEY` | – | Chiave API di themoviedb.org (v3) o token di accesso in lettura. Senza, ogni rip aspetta una scelta, e i torrent si riconoscono solo dai nomi nella stessa lingua |
+| `TMDB_LANGUAGE` | `it-IT` | Lingua del titolo usato per il nome del file |
+| `TMDB_API_URL` | `https://api.themoviedb.org/3` | Indirizzo dell'API di TMDB (un proxy, i test) |
+
+### Strumenti
+
+Ci sono tutti nell'immagine Docker; in locale installali, oppure indica dove stanno con queste.
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `UNRAR_PATH` | `unrar` | unrar, per gli archivi RAR (Windows: `C:/Program Files/WinRAR/UnRAR.exe`) |
+| `MKVMERGE_PATH` | `mkvmerge` | mkvmerge (MKVToolNix): rip di un Blu-ray senza MakeMKV, unione dei dischi |
+| `SEVENZIP_PATH` | `7zz` | 7-Zip: legge una ISO senza MakeMKV |
+| `FFMPEG_PATH` | `ffmpeg` | ffmpeg 7+ con l'ingresso `dvdvideo`: rip di un DVD senza MakeMKV |
+| `FFPROBE_PATH` | `ffprobe` | ffprobe: le tracce di ogni file |
+
+### Merge
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `MERGE_ENABLED` | `false` | Unisce due rip di un film con Dyadrr (servono il servizio `dyadrr` e `RIP_LANGUAGE=it`). Vedi [Merge con Dyadrr](usage.md#merge-con-dyadrr) |
+| `LOCAL_RELEASE_DIR` | – | La cartella di pubblicazione di una pubblicazione locale (`SEEDING_DIR`), come la vede il backend, in sola lettura: un film pubblicato in locale va in coppia dove è in seeding, e Dyadrr lo legge come `/data/seeding`. Vuota: non montata. *Fissa nel compose* (`/seeding`) |
+
+## Frontend (alla build)
+
+Compilate da `next build` (`npm run build`, o gli argomenti della build Docker): cambiarle vuol dire
+rifare la build.
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `BACKEND_URL` | `http://wayfinderr-backend:3001` (immagine Docker), `http://localhost:3001` (in locale) | Dove il server del frontend inoltra `/api`, `/health` e `/ws` |
+| `APP_VERSION` | versione di `package.json` | Versione mostrata nella barra laterale (la CI passa il tag della release) |
+| `GIT_COMMIT` | `git rev-parse HEAD` | Commit mostrato accanto alla versione |
+| `NEXT_DIST_DIR` | `.next` | Cartella della build (lo script degli screenshot ne usa una sua) |
+
+## Frontend (HTTPS)
+
+Lette quando parte il frontend (`npm start`, l'immagine Docker). Senza `HTTPS_DOMAIN` il frontend
+serve l'app sulla sua porta in HTTP semplice, come sempre; con, la stessa porta parla solo HTTPS,
+con il certificato copiato a mano. Vedi [HTTPS integrato](deployment.md#https-integrato).
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `HTTPS_DOMAIN` | – | Il dominio dell'app, per esempio `wayfinderr.example.com` (un nome host, senza wildcard né porta): accende l'HTTPS. Il certificato deve coprirlo. Un valore sbagliato ferma il frontend con il motivo nel log |
+| `HTTPS_CERT_DIR` | `certs` nella cartella del frontend (`/app/certs`, il volume `wayfinderr-certs`, nell'immagine) | Cartella con `fullchain.pem` e `privkey.pem`, ricaricati quando cambiano |
+| `PORT` | `3000` | La porta dell'app: HTTP semplice, o HTTPS con `HTTPS_DOMAIN` (Next.js gira allora sulla 3100, solo su `127.0.0.1`). In Docker, pubblicala sulla porta dell'host che preferisci (`"8443:3000"`) |
+
+`HTTPS_CERT_SOURCE`, `ACME_*`, `HTTPS_PORT` e `HTTP_PORT` (Let's Encrypt e le porte 443 e 80, fino
+alla 0.41) non si leggono più: se una è ancora impostata, il log lo dice.
+
+## Container di MakeMKV
+
+Il servizio `makemkv`: [jlesage/makemkv](https://github.com/jlesage/docker-makemkv) più il runner
+dei rip. Le sue impostazioni (`USER_ID`, `GROUP_ID`, `TZ`, la password dell'interfaccia…) sono
+nella documentazione di jlesage; imposta `USER_ID`/`GROUP_ID` sul proprietario della cartella
+osservata.
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `MAKEMKV_KEY` | `BETA` | Chiave di registrazione, o `BETA` per la chiave beta gratuita |
+| `WAYFINDERR_RUNNER` | `1` | `0` spegne il runner dei rip (resta solo l'interfaccia di MakeMKV) |
+| `WAYFINDERR_CACHE_MB` | `1024` | Cache di lettura di un rip |
+| `WAYFINDERR_POLL_SECONDS` | `3` | Ogni quanto il runner cerca lavori nuovi |
+
+## Nell'interfaccia web
+
+| Dove | Cosa |
+|---|---|
+| **Servers** | Server di destinazione: tipo, accesso SSH, cartella remota, regola sulle tracce (salta i file senza italiano, o carica sempre), token Ultra-API, impostazioni della pubblicazione sul tracker |
+| **Clients** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale |
+| **Rips** → *Exclusions* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
+| **Merge** → *Choices* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge |
+| Menu dell'account | Cambio password, chiave API (`X-Api-Key`), uscita da tutti i dispositivi |
+| Barra laterale | Tema e colore d'accento (tenuti nel browser) |

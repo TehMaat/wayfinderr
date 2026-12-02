@@ -1,0 +1,34 @@
+%% How a film goes through Wayfinderr (README, usage.md).
+flowchart TB
+  subgraph RIP["1 · Rip (optional, RIP_ENABLED)"]
+    direction LR
+    D["Download complete<br/><i>ISO · BDMV · VIDEO_TS · RAR</i>"]:::src
+    U["Unpack<br/><i>RAR, on the disk with more room</i>"]
+    I["Identify<br/><i>the film on TMDB, its title</i>"]
+    R["Rip<br/><i>MakeMKV (or mkvmerge, ffmpeg)</i>"]
+    D --> U --> I
+    D -- "a disc, no archive" --> I
+    I --> R
+  end
+  subgraph CHECK["2 · Check"]
+    direction LR
+    W["Watch folder<br/><i>a rip, or MakeMKV by hand</i>"]:::src
+    T["Read the tracks<br/><i>ffprobe: Italian audio, subtitles</i>"]
+    H["Held for a merge<br/><i>no Italian, or a twin around</i>"]:::opt
+    M["Merge with Dyadrr<br/><i>better video + Italian audio</i>"]:::opt
+    W --> T
+    T -.-> H -. "paired" .-> M
+  end
+  subgraph UP["3 · Upload"]
+    direction LR
+    P["Pick a server<br/><i>most free space that fits</i>"]
+    S["SFTP upload<br/><i>.part, size check, rename, retry</i>"]
+    C["Completed<br/><i>on the server, in the history</i>"]:::good
+    A["Afterwards<br/><i>remove the torrent, release</i>"]:::opt
+    P --> S --> C -.-> A
+  end
+  RIP -- "the MKV" --> CHECK
+  CHECK -- "Italian, or merged" --> UP
+  classDef src fill:#ede9fe,stroke:#8b5cf6,color:#2e1065
+  classDef good fill:#e6f4ea,stroke:#2e7d32,color:#1b3a1f
+  classDef opt stroke-dasharray:5 4
