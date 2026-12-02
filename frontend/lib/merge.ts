@@ -1,4 +1,5 @@
 import type { MergeChoiceName, MergeInputsAfter, MergePair, MergePairStatus, Upload } from './store';
+import { t } from '@/lib/i18n';
 
 // Dyadrr's four choices (its docs/en/cli.md, "Choices"): what each one decides and what each value does
 export const MERGE_CHOICES: Record<
@@ -6,66 +7,66 @@ export const MERGE_CHOICES: Record<
   { label: string; when: string; values: { value: string; label: string; hint: string }[] }
 > = {
   tail: {
-    label: 'Italian past the end of the video',
-    when: 'The Italian file goes on after the better video ends',
+    label: t('Italian past the end of the video'),
+    when: t('The Italian file goes on after the better video ends'),
     values: [
       {
         value: 'trim',
-        label: 'Cut it',
-        hint: 'The Italian audio stops where the better video ends: what goes on after it is dropped.',
+        label: t('Cut it'),
+        hint: t('The Italian audio stops where the better video ends: what goes on after it is dropped.'),
       },
       {
         value: 'keep',
-        label: 'Keep it',
-        hint: 'The Italian audio is kept to its end, past the end of the picture.',
+        label: t('Keep it'),
+        hint: t('The Italian audio is kept to its end, past the end of the picture.'),
       },
     ],
   },
   italian: {
-    label: 'Italian audio tracks',
-    when: 'The Italian file has more than one Italian audio track',
+    label: t('Italian audio tracks'),
+    when: t('The Italian file has more than one Italian audio track'),
     values: [
       {
         value: 'all',
-        label: 'All of them',
-        hint: 'Every Italian audio track of the Italian file goes into the merged file.',
+        label: t('All of them'),
+        hint: t('Every Italian audio track of the Italian file goes into the merged file.'),
       },
       {
         value: 'main',
-        label: 'Main one only',
-        hint: 'Only the main Italian track goes into the merged file: the others (commentary, other mixes) are left out.',
+        label: t('Main one only'),
+        hint: t('Only the main Italian track goes into the merged file: the others (commentary, other mixes) are left out.'),
       },
     ],
   },
   referenceItalianSubs: {
-    label: 'Italian PGS subtitles already in the better video',
-    when: 'The better video already has Italian image subtitles',
+    label: t('Italian PGS subtitles already in the better video'),
+    when: t('The better video already has Italian image subtitles'),
     values: [
       {
         value: 'keep',
-        label: 'Keep them (never default)',
-        hint: 'The Italian image subtitles of the better video stay in the merged file, never marked as default.',
+        label: t('Keep them (never default)'),
+        hint: t('The Italian image subtitles of the better video stay in the merged file, never marked as default.'),
       },
       {
         value: 'drop',
-        label: 'Drop them',
-        hint: 'The Italian image subtitles of the better video are removed: only the Italian subtitles of the Italian file are kept.',
+        label: t('Drop them'),
+        hint: t('The Italian image subtitles of the better video are removed: only the Italian subtitles of the Italian file are kept.'),
       },
     ],
   },
   edgeMismatch: {
-    label: 'Italian audio over a different intro or ending',
-    when: 'The two files start or end differently (logos, credits)',
+    label: t('Italian audio over a different intro or ending'),
+    when: t('The two files start or end differently (logos, credits)'),
     values: [
       {
         value: 'drop',
-        label: 'Leave it out',
-        hint: 'Where the two files differ (logos, credits), the Italian track is silent.',
+        label: t('Leave it out'),
+        hint: t('Where the two files differ (logos, credits), the Italian track is silent.'),
       },
       {
         value: 'keep',
-        label: 'Keep it (out of sync there)',
-        hint: 'The Italian audio covers those parts too, out of sync where the two files differ.',
+        label: t('Keep it (out of sync there)'),
+        hint: t('The Italian audio covers those parts too, out of sync where the two files differ.'),
       },
     ],
   },
@@ -74,21 +75,21 @@ export const MERGE_CHOICES: Record<
 /** "Ask each time", the value every choice also has in Choices */
 export const ASK_EACH_TIME = {
   value: 'ask',
-  label: 'Ask each time',
-  hint: 'The analysis leaves it pending and shows what each value would do: you choose before the merge.',
+  label: t('Ask each time'),
+  hint: t('The analysis leaves it pending and shows what each value would do: you choose before the merge.'),
 };
 
 /** What happens to the two files once the merged file is verified */
 export const INPUTS_AFTER: { value: MergeInputsAfter; label: string; hint: string }[] = [
   {
     value: 'keep',
-    label: 'Keep them (delete them later)',
-    hint: 'The two files stay in the watch folder once the merged file is verified: delete them later.',
+    label: t('Keep them (delete them later)'),
+    hint: t('The two files stay in the watch folder once the merged file is verified: delete them later.'),
   },
   {
     value: 'delete',
-    label: 'Delete them',
-    hint: 'Once the merged file is verified, the two files in the watch folder are deleted. The downloads are never deleted.',
+    label: t('Delete them'),
+    hint: t('Once the merged file is verified, the two files in the watch folder are deleted. The downloads are never deleted.'),
   },
 ];
 
@@ -108,22 +109,22 @@ export const PAIR_STATUS: Record<
     tone: 'info' | 'success' | 'warning' | 'destructive' | 'secondary';
   }
 > = {
-  ANALYZING: { label: 'Analyzing', tone: 'info' },
-  ELIGIBLE: { label: 'Can be merged', tone: 'success' },
-  REFUSED: { label: 'Refused', tone: 'warning' },
-  ERROR: { label: 'Error', tone: 'destructive' },
-  CANCELLED: { label: 'Stopped', tone: 'secondary' },
-  MERGING: { label: 'Merging', tone: 'info' },
-  MERGED: { label: 'Merged', tone: 'success' },
+  ANALYZING: { label: t('Analyzing'), tone: 'info' },
+  ELIGIBLE: { label: t('Can be merged'), tone: 'success' },
+  REFUSED: { label: t('Refused'), tone: 'warning' },
+  ERROR: { label: t('Error'), tone: 'destructive' },
+  CANCELLED: { label: t('Stopped'), tone: 'secondary' },
+  MERGING: { label: t('Merging'), tone: 'info' },
+  MERGED: { label: t('Merged'), tone: 'success' },
 };
 
 // The tabs of the Merge page: what to follow, the pairs stuck, the history
 export type MergeTab = 'active' | 'refused' | 'merged';
 
 export const MERGE_TABS: { value: MergeTab; label: string }[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'refused', label: 'Refused' },
-  { value: 'merged', label: 'Merged' },
+  { value: 'active', label: t('Active') },
+  { value: 'refused', label: t('Refused') },
+  { value: 'merged', label: t('Merged') },
 ];
 
 /** The tab a pair is in: refused, failed and stopped in Refused, merged in Merged, the rest in Active */
@@ -133,20 +134,20 @@ export const mergeTabOf = (status: MergePairStatus): MergeTab =>
 /** The Merge page on a tab (Active without parameter) */
 export const mergeTabHref = (tab: MergeTab) => (tab === 'active' ? '/merge' : `/merge?tab=${tab}`);
 
-export const isMergeTab = (value: string | null): value is MergeTab => MERGE_TABS.some((t) => t.value === value);
+export const isMergeTab = (value: string | null): value is MergeTab => MERGE_TABS.some((tt) => tt.value === value);
 
 // Dyadrr's progress phases (its docs/en/report.md, "Progress")
 export const PHASE_LABELS: Record<string, string> = {
-  read: 'Reading the files',
-  anchors: 'First measure',
-  edges: 'Common material',
-  checkpoints: 'Checkpoints',
-  'edge-probes': 'Beyond the edges',
-  transfer: 'Italian transfer check',
-  plan: 'Start and end plan',
-  intermediate: 'Italian tracks',
-  merge: 'Merging',
-  verify: 'Checking the merged file',
+  read: t('Reading the files'),
+  anchors: t('First measure'),
+  edges: t('Common material'),
+  checkpoints: t('Checkpoints'),
+  'edge-probes': t('Beyond the edges'),
+  transfer: t('Italian transfer check'),
+  plan: t('Start and end plan'),
+  intermediate: t('Italian tracks'),
+  merge: t('Merging'),
+  verify: t('Checking the merged file'),
 };
 
 /** A time on the film's timeline: 1:33:45 */

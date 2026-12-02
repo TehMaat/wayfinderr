@@ -18,6 +18,7 @@ import { mergeApi } from '@/lib/api';
 import { choiceValueHint, choiceValueLabel, fileName, formatMs, MERGE_CHOICES } from '@/lib/merge';
 import { useAppStore, type MergeInputsAfter, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
+import { t, tn } from '@/lib/i18n';
 
 interface Existing {
   fileName: string;
@@ -76,7 +77,7 @@ export function MergeConfirmDialog({
           });
         }
       })
-      .catch((err) => toast.error('Could not prepare the merge', { description: errorMessage(err) }))
+      .catch((err) => toast.error(t('Could not prepare the merge'), { description: errorMessage(err) }))
       .finally(() => setLoading(false));
   }, [open, pair.id]);
 
@@ -87,12 +88,12 @@ export function MergeConfirmDialog({
     try {
       await mergeApi.mergePair(pair.id, { choices: values, outputName: name, replaceExisting });
       await useAppStore.getState().refreshMergePair(pair.id);
-      toast.success('Merge started', { description: `${name}.mkv` });
+      toast.success(t('Merge started'), { description: `${name}.mkv` });
       onOpenChange(false);
     } catch (err) {
       const conflict = conflictOf(err);
       if (conflict) setExisting(conflict);
-      else toast.error('Could not start the merge', { description: errorMessage(err) });
+      else toast.error(t('Could not start the merge'), { description: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -102,11 +103,9 @@ export function MergeConfirmDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Merge</DialogTitle>
+          <DialogTitle>{t('Merge')}</DialogTitle>
           <DialogDescription>
-            Dyadrr checks that nothing changed since the analysis, adds the Italian audio and subtitles to the better
-            video without re-encoding, and verifies the result. The merged file then goes to the upload queue.
-          </DialogDescription>
+            {t('Dyadrr checks that nothing changed since the analysis, adds the Italian audio and subtitles to the better video without re-encoding, and verifies the result. The merged file then goes to the upload queue.')}</DialogDescription>
         </DialogHeader>
 
         {loading ? (
@@ -138,12 +137,12 @@ export function MergeConfirmDialog({
                         >
                           <span className="text-sm text-foreground">{choiceValueLabel(c.name, e.value)}</span>
                           <span className="text-muted-foreground">
-                            Italian {formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
+                            {t('Italian')}{' '}{formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
                             {e.warnings.length > 0 && ` · ${e.warnings.join(', ')}`}
                           </span>
                         </button>
                         {hint && (
-                          <InfoHint label={`What “${choiceValueLabel(c.name, e.value)}” does`} className="mt-2.5">
+                          <InfoHint label={t('What “{choiceValueLabel}” does', { choiceValueLabel: choiceValueLabel(c.name, e.value) })} className="mt-2.5">
                             {hint}
                           </InfoHint>
                         )}
@@ -156,7 +155,7 @@ export function MergeConfirmDialog({
 
             {decided.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                Set in Choices:{' '}
+                {t('Set in Choices:')}{' '}
                 {decided
                   .map((c) => `${MERGE_CHOICES[c.name]?.label ?? c.name}: ${choiceValueLabel(c.name, c.value)}`)
                   .join(' · ')}
@@ -164,7 +163,7 @@ export function MergeConfirmDialog({
             )}
 
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">Merged file</p>
+              <p className="text-sm font-medium">{t('Merged file')}</p>
               <div className="flex items-center gap-1">
                 <Input
                   value={name}
@@ -174,13 +173,13 @@ export function MergeConfirmDialog({
                   }}
                   className="h-8 text-sm"
                 />
-                <span className="text-sm text-muted-foreground">.mkv</span>
+                <span className="text-sm text-muted-foreground">{t('.mkv')}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                In the watch folder, next to {fileName(pair.fileA)} and {fileName(pair.fileB)}.{' '}
+                {t('In the watch folder, next to')}{' '}{fileName(pair.fileA)} {' '}{t('and')}{' '}{fileName(pair.fileB)}.{' '}
                 {inputsAfter === 'delete'
-                  ? 'Once verified, those two files are deleted (the ones in the watch folder).'
-                  : 'Those two files are kept: delete them later.'}
+                  ? t('Once verified, those two files are deleted (the ones in the watch folder).')
+                  : t('Those two files are kept: delete them later.')}
               </p>
             </div>
 
@@ -188,16 +187,15 @@ export function MergeConfirmDialog({
               <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  <span className="font-medium">{existing.fileName}</span> is already{' '}
+                  <span className="font-medium">{existing.fileName}</span> {' '}{t('is already')}{' '}
                   {existing.existsLocally && existing.existsOnServer
-                    ? 'in the watch folder and on a server'
+                    ? t('in the watch folder and on a server')
                     : existing.existsLocally
-                      ? 'in the watch folder'
-                      : 'on a server'}
-                  . Replace it ({existing.existsLocally ? 'the local file is deleted' : ''}
+                      ? t('in the watch folder')
+                      : t('on a server')}
+                  {t('. Replace it (')}{existing.existsLocally ? t('the local file is deleted') : ''}
                   {existing.existsLocally && existing.existsOnServer ? ', ' : ''}
-                  {existing.existsOnServer ? 'the upload replaces the one on the server' : ''}), or stop to check.
-                </span>
+                  {existing.existsOnServer ? t('the upload replaces the one on the server') : ''}{t('), or stop to check.')}</span>
               </div>
             )}
           </div>
@@ -205,7 +203,7 @@ export function MergeConfirmDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {existing ? 'Stop to check' : 'Cancel'}
+            {existing ? t('Stop to check') : t('Cancel')}
           </Button>
           {existing ? (
             <Button
@@ -214,12 +212,11 @@ export function MergeConfirmDialog({
               disabled={busy || loading || missing.length > 0 || !name.trim()}
             >
               {busy && <Loader2 className="animate-spin" />}
-              Replace and merge
-            </Button>
+              {t('Replace and merge')}</Button>
           ) : (
             <Button onClick={() => merge(false)} disabled={busy || loading || missing.length > 0 || !name.trim()}>
               {busy && <Loader2 className="animate-spin" />}
-              {missing.length > 0 ? `Choose ${missing.length === 1 ? 'one more' : `${missing.length} more`}` : 'Merge'}
+              {missing.length > 0 ? tn(missing.length, 'Choose one more', 'Choose {n} more') : t('Merge')}
             </Button>
           )}
         </DialogFooter>

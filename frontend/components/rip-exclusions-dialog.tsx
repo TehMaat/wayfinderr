@@ -17,23 +17,24 @@ import { ripsApi } from '@/lib/api';
 import { EXCLUDABLE, EXCLUDED_PREFIX, ignoredFolder, matchExclusion, REMOVABLE } from '@/lib/rips';
 import { useAppStore, type Rip } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
+import { t, tn } from '@/lib/i18n';
 
 const PREVIEW_COUNT = 5;
 
-const discs = (n: number) => `${n} disc${n === 1 ? '' : 's'}`;
+const discs = (n: number) => tn(n, '{n} disc', '{n} discs');
 
 function Matches({ rips }: { rips: Rip[] }) {
-  if (rips.length === 0) return <p className="text-[11px] text-muted-foreground">No disc in the list matches it yet.</p>;
+  if (rips.length === 0) return <p className="text-[11px] text-muted-foreground">{t('No disc in the list matches it yet.')}</p>;
   return (
     <div className="space-y-1 text-[11px] text-muted-foreground">
-      <p>Matches {discs(rips.length)}:</p>
+      <p>{t('Matches {discs}:', { discs: discs(rips.length) })}</p>
       <ul className="space-y-0.5">
         {rips.slice(0, PREVIEW_COUNT).map((rip) => (
           <li key={rip.id} title={rip.sourcePath} className="truncate font-mono">
             {rip.sourcePath}
           </li>
         ))}
-        {rips.length > PREVIEW_COUNT && <li>and {rips.length - PREVIEW_COUNT} more</li>}
+        {rips.length > PREVIEW_COUNT && <li>{t('and {PREVIEW_COUNT} more', { PREVIEW_COUNT: rips.length - PREVIEW_COUNT })}</li>}
       </ul>
     </div>
   );
@@ -57,7 +58,7 @@ function FolderPicker({ folders, onIgnore }: { folders: string[]; onIgnore: (fol
     ripsApi
       .listFolders(current)
       .then(({ data }) => !cancelled && setChildren(data.folders))
-      .catch((err) => !cancelled && setError(errorMessage(err, 'Cannot list the folder')));
+      .catch((err) => !cancelled && setError(errorMessage(err, t('Cannot list the folder'))));
     return () => {
       cancelled = true;
     };
@@ -70,8 +71,7 @@ function FolderPicker({ folders, onIgnore }: { folders: string[]; onIgnore: (fol
     <div className="rounded-md border">
       <div className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1.5 text-xs">
         <button type="button" className="rounded px-1 font-medium hover:bg-accent" onClick={() => setCurrent('')}>
-          Downloads
-        </button>
+          {t('Downloads')}</button>
         {parts.map((part, i) => (
           <span key={i} className="flex items-center gap-0.5">
             <ChevronRight className="h-3 w-3 text-muted-foreground" />
@@ -90,10 +90,9 @@ function FolderPicker({ folders, onIgnore }: { folders: string[]; onIgnore: (fol
           <p className="px-3 py-3 text-xs text-destructive">{error}</p>
         ) : children === null ? (
           <p className="flex items-center gap-2 px-3 py-3 text-xs text-muted-foreground">
-            <Loader2 className="h-3 w-3 animate-spin" /> Loading…
-          </p>
+            <Loader2 className="h-3 w-3 animate-spin" /> {' '}{t('Loading…')}</p>
         ) : children.length === 0 ? (
-          <p className="px-3 py-3 text-xs text-muted-foreground">No folders here.</p>
+          <p className="px-3 py-3 text-xs text-muted-foreground">{t('No folders here.')}</p>
         ) : (
           <ul className="divide-y">
             {children.map((name) => {
@@ -115,11 +114,10 @@ function FolderPicker({ folders, onIgnore }: { folders: string[]; onIgnore: (fol
                     <span className={cn('truncate font-mono', ignored && 'text-muted-foreground line-through')}>{name}</span>
                   </button>
                   {ignored ? (
-                    <span className="shrink-0 px-2 text-[11px] text-muted-foreground">Ignored</span>
+                    <span className="shrink-0 px-2 text-[11px] text-muted-foreground">{t('Ignored')}</span>
                   ) : (
                     <Button type="button" variant="ghost" size="sm" className="h-7" onClick={() => onIgnore(full(name))}>
-                      Ignore
-                    </Button>
+                      {t('Ignore')}</Button>
                   )}
                 </li>
               );
@@ -206,16 +204,16 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
       const { data } = await ripsApi.setExclusions({ patterns: next, folders, arriveComplete });
       await useAppStore.getState().loadRips();
       const description = [
-        data.removed > 0 && `${discs(data.removed)} in ignored folders removed`,
-        data.skipped > 0 && `${discs(data.skipped)} skipped`,
-        data.restored > 0 && `${discs(data.restored)} back in the queue`,
+        data.removed > 0 && t('{discs} in ignored folders removed', { discs: discs(data.removed) }),
+        data.skipped > 0 && t('{discs} skipped', { discs: discs(data.skipped) }),
+        data.restored > 0 && t('{discs} back in the queue', { discs: discs(data.restored) }),
       ]
         .filter(Boolean)
         .join(' · ');
-      toast.success('Exclusions saved', description ? { description } : undefined);
+      toast.success(t('Exclusions saved'), description ? { description } : undefined);
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, 'Failed to save the exclusions'));
+      setError(errorMessage(err, t('Failed to save the exclusions')));
     } finally {
       setSaving(false);
     }
@@ -225,8 +223,8 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Rip exclusions</DialogTitle>
-          <DialogDescription>Folders of the downloads never searched, and discs never ripped.</DialogDescription>
+          <DialogTitle>{t('Rip exclusions')}</DialogTitle>
+          <DialogDescription>{t('Folders of the downloads never searched, and discs never ripped.')}</DialogDescription>
         </DialogHeader>
 
         {error && (
@@ -237,10 +235,9 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
 
         <section className="space-y-2">
           <div className="space-y-0.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Ignored folders</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Ignored folders')}</p>
             <p className="text-xs text-muted-foreground">
-              Never searched: nothing inside them is listed or ripped. Ignore the folder where the torrent client keeps
-              the downloads in progress (e.g. <code className="font-mono">torrents</code>).
+              {t('Never searched: nothing inside them is listed or ripped. Ignore the folder where the torrent client keeps the downloads in progress (e.g.')}{' '}<code className="font-mono">torrents</code>).
             </p>
           </div>
           {folders.length > 0 && (
@@ -256,14 +253,14 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
                       {folder}
                     </span>
                     {count > 0 && (
-                      <span className="shrink-0 text-[11px] tabular text-muted-foreground">{discs(count)} listed</span>
+                      <span className="shrink-0 text-[11px] tabular text-muted-foreground">{t('{discs} listed', { discs: discs(count) })}</span>
                     )}
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
                       onClick={() => setFolders((prev) => prev.filter((f) => f !== folder))}
-                      aria-label={`Stop ignoring ${folder}`}
+                      aria-label={t('Stop ignoring {folder}', { folder })}
                     >
                       <X />
                     </Button>
@@ -281,23 +278,18 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
               onChange={(e) => setArriveComplete(e.target.checked)}
             />
             <span className="space-y-0.5">
-              <span className="block text-sm">Downloads arrive complete</span>
+              <span className="block text-sm">{t('Downloads arrive complete')}</span>
               <span className="block text-xs text-muted-foreground">
-                The torrent client moves each download out of the ignored folder once it has finished: what appears in
-                the downloads is handled within a minute or two, without waiting the quiet time
-                (<code className="font-mono">RIP_QUIET_MINUTES</code>).
+                {t('The torrent client moves each download out of the ignored folder once it has finished: what appears in the downloads is handled within a minute or two, without waiting the quiet time (')}<code className="font-mono">RIP_QUIET_MINUTES</code>).
               </span>
             </span>
           </label>
         </section>
 
         <div className="space-y-0.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Rules</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Rules')}</p>
           <p className="text-xs text-muted-foreground">
-            Discs whose path in the downloads contains one of these texts are not ripped: they are listed as skipped,
-            and “Rip anyway” still rips them. <code className="font-mono">*</code> matches any text, upper and lower
-            case are the same.
-          </p>
+            {t('Discs whose path in the downloads contains one of these texts are not ripped: they are listed as skipped, and “Rip anyway” still rips them.')}{' '}<code className="font-mono">*</code> {' '}{t('matches any text, upper and lower case are the same.')}</p>
         </div>
 
         <form onSubmit={add} className="space-y-2">
@@ -305,20 +297,19 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
             <Input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="e.g. Serie TV/ or S0*E"
+              placeholder={t('e.g. Serie TV/ or S0*E')}
               maxLength={200}
               className="font-mono"
-              aria-label="New rule"
+              aria-label={t('New rule')}
               autoFocus
             />
             <Button type="submit" variant="outline" disabled={!pattern || duplicate}>
               <Plus />
-              Add
-            </Button>
+              {t('Add')}</Button>
           </div>
           {pattern &&
             (duplicate ? (
-              <p className="text-[11px] text-muted-foreground">Already in the list.</p>
+              <p className="text-[11px] text-muted-foreground">{t('Already in the list.')}</p>
             ) : (
               <Matches rips={draftMatches} />
             ))}
@@ -327,8 +318,7 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
         <div className="space-y-1.5">
           {rules.length === 0 ? (
             <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-              No rules: every film disc is ripped.
-            </p>
+              {t('No rules: every film disc is ripped.')}</p>
           ) : (
             <ul className="divide-y rounded-md border">
               {rules.map((rule) => {
@@ -359,11 +349,11 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
 
         {changed && (effect.removed > 0 || effect.skipped > 0 || effect.restored > 0) && (
           <p className="text-xs text-muted-foreground">
-            Saving{' '}
+            {t('Saving')}{' '}
             {[
-              effect.removed > 0 && `removes from the list ${discs(effect.removed)} in ignored folders`,
-              effect.skipped > 0 && `skips ${discs(effect.skipped)} not ripped yet`,
-              effect.restored > 0 && `puts ${discs(effect.restored)} back in the queue`,
+              effect.removed > 0 && t('removes from the list {discs} in ignored folders', { discs: discs(effect.removed) }),
+              effect.skipped > 0 && t('skips {discs} not ripped yet', { discs: discs(effect.skipped) }),
+              effect.restored > 0 && t('puts {discs} back in the queue', { discs: discs(effect.restored) }),
             ]
               .filter(Boolean)
               .join(' and ')}
@@ -373,12 +363,10 @@ export function RipExclusionsDialog({ open, onOpenChange }: { open: boolean; onO
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           <Button onClick={save} disabled={saving || !changed}>
             {saving && <Loader2 className="animate-spin" />}
-            Save
-          </Button>
+            {t('Save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

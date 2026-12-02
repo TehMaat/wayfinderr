@@ -1,6 +1,7 @@
 import { Progress } from '@/components/ui/progress';
 import { cn, formatBytes } from '@/lib/utils';
 import type { Server } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 interface UsageBarProps {
   free: number;
@@ -21,7 +22,7 @@ export function UsageBar({ free, used, total, compact, unknownFill = 0 }: UsageB
       {!compact && (
         <div className="flex items-baseline justify-between text-xs">
           <span className="tabular font-medium text-foreground">
-            {formatBytes(free)} <span className="font-normal text-muted-foreground">free</span>
+            {formatBytes(free)} <span className="font-normal text-muted-foreground">{t('free')}</span>
           </span>
           {total > 0 && (
             <span className="tabular text-muted-foreground">

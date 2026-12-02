@@ -38,7 +38,7 @@ import { PAIR_STATUS } from '@/lib/merge';
 import { tmdbUrl } from '@/lib/rips';
 import { useAppStore, type MergePair, type TorrentStatus, type Upload } from '@/lib/store';
 import { basename, cn, errorMessage, formatBitrate, formatBytes, formatDate, formatDuration, formatSpeed } from '@/lib/utils';
-
+import { t, tn } from '@/lib/i18n';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -53,9 +53,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function TrackFlags({ track }: { track: Track }) {
   return (
     <>
-      {track.default && <Badge variant="outline">Default</Badge>}
-      {track.forced && <Badge variant="info">Forced</Badge>}
-      {track.hearingImpaired && <Badge variant="outline">SDH</Badge>}
+      {track.default && <Badge variant="outline">{t('Default')}</Badge>}
+      {track.forced && <Badge variant="info">{t('Forced')}</Badge>}
+      {track.hearingImpaired && <Badge variant="outline">{t('SDH')}</Badge>}
     </>
   );
 }
@@ -70,8 +70,8 @@ function TrackList({
   title: string;
   icon: typeof AudioLines;
   tracks: Track[];
-  codecLabel: (t: Track) => string;
-  details: (t: Track) => (string | null)[];
+  codecLabel: (tt: Track) => string;
+  details: (tt: Track) => (string | null)[];
 }) {
   return (
     <Card>
@@ -84,27 +84,27 @@ function TrackList({
       </CardHeader>
       <CardContent>
         {tracks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None</p>
+          <p className="text-sm text-muted-foreground">{t('None')}</p>
         ) : (
           <div className="divide-y divide-border/60">
-            {tracks.map((t) => {
-              const extra = details(t).filter(Boolean);
+            {tracks.map((tt) => {
+              const extra = details(tt).filter(Boolean);
               return (
-                <div key={t.index} className="space-y-1 py-2 text-sm">
+                <div key={tt.index} className="space-y-1 py-2 text-sm">
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="w-6 text-xs tabular text-muted-foreground">#{t.index}</span>
-                      <span className={cn('font-medium uppercase', isItalian(t.language) && 'text-success')}>
-                        {t.language}
+                      <span className="w-6 text-xs tabular text-muted-foreground">#{tt.index}</span>
+                      <span className={cn('font-medium uppercase', isItalian(tt.language) && 'text-success')}>
+                        {tt.language}
                       </span>
-                      {isItalian(t.language) && <Badge variant="success">ITA</Badge>}
-                      <TrackFlags track={t} />
+                      {isItalian(tt.language) && <Badge variant="success">{t('ITA')}</Badge>}
+                      <TrackFlags track={tt} />
                     </span>
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{codecLabel(t)}</span>
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{codecLabel(tt)}</span>
                   </div>
-                  {(t.title || extra.length > 0) && (
+                  {(tt.title || extra.length > 0) && (
                     <div className="flex items-baseline justify-between gap-3 pl-8 text-xs text-muted-foreground">
-                      <span className="min-w-0 truncate">{t.title}</span>
+                      <span className="min-w-0 truncate">{tt.title}</span>
                       <span className="shrink-0 tabular">{extra.join(' · ')}</span>
                     </div>
                   )}
@@ -118,14 +118,14 @@ function TrackList({
   );
 }
 
-const audioDetails = (t: Track) => [
-  channelsLabel(t),
-  t.bitrate ? formatBitrate(t.bitrate) : null,
-  t.sampleRate ? `${t.sampleRate / 1000} kHz` : null,
-  t.bitDepth ? `${t.bitDepth}-bit` : null,
+const audioDetails = (tt: Track) => [
+  channelsLabel(tt),
+  tt.bitrate ? formatBitrate(tt.bitrate) : null,
+  tt.sampleRate ? `${tt.sampleRate / 1000} kHz` : null,
+  tt.bitDepth ? `${tt.bitDepth}-bit` : null,
 ];
 
-const subtitleDetails = (t: Track) => [t.elements ? `${t.elements} ${t.elements === 1 ? 'line' : 'lines'}` : null];
+const subtitleDetails = (tt: Track) => [tt.elements ? tn(tt.elements, '{n} line', '{n} lines') : null];
 
 function GeneralCard({ container, size }: { container: ContainerInfo; size: string }) {
   return (
@@ -133,16 +133,15 @@ function GeneralCard({ container, size }: { container: ContainerInfo; size: stri
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Film className="h-4 w-4 text-muted-foreground" />
-          General
-        </CardTitle>
+          {t('General')}</CardTitle>
       </CardHeader>
       <CardContent className="divide-y divide-border/60">
-        <Row label="Format">{container.format}</Row>
-        {container.title && <Row label="Title">{container.title}</Row>}
-        <Row label="Duration">{container.duration ? formatDuration(container.duration) : '–'}</Row>
-        <Row label="Size">{formatBytes(size)}</Row>
-        <Row label="Overall bitrate">{formatBitrate(container.bitrate)}</Row>
-        <Row label="Chapters">{container.chapters || 'none'}</Row>
+        <Row label={t('Format')}>{container.format}</Row>
+        {container.title && <Row label={t('Title')}>{container.title}</Row>}
+        <Row label={t('Duration')}>{container.duration ? formatDuration(container.duration) : '–'}</Row>
+        <Row label={t('Size')}>{formatBytes(size)}</Row>
+        <Row label={t('Overall bitrate')}>{formatBitrate(container.bitrate)}</Row>
+        <Row label={t('Chapters')}>{container.chapters || 'none'}</Row>
       </CardContent>
     </Card>
   );
@@ -154,8 +153,7 @@ function VideoCard({ tracks }: { tracks: VideoTrack[] }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Clapperboard className="h-4 w-4 text-muted-foreground" />
-          Video
-        </CardTitle>
+          {t('Video')}</CardTitle>
         {tracks.length > 1 ? (
           <span className="text-xs text-muted-foreground">{tracks.length}</span>
         ) : (
@@ -164,27 +162,27 @@ function VideoCard({ tracks }: { tracks: VideoTrack[] }) {
       </CardHeader>
       <CardContent className="divide-y divide-border/60">
         {tracks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None</p>
+          <p className="text-sm text-muted-foreground">{t('None')}</p>
         ) : (
-          tracks.map((t) => (
-            <div key={t.index} className="divide-y divide-border/60">
+          tracks.map((tt) => (
+            <div key={tt.index} className="divide-y divide-border/60">
               {tracks.length > 1 && (
                 <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-                  <span className="tabular">#{t.index}</span>
-                  {t.title}
-                  {t.hdr && <Badge variant="warning">{t.hdr}</Badge>}
+                  <span className="tabular">#{tt.index}</span>
+                  {tt.title}
+                  {tt.hdr && <Badge variant="warning">{tt.hdr}</Badge>}
                 </div>
               )}
-              <Row label="Codec">{videoCodecLabel(t)}</Row>
-              <Row label="Resolution">
-                {t.width} × {t.height} <span className="text-muted-foreground">· {resolutionLabel(t.width, t.height)}</span>
+              <Row label={t('Codec')}>{videoCodecLabel(tt)}</Row>
+              <Row label={t('Resolution')}>
+                {tt.width} × {tt.height} <span className="text-muted-foreground">· {resolutionLabel(tt.width, tt.height)}</span>
               </Row>
-              <Row label="Aspect ratio">{aspectLabel(t) ?? '–'}</Row>
-              <Row label="Frame rate">{t.frameRate ? `${t.frameRate} fps` : '–'}</Row>
-              <Row label="Bit depth">{t.bitDepth ? `${t.bitDepth}-bit` : '–'}</Row>
-              <Row label="Dynamic range">{t.hdr ?? 'SDR'}</Row>
-              {t.colorSpace && <Row label="Color space">{t.colorSpace}</Row>}
-              <Row label="Bitrate">{formatBitrate(t.bitrate)}</Row>
+              <Row label={t('Aspect ratio')}>{aspectLabel(tt) ?? '–'}</Row>
+              <Row label={t('Frame rate')}>{tt.frameRate ? `${tt.frameRate} fps` : '–'}</Row>
+              <Row label={t('Bit depth')}>{tt.bitDepth ? `${tt.bitDepth}-bit` : '–'}</Row>
+              <Row label={t('Dynamic range')}>{tt.hdr ?? 'SDR'}</Row>
+              {tt.colorSpace && <Row label={t('Color space')}>{tt.colorSpace}</Row>}
+              <Row label={t('Bitrate')}>{formatBitrate(tt.bitrate)}</Row>
             </div>
           ))
         )}
@@ -195,16 +193,16 @@ function VideoCard({ tracks }: { tracks: VideoTrack[] }) {
 
 /** A value, or "Missing" in warning color when it could not be found */
 function Missing({ value, mono }: { value: string | null; mono?: boolean }) {
-  if (!value) return <span className="text-warning">Missing</span>;
+  if (!value) return <span className="text-warning">{t('Missing')}</span>;
   return <span className={cn(mono && 'select-all break-all font-mono text-xs')}>{value}</span>;
 }
 
 const TORRENT_STATUS: Record<TorrentStatus, { label: string; variant: 'success' | 'warning' | 'destructive' | 'info' | 'secondary' }> = {
-  WAITING: { label: 'Removal scheduled', variant: 'info' },
-  REMOVED: { label: 'Removed', variant: 'success' },
-  REVIEW: { label: 'Needs review', variant: 'warning' },
-  NO_MATCH: { label: 'No match', variant: 'secondary' },
-  ERROR: { label: 'Error', variant: 'destructive' },
+  WAITING: { label: t('Removal scheduled'), variant: 'info' },
+  REMOVED: { label: t('Removed'), variant: 'success' },
+  REVIEW: { label: t('Needs review'), variant: 'warning' },
+  NO_MATCH: { label: t('No match'), variant: 'secondary' },
+  ERROR: { label: t('Error'), variant: 'destructive' },
 };
 
 /** The source torrent card; source: shown on a merged file, for one of its two inputs */
@@ -234,15 +232,15 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
   // Always shown. Removed: its .torrent gives back the tracker (and the hash, if missing).
   // Not found (or the wrong match): its .torrent tells which one it is
   const addFileBlocked = inProgress
-    ? 'Once the upload has completed'
+    ? t('Once the upload has completed')
     : upload.torrentStatus === 'WAITING'
-      ? 'About to be removed: remove it now first, or wait'
+      ? t('About to be removed: remove it now first, or wait')
       : null;
   const addFileHint =
     addFileBlocked ??
     (upload.torrentStatus === 'REMOVED'
-      ? "The source torrent's .torrent (downloaded again from its tracker): kept here, its tracker and hash are read from it"
-      : "Not found? The source torrent's .torrent: kept here, its name, hash and tracker are read from it. Still in a client, it is left there to remove by hand");
+      ? t('The source torrent\'s .torrent (downloaded again from its tracker): kept here, its tracker and hash are read from it')
+      : t('Not found? The source torrent\'s .torrent: kept here, its name, hash and tracker are read from it. Still in a client, it is left there to remove by hand'));
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -260,18 +258,18 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
               {source}: {upload.filename}
             </Link>
           ) : (
-            'Source torrent'
+            t('Source torrent')
           )}
         </CardTitle>
-        {status ? <Badge variant={status.variant}>{status.label}</Badge> : <Badge variant="secondary">Not checked</Badge>}
+        {status ? <Badge variant={status.variant}>{status.label}</Badge> : <Badge variant="secondary">{t('Not checked')}</Badge>}
       </CardHeader>
       <CardContent className="space-y-3">
         {(upload.torrentName || upload.torrentHash) && (
           <div className="divide-y divide-border/60">
-            <Row label="Torrent">
+            <Row label={t('Torrent')}>
               <span className="font-mono text-xs">{upload.torrentName ?? '–'}</span>
             </Row>
-            <Row label="Hash">
+            <Row label={t('Hash')}>
               <Missing value={upload.torrentHash} mono />
             </Row>
             {upload.torrentFileName ? (
@@ -292,12 +290,12 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
                 </Row>
               )
             )}
-            <Row label="Tracker">
+            <Row label={t('Tracker')}>
               {upload.torrentStatus === 'REMOVED' ? <Missing value={upload.torrentTracker} /> : (upload.torrentTracker ?? '–')}
             </Row>
-            {upload.torrentStatus !== 'REMOVED' && <Row label="Client">{clientName ?? '–'}</Row>}
+            {upload.torrentStatus !== 'REMOVED' && <Row label={t('Client')}>{clientName ?? '–'}</Row>}
             {upload.torrentStatus !== 'REMOVED' && (
-              <Row label="Name match">{upload.torrentScore !== null ? `${upload.torrentScore}%` : '–'}</Row>
+              <Row label={t('Name match')}>{upload.torrentScore !== null ? `${upload.torrentScore}%` : '–'}</Row>
             )}
           </div>
         )}
@@ -306,13 +304,12 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
           {canRemove && (
             <Button size="sm" variant={upload.torrentStatus === 'REVIEW' ? 'default' : 'secondary'} disabled={busy} onClick={() => setConfirmOpen(true)}>
               <Trash2 />
-              Remove torrent now
-            </Button>
+              {t('Remove torrent now')}</Button>
           )}
           {canCheck && (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => checkTorrent(upload.id))}>
               <Search />
-              {upload.torrentStatus ? 'Check again' : 'Find torrent'}
+              {upload.torrentStatus ? t('Check again') : t('Find torrent')}
             </Button>
           )}
           {/* The span keeps the hint on a disabled button, which gets no pointer events */}
@@ -320,7 +317,7 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
             <span className="inline-flex" tabIndex={addFileBlocked ? 0 : -1}>
               <Button size="sm" variant="secondary" disabled={busy || Boolean(addFileBlocked)} onClick={() => fileRef.current?.click()}>
                 <FilePlus />
-                {upload.torrentFileName ? 'Replace .torrent…' : 'Add .torrent…'}
+                {upload.torrentFileName ? t('Replace .torrent…') : t('Add .torrent…')}
               </Button>
             </span>
           </Tooltip>
@@ -341,15 +338,16 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Remove this torrent?"
-        description={`"${upload.torrentName}" is removed from ${clientName ?? 'the client'}${
-          client?.deleteFiles ? ' together with its downloaded files' : '. Its downloaded files are kept'
-        }.${
-          inProgress && client?.deleteFiles
-            ? ' The upload is still running: if its file is in this download, the upload fails.'
-            : ''
-        }`}
-        confirmLabel="Remove"
+        title={t('Remove this torrent?')}
+        description={[
+          client?.deleteFiles
+            ? t('"{name}" is removed from {client} together with its downloaded files.', { name: upload.torrentName, client: clientName ?? t('the client') })
+            : t('"{name}" is removed from {client}. Its downloaded files are kept.', { name: upload.torrentName, client: clientName ?? t('the client') }),
+          inProgress && client?.deleteFiles ? t('The upload is still running: if its file is in this download, the upload fails.') : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        confirmLabel={t('Remove')}
         onConfirm={() => run(() => removeTorrent(upload.id))}
       />
     </Card>
@@ -373,12 +371,9 @@ function MergeSourcesCard({ pair }: { pair: MergePair }) {
       <div>
         <h2 className="flex items-center gap-2 text-sm font-medium">
           <Magnet className="h-4 w-4 text-muted-foreground" />
-          Source torrents
-        </h2>
+          {t('Source torrents')}</h2>
         <p className="text-xs text-muted-foreground">
-          Merged from two files: each one has its own source torrent and .torrent. The merged file&apos;s own .torrent is the
-          release one, below, once it is on the tracker.
-        </p>
+          {t('Merged from two files: each one has its own source torrent and .torrent. The merged file\'s own .torrent is the release one, below, once it is on the tracker.')}</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {inputs.map((input, i) => {
@@ -387,8 +382,7 @@ function MergeSourcesCard({ pair }: { pair: MergePair }) {
           return (
             <Card key={label}>
               <CardContent className="pt-6 text-sm text-muted-foreground">
-                {label}: {(i === 0 ? pair.fileA : pair.fileB).split(/[\\/]/).pop()} is no longer in the uploads.
-              </CardContent>
+                {label}: {(i === 0 ? pair.fileA : pair.fileB).split(/[\\/]/).pop()} {' '}{t('is no longer in the uploads.')}</CardContent>
             </Card>
           );
         })}
@@ -406,7 +400,7 @@ function MergePairsCard({ upload }: { upload: Upload }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Merge</CardTitle>
+        <CardTitle>{t('Merge')}</CardTitle>
       </CardHeader>
       <CardContent className="divide-y divide-border/60">
         {pairs.map((pair) => {
@@ -417,11 +411,11 @@ function MergePairsCard({ upload }: { upload: Upload }) {
               <span className="min-w-0 truncate">
                 {other ? (
                   <>
-                    Paired with <span className="font-medium">{basename(other)}</span>
+                    {t('Paired with')}{' '}<span className="font-medium">{basename(other)}</span>
                   </>
                 ) : (
                   <>
-                    Merged from <span className="font-medium">{basename(pair.fileA)}</span> and{' '}
+                    {t('Merged from')}{' '}<span className="font-medium">{basename(pair.fileA)}</span> {' '}{t('and')}{' '}
                     <span className="font-medium">{basename(pair.fileB)}</span>
                   </>
                 )}
@@ -429,11 +423,9 @@ function MergePairsCard({ upload }: { upload: Upload }) {
               <span className="flex shrink-0 items-center gap-2">
                 <Badge variant={status.tone}>{status.label}</Badge>
                 <Link href={`/merge/pairs/${pair.id}/report`} className="text-xs text-primary underline-offset-2 hover:underline">
-                  Report
-                </Link>
+                  {t('Report')}</Link>
                 <Link href={`/merge/pairs/${pair.id}/logs`} className="text-xs text-primary underline-offset-2 hover:underline">
-                  Logs
-                </Link>
+                  {t('Logs')}</Link>
               </span>
             </div>
           );
@@ -491,10 +483,10 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
       await uploadsApi.probeMedia(params.id);
       await useAppStore.getState().refreshUpload(params.id);
       setProbe((p) => ({ ...p, running: false }));
-      toast.success('Media info read again');
+      toast.success(t('Media info read again'));
     } catch (err) {
       setProbe((p) => ({ ...p, running: false, error: errorMessage(err) }));
-      toast.error('Could not read the media info', { description: errorMessage(err) });
+      toast.error(t('Could not read the media info'), { description: errorMessage(err) });
     }
   };
 
@@ -509,10 +501,10 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
         ) : (
           <EmptyState
             icon={FileVideo}
-            title="Upload not found"
+            title={t('Upload not found')}
             action={
               <Button variant="outline" size="sm" asChild>
-                <Link href="/uploads">Back to uploads</Link>
+                <Link href="/uploads">{t('Back to uploads')}</Link>
               </Button>
             }
           />
@@ -538,8 +530,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
     <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
       <Link href="/uploads" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-3.5 w-3.5" />
-        Uploads
-      </Link>
+        {t('Uploads')}</Link>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
@@ -549,13 +540,13 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
           <div className="min-w-0 space-y-1.5">
             <h1 className="break-all text-lg font-semibold leading-tight">{uploadName(upload)}</h1>
             {upload.releaseName && upload.releaseName !== upload.filename && (
-              <p className="break-all text-xs text-muted-foreground">Uploaded as {upload.filename}</p>
+              <p className="break-all text-xs text-muted-foreground">{t('Uploaded as {filename}', { filename: upload.filename })}</p>
             )}
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={upload.status} />
               <span className="text-xs text-muted-foreground tabular">{formatBytes(upload.size)}</span>
               {tmdbId && (
-                <Tooltip content={upload.tmdbId ? 'The film the tracker command went on with' : 'The film the disc was ripped as'}>
+                <Tooltip content={upload.tmdbId ? t('The film the tracker command went on with') : t('The film the disc was ripped as')}>
                   <a
                     href={tmdbUrl(tmdbId)}
                     target="_blank"
@@ -563,7 +554,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
                     className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
                   >
                     <ExternalLink className="h-3 w-3" />
-                    TMDB <span className="tabular">{tmdbId}</span>
+                    {t('TMDB')}{' '}<span className="tabular">{tmdbId}</span>
                   </a>
                 </Tooltip>
               )}
@@ -574,28 +565,24 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
           {canRetry(upload) && (
             <Button size="sm" onClick={() => retryUpload(upload.id)}>
               <RotateCcw />
-              Retry
-            </Button>
+              {t('Retry')}</Button>
           )}
           {mergeOn && canHold(upload) && (
             <Tooltip content="Not uploaded until you pair it, upload it as it is or delete it">
               <Button size="sm" variant="outline" onClick={() => holdUpload(upload.id)}>
                 <Merge />
-                Hold for merge
-              </Button>
+                {t('Hold for merge')}</Button>
             </Tooltip>
           )}
           {canStop(upload) && (
             <Button size="sm" variant="outline" onClick={() => setStopOpen(true)}>
               <Square className="fill-current" />
-              Stop
-            </Button>
+              {t('Stop')}</Button>
           )}
           {canDelete(upload) && (
             <Button size="sm" variant="outline" onClick={() => setConfirmOpen(true)}>
               <Trash2 />
-              Remove
-            </Button>
+              {t('Remove')}</Button>
           )}
         </div>
       </div>
@@ -605,7 +592,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="font-medium tabular">{upload.progress}%</span>
             <span className="text-xs text-muted-foreground tabular">
-              {formatBytes(upload.progressBytes)} of {formatBytes(upload.size)} · {formatSpeed(transfer?.speed ?? 0)} · ETA{' '}
+              {formatBytes(upload.progressBytes)} {' '}{t('of')}{' '}{formatBytes(upload.size)} · {formatSpeed(transfer?.speed ?? 0)} {' '}{t('· ETA')}{' '}
               {formatDuration(eta)}
             </span>
           </div>
@@ -633,8 +620,8 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
         <div className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Missing: {missing.join(', ')}.
-            {(upload.serverId || upload.localClientId) && ' The tracker card can look for them on the server again.'}
+            {t('Missing:')}{' '}{missing.join(', ')}.
+            {(upload.serverId || upload.localClientId) && t(' The tracker card can look for them on the server again.')}
           </span>
         </div>
       )}
@@ -642,20 +629,20 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Transfer</CardTitle>
+            <CardTitle>{t('Transfer')}</CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-border/60">
-            <Row label="Server">{destinationName(upload) ?? '–'}</Row>
-            <Row label="Remote path">
+            <Row label={t('Server')}>{destinationName(upload) ?? '–'}</Row>
+            <Row label={t('Remote path')}>
               {upload.remoteFound === false ? (
-                <span className="text-warning">Not found on the server</span>
+                <span className="text-warning">{t('Not found on the server')}</span>
               ) : (
                 <span className="font-mono text-xs">{remotePath ?? '–'}</span>
               )}
             </Row>
-            <Row label="Attempts">{upload.status === 'COMPLETED' ? upload.currentRetryCount + 1 : upload.currentRetryCount}</Row>
-            <Row label="Duration">{duration !== null ? formatDuration(duration) : '–'}</Row>
-            <Row label="Average speed">
+            <Row label={t('Attempts')}>{upload.status === 'COMPLETED' ? upload.currentRetryCount + 1 : upload.currentRetryCount}</Row>
+            <Row label={t('Duration')}>{duration !== null ? formatDuration(duration) : '–'}</Row>
+            <Row label={t('Average speed')}>
               {duration ? formatSpeed(Number(upload.size) / duration) : '–'}
             </Row>
           </CardContent>
@@ -663,18 +650,18 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
 
         <Card>
           <CardHeader>
-            <CardTitle>File</CardTitle>
+            <CardTitle>{t('File')}</CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-border/60">
-            <Row label="Local path">
+            <Row label={t('Local path')}>
               <span className="font-mono text-xs">{upload.filepath}</span>
             </Row>
-            <Row label="Detected">{formatDate(upload.createdAt)}</Row>
-            <Row label="Started">{formatDate(upload.startedAt)}</Row>
-            <Row label="Completed">{formatDate(upload.completedAt)}</Row>
-            <Row label="Italian">
+            <Row label={t('Detected')}>{formatDate(upload.createdAt)}</Row>
+            <Row label={t('Started')}>{formatDate(upload.startedAt)}</Row>
+            <Row label={t('Completed')}>{formatDate(upload.completedAt)}</Row>
+            <Row label={t('Italian')}>
               {upload.hasItalianAudio || upload.hasItalianSubtitles
-                ? [upload.hasItalianAudio && 'audio', upload.hasItalianSubtitles && 'subtitles'].filter(Boolean).join(' + ')
+                ? [upload.hasItalianAudio && t('audio'), upload.hasItalianSubtitles && t('subtitles')].filter(Boolean).join(' + ')
                 : 'none'}
             </Row>
           </CardContent>
@@ -689,12 +676,11 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
 
       {upload.status !== 'PENDING' && (
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium">Media info</h2>
+          <h2 className="text-sm font-medium">{t('Media info')}</h2>
           <Tooltip content="Read the file's tracks again (after fixing their languages with mkvpropedit, say)">
             <Button variant="outline" size="sm" onClick={readMediaAgain} disabled={probe.running}>
               <RefreshCw className={cn(probe.running && 'animate-spin')} />
-              Read again
-            </Button>
+              {t('Read again')}</Button>
           </Tooltip>
         </div>
       )}
@@ -711,28 +697,28 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
         </div>
       ) : (
         media.parsed &&
-        probe.error && <p className="text-sm text-muted-foreground">Video details not available. {probe.error}.</p>
+        probe.error && <p className="text-sm text-muted-foreground">{t('Video details not available. {error}.', { error: probe.error })}</p>
       )}
 
       {media.parsed ? (
         <div className="grid gap-4 md:grid-cols-2">
           <TrackList
-            title="Audio tracks"
+            title={t('Audio tracks')}
             icon={AudioLines}
             tracks={media.audio}
             codecLabel={audioCodecLabel}
             details={audioDetails}
           />
           <TrackList
-            title="Subtitles"
+            title={t('Subtitles')}
             icon={Captions}
             tracks={media.subs}
-            codecLabel={(t) => subtitleCodecLabel(t.codec)}
+            codecLabel={(tt) => subtitleCodecLabel(tt.codec)}
             details={subtitleDetails}
           />
         </div>
       ) : (
-        !probe.running && <p className="text-sm text-muted-foreground">Media info not available.</p>
+        !probe.running && <p className="text-sm text-muted-foreground">{t('Media info not available.')}</p>
       )}
 
       <StopUploadDialog upload={upload} open={stopOpen} onOpenChange={setStopOpen} />
@@ -740,9 +726,9 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Remove from history?"
-        description="The upload is removed from the list. The file itself (local and remote) is not touched."
-        confirmLabel="Remove"
+        title={t('Remove from history?')}
+        description={t('The upload is removed from the list. The file itself (local and remote) is not touched.')}
+        confirmLabel={t('Remove')}
         onConfirm={async () => {
           if (await deleteUpload(upload.id)) router.push('/uploads');
         }}

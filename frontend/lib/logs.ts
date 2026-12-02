@@ -1,9 +1,10 @@
-// The log history (backend services/logs): one file a day per source, in the data volume
+
+import { t } from '@/lib/i18n';// The log history (backend services/logs): one file a day per source, in the data volume
 
 export const LOG_SOURCES = [
-  { value: 'wayfinderr', label: 'Wayfinderr', hint: 'The backend' },
-  { value: 'dyadrr-runner', label: 'Dyadrr runner', hint: 'The dyadrr container: jobs taken, exit codes, start and stop' },
-  { value: 'dyadrr-job', label: 'Dyadrr jobs', hint: 'The analyses and merges, phase by phase' },
+  { value: 'wayfinderr', label: t('Wayfinderr'), hint: t('The backend') },
+  { value: 'dyadrr-runner', label: t('Dyadrr runner'), hint: t('The dyadrr container: jobs taken, exit codes, start and stop') },
+  { value: 'dyadrr-job', label: t('Dyadrr jobs'), hint: t('The analyses and merges, phase by phase') },
 ] as const;
 export type LogSource = (typeof LOG_SOURCES)[number]['value'];
 

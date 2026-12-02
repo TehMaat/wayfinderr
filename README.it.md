@@ -14,11 +14,11 @@
 > **Full Vibe Coded.** Wayfinderr è scritto interamente con un assistente AI, guidato e controllato dal maintainer. [Come è fatto](docs/it/how-its-made.md).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/screenshot/en/dashboard-dark.png">
-  <img src="docs/img/screenshot/en/dashboard-light.png" alt="La dashboard di Wayfinderr">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/screenshot/it/dashboard-dark.png">
+  <img src="docs/img/screenshot/it/dashboard-light.png" alt="La dashboard di Wayfinderr">
 </picture>
 
-<sub>Screenshot con dati inventati. L'interfaccia è in inglese finché non si chiude #120.</sub>
+<sub>Screenshot con dati inventati.</sub>
 
 ## Cosa fa
 
@@ -44,6 +44,7 @@ rip dello stesso film.
 - 🔐 **Accesso**: un account, sessioni, chiave API per gli script; basta una voce nel reverse proxy
 - 🔒 **HTTPS integrato**: con un certificato copiato a mano, la porta dell'app parla HTTPS, senza altri container o porte; un certificato nuovo si usa senza riavviare
 - 🌗 **Tema scuro e chiaro**, cinque colori d'accento
+- 🌍 **Italiano e inglese**: la lingua del browser, o quella scelta in fondo alla barra laterale
 
 **Tecnologie**: Node.js 20 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (facoltativo)
 
@@ -51,8 +52,8 @@ rip dello stesso film.
 
 | | |
 |---|---|
-| ![Rip](docs/img/screenshot/en/rips-dark.png) **Rip**: i dischi trovati nei download, già fatti o in attesa di una scelta | ![Dettagli del caricamento](docs/img/screenshot/en/upload-details-dark.png) **Dettagli del caricamento**: trasferimento, tracce, torrent d'origine, pubblicazione |
-| ![Merge](docs/img/screenshot/en/merge-dark.png) **Merge**: coppie in analisi e file tenuti per un merge, con i rifiutati e gli uniti nelle loro schede | ![Server](docs/img/screenshot/en/servers-dark.png) **Server**: spazio libero, tipo e stato di ogni server |
+| ![Rip](docs/img/screenshot/it/rips-dark.png) **Rip**: i dischi trovati nei download, già fatti o in attesa di una scelta | ![Dettagli del caricamento](docs/img/screenshot/it/upload-details-dark.png) **Dettagli del caricamento**: trasferimento, tracce, torrent d'origine, pubblicazione |
+| ![Merge](docs/img/screenshot/it/merge-dark.png) **Merge**: coppie in analisi e file tenuti per un merge, con i rifiutati e gli uniti nelle loro schede | ![Server](docs/img/screenshot/it/servers-dark.png) **Server**: spazio libero, tipo e stato di ogni server |
 
 Altre nella [Guida all'uso](docs/it/usage.md).
 
@@ -64,7 +65,7 @@ Altre nella [Guida all'uso](docs/it/usage.md).
    cp .env.example .env        # imposta MAKEMKV_OUTPUT_DIR (e WATCH_USE_POLLING=true su Windows/macOS)
    ```
 2. Avvialo: `docker compose up -d`, poi apri http://localhost:3000.
-3. Crea l'account con il codice di configurazione di `docker compose logs wayfinderr-backend | grep "setup code"`, poi **Servers** → **Add server** → **Test**.
+3. Crea l'account con il codice di configurazione di `docker compose logs wayfinderr-backend | grep "setup code"`, poi **Server** → **Aggiungi server** → **Test**.
 
 Da lì ogni `.mkv` nuovo nella cartella osservata viene caricato. Gli altri modi di installarlo
 (compilato dal sorgente, in locale su Windows senza Docker), MakeMKV e Dyadrr in Docker, gli

@@ -4,6 +4,11 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-02
+
+### New
+- **Italian**: Wayfinderr is in English and Italian (#120). It opens in the browser's language; another one can be chosen at the bottom of the sidebar (the language icon) and is kept in the browser. The messages of the backend (errors, holds, torrent cleanup, rips) are translated too.
+
 ### New
 - **Documentation in English and Italian**: `README.md` and `docs/en/` in English, `README.it.md` and `docs/it/` in Italian, with banner, badges and the diagrams drawn from Mermaid sources in both languages; images moved to `docs/img/` (#120).
 

@@ -1,15 +1,16 @@
 import type { DiscTitle, Rip, RipStatus, UnpackDisk } from './store';
 import { basename } from './utils';
+import { lang, t } from '@/lib/i18n';
 
 export type RipFilter = 'ALL' | 'ATTENTION' | 'ACTIVE' | 'DONE' | 'FAILED' | 'SKIPPED';
 
 export const RIP_FILTERS: { value: RipFilter; label: string; statuses: RipStatus[] | null }[] = [
-  { value: 'ALL', label: 'All', statuses: null },
-  { value: 'ATTENTION', label: 'Needs attention', statuses: ['NEEDS_ATTENTION'] },
-  { value: 'ACTIVE', label: 'In progress', statuses: ['WAITING', 'QUEUED', 'UNPACKING', 'SCANNING', 'RIPPING', 'JOINING'] },
-  { value: 'DONE', label: 'Done', statuses: ['DONE'] },
-  { value: 'FAILED', label: 'Failed', statuses: ['FAILED'] },
-  { value: 'SKIPPED', label: 'Skipped', statuses: ['SKIPPED'] },
+  { value: 'ALL', label: t('All'), statuses: null },
+  { value: 'ATTENTION', label: t('Needs attention'), statuses: ['NEEDS_ATTENTION'] },
+  { value: 'ACTIVE', label: t('In progress'), statuses: ['WAITING', 'QUEUED', 'UNPACKING', 'SCANNING', 'RIPPING', 'JOINING'] },
+  { value: 'DONE', label: t('Done'), statuses: ['DONE'] },
+  { value: 'FAILED', label: t('Failed'), statuses: ['FAILED'] },
+  { value: 'SKIPPED', label: t('Skipped'), statuses: ['SKIPPED'] },
 ];
 
 export const matchesRipFilter = (rip: Rip, filter: RipFilter) =>
@@ -22,8 +23,8 @@ export const ripName = (rip: Pick<Rip, 'title' | 'year' | 'downloadName'>) =>
 export const tmdbUrl = (tmdbId: number) => `https://www.themoviedb.org/movie/${tmdbId}`;
 
 export const UNPACK_DISKS: Record<UnpackDisk, string> = {
-  downloads: 'the downloads disk',
-  watch: 'the watch folder disk',
+  downloads: t('the downloads disk'),
+  watch: t('the watch folder disk'),
 };
 
 /** A RAR archive holding an .mkv: unpacked and uploaded, never ripped */
@@ -59,7 +60,7 @@ export const canJoin = (rip: Rip, rips: Rip[]) =>
   JOINABLE.includes(rip.status) && !isArchivedMkv(rip) && joinCandidates(rip, rips).length > 1;
 
 // Exclusion rules: same matching as the backend (services/ripper/exclusions.ts)
-export const EXCLUDED_PREFIX = 'Excluded by the rule ';
+export const EXCLUDED_PREFIX = t('Excluded by the rule ');
 // Not started yet: a new rule skips them
 export const EXCLUDABLE: RipStatus[] = ['WAITING', 'QUEUED', 'NEEDS_ATTENTION'];
 
@@ -127,9 +128,9 @@ export const otherAudioLanguages = (
 
 /** "it" -> "Italian" */
 export const languageName = (iso6391: string | null | undefined): string => {
-  if (!iso6391) return 'Unknown';
+  if (!iso6391) return t('Unknown');
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(iso6391) ?? iso6391.toUpperCase();
+    return new Intl.DisplayNames([lang()], { type: 'language' }).of(iso6391) ?? iso6391.toUpperCase();
   } catch {
     return iso6391.toUpperCase();
   }

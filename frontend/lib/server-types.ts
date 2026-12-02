@@ -1,4 +1,5 @@
-/**
+
+import { t } from '@/lib/i18n';/**
  * Kinds of upload server (issue #68), as the backend's services/serverTypes.ts:
  * Ultra.cc reads its space from the Ultra-API (over SSH while it is unreachable),
  * a seedbox and a plain server always over SSH (the user's quota, else the disk).
@@ -21,26 +22,26 @@ export const SERVER_TYPES: ServerTypeInfo[] = [
   {
     type: 'ULTRA',
     label: 'Ultra.cc',
-    description: 'A slot with the Ultra-API storage script',
-    space: 'Ultra-API, then SSH quota',
+    description: t('A slot with the Ultra-API storage script'),
+    space: t('Ultra-API, then SSH quota'),
     hostPlaceholder: 'host.usbx.me',
     folderPlaceholder: '/home/username/media/movies',
     releasePlaceholder: 'downloads/qbittorrent',
   },
   {
     type: 'SEEDBOX',
-    label: 'Other seedbox',
-    description: 'Whatbox, Feral and others, over SSH',
-    space: 'SSH quota, then disk',
+    label: t('Other seedbox'),
+    description: t('Whatbox, Feral and others, over SSH'),
+    space: t('SSH quota, then disk'),
     hostPlaceholder: 'server.provider.com',
     folderPlaceholder: '/home/username/files/movies',
     releasePlaceholder: 'files/releases',
   },
   {
     type: 'SSH',
-    label: 'Plain server',
-    description: 'A VPS, a NAS or a machine on the LAN with SSH',
-    space: 'SSH disk (quota if any)',
+    label: t('Plain server'),
+    description: t('A VPS, a NAS or a machine on the LAN with SSH'),
+    space: t('SSH disk (quota if any)'),
     hostPlaceholder: '192.168.1.20',
     folderPlaceholder: '/mnt/media/movies',
     releasePlaceholder: 'releases',

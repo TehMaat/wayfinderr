@@ -12,6 +12,7 @@ import {
 import { Tooltip } from '@/components/ui/tooltip';
 import type { ColumnLayout } from '@/lib/columns';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** The column widths of a fixed layout (nothing while sized to the content) */
 export function ColGroup({ layout }: { layout: ColumnLayout }) {
@@ -46,7 +47,7 @@ export function ColumnHeader({
         <span
           role="separator"
           aria-orientation="vertical"
-          title="Drag to resize · double-click to reset the widths"
+          title={t('Drag to resize · double-click to reset the widths')}
           onPointerDown={(e) => layout.startResize(id, e)}
           onDoubleClick={layout.resetWidths}
           className="group absolute inset-y-0 right-0 flex w-2 cursor-col-resize touch-none select-none justify-center"
@@ -64,7 +65,7 @@ export function ColumnPicker({ layout }: { layout: ColumnLayout }) {
     <DropdownMenu>
       <Tooltip content="Columns">
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Columns">
+          <Button variant="ghost" size="icon" aria-label={t('Columns')}>
             <Columns3 />
           </Button>
         </DropdownMenuTrigger>
@@ -89,8 +90,7 @@ export function ColumnPicker({ layout }: { layout: ColumnLayout }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!layout.customized} onSelect={layout.reset}>
           <RotateCcw />
-          Reset columns
-        </DropdownMenuItem>
+          {t('Reset columns')}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

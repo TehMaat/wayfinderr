@@ -19,6 +19,7 @@ import { uploadName } from '@/lib/release';
 import { VersionDialog } from '@/components/version-dialog';
 import { pairIdle, partnerOf } from '@/lib/merge';
 import { useAppStore, type Upload } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 export const canRetry = (u: Upload) => u.status === 'FAILED' || u.status === 'SKIPPED' || u.status === 'CANCELLED';
 // A held file is deleted with its file (DeleteHeldDialog), never only from the history
@@ -46,17 +47,16 @@ export function StopUploadDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={uploading ? 'Stop upload?' : 'Remove from queue?'}
+      title={uploading ? t('Stop upload?') : t('Remove from queue?')}
       description={
         <>
           <span className="font-medium text-foreground">{upload.filename}</span>{' '}
           {uploading
-            ? 'stops uploading and the partial file on the server is deleted.'
-            : 'will not be uploaded.'}{' '}
-          You can start it again later with Retry.
-        </>
+            ? t('stops uploading and the partial file on the server is deleted.')
+            : t('will not be uploaded.')}{' '}
+          {t('You can start it again later with Retry.')}</>
       }
-      confirmLabel="Stop"
+      confirmLabel={t('Stop')}
       onConfirm={() => stopUpload(upload.id)}
     />
   );
@@ -80,15 +80,13 @@ export function DeleteHeldDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Delete the file?"
+      title={t('Delete the file?')}
       description={
         <>
-          <span className="font-medium text-foreground">{upload.filename}</span> is deleted from the watch folder and
-          removed from the list. It is not uploaded, and it cannot be merged any more.
-          {pairs > 0 && (pairs === 1 ? ' Its pair is removed too.' : ` Its ${pairs} pairs are removed too.`)}
+          <span className="font-medium text-foreground">{upload.filename}</span> {' '}{t('is deleted from the watch folder and removed from the list. It is not uploaded, and it cannot be merged any more.')}{pairs > 0 && (pairs === 1 ? t(' Its pair is removed too.') : t(' Its {pairs} pairs are removed too.', { pairs }))}
         </>
       }
-      confirmLabel="Delete"
+      confirmLabel={t('Delete')}
       onConfirm={async () => {
         if (await deleteHeld(upload.id)) onDeleted?.();
       }}
@@ -113,7 +111,7 @@ export function UploadVersionDialog({
       onOpenChange={onOpenChange}
       name={uploadName(upload)}
       current={upload.version}
-      unsetLabel={v?.sources.length ? 'From its rip, bookrr or merge plan' : 'Not chosen'}
+      unsetLabel={v?.sources.length ? t('From its rip, bookrr or merge plan') : t('Not chosen')}
       sources={v?.sources}
       toChoose={v?.toChoose}
       onSave={(version) => setUploadVersion(upload.id, version)}
@@ -135,7 +133,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Actions">
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Actions')}>
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
@@ -143,49 +141,43 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
           <DropdownMenuItem asChild>
             <Link href={`/uploads/${upload.id}`}>
               <Eye />
-              Details
-            </Link>
+              {t('Details')}</Link>
           </DropdownMenuItem>
           {isHeld(upload) && (
             <DropdownMenuItem onSelect={() => uploadHeld(upload.id)}>
               <UploadIcon />
-              Upload as it is
-            </DropdownMenuItem>
+              {t('Upload as it is')}</DropdownMenuItem>
           )}
           {canRetry(upload) && (
             <DropdownMenuItem onSelect={() => retryUpload(upload.id)}>
               <RotateCcw />
-              Retry
-            </DropdownMenuItem>
+              {t('Retry')}</DropdownMenuItem>
           )}
           {mergeOn && canHold(upload) && (
             <DropdownMenuItem onSelect={() => holdUpload(upload.id)}>
               <Merge />
-              Hold for merge
-            </DropdownMenuItem>
+              {t('Hold for merge')}</DropdownMenuItem>
           )}
           {canStop(upload) && (
             <DropdownMenuItem onSelect={() => setStopOpen(true)}>
               <Square className="fill-current" />
-              Stop
-            </DropdownMenuItem>
+              {t('Stop')}</DropdownMenuItem>
           )}
           {canRelease(upload) && (
             <DropdownMenuItem onSelect={() => setReleaseOpen(true)}>
               <Tags />
-              {upload.releaseName ? 'Rename again…' : 'Rename & upload to tracker…'}
+              {upload.releaseName ? t('Rename again…') : t('Rename & upload to tracker…')}
             </DropdownMenuItem>
           )}
           {!releaseRunning(upload) && (
             <DropdownMenuItem onSelect={() => setVersionOpen(true)}>
               <Clapperboard />
-              Version…
-            </DropdownMenuItem>
+              {t('Version…')}</DropdownMenuItem>
           )}
           {localClient && (
             <DropdownMenuItem onSelect={() => setLocalOpen(true)}>
               <HardDriveDownload />
-              Release locally on {localClient.name}…
+              {t('Release locally on')}{' '}{localClient.name}…
             </DropdownMenuItem>
           )}
           {isHeld(upload) && (
@@ -193,8 +185,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
               <DropdownMenuSeparator />
               <DropdownMenuItem destructive onSelect={() => setDeleteHeldOpen(true)}>
                 <FileX2 />
-                Delete file…
-              </DropdownMenuItem>
+                {t('Delete file…')}</DropdownMenuItem>
             </>
           )}
           {canDelete(upload) && (
@@ -202,8 +193,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
               <DropdownMenuSeparator />
               <DropdownMenuItem destructive onSelect={() => setConfirmOpen(true)}>
                 <Trash2 />
-                Remove from history
-              </DropdownMenuItem>
+                {t('Remove from history')}</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -218,14 +208,12 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Remove from history?"
+        title={t('Remove from history?')}
         description={
           <>
-            <span className="font-medium text-foreground">{upload.filename}</span> will be removed from the list.
-            The file itself (local and remote) is not touched.
-          </>
+            <span className="font-medium text-foreground">{upload.filename}</span> {' '}{t('will be removed from the list. The file itself (local and remote) is not touched.')}</>
         }
-        confirmLabel="Remove"
+        confirmLabel={t('Remove')}
         onConfirm={async () => {
           if (await deleteUpload(upload.id)) onDeleted?.();
         }}

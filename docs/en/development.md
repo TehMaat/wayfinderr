@@ -79,7 +79,7 @@ release groups or trackers (`example.invalid` hosts, invented titles).
 
 ### Screenshots
 
-`docs/img/screenshot/en/<name>-<theme>.png` (`dark` or `light`) are taken from the real app, filled with made-up data:
+`docs/img/screenshot/<lang>/<name>-<theme>.png` (`en` or `it`, `dark` or `light`) are taken from the real app, filled with made-up data:
 
 ```bash
 node scripts/screenshots/run.mjs              # all of them
@@ -110,6 +110,24 @@ art in the docs). `node scripts/docs-diagrams.mjs` draws the changed ones into
 `CHROME_PATH`); `--check` only tells whether an SVG is older than its source. The pages show them
 with `<picture>`, the dark one for the dark theme. Change the source in both languages when the
 flow or the architecture changes.
+
+## Translations
+
+The interface is in English and Italian (#120). Every visible text goes through a function of
+[`frontend/lib/i18n.ts`](../../frontend/lib/i18n.ts): `t('English text')`, with `{name}` placeholders
+(`t('Moved on {name}', { name })`), and `tn(n, '{n} disc', '{n} discs')` for singular and plural.
+Dates and numbers use `locale()`. The English text is the key: the Italian translation lives in
+[`frontend/lib/i18n/it.ts`](../../frontend/lib/i18n/it.ts). The language is the one chosen at the
+bottom of the sidebar (kept in the browser, `wayfinderr-lang`), else the browser's; choosing another
+one reloads the page.
+
+The messages of the backend stay in English in its code and are translated in the browser by
+`tr()`: the API client (`frontend/lib/api.ts`) translates the `error`, `message`, `reason` and
+`…Message` fields of every response, and the WebSocket events do the same.
+[`frontend/scripts/server-messages.mjs`](../../frontend/scripts/server-messages.mjs) finds them in
+`backend/src` with their values as `{a}`, `{b}`…. `npm test` in `frontend` runs
+`scripts/i18n-check.mjs`, which fails if a text of the interface or a message of the backend has no
+Italian translation, or if the placeholders differ.
 
 ## Versioning
 

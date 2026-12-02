@@ -13,6 +13,7 @@ import {
   type Plan,
 } from '@/lib/dyadrr';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 type Mode = 'deviation' | 'ncc';
 
@@ -40,7 +41,7 @@ const useWidth = () => {
 const timeTicks = (endMs: number) => {
   const minutes = [5, 10, 15, 30, 60].find((m) => endMs / (m * 60_000) <= 9) ?? 60;
   const ticks: number[] = [];
-  for (let t = 0; t <= endMs; t += minutes * 60_000) ticks.push(t);
+  for (let tt = 0; tt <= endMs; tt += minutes * 60_000) ticks.push(tt);
   return ticks;
 };
 
@@ -53,7 +54,7 @@ const MatchLine = ({ label, match }: { label: string; match: Match | null | unde
   <div className="flex justify-between gap-3">
     <span className="shrink-0 text-muted-foreground">{label}</span>
     <span className="text-right tabular">
-      {match ? `${formatNumber(match.offsetMs)} ms · NCC ${match.ncc.toFixed(2)} · ×${match.ratio.toFixed(2)}` : 'none'}
+      {match ? t('{formatNumber} ms · NCC {value} · ×{value2}', { formatNumber: formatNumber(match.offsetMs), value: match.ncc.toFixed(2), value2: match.ratio.toFixed(2) }) : 'none'}
     </span>
   </div>
 );
@@ -69,46 +70,48 @@ function Details({ point, anchorOffset }: { point: Checkpoint; anchorOffset: num
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ background: outcomeColor(point.outcome) }} />
           {outcome?.label ?? point.outcome}
-          {point.added && <span className="text-muted-foreground">· added</span>}
+          {point.added && <span className="text-muted-foreground">{t('· added')}</span>}
         </span>
       </div>
       {point.requestedMs !== undefined && point.requestedMs !== point.positionMs && (
         <div className="flex justify-between gap-3">
-          <span className="text-muted-foreground">Requested</span>
+          <span className="text-muted-foreground">{t('Requested')}</span>
           <span className="tabular">{formatClock(point.requestedMs)}</span>
         </div>
       )}
       <div className="flex justify-between gap-3">
-        <span className="text-muted-foreground">Energy</span>
+        <span className="text-muted-foreground">{t('Energy')}</span>
         <span className="tabular">{point.energyDbfs === null ? 'silence' : `${point.energyDbfs.toFixed(1)} dBFS`}</span>
       </div>
       <div className="flex justify-between gap-3">
-        <span className="text-muted-foreground">Offset · deviation</span>
+        <span className="text-muted-foreground">{t('Offset · deviation')}</span>
         <span className="tabular">
           {point.offsetMs === null ? '—' : `${formatNumber(point.offsetMs)} ms`} ·{' '}
           {point.deviationMs === null ? '—' : `${point.deviationMs > 0 ? '+' : ''}${formatNumber(point.deviationMs, 1)} ms`}
         </span>
       </div>
       <div className="flex justify-between gap-3">
-        <span className="text-muted-foreground">NCC · ratio</span>
+        <span className="text-muted-foreground">{t('NCC · ratio')}</span>
         <span className="tabular">
           {point.ncc === null ? '—' : point.ncc.toFixed(2)} · {point.ratio === null ? '—' : point.ratio.toFixed(2)}
         </span>
       </div>
-      <MatchLine label="Local peak" match={point.local} />
-      <MatchLine label="Wide peak" match={point.wide} />
+      <MatchLine label={t('Local peak')} match={point.local} />
+      <MatchLine label={t('Wide peak')} match={point.wide} />
       {anchorOffset !== null && point.wide && Math.abs(point.wide.offsetMs - anchorOffset) > 1000 && (
         <p className="text-muted-foreground">
-          Wide peak {formatNumber((point.wide.offsetMs - anchorOffset) / 1000, 1)} s from S
+          
+          {t('Wide peak {formatNumber} s from S', { formatNumber: formatNumber((point.wide.offsetMs - anchorOffset) / 1000, 1) })}
         </p>
       )}
       {point.alternatePair && (
         <p className="text-muted-foreground">
-          Decided by tracks {point.alternatePair.referenceTrackId} → {point.alternatePair.donorTrackId}
+          
+          {t('Decided by tracks {referenceTrackId} → {donorTrackId}', { referenceTrackId: point.alternatePair.referenceTrackId, donorTrackId: point.alternatePair.donorTrackId })}
         </p>
       )}
       {(point.alternates ?? []).length > 0 && (
-        <p className="text-muted-foreground">Second try on {point.alternates!.length} other pair(s)</p>
+        <p className="text-muted-foreground">{t('Second try on {length} other pair(s)', { length: point.alternates!.length })}</p>
       )}
     </div>
   );
@@ -155,11 +158,11 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
   const x = (ms: number) => LABEL_W + (Math.min(Math.max(ms, 0), endMs) / endMs) * plotW;
   const lanes = [
     {
-      label: 'Film',
+      label: t('Film'),
       ranges: plan?.film ? [{ ...plan.film, strong: true }] : filmEndMs ? [{ startMs: 0, endMs: filmEndMs, strong: true }] : [],
     },
     {
-      label: 'In common',
+      label: t('In common'),
       ranges: measurement.commonMaterial
         ? [
             { startMs: measurement.commonMaterial.startMs, endMs: measurement.commonMaterial.endMs, strong: false },
@@ -170,7 +173,7 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
         : [],
     },
     {
-      label: 'Italian',
+      label: t('Italian'),
       ranges:
         plan?.italian && plan.italian.startMs !== null && plan.italian.endMs !== null
           ? [{ startMs: plan.italian.startMs, endMs: plan.italian.endMs, strong: true }]
@@ -228,7 +231,7 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
               className="h-6 px-2 text-xs"
               onClick={() => setMode(m)}
             >
-              {m === 'deviation' ? 'Deviation from S' : 'NCC'}
+              {m === 'deviation' ? t('Deviation from S') : 'NCC'}
             </Button>
           ))}
         </div>
@@ -274,11 +277,9 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
                   S
                 </text>
                 <text x={LABEL_W - 6} y={plotTop + 9} textAnchor="end" className="fill-muted-foreground text-[10px] tabular">
-                  +{formatNumber(yMax, yMax < 10 ? 1 : 0)} ms
-                </text>
+                  +{formatNumber(yMax, yMax < 10 ? 1 : 0)} {' '}{t('ms')}</text>
                 <text x={LABEL_W - 6} y={plotTop + PLOT_H - 2} textAnchor="end" className="fill-muted-foreground text-[10px] tabular">
-                  −{formatNumber(yMax, yMax < 10 ? 1 : 0)} ms
-                </text>
+                  −{formatNumber(yMax, yMax < 10 ? 1 : 0)} {' '}{t('ms')}</text>
               </>
             ) : (
               <>
@@ -293,8 +294,7 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
               </>
             )}
             <text x={0} y={noneY + 3} className="fill-muted-foreground text-[10px]">
-              No value
-            </text>
+              {t('No value')}</text>
             <line x1={LABEL_W} x2={LABEL_W + plotW} y1={noneY} y2={noneY} className="stroke-border" />
 
             {/* Jumps of a contradiction */}
@@ -304,8 +304,8 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
                 <g key={i}>
                   <line x1={at} x2={at} y1={plotTop} y2={plotTop + PLOT_H} className="stroke-warning" strokeDasharray="4 3" />
                   <title>
-                    Jump of {formatNumber(j.amountMs, 1)} ms ({j.frames} frame(s)) between {formatClock(j.afterMs)} and{' '}
-                    {formatClock(j.beforeMs)}
+                    
+                    {t('Jump of {formatNumber} ms ({frames} frame(s)) between {formatClock} and  {formatClock2}', { formatNumber: formatNumber(j.amountMs, 1), frames: j.frames, formatClock: formatClock(j.afterMs), formatClock2: formatClock(j.beforeMs) })}
                   </title>
                 </g>
               );
@@ -343,11 +343,11 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
             )}
 
             {/* Time axis */}
-            {timeTicks(endMs).map((t) => (
-              <g key={t}>
-                <line x1={x(t)} x2={x(t)} y1={plotTop + PLOT_H + NONE_H} y2={plotTop + PLOT_H + NONE_H + 4} className="stroke-muted-foreground/60" />
-                <text x={x(t)} y={height - 4} textAnchor="middle" className="fill-muted-foreground text-[10px] tabular">
-                  {hm(t)}
+            {timeTicks(endMs).map((tt) => (
+              <g key={tt}>
+                <line x1={x(tt)} x2={x(tt)} y1={plotTop + PLOT_H + NONE_H} y2={plotTop + PLOT_H + NONE_H + 4} className="stroke-muted-foreground/60" />
+                <text x={x(tt)} y={height - 4} textAnchor="middle" className="fill-muted-foreground text-[10px] tabular">
+                  {hm(tt)}
                 </text>
               </g>
             ))}
@@ -370,7 +370,7 @@ export function CheckpointChart({ measurement, plan, filmEndMs }: { measurement:
           </div>
         )}
       </div>
-      {points.length === 0 && <p className="text-xs text-muted-foreground">No checkpoints: the analysis stopped before them.</p>}
+      {points.length === 0 && <p className="text-xs text-muted-foreground">{t('No checkpoints: the analysis stopped before them.')}</p>}
     </div>
   );
 }

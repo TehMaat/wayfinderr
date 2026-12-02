@@ -12,7 +12,7 @@ installarlo, prima vedi [Installazione](installation.md).
   che punta al frontend, mai al backend
 - [ ] Dietro un reverse proxy: la porta 3000 non raggiungibile da fuori aggirandolo (con l'HTTPS integrato quella porta è solo HTTPS)
 - [ ] Backup del database
-- [ ] Chiavi SSH o password di ogni server provate (**Servers** → **Test**)
+- [ ] Chiavi SSH o password di ogni server provate (**Server** → **Test**)
 
 ## Avvio su un server
 
@@ -300,7 +300,7 @@ UTC, JSON Lines: `time`, `source`, `level`, `msg` e i campi strutturati). Con il
 del runner di Dyadrr (`dyadrr.runner.jsonl` nella cartella dei lavori, che il runner tiene intorno a
 1 MiB) viene copiato in `logs/dyadrr-runner/`, e il log di ogni analisi e merge si tiene in
 `logs/dyadrr-jobs/<giorno>/` prima che si tolgano i file del lavoro, con la coppia a cui serviva. La
-pagina **Logs** li legge tutti, e la pagina di una coppia mostra i suoi.
+pagina **Log** li legge tutti, e la pagina di una coppia mostra i suoi.
 
 | Variabile | Predefinito | Significato |
 |---|---|---|

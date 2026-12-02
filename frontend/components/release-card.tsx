@@ -15,6 +15,7 @@ import { addReleaseTorrent, answerRelease, linkRelease, runRelease, stopRelease 
 import { releaseApi } from '@/lib/api';
 import { useAppStore, type ReleasePrompt, type TorrentClient, type Upload } from '@/lib/store';
 import { formatDate, formatDuration } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const parsePrompt = (value: string | null): ReleasePrompt | null => {
   try {
@@ -42,14 +43,11 @@ function PromptBox({ upload, prompt }: { upload: Upload; prompt: ReleasePrompt |
       {prompt?.kind === 'duplicate' ? (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={busy} onClick={() => send('c')}>
-            Continue (C)
-          </Button>
+            {t('Continue (C)')}</Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => send('s')}>
-            Skip (S)
-          </Button>
+            {t('Skip (S)')}</Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => send('q')}>
-            Quit (Q)
-          </Button>
+            {t('Quit (Q)')}</Button>
         </div>
       ) : (
         <form
@@ -63,18 +61,16 @@ function PromptBox({ upload, prompt }: { upload: Upload; prompt: ReleasePrompt |
             value={text}
             onChange={(e) => setText(numeric ? e.target.value.replace(/\D/g, '') : e.target.value)}
             inputMode={numeric ? 'numeric' : undefined}
-            placeholder={numeric ? 'TMDB id' : prompt?.kind === 'trailer' ? 'YouTube id' : prompt ? 'Answer' : 'Type to the command, then Enter'}
+            placeholder={numeric ? t('TMDB id') : prompt?.kind === 'trailer' ? t('YouTube id') : prompt ? t('Answer') : t('Type to the command, then Enter')}
             className="h-8 font-mono text-xs"
             autoFocus={Boolean(prompt)}
           />
           <Button type="submit" size="sm" disabled={busy}>
             {busy ? <Loader2 className="animate-spin" /> : prompt ? <Send /> : <CornerDownLeft />}
-            Send
-          </Button>
+            {t('Send')}</Button>
           {(prompt?.kind === 'tmdb' || prompt?.kind === 'trailer') && (
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => send('0')}>
-              Skip (0)
-            </Button>
+              {t('Skip (0)')}</Button>
           )}
         </form>
       )}
@@ -91,7 +87,7 @@ function TorrentRow({ label, children }: { label: string; children: React.ReactN
   );
 }
 
-const missing = <span className="text-warning">Missing</span>;
+const missing = <span className="text-warning">{t('Missing')}</span>;
 
 /** The .torrent the tracker gave back: downloadable, with its info hash */
 function TrackerTorrent({ upload }: { upload: Upload }) {
@@ -112,10 +108,10 @@ function TrackerTorrent({ upload }: { upload: Upload }) {
           missing
         )}
       </TorrentRow>
-      <TorrentRow label="Info hash">
+      <TorrentRow label={t('Info hash')}>
         {upload.releaseTorrentHash ? <span className="select-all font-mono text-xs">{upload.releaseTorrentHash}</span> : missing}
       </TorrentRow>
-      <TorrentRow label="Tracker">{upload.releaseTracker ?? (upload.releaseTorrentHash ? '–' : missing)}</TorrentRow>
+      <TorrentRow label={t('Tracker')}>{upload.releaseTracker ?? (upload.releaseTorrentHash ? '–' : missing)}</TorrentRow>
     </div>
   );
 }
@@ -134,30 +130,27 @@ function VersionLine({ upload }: { upload: Upload }) {
         <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="flex-1">
-            Version to choose:{' '}
+            {t('Version to choose:')}{' '}
             {v.sources.map((s, i) => (
               <span key={i}>
                 {i > 0 && ', '}
                 <span className="font-medium">{versionLabel(s.version)}</span> {versionOrigin(s)}
               </span>
             ))}
-            . The rename waits for it.
-          </span>
+            {t('. The rename waits for it.')}</span>
           <Button size="sm" variant="outline" className="h-7" onClick={() => setOpen(true)}>
-            Choose…
-          </Button>
+            {t('Choose…')}</Button>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-sm">
           <Clapperboard className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span>
-            Version <span className="font-medium">{versionLabel(v.version!)}</span>
+            {t('Version')}{' '}<span className="font-medium">{versionLabel(v.version!)}</span>
             {v.origin && <span className="text-muted-foreground"> · {versionOrigin({ origin: v.origin, from: v.from })}</span>}
           </span>
           {!releaseRunning(upload) && (
             <Button size="sm" variant="ghost" className="h-7" onClick={() => setOpen(true)}>
-              Change…
-            </Button>
+              {t('Change…')}</Button>
           )}
         </div>
       )}
@@ -175,21 +168,18 @@ function LocalReleaseCard({ upload, client }: { upload: Upload; client: TorrentC
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Tags className="h-4 w-4 text-muted-foreground" />
-          Tracker
-        </CardTitle>
-        <Badge variant="secondary">Not uploaded</Badge>
+          {t('Tracker')}</CardTitle>
+        <Badge variant="secondary">{t('Not uploaded')}</Badge>
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Release it from {client.name} instead of uploading it: the file is moved into its own folder on that machine
-          {client.trackerCommand ? ', then the tracker command uploads it and seeds it there' : ''}.
-          {stops && ' Its upload stops.'}
+          {t('Release it from')}{' '}{client.name} {' '}{t('instead of uploading it: the file is moved into its own folder on that machine')}{client.trackerCommand ? t(', then the tracker command uploads it and seeds it there') : ''}.
+          {stops && t(' Its upload stops.')}
         </p>
         <VersionLine upload={upload} />
         <Button size="sm" onClick={() => setDialogOpen(true)}>
           <HardDriveDownload />
-          Release locally…
-        </Button>
+          {t('Release locally…')}</Button>
       </CardContent>
       {dialogOpen && <ReleaseDialog upload={upload} open={dialogOpen} onOpenChange={setDialogOpen} local />}
     </Card>
@@ -253,9 +243,8 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Tags className="h-4 w-4 text-muted-foreground" />
-          Tracker
-        </CardTitle>
-        {status ? <Badge variant={status.variant}>{status.label}</Badge> : <Badge variant="secondary">Not renamed</Badge>}
+          {t('Tracker')}</CardTitle>
+        {status ? <Badge variant={status.variant}>{status.label}</Badge> : <Badge variant="secondary">{t('Not renamed')}</Badge>}
       </CardHeader>
       <CardContent className="space-y-3">
         {upload.releaseName ? (
@@ -264,16 +253,15 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
             {upload.releaseMessage && <p className="text-muted-foreground">{upload.releaseMessage}</p>}
             {(upload.releaseCompletedAt || upload.releaseStartedAt) && (
               <p className="text-xs text-muted-foreground tabular">
-                {upload.releaseCompletedAt ? `Ended ${formatDate(upload.releaseCompletedAt)}` : `Started ${formatDate(upload.releaseStartedAt)}`}
+                {upload.releaseCompletedAt ? t('Ended {date}', { date: formatDate(upload.releaseCompletedAt) }) : t('Started {date}', { date: formatDate(upload.releaseStartedAt) })}
                 {duration !== null && ` · ${formatDuration(duration)}`}
               </p>
             )}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Rename the file on the server as a release
-            {hasCommand ? ', then upload it to the tracker' : ''}.
-            {!hasCommand && server && ` No tracker command set for ${server.name}.`}
+            {t('Rename the file on the server as a release')}{hasCommand ? t(', then upload it to the tracker') : ''}.
+            {!hasCommand && server && t(' No tracker command set for {name}.', { name: server.name })}
           </p>
         )}
 
@@ -296,8 +284,7 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
           {running && (
             <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => stopRelease(upload.id))}>
               <Square className="fill-current" />
-              Stop
-            </Button>
+              {t('Stop')}</Button>
           )}
           {canRelease(upload) && (
             <Button
@@ -307,20 +294,20 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
               onClick={() => setDialogOpen(true)}
             >
               <Tags />
-              {upload.releaseName ? 'Rename again…' : hasCommand ? 'Rename & upload…' : 'Rename…'}
+              {upload.releaseName ? t('Rename again…') : hasCommand ? t('Rename & upload…') : t('Rename…')}
             </Button>
           )}
           {canRelease(upload) && (
             <Tooltip
               content={
                 upload.releaseName
-                  ? 'Look for the file and its .torrent on the server again, and read its media info from there'
-                  : 'Already renamed and on the tracker? Find the file on the server (by size) and its .torrent in the uploader’s .torrent archive'
+                  ? t('Look for the file and its .torrent on the server again, and read its media info from there')
+                  : t('Already renamed and on the tracker? Find the file on the server (by size) and its .torrent in the uploader’s .torrent archive')
               }
             >
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => linkRelease(upload.id))}>
                 <Link2 />
-                {upload.releaseName ? 'Check on the server' : 'Link existing release'}
+                {upload.releaseName ? t('Check on the server') : t('Link existing release')}
               </Button>
             </Tooltip>
           )}
@@ -328,13 +315,13 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
             <Tooltip
               content={
                 upload.releaseTorrentHash
-                  ? 'Replace the stored .torrent with one downloaded from the tracker'
-                  : 'Not in the uploader’s .torrent archive? Add the .torrent downloaded from the tracker'
+                  ? t('Replace the stored .torrent with one downloaded from the tracker')
+                  : t('Not in the uploader’s .torrent archive? Add the .torrent downloaded from the tracker')
               }
             >
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => torrentInput.current?.click()}>
                 <FileUp />
-                {upload.releaseTorrentHash ? 'Replace .torrent…' : 'Add .torrent…'}
+                {upload.releaseTorrentHash ? t('Replace .torrent…') : t('Add .torrent…')}
               </Button>
             </Tooltip>
           )}
@@ -352,8 +339,7 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
           {canRerun && (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => runRelease(upload.id))}>
               <Play />
-              Upload to the tracker again
-            </Button>
+              {t('Upload to the tracker again')}</Button>
           )}
         </div>
       </CardContent>

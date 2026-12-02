@@ -23,7 +23,7 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 |---|---|---|
 | `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Cartella dell'host con i `.mkv` (la cartella osservata), montata come `/makemkv-output` nel backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
 | `DOWNLOADS_DIR` | `./downloads` | Cartella dell'host con i download (dischi, archivi RAR): in sola lettura nel backend (`/downloads`, tranne la sua cartella `.wayfinderr` dove si estraggono gli archivi), in MakeMKV (`/storage`) e in Dyadrr (`/data/downloads`) |
-| `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Clients**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
+| `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Client**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
 | `WAYFINDERR_TAG` | `latest` | Versione delle immagini: `latest` (ultimo commit su `main`), una release come `0.32.1`, o `sha-<commit>` |
 | `WAYFINDERR_REGISTRY` | `ghcr.io/tehmaat` | Da dove arrivano le immagini di Wayfinderr (il registry di un fork, un mirror) |
 | `DYADRR_TAG` | `latest` | Versione dell'immagine di Dyadrr: `latest`, una release come `0.21.0`, o `sha-<commit>` |
@@ -50,7 +50,7 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn`, `error`, `fatal` |
-| `LOG_RETENTION_DAYS` | `30` | Giorni di storico dei log tenuti su disco (la pagina **Logs**), oggi compreso. `0`: per sempre |
+| `LOG_RETENTION_DAYS` | `30` | Giorni di storico dei log tenuti su disco (la pagina **Log**), oggi compreso. `0`: per sempre |
 | `LOG_MAX_SIZE_MB` | `500` | Spazio massimo di tutta la cartella dei log; oltre, si tolgono prima i giorni più vecchi. `0`: nessun limite |
 | `LOG_DIR` | `<cartella del database>/logs` | Dove si tiene lo storico dei log |
 
@@ -135,9 +135,9 @@ osservata.
 
 | Dove | Cosa |
 |---|---|
-| **Servers** | Server di destinazione: tipo, accesso SSH, cartella remota, regola sulle tracce (salta i file senza italiano, o carica sempre), token Ultra-API, impostazioni della pubblicazione sul tracker |
-| **Clients** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale |
-| **Rips** → *Exclusions* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
-| **Merge** → *Choices* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge |
+| **Server** | Server di destinazione: tipo, accesso SSH, cartella remota, regola sulle tracce (salta i file senza italiano, o carica sempre), token Ultra-API, impostazioni della pubblicazione sul tracker |
+| **Client** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale |
+| **Rip** → *Esclusioni* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
+| **Merge** → *Scelte* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge |
 | Menu dell'account | Cambio password, chiave API (`X-Api-Key`), uscita da tutti i dispositivi |
 | Barra laterale | Tema e colore d'accento (tenuti nel browser) |

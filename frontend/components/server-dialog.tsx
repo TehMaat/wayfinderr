@@ -18,6 +18,7 @@ import { serversApi } from '@/lib/api';
 import { parseUltra, SERVER_TYPES, serverTypeInfo, ULTRA_RELEASE_DIR, ultraFields, type ServerType } from '@/lib/server-types';
 import { useAppStore, type Server } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const emptyForm = (server?: Server) => ({
   type: (server?.type ?? 'ULTRA') as ServerType,
@@ -120,10 +121,10 @@ export function ServerDialog({
         await serversApi.createServer(payload);
       }
       await useAppStore.getState().loadServers();
-      toast.success(isEdit ? 'Server updated' : 'Server added', { description: form.name });
+      toast.success(isEdit ? t('Server updated') : t('Server added'), { description: form.name });
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, 'Failed to save server'));
+      setError(errorMessage(err, t('Failed to save server')));
     } finally {
       setSaving(false);
     }
@@ -133,8 +134,8 @@ export function ServerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{isEdit ? `Edit ${server?.name}` : 'Add server'}</DialogTitle>
-          <DialogDescription>Where the uploads go. Pick the kind of server: the form shows what it needs.</DialogDescription>
+          <DialogTitle>{isEdit ? `Edit ${server?.name}` : t('Add server')}</DialogTitle>
+          <DialogDescription>{t('Where the uploads go. Pick the kind of server: the form shows what it needs.')}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-5">
@@ -145,51 +146,51 @@ export function ServerDialog({
           )}
 
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Server type</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Server type')}</p>
             <div className="grid gap-2 sm:grid-cols-3">
-              {SERVER_TYPES.map((t) => {
-                const selected = t.type === form.type;
+              {SERVER_TYPES.map((tt) => {
+                const selected = tt.type === form.type;
                 return (
                   <button
-                    key={t.type}
+                    key={tt.type}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => selectType(t.type)}
+                    onClick={() => selectType(tt.type)}
                     className={cn(
                       'flex flex-col gap-1.5 rounded-md border p-3 text-left transition-colors',
                       selected ? 'border-primary bg-primary/10' : 'hover:bg-accent/50'
                     )}
                   >
-                    <span className="text-sm font-semibold">{t.label}</span>
-                    <span className="text-xs text-muted-foreground">{t.description}</span>
+                    <span className="text-sm font-semibold">{tt.label}</span>
+                    <span className="text-xs text-muted-foreground">{tt.description}</span>
                     <span className="mt-auto self-start rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                      {t.space}
+                      {tt.space}
                     </span>
                   </button>
                 );
               })}
             </div>
             {losingApi && (
-              <p className="text-[11px] text-warning">Saving removes the Ultra-API endpoint, token and restart settings.</p>
+              <p className="text-[11px] text-warning">{t('Saving removes the Ultra-API endpoint, token and restart settings.')}</p>
             )}
           </div>
 
-          <Field label="Name">
-            <Input name="name" value={form.name} onChange={update} placeholder="Server 1" required autoFocus />
+          <Field label={t('Name')}>
+            <Input name="name" value={form.name} onChange={update} placeholder={t('Server 1')} required autoFocus />
           </Field>
 
           {isUltra && (
             <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Ultra.cc</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Ultra.cc')}</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Username">
+                <Field label={t('Username')}>
                   <Input name="ultraUser" value={form.ultraUser} onChange={updateUltra} placeholder="username" />
                 </Field>
-                <Field label="Host" hint="The part before .usbx.me">
+                <Field label={t('Host')} hint={t('The part before .usbx.me')}>
                   <Input name="ultraHost" value={form.ultraHost} onChange={updateUltra} placeholder="host" />
                 </Field>
               </div>
-              <Field label="Ultra-API endpoint" hint="Filled in from username and host; from the Ultra.cc Storage/Traffic API script">
+              <Field label={t('Ultra-API endpoint')} hint={t('Filled in from username and host; from the Ultra.cc Storage/Traffic API script')}>
                 <Input
                   name="apiEndpoint"
                   type="url"
@@ -199,14 +200,14 @@ export function ServerDialog({
                   required
                 />
               </Field>
-              <Field label="Ultra-API token">
+              <Field label={t('Ultra-API token')}>
                 <Input
                   name="apiToken"
                   type="password"
                   value={form.apiToken}
                   onChange={update}
                   autoComplete="new-password"
-                  placeholder={isEdit && server?.hasApiToken ? 'Unchanged' : undefined}
+                  placeholder={isEdit && server?.hasApiToken ? t('Unchanged') : undefined}
                   required={!(isEdit && server?.hasApiToken)}
                 />
               </Field>
@@ -214,27 +215,27 @@ export function ServerDialog({
           )}
 
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">SSH / SFTP</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('SSH / SFTP')}</p>
             <div className="grid grid-cols-[1fr_6rem] gap-3">
-              <Field label="Host" hint={isUltra ? 'Filled in from the Ultra.cc host' : undefined}>
+              <Field label={t('Host')} hint={isUltra ? t('Filled in from the Ultra.cc host') : undefined}>
                 <Input name="sshHost" value={form.sshHost} onChange={update} placeholder={info.hostPlaceholder} required />
               </Field>
-              <Field label="Port">
+              <Field label={t('Port')}>
                 <Input name="sshPort" type="number" value={form.sshPort} onChange={update} required />
               </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Username">
+              <Field label={t('Username')}>
                 <Input name="sshUsername" value={form.sshUsername} onChange={update} required />
               </Field>
-              <Field label="Password">
+              <Field label={t('Password')}>
                 <Input
                   name="sshPassword"
                   type="password"
                   value={form.sshPassword}
                   onChange={update}
                   autoComplete="new-password"
-                  placeholder={isEdit && server?.hasSshPassword ? 'Unchanged' : 'Blank = SSH key'}
+                  placeholder={isEdit && server?.hasSshPassword ? t('Unchanged') : t('Blank = SSH key')}
                 />
               </Field>
             </div>
@@ -247,7 +248,7 @@ export function ServerDialog({
                 }}
               />
             )}
-            <Field label="Remote folder" hint="Created if missing">
+            <Field label={t('Remote folder')} hint={t('Created if missing')}>
               <Input
                 name="sshPath"
                 value={form.sshPath}
@@ -257,62 +258,61 @@ export function ServerDialog({
               />
             </Field>
             <p className="text-[11px] text-muted-foreground">
-              Free space:{' '}
+              {t('Free space:')}{' '}
               {isUltra
-                ? 'from the Ultra-API; over SSH (the account quota) while it does not answer.'
-                : 'over SSH, from the account quota, else from the disk of the remote folder.'}
+                ? t('from the Ultra-API; over SSH (the account quota) while it does not answer.')
+                : t('over SSH, from the account quota, else from the disk of the remote folder.')}
             </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
-            <Field label="Media policy">
+            <Field label={t('Media policy')}>
               <Select name="mediaCheckPolicy" value={form.mediaCheckPolicy} onChange={update}>
-                <option value="SKIP_NO_ITA">Skip files without Italian audio/subs</option>
-                <option value="ALWAYS_UPLOAD">Always upload</option>
+                <option value="SKIP_NO_ITA">{t('Skip files without Italian audio/subs')}</option>
+                <option value="ALWAYS_UPLOAD">{t('Always upload')}</option>
               </Select>
             </Field>
-            <Field label="Retries">
+            <Field label={t('Retries')}>
               <Input name="maxRetries" type="number" min={1} max={10} value={form.maxRetries} onChange={update} />
             </Field>
           </div>
 
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Tracker release</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Tracker release')}</p>
             <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
-              <Field label="Release folder" hint="Renamed files go to <folder>/<name>/; relative to the SSH home">
+              <Field label={t('Release folder')} hint={t('Renamed files go to <folder>/<name>/; relative to the SSH home')}>
                 <Input name="releaseDir" value={form.releaseDir} onChange={update} placeholder={info.releasePlaceholder} required />
               </Field>
-              <Field label="Release tag" hint="Name ends with -TAG">
+              <Field label={t('Release tag')} hint={t('Name ends with -TAG')}>
                 <Input name="releaseTag" value={form.releaseTag} onChange={update} placeholder="TAG" />
               </Field>
             </div>
             <Field
-              label="Tracker command"
-              hint="Runs on the server in tmux after the rename; {path}, {folder}, {name} are replaced. Blank = rename only"
+              label={t('Tracker command')}
+              hint={t('Runs on the server in tmux after the rename; {path}, {folder}, {name} are replaced. Blank = rename only')}
             >
               <Input
                 name="trackerCommand"
                 value={form.trackerCommand}
                 onChange={update}
-                placeholder="uploader -u {path}"
+                placeholder={t('uploader -u {path}')}
                 className="font-mono text-xs"
               />
             </Field>
-            <Field label="After each upload">
+            <Field label={t('After each upload')}>
               <Select name="releaseAuto" value={form.releaseAuto} onChange={update}>
-                <option value="false">Nothing: rename from the upload history</option>
-                <option value="true">Ask for the release name right away</option>
+                <option value="false">{t('Nothing: rename from the upload history')}</option>
+                <option value="true">{t('Ask for the release name right away')}</option>
               </Select>
             </Field>
           </div>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
+              {t('Cancel')}</Button>
             <Button type="submit" disabled={saving}>
               {saving && <Loader2 className="animate-spin" />}
-              {isEdit ? 'Save changes' : 'Add server'}
+              {isEdit ? t('Save changes') : t('Add server')}
             </Button>
           </DialogFooter>
         </form>

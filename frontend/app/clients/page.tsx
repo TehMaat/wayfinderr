@@ -37,6 +37,7 @@ import { SourceTorrentsCard } from '@/components/source-torrents-card';
 import { deleteClient, testClient } from '@/lib/actions';
 import { useAppStore, type TorrentClient } from '@/lib/store';
 import { cn, timeAgo } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function Detail({ icon: Icon, children }: { icon: typeof Magnet; children: React.ReactNode }) {
   return (
@@ -51,7 +52,7 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
   const [testing, setTesting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const auth = client.hasApiKey ? 'API key' : client.username ? `login as ${client.username}` : 'no login';
+  const auth = client.hasApiKey ? t('API key') : client.username ? t('login as {username}', { username: client.username }) : t('no login');
 
   return (
     <Card className="flex flex-col">
@@ -69,27 +70,25 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
                   client.enabled ? 'bg-success shadow-[0_0_6px_hsl(var(--success))]' : 'bg-muted-foreground/40'
                 )}
               />
-              qBittorrent · {client.enabled ? 'Enabled' : 'Disabled'}
+              {t('qBittorrent ·')}{' '}{client.enabled ? t('Enabled') : t('Disabled')}
             </p>
           </div>
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Client actions">
+            <Button variant="ghost" size="icon" aria-label={t('Client actions')}>
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={onEdit}>
               <Pencil />
-              Edit
-            </DropdownMenuItem>
+              {t('Edit')}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem destructive onSelect={() => setConfirmOpen(true)}>
               <Trash2 />
-              Delete
-            </DropdownMenuItem>
+              {t('Delete')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -97,18 +96,18 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
       <div className="grid gap-2 border-t px-4 py-3">
         <Detail icon={Link2}>{client.url}</Detail>
         <Detail icon={KeyRound}>{auth}</Detail>
-        <Detail icon={Tag}>{client.category ? `Category "${client.category}"` : 'All finished torrents'}</Detail>
+        <Detail icon={Tag}>{client.category ? `Category "${client.category}"` : t('All finished torrents')}</Detail>
         <Detail icon={ShieldCheck}>
-          {client.autoRemove ? 'Removes automatically when 100% certain' : 'Only suggests, you remove'}
+          {client.autoRemove ? t('Removes automatically when 100% certain') : t('Only suggests, you remove')}
         </Detail>
-        <Detail icon={FolderOpen}>{client.deleteFiles ? 'Deletes the downloaded files too' : 'Keeps the downloaded files'}</Detail>
+        <Detail icon={FolderOpen}>{client.deleteFiles ? t('Deletes the downloaded files too') : t('Keeps the downloaded files')}</Detail>
         <Detail icon={HardDrive}>
-          {client.minFreeGB ? `Pauses all torrents below ${client.minFreeGB} GB free` : 'No disk space check'}
+          {client.minFreeGB ? t('Pauses all torrents below {minFreeGB} GB free', { minFreeGB: client.minFreeGB }) : t('No disk space check')}
         </Detail>
         <Detail icon={HardDriveDownload}>
           {client.localRelease
-            ? `Local release into ${client.releaseDir} (${client.sshUsername}@${client.sshHost})`
-            : 'No local release'}
+            ? t('Local release into {releaseDir} ({sshUsername}@{sshHost})', { releaseDir: client.releaseDir, sshUsername: client.sshUsername, sshHost: client.sshHost })
+            : t('No local release')}
         </Detail>
       </div>
 
@@ -116,7 +115,7 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
         <div className="flex items-start gap-2 border-t bg-warning/10 px-4 py-3 text-xs text-warning">
           <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
           <span>
-            Torrents paused for low disk space · {timeAgo(client.spacePausedAt)}
+            {t('Torrents paused for low disk space ·')}{' '}{timeAgo(client.spacePausedAt)}
             {client.spaceMessage && <span className="block text-muted-foreground">{client.spaceMessage}</span>}
           </span>
         </div>
@@ -143,19 +142,18 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
           }}
         >
           <Activity className={cn(testing && 'animate-pulse')} />
-          {testing ? 'Testing…' : 'Test connection'}
+          {testing ? t('Testing…') : t('Test connection')}
         </Button>
         <Button variant="ghost" size="sm" onClick={onEdit}>
           <Pencil />
-          Edit
-        </Button>
+          {t('Edit')}</Button>
       </div>
 
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={`Delete ${client.name}?`}
-        description="Wayfinderr stops removing torrents from this client. Nothing in qBittorrent is touched."
+        description={t('Wayfinderr stops removing torrents from this client. Nothing in qBittorrent is touched.')}
         onConfirm={() => deleteClient(client.id)}
       />
     </Card>
@@ -175,19 +173,14 @@ function TmdbCard() {
         </div>
         <div className="min-w-0 space-y-1">
           <p className="flex items-center gap-2 font-semibold">
-            TMDB
-            {ripStatus === null ? null : configured ? (
-              <Badge variant="success">Configured</Badge>
+            {t('TMDB')}{ripStatus === null ? null : configured ? (
+              <Badge variant="success">{t('Configured')}</Badge>
             ) : (
-              <Badge variant="warning">TMDB_API_KEY not set</Badge>
+              <Badge variant="warning">{t('TMDB_API_KEY not set')}</Badge>
             )}
           </p>
           <p className="text-xs text-muted-foreground">
-            Matches an MKV to its torrent across languages: &quot;LA_CITTA_SOMMERSA&quot; and
-            &quot;The.Sunken.City.2019.BluRay&quot; are the same film. Without it only names in the same language match.
-            Discs ripped by Wayfinderr are matched by their download, TMDB or not. The key is the one the ripper uses:
-            set <code className="font-mono">TMDB_API_KEY</code> (free from themoviedb.org → Settings → API).
-          </p>
+            {t('Matches an MKV to its torrent across languages: "LA_CITTA_SOMMERSA" and "The.Sunken.City.2019.BluRay" are the same film. Without it only names in the same language match. Discs ripped by Wayfinderr are matched by their download, TMDB or not. The key is the one the ripper uses: set')}{' '}<code className="font-mono">TMDB_API_KEY</code> {' '}{t('(free from themoviedb.org → Settings → API).')}</p>
         </div>
       </div>
     </Card>
@@ -208,13 +201,12 @@ export default function ClientsPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
       <PageHeader
-        title="Clients"
-        description="Once an MKV is uploaded, the torrent it was ripped from is found (by its download, or by name and TMDB titles) and removed."
+        title={t('Clients')}
+        description={t('Once an MKV is uploaded, the torrent it was ripped from is found (by its download, or by name and TMDB titles) and removed.')}
         actions={
           <Button onClick={openAdd}>
             <Plus />
-            Add client
-          </Button>
+            {t('Add client')}</Button>
         }
       />
 
@@ -228,13 +220,12 @@ export default function ClientsPage() {
         <Card>
           <EmptyState
             icon={Magnet}
-            title="No download client configured"
-            description="Add qBittorrent: after each upload Wayfinderr removes the source torrent, so finished rips don't pile up."
+            title={t('No download client configured')}
+            description={t('Add qBittorrent: after each upload Wayfinderr removes the source torrent, so finished rips don\'t pile up.')}
             action={
               <Button onClick={openAdd}>
                 <Plus />
-                Add client
-              </Button>
+                {t('Add client')}</Button>
             }
           />
         </Card>

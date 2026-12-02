@@ -44,6 +44,7 @@ film.
 - 🔐 **Login**: one account, sessions, API key for scripts; one reverse proxy entry is enough
 - 🔒 **Built-in HTTPS**: with a certificate you copy in, the app's own port speaks HTTPS, no other container or port; a new certificate is taken up without a restart
 - 🌗 **Dark and light theme**, five accent colors
+- 🌍 **English and Italian**: the browser's language, or the one chosen at the bottom of the sidebar
 
 **Stack**: Node.js 20 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (optional)
 

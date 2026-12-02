@@ -17,6 +17,7 @@ import { SshHostKey } from '@/components/ssh-host-key';
 import { clientsApi } from '@/lib/api';
 import { useAppStore, type TorrentClient } from '@/lib/store';
 import { errorMessage } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const emptyForm = (client?: TorrentClient) => ({
   name: client?.name ?? '',
@@ -94,10 +95,10 @@ export function ClientDialog({
         await clientsApi.createClient(data);
       }
       await useAppStore.getState().loadClients();
-      toast.success(isEdit ? 'Client updated' : 'Client added', { description: form.name });
+      toast.success(isEdit ? t('Client updated') : t('Client added'), { description: form.name });
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, 'Failed to save client'));
+      setError(errorMessage(err, t('Failed to save client')));
     } finally {
       setSaving(false);
     }
@@ -107,10 +108,9 @@ export function ClientDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{isEdit ? `Edit ${client?.name}` : 'Add qBittorrent client'}</DialogTitle>
+          <DialogTitle>{isEdit ? `Edit ${client?.name}` : t('Add qBittorrent client')}</DialogTitle>
           <DialogDescription>
-            After an upload, the torrent the MKV was ripped from is found here and removed.
-          </DialogDescription>
+            {t('After an upload, the torrent the MKV was ripped from is found here and removed.')}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-5">
@@ -120,15 +120,15 @@ export function ClientDialog({
             </div>
           )}
 
-          <Field label="Name">
+          <Field label={t('Name')}>
             <Input name="name" value={form.name} onChange={update} placeholder="qBittorrent" required autoFocus />
           </Field>
 
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">WebUI</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('WebUI')}</p>
             <Field
               label="URL"
-              hint="From Docker use http://host.docker.internal:8080 to reach qBittorrent on this PC"
+              hint={t('From Docker use http://host.docker.internal:8080 to reach qBittorrent on this PC')}
             >
               <Input
                 name="url"
@@ -140,58 +140,58 @@ export function ClientDialog({
               />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Username" hint="Blank if the WebUI skips login for this host">
+              <Field label={t('Username')} hint={t('Blank if the WebUI skips login for this host')}>
                 <Input name="username" value={form.username} onChange={update} autoComplete="off" />
               </Field>
-              <Field label="Password">
+              <Field label={t('Password')}>
                 <Input
                   name="password"
                   type="password"
                   value={form.password}
                   onChange={update}
                   autoComplete="new-password"
-                  placeholder={isEdit && client?.hasPassword ? 'Unchanged' : ''}
+                  placeholder={isEdit && client?.hasPassword ? t('Unchanged') : ''}
                 />
               </Field>
             </div>
-            <Field label="API key" hint="qBittorrent 5.2+: replaces username and password">
+            <Field label={t('API key')} hint={t('qBittorrent 5.2+: replaces username and password')}>
               <Input
                 name="apiKey"
                 type="password"
                 value={form.apiKey}
                 onChange={update}
                 autoComplete="new-password"
-                placeholder={isEdit && client?.hasApiKey ? 'Unchanged' : 'Optional'}
+                placeholder={isEdit && client?.hasApiKey ? t('Unchanged') : t('Optional')}
               />
             </Field>
           </div>
 
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cleanup</p>
-            <Field label="Category" hint="Only torrents in this category are considered. Blank = all finished torrents">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Cleanup')}</p>
+            <Field label={t('Category')} hint={t('Only torrents in this category are considered. Blank = all finished torrents')}>
               <Input name="category" value={form.category} onChange={update} placeholder="rip" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="When matched">
+              <Field label={t('When matched')}>
                 <Select name="autoRemove" value={String(form.autoRemove)} onChange={updateFlag}>
-                  <option value="true">Remove automatically if 100% certain</option>
-                  <option value="false">Only suggest, I remove it</option>
+                  <option value="true">{t('Remove automatically if 100% certain')}</option>
+                  <option value="false">{t('Only suggest, I remove it')}</option>
                 </Select>
               </Field>
-              <Field label="Downloaded files">
+              <Field label={t('Downloaded files')}>
                 <Select name="deleteFiles" value={String(form.deleteFiles)} onChange={updateFlag}>
-                  <option value="false">Keep (remove the torrent only)</option>
-                  <option value="true">Delete with the torrent</option>
+                  <option value="false">{t('Keep (remove the torrent only)')}</option>
+                  <option value="true">{t('Delete with the torrent')}</option>
                 </Select>
               </Field>
             </div>
           </div>
 
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Disk space</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Disk space')}</p>
             <Field
-              label="Pause all torrents below (GB free)"
-              hint="When a disk of this machine (watch folder, downloads, database) has less free space, every torrent is paused; they resume with 10% more free (at least 1 GB). Blank = off"
+              label={t('Pause all torrents below (GB free)')}
+              hint={t('When a disk of this machine (watch folder, downloads, database) has less free space, every torrent is paused; they resume with 10% more free (at least 1 GB). Blank = off')}
             >
               <Input
                 name="minFreeGB"
@@ -201,44 +201,44 @@ export function ClientDialog({
                 step="any"
                 value={form.minFreeGB}
                 onChange={update}
-                placeholder="Off"
+                placeholder={t('Off')}
               />
             </Field>
           </div>
 
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Local release</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Local release')}</p>
             <Field
-              label="Release on this client's machine"
-              hint="Adds Release locally to files not uploaded yet: over SSH, the file is moved from the watch folder into its own folder in the release folder, then the tracker command uploads it and seeds it from this client"
+              label={t('Release on this client\'s machine')}
+              hint={t('Adds Release locally to files not uploaded yet: over SSH, the file is moved from the watch folder into its own folder in the release folder, then the tracker command uploads it and seeds it from this client')}
             >
               <Select name="localRelease" value={String(form.localRelease)} onChange={updateFlag}>
-                <option value="false">Off</option>
-                <option value="true">On</option>
+                <option value="false">{t('Off')}</option>
+                <option value="true">{t('On')}</option>
               </Select>
             </Field>
             {form.localRelease && (
               <>
                 <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
-                  <Field label="SSH host" hint="The machine qBittorrent runs on; from Docker, its address on the Docker network">
+                  <Field label={t('SSH host')} hint={t('The machine qBittorrent runs on; from Docker, its address on the Docker network')}>
                     <Input name="sshHost" value={form.sshHost} onChange={update} placeholder="172.19.19.1" required />
                   </Field>
-                  <Field label="SSH port">
+                  <Field label={t('SSH port')}>
                     <Input name="sshPort" type="number" min="1" max="65535" value={form.sshPort} onChange={update} />
                   </Field>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="SSH username">
+                  <Field label={t('SSH username')}>
                     <Input name="sshUsername" value={form.sshUsername} onChange={update} autoComplete="off" required />
                   </Field>
-                  <Field label="SSH password" hint="Blank: the key in SSH_PRIVATE_KEY_PATH">
+                  <Field label={t('SSH password')} hint={t('Blank: the key in SSH_PRIVATE_KEY_PATH')}>
                     <Input
                       name="sshPassword"
                       type="password"
                       value={form.sshPassword}
                       onChange={update}
                       autoComplete="new-password"
-                      placeholder={isEdit && client?.hasSshPassword ? 'Unchanged' : ''}
+                      placeholder={isEdit && client?.hasSshPassword ? t('Unchanged') : ''}
                     />
                   </Field>
                 </div>
@@ -255,20 +255,20 @@ export function ClientDialog({
                   />
                 )}
                 <Field
-                  label="Watch folder on that machine"
-                  hint="The folder Wayfinderr watches (WATCH_DIR), as that machine sees it. It must be on the same disk as the release folder"
+                  label={t('Watch folder on that machine')}
+                  hint={t('The folder Wayfinderr watches (WATCH_DIR), as that machine sees it. It must be on the same disk as the release folder')}
                 >
                   <Input name="hostWatchDir" value={form.hostWatchDir} onChange={update} placeholder="/mnt/data/extracted-mkv" required />
                 </Field>
-                <Field label="Release folder" hint="Where the release folders go, seen by qBittorrent too. Relative to the SSH home, or absolute">
+                <Field label={t('Release folder')} hint={t('Where the release folders go, seen by qBittorrent too. Relative to the SSH home, or absolute')}>
                   <Input name="releaseDir" value={form.releaseDir} onChange={update} placeholder="/mnt/data/downloads/releases" required />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
-                  <Field label="Release tag" hint="-TAG at the end">
-                    <Input name="releaseTag" value={form.releaseTag} onChange={update} placeholder="None" />
+                  <Field label={t('Release tag')} hint={t('-TAG at the end')}>
+                    <Input name="releaseTag" value={form.releaseTag} onChange={update} placeholder={t('None')} />
                   </Field>
-                  <Field label="Tracker command" hint="{path} {folder} {name} are replaced. Blank: move only">
-                    <Input name="trackerCommand" value={form.trackerCommand} onChange={update} placeholder="uploader -u {path}" className="font-mono" />
+                  <Field label={t('Tracker command')} hint={t('{path} {folder} {name} are replaced. Blank: move only')}>
+                    <Input name="trackerCommand" value={form.trackerCommand} onChange={update} placeholder={t('uploader -u {path}')} className="font-mono" />
                   </Field>
                 </div>
               </>
@@ -276,21 +276,20 @@ export function ClientDialog({
           </div>
 
           <div className="space-y-3">
-            <Field label="Status">
+            <Field label={t('Status')}>
               <Select name="enabled" value={String(form.enabled)} onChange={updateFlag}>
-                <option value="true">Enabled</option>
-                <option value="false">Disabled</option>
+                <option value="true">{t('Enabled')}</option>
+                <option value="false">{t('Disabled')}</option>
               </Select>
             </Field>
           </div>
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
+              {t('Cancel')}</Button>
             <Button type="submit" disabled={saving}>
               {saving && <Loader2 className="animate-spin" />}
-              {isEdit ? 'Save changes' : 'Add client'}
+              {isEdit ? t('Save changes') : t('Add client')}
             </Button>
           </DialogFooter>
         </form>

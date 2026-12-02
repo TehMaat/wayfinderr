@@ -24,6 +24,7 @@ import { Input, Label } from '@/components/ui/input';
 import { authApi } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, useAuthStore } from '@/lib/auth';
 import { errorMessage } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const username = useAuthStore((s) => s.username);
@@ -47,10 +48,10 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     setError(null);
     try {
       await authApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
-      toast.success('Password changed', { description: 'Other devices have been signed out' });
+      toast.success(t('Password changed'), { description: t('Other devices have been signed out') });
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, 'Could not change the password'));
+      setError(errorMessage(err, t('Could not change the password')));
     } finally {
       setBusy(false);
     }
@@ -60,8 +61,8 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Change password</DialogTitle>
-          <DialogDescription>Every other device is signed out; this one stays signed in.</DialogDescription>
+          <DialogTitle>{t('Change password')}</DialogTitle>
+          <DialogDescription>{t('Every other device is signed out; this one stays signed in.')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           {/* Lets password managers update the right account */}
@@ -72,7 +73,7 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             </div>
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="current-password">Current password</Label>
+            <Label htmlFor="current-password">{t('Current password')}</Label>
             <Input
               id="current-password"
               name="currentPassword"
@@ -85,7 +86,7 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="new-password">New password</Label>
+            <Label htmlFor="new-password">{t('New password')}</Label>
             <Input
               id="new-password"
               name="newPassword"
@@ -96,10 +97,10 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               minLength={MIN_PASSWORD_LENGTH}
               required
             />
-            <p className="text-[11px] text-muted-foreground">At least {MIN_PASSWORD_LENGTH} characters</p>
+            <p className="text-[11px] text-muted-foreground">{t('At least {MIN_PASSWORD_LENGTH} characters', { MIN_PASSWORD_LENGTH })}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="confirm-password">Confirm new password</Label>
+            <Label htmlFor="confirm-password">{t('Confirm new password')}</Label>
             <Input
               id="confirm-password"
               name="confirm"
@@ -109,12 +110,11 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               autoComplete="new-password"
               required
             />
-            {mismatch && <p className="text-[11px] text-destructive">The passwords do not match</p>}
+            {mismatch && <p className="text-[11px] text-destructive">{t('The passwords do not match')}</p>}
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
+              {t('Cancel')}</Button>
             <Button
               type="submit"
               disabled={
@@ -125,8 +125,7 @@ function ChangePasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
               }
             >
               {busy && <Loader2 className="animate-spin" />}
-              Change password
-            </Button>
+              {t('Change password')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -148,7 +147,7 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
     authApi
       .getApiKey()
       .then(({ data }) => setApiKey(data.apiKey))
-      .catch((err) => setError(errorMessage(err, 'Could not read the API key')));
+      .catch((err) => setError(errorMessage(err, t('Could not read the API key'))));
   }, [open]);
 
   const copy = async () => {
@@ -158,7 +157,7 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      toast.error('Could not copy: select the key and copy it by hand');
+      toast.error(t('Could not copy: select the key and copy it by hand'));
     }
   };
 
@@ -166,9 +165,9 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
     try {
       const { data } = await authApi.regenerateApiKey();
       setApiKey(data.apiKey);
-      toast.success('New API key', { description: 'The old one no longer works: update it in bookrr and your scripts' });
+      toast.success(t('New API key'), { description: t('The old one no longer works: update it in bookrr and your scripts') });
     } catch (err) {
-      toast.error('Could not regenerate the API key', { description: errorMessage(err) });
+      toast.error(t('Could not regenerate the API key'), { description: errorMessage(err) });
     }
   };
 
@@ -177,18 +176,16 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>API key</DialogTitle>
+            <DialogTitle>{t('API key')}</DialogTitle>
             <DialogDescription>
-              For other services, such as bookrr, and scripts: sent in the <code className="font-mono">X-Api-Key</code> header it
-              works like a login on every API. Keep it secret.
-            </DialogDescription>
+              {t('For other services, such as bookrr, and scripts: sent in the')}{' '}<code className="font-mono">X-Api-Key</code> {' '}{t('header it works like a login on every API. Keep it secret.')}</DialogDescription>
           </DialogHeader>
           {error ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>
           ) : (
             <div className="flex items-center gap-2">
-              <Input readOnly value={apiKey ?? ''} placeholder="Loading…" className="font-mono text-xs" onFocus={(e) => e.target.select()} />
-              <Button type="button" size="icon" variant="outline" disabled={!apiKey} onClick={copy} aria-label="Copy the API key">
+              <Input readOnly value={apiKey ?? ''} placeholder={t('Loading…')} className="font-mono text-xs" onFocus={(e) => e.target.select()} />
+              <Button type="button" size="icon" variant="outline" disabled={!apiKey} onClick={copy} aria-label={t('Copy the API key')}>
                 {copied ? <Check /> : <Copy />}
               </Button>
             </div>
@@ -196,20 +193,18 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={!apiKey} onClick={() => setConfirmRegenerate(true)}>
               <RefreshCw />
-              Regenerate
-            </Button>
+              {t('Regenerate')}</Button>
             <Button type="button" onClick={() => onOpenChange(false)}>
-              Done
-            </Button>
+              {t('Done')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
       <ConfirmDialog
         open={confirmRegenerate}
         onOpenChange={setConfirmRegenerate}
-        title="Regenerate the API key?"
-        description="The current key stops working at once: bookrr and every script using it must be given the new one."
-        confirmLabel="Regenerate"
+        title={t('Regenerate the API key?')}
+        description={t('The current key stops working at once: bookrr and every script using it must be given the new one.')}
+        confirmLabel={t('Regenerate')}
         onConfirm={regenerate}
       />
     </>
@@ -227,7 +222,7 @@ export function AccountMenu() {
       await authApi.logout();
       useAuthStore.getState().signedOut();
     } catch (err) {
-      toast.error('Could not sign out', { description: errorMessage(err) });
+      toast.error(t('Could not sign out'), { description: errorMessage(err) });
     }
   };
 
@@ -236,7 +231,7 @@ export function AccountMenu() {
       await authApi.logoutEverywhere();
       useAuthStore.getState().signedOut();
     } catch (err) {
-      toast.error('Could not sign out everywhere', { description: errorMessage(err) });
+      toast.error(t('Could not sign out everywhere'), { description: errorMessage(err) });
     }
   };
 
@@ -252,21 +247,17 @@ export function AccountMenu() {
         <DropdownMenuContent side="top" align="start">
           <DropdownMenuItem onSelect={() => setChanging(true)}>
             <KeyRound />
-            Change password
-          </DropdownMenuItem>
+            {t('Change password')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setShowingKey(true)}>
             <KeySquare />
-            API key
-          </DropdownMenuItem>
+            {t('API key')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setConfirmEverywhere(true)}>
             <MonitorX />
-            Sign out everywhere
-          </DropdownMenuItem>
+            {t('Sign out everywhere')}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={logout}>
             <LogOut />
-            Sign out
-          </DropdownMenuItem>
+            {t('Sign out')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -275,9 +266,9 @@ export function AccountMenu() {
       <ConfirmDialog
         open={confirmEverywhere}
         onOpenChange={setConfirmEverywhere}
-        title="Sign out everywhere?"
-        description="Every device signed in to Wayfinderr, this one included, will have to sign in again."
-        confirmLabel="Sign out everywhere"
+        title={t('Sign out everywhere?')}
+        description={t('Every device signed in to Wayfinderr, this one included, will have to sign in again.')}
+        confirmLabel={t('Sign out everywhere')}
         onConfirm={logoutEverywhere}
       />
     </>

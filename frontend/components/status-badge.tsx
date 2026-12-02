@@ -17,20 +17,21 @@ import {
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import type { RipStatus, UploadStatus } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 export const STATUS_META: Record<
   UploadStatus,
   { label: string; icon: LucideIcon; variant: NonNullable<BadgeProps['variant']>; color: string }
 > = {
-  UPLOADING: { label: 'Uploading', icon: Loader2, variant: 'default', color: 'text-primary' },
-  QUEUED: { label: 'Queued', icon: Clock, variant: 'info', color: 'text-info' },
-  PENDING: { label: 'Analyzing', icon: CircleDashed, variant: 'secondary', color: 'text-muted-foreground' },
-  COMPLETED: { label: 'Completed', icon: CheckCircle2, variant: 'success', color: 'text-success' },
-  FAILED: { label: 'Failed', icon: XCircle, variant: 'destructive', color: 'text-destructive' },
-  CANCELLED: { label: 'Stopped', icon: CircleStop, variant: 'secondary', color: 'text-muted-foreground' },
-  SKIPPED: { label: 'Skipped', icon: SkipForward, variant: 'warning', color: 'text-warning' },
-  HELD: { label: 'Held for merge', icon: Merge, variant: 'info', color: 'text-info' },
-  MERGED: { label: 'Merged', icon: Merge, variant: 'success', color: 'text-success' },
+  UPLOADING: { label: t('Uploading'), icon: Loader2, variant: 'default', color: 'text-primary' },
+  QUEUED: { label: t('Queued'), icon: Clock, variant: 'info', color: 'text-info' },
+  PENDING: { label: t('Analyzing'), icon: CircleDashed, variant: 'secondary', color: 'text-muted-foreground' },
+  COMPLETED: { label: t('Completed'), icon: CheckCircle2, variant: 'success', color: 'text-success' },
+  FAILED: { label: t('Failed'), icon: XCircle, variant: 'destructive', color: 'text-destructive' },
+  CANCELLED: { label: t('Stopped'), icon: CircleStop, variant: 'secondary', color: 'text-muted-foreground' },
+  SKIPPED: { label: t('Skipped'), icon: SkipForward, variant: 'warning', color: 'text-warning' },
+  HELD: { label: t('Held for merge'), icon: Merge, variant: 'info', color: 'text-info' },
+  MERGED: { label: t('Merged'), icon: Merge, variant: 'success', color: 'text-success' },
 };
 
 export function StatusBadge({ status, className }: { status: UploadStatus; className?: string }) {
@@ -48,16 +49,16 @@ export const RIP_STATUS_META: Record<
   RipStatus,
   { label: string; icon: LucideIcon; variant: NonNullable<BadgeProps['variant']>; color: string }
 > = {
-  WAITING: { label: 'Downloading', icon: Hourglass, variant: 'secondary', color: 'text-muted-foreground' },
-  QUEUED: { label: 'Queued', icon: Clock, variant: 'info', color: 'text-info' },
-  UNPACKING: { label: 'Unpacking', icon: PackageOpen, variant: 'default', color: 'text-primary' },
-  SCANNING: { label: 'Scanning', icon: ScanSearch, variant: 'default', color: 'text-primary' },
-  RIPPING: { label: 'Ripping', icon: Loader2, variant: 'default', color: 'text-primary' },
-  JOINING: { label: 'Joining', icon: Combine, variant: 'default', color: 'text-primary' },
-  DONE: { label: 'Done', icon: CheckCircle2, variant: 'success', color: 'text-success' },
-  NEEDS_ATTENTION: { label: 'Needs attention', icon: TriangleAlert, variant: 'warning', color: 'text-warning' },
-  FAILED: { label: 'Failed', icon: XCircle, variant: 'destructive', color: 'text-destructive' },
-  SKIPPED: { label: 'Skipped', icon: SkipForward, variant: 'secondary', color: 'text-muted-foreground' },
+  WAITING: { label: t('Downloading'), icon: Hourglass, variant: 'secondary', color: 'text-muted-foreground' },
+  QUEUED: { label: t('Queued'), icon: Clock, variant: 'info', color: 'text-info' },
+  UNPACKING: { label: t('Unpacking'), icon: PackageOpen, variant: 'default', color: 'text-primary' },
+  SCANNING: { label: t('Scanning'), icon: ScanSearch, variant: 'default', color: 'text-primary' },
+  RIPPING: { label: t('Ripping'), icon: Loader2, variant: 'default', color: 'text-primary' },
+  JOINING: { label: t('Joining'), icon: Combine, variant: 'default', color: 'text-primary' },
+  DONE: { label: t('Done'), icon: CheckCircle2, variant: 'success', color: 'text-success' },
+  NEEDS_ATTENTION: { label: t('Needs attention'), icon: TriangleAlert, variant: 'warning', color: 'text-warning' },
+  FAILED: { label: t('Failed'), icon: XCircle, variant: 'destructive', color: 'text-destructive' },
+  SKIPPED: { label: t('Skipped'), icon: SkipForward, variant: 'secondary', color: 'text-muted-foreground' },
 };
 
 export function RipStatusBadge({ status, className }: { status: RipStatus; className?: string }) {

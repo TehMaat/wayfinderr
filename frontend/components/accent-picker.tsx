@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ACCENTS, DEFAULT_ACCENT, currentAccent, setAccent, type Accent } from '@/lib/accents';
+import { t } from '@/lib/i18n';
 
 export function AccentPicker() {
   const [accent, setCurrent] = useState<Accent>(DEFAULT_ACCENT);
@@ -19,7 +20,7 @@ export function AccentPicker() {
   return (
     <DropdownMenu onOpenChange={(open) => open && setCurrent(currentAccent())}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Accent color">
+        <Button variant="ghost" size="icon" aria-label={t('Accent color')}>
           <Palette />
         </Button>
       </DropdownMenuTrigger>

@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { t } from '@/lib/i18n';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -35,9 +36,9 @@ export function formatDuration(seconds: number | null | undefined): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
-  if (m > 0) return `${m}m ${String(sec).padStart(2, '0')}s`;
-  return `${sec}s`;
+  if (h > 0) return t('{h}h {value}m', { h, value: String(m).padStart(2, '0') });
+  if (m > 0) return t('{m}m {value}s', { m, value: String(sec).padStart(2, '0') });
+  return t('{sec}s', { sec });
 }
 
 /** Running time, seconds -> "2:14" (h:mm) */
@@ -63,14 +64,14 @@ export function formatDate(value: string | Date | null | undefined): string {
 export function timeAgo(value: string | Date | null | undefined): string {
   if (!value) return 'never';
   const diff = (Date.now() - new Date(value).getTime()) / 1000;
-  if (diff < 10) return 'just now';
-  if (diff < 60) return `${Math.floor(diff)}s ago`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
+  if (diff < 10) return t('just now');
+  if (diff < 60) return t('{floor}s ago', { floor: Math.floor(diff) });
+  if (diff < 3600) return t('{floor}m ago', { floor: Math.floor(diff / 60) });
+  if (diff < 86400) return t('{floor}h ago', { floor: Math.floor(diff / 3600) });
+  return t('{floor}d ago', { floor: Math.floor(diff / 86400) });
 }
 
-export function errorMessage(err: unknown, fallback = 'Something went wrong'): string {
+export function errorMessage(err: unknown, fallback = t('Something went wrong')): string {
   const e = err as { response?: { data?: { error?: string } }; message?: string };
   return e?.response?.data?.error || e?.message || fallback;
 }

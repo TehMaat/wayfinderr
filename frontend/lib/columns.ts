@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { t } from '@/lib/i18n';
 
 export interface Column {
   id: string;
@@ -134,8 +135,8 @@ export function useColumnLayout(
       const move = (e: PointerEvent) => {
         width = Math.max(column.minWidth ?? MIN_WIDTH, Math.round(from + e.clientX - x));
         const col = table.querySelector<HTMLElement>(`col[data-col="${id}"]`);
-        if (col) col.style.width = `${width}px`;
-        table.style.minWidth = `${others + width}px`;
+        if (col) col.style.width = t('{width}px', { width });
+        table.style.minWidth = t('{width}px', { width: others + width });
       };
       const up = () => {
         window.removeEventListener('pointermove', move);

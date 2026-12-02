@@ -2,8 +2,9 @@ import { AudioLines, Captions } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { LanguageTracks } from '@/lib/media';
+import { t, tn } from '@/lib/i18n';
 
-const tracks = (n: number) => `${n} track${n === 1 ? '' : 's'}`;
+const tracks = (n: number) => tn(n, '{n} track', '{n} tracks');
 
 /** "ITA", plus "+N" for the tracks in the same language beyond the first */
 function Count({ label, count }: { label: string; count: number }) {
@@ -23,7 +24,7 @@ export function MediaBadges({ language, hint }: { language: LanguageTracks | nul
   return (
     <div className="flex items-center gap-1">
       {language.audio > 0 && (
-        <Tooltip content={`${language.name} audio · ${tracks(language.audio)}${suffix}`}>
+        <Tooltip content={t('{name} audio · {tracks}{suffix}', { name: language.name, tracks: tracks(language.audio), suffix })}>
           <Badge variant="success">
             <AudioLines />
             <Count label={language.label} count={language.audio} />
@@ -31,7 +32,7 @@ export function MediaBadges({ language, hint }: { language: LanguageTracks | nul
         </Tooltip>
       )}
       {language.subs > 0 && (
-        <Tooltip content={`${language.name} subtitles · ${tracks(language.subs)}${suffix}`}>
+        <Tooltip content={t('{name} subtitles · {tracks}{suffix}', { name: language.name, tracks: tracks(language.subs), suffix })}>
           <Badge variant="info">
             <Captions />
             <Count label={language.label} count={language.subs} />

@@ -4,15 +4,16 @@ import { useAppStore } from './store';
 import { sshSpaceLabel } from './server-status';
 import { versionLabel } from './release';
 import { errorMessage } from './utils';
+import { t, tn } from '@/lib/i18n';
 
 export async function retryUpload(id: string) {
   try {
     await uploadsApi.retryUpload(id);
     await useAppStore.getState().refreshUpload(id);
     useAppStore.getState().loadStats().catch(() => undefined);
-    toast.success('Upload queued again');
+    toast.success(t('Upload queued again'));
   } catch (err) {
-    toast.error('Retry failed', { description: errorMessage(err) });
+    toast.error(t('Retry failed'), { description: errorMessage(err) });
   }
 }
 
@@ -21,11 +22,11 @@ export async function stopUpload(id: string) {
     const { data } = await uploadsApi.cancelUpload(id);
     await useAppStore.getState().refreshUpload(id);
     useAppStore.getState().loadStats().catch(() => undefined);
-    if (data.status === 'CANCELLED') toast.success('Upload stopped');
-    else if (data.status === 'COMPLETED') toast.info('The upload finished before it could be stopped');
-    else toast.info('Stopping the upload…');
+    if (data.status === 'CANCELLED') toast.success(t('Upload stopped'));
+    else if (data.status === 'COMPLETED') toast.info(t('The upload finished before it could be stopped'));
+    else toast.info(t('Stopping the upload…'));
   } catch (err) {
-    toast.error('Stop failed', { description: errorMessage(err) });
+    toast.error(t('Stop failed'), { description: errorMessage(err) });
   }
 }
 
@@ -34,10 +35,10 @@ export async function deleteUpload(id: string): Promise<boolean> {
     await uploadsApi.deleteUpload(id);
     useAppStore.getState().removeUpload(id);
     useAppStore.getState().loadStats().catch(() => undefined);
-    toast.success('Removed from history');
+    toast.success(t('Removed from history'));
     return true;
   } catch (err) {
-    toast.error('Delete failed', { description: errorMessage(err) });
+    toast.error(t('Delete failed'), { description: errorMessage(err) });
     return false;
   }
 }
@@ -48,9 +49,9 @@ export async function uploadHeld(id: string) {
     await uploadsApi.uploadHeld(id);
     await useAppStore.getState().refreshUpload(id);
     useAppStore.getState().loadStats().catch(() => undefined);
-    toast.success('Upload queued');
+    toast.success(t('Upload queued'));
   } catch (err) {
-    toast.error('Upload failed', { description: errorMessage(err) });
+    toast.error(t('Upload failed'), { description: errorMessage(err) });
   }
 }
 
@@ -60,9 +61,9 @@ export async function holdUpload(id: string) {
     await uploadsApi.hold(id);
     await useAppStore.getState().refreshUpload(id);
     useAppStore.getState().loadStats().catch(() => undefined);
-    toast.success('Held for a merge', { description: 'Pair it on the Merge page, or upload it as it is' });
+    toast.success(t('Held for a merge'), { description: t('Pair it on the Merge page, or upload it as it is') });
   } catch (err) {
-    toast.error('Could not hold the file', { description: errorMessage(err) });
+    toast.error(t('Could not hold the file'), { description: errorMessage(err) });
   }
 }
 
@@ -71,10 +72,10 @@ export async function setUploadVersion(id: string, version: string | null): Prom
   try {
     await uploadsApi.setVersion(id, version);
     await useAppStore.getState().refreshUpload(id);
-    toast.success(version === null ? 'Version from its sources' : `Version: ${versionLabel(version)}`);
+    toast.success(version === null ? t('Version from its sources') : `Version: ${versionLabel(version)}`);
     return true;
   } catch (err) {
-    toast.error('Could not set the version', { description: errorMessage(err) });
+    toast.error(t('Could not set the version'), { description: errorMessage(err) });
     return false;
   }
 }
@@ -87,10 +88,10 @@ export async function deleteHeld(id: string): Promise<boolean> {
     // Its pairs still to act on went with it
     useAppStore.getState().loadMergePairs().catch(() => undefined);
     useAppStore.getState().loadStats().catch(() => undefined);
-    toast.success('File deleted');
+    toast.success(t('File deleted'));
     return true;
   } catch (err) {
-    toast.error('Delete failed', { description: errorMessage(err) });
+    toast.error(t('Delete failed'), { description: errorMessage(err) });
     return false;
   }
 }
@@ -106,9 +107,9 @@ export async function deleteUploads(ids: string[]) {
   useAppStore.getState().loadStats().catch(() => undefined);
   const removed = ids.length - failed.length;
   if (failed.length === 0) {
-    toast.success(removed === 1 ? '1 upload removed from history' : `${removed} uploads removed from history`);
+    toast.success(removed === 1 ? t('1 upload removed from history') : t('{removed} uploads removed from history', { removed }));
   } else {
-    toast.error(`${failed.length} of ${ids.length} uploads not removed`, { description: [...new Set(failed)].join(' · ') });
+    toast.error(t('{count} of {count2} uploads not removed', { count: failed.length, count2: ids.length }), { description: [...new Set(failed)].join(' · ') });
   }
 }
 
@@ -117,9 +118,9 @@ export async function setRipHold(id: string, hold: boolean) {
   try {
     await ripsApi.setHold(id, hold);
     await useAppStore.getState().refreshRip(id);
-    toast.success(hold ? 'Its file will be held for a merge' : 'Its file will be handled as usual');
+    toast.success(hold ? t('Its file will be held for a merge') : t('Its file will be handled as usual'));
   } catch (err) {
-    toast.error('Could not change Hold for merge', { description: errorMessage(err) });
+    toast.error(t('Could not change Hold for merge'), { description: errorMessage(err) });
   }
 }
 
@@ -129,10 +130,10 @@ export async function setRipVersion(id: string, version: string | null): Promise
     const { data } = await ripsApi.setVersion(id, version);
     await useAppStore.getState().refreshRip(id);
     if (data.upload) await useAppStore.getState().refreshUpload(data.upload.id);
-    toast.success(version === null ? 'Version not chosen' : `Version: ${versionLabel(version)}`);
+    toast.success(version === null ? t('Version not chosen') : `Version: ${versionLabel(version)}`);
     return true;
   } catch (err) {
-    toast.error('Could not set the version', { description: errorMessage(err) });
+    toast.error(t('Could not set the version'), { description: errorMessage(err) });
     return false;
   }
 }
@@ -144,13 +145,13 @@ export async function retryRip(id: string) {
     // An archive not unpacked yet is read again; once unpacked, its disc is scanned again
     const again =
       data.status === 'JOINING'
-        ? 'The ripped parts are joined again'
+        ? t('The ripped parts are joined again')
         : data.sourceType === 'RAR' && !data.unpackedTo
-          ? 'The archive is read and unpacked again'
-          : 'The disc is scanned again';
-    toast.success('Rip queued again', { description: again });
+          ? t('The archive is read and unpacked again')
+          : t('The disc is scanned again');
+    toast.success(t('Rip queued again'), { description: again });
   } catch (err) {
-    toast.error('Retry failed', { description: errorMessage(err) });
+    toast.error(t('Retry failed'), { description: errorMessage(err) });
   }
 }
 
@@ -158,9 +159,9 @@ export async function remuxRip(id: string) {
   try {
     await ripsApi.remuxRip(id);
     await useAppStore.getState().refreshRip(id);
-    toast.success('Ripping without MakeMKV', { description: 'The disc is read again with mkvmerge or ffmpeg' });
+    toast.success(t('Ripping without MakeMKV'), { description: t('The disc is read again with mkvmerge or ffmpeg') });
   } catch (err) {
-    toast.error('Rip without MakeMKV failed', { description: errorMessage(err) });
+    toast.error(t('Rip without MakeMKV failed'), { description: errorMessage(err) });
   }
 }
 
@@ -168,11 +169,11 @@ export async function ripAgain(id: string) {
   try {
     const { data } = await ripsApi.ripAgain(id);
     await useAppStore.getState().loadRips();
-    toast.success('Ripping the film again', {
-      description: data.joinId ? 'Every disc is ripped and joined again' : 'Same film and title, with the current settings',
+    toast.success(t('Ripping the film again'), {
+      description: data.joinId ? t('Every disc is ripped and joined again') : t('Same film and title, with the current settings'),
     });
   } catch (err) {
-    toast.error('Rip again failed', { description: errorMessage(err) });
+    toast.error(t('Rip again failed'), { description: errorMessage(err) });
   }
 }
 
@@ -180,9 +181,9 @@ export async function skipRip(id: string) {
   try {
     await ripsApi.skipRip(id);
     await useAppStore.getState().refreshRip(id);
-    toast.success('Rip skipped');
+    toast.success(t('Rip skipped'));
   } catch (err) {
-    toast.error('Skip failed', { description: errorMessage(err) });
+    toast.error(t('Skip failed'), { description: errorMessage(err) });
   }
 }
 
@@ -190,9 +191,9 @@ export async function removeRip(id: string) {
   try {
     await ripsApi.removeRip(id);
     useAppStore.getState().removeRip(id);
-    toast.success('Removed from the list');
+    toast.success(t('Removed from the list'));
   } catch (err) {
-    toast.error('Remove failed', { description: errorMessage(err) });
+    toast.error(t('Remove failed'), { description: errorMessage(err) });
   }
 }
 
@@ -206,9 +207,9 @@ export async function removeRips(ids: string[]) {
   });
   const removed = ids.length - failed.length;
   if (failed.length === 0) {
-    toast.success(removed === 1 ? '1 rip removed from the list' : `${removed} rips removed from the list`);
+    toast.success(removed === 1 ? t('1 rip removed from the list') : t('{removed} rips removed from the list', { removed }));
   } else {
-    toast.error(`${failed.length} of ${ids.length} rips not removed`, { description: [...new Set(failed)].join(' · ') });
+    toast.error(t('{count} of {count2} rips not removed', { count: failed.length, count2: ids.length }), { description: [...new Set(failed)].join(' · ') });
   }
 }
 
@@ -216,34 +217,34 @@ export async function clearSkippedRips() {
   try {
     const { data } = await ripsApi.clearSkippedRips();
     await useAppStore.getState().loadRips();
-    toast.success(data.removed === 1 ? '1 skipped rip removed' : `${data.removed} skipped rips removed`);
+    toast.success(data.removed === 1 ? t('1 skipped rip removed') : t('{removed} skipped rips removed', { removed: data.removed }));
   } catch (err) {
-    toast.error('Remove failed', { description: errorMessage(err) });
+    toast.error(t('Remove failed'), { description: errorMessage(err) });
   }
 }
 
 export async function testServer(id: string) {
   const server = useAppStore.getState().servers.find((s) => s.id === id);
-  const name = server?.name ?? 'Server';
+  const name = server?.name ?? t('Server');
   const isUltra = server?.type !== 'SEEDBOX' && server?.type !== 'SSH';
   const pending = toast.loading(`Testing ${name}…`, {
-    description: isUltra ? 'Ultra.cc API and SSH/SFTP login' : 'Free space and SSH/SFTP login',
+    description: isUltra ? t('Ultra.cc API and SSH/SFTP login') : t('Free space and SSH/SFTP login'),
   });
   try {
     const { data } = await serversApi.testServer(id);
     const viaSsh = sshSpaceLabel(data.spaceSource);
     if (!isUltra) {
-      toast.success(`${name} is working`, { id: pending, description: `${data.freeSpaceGB} GB free, read ${viaSsh ?? 'over SSH'}` });
+      toast.success(t('{name} is working', { name }), { id: pending, description: `${data.freeSpaceGB} GB free, read ${viaSsh ?? t('over SSH')}` });
     } else if (viaSsh) {
-      toast.warning(`${name} works, but its Ultra-API is unreachable`, {
+      toast.warning(t('{name} works, but its Ultra-API is unreachable', { name }), {
         id: pending,
-        description: `${data.freeSpaceGB} GB free, read ${viaSsh}: uploads go on. Restart the API from its card.`,
+        description: t('{freeSpaceGB} GB free, read {viaSsh}: uploads go on. Restart the API from its card.', { freeSpaceGB: data.freeSpaceGB, viaSsh }),
       });
     } else {
-      toast.success(`${name} is working`, { id: pending, description: `${data.freeSpaceGB} GB free` });
+      toast.success(t('{name} is working', { name }), { id: pending, description: t('{freeSpaceGB} GB free', { freeSpaceGB: data.freeSpaceGB }) });
     }
   } catch (err) {
-    toast.error(`${name} test failed`, { id: pending, description: errorMessage(err) });
+    toast.error(t('{name} test failed', { name }), { id: pending, description: errorMessage(err) });
   } finally {
     useAppStore.getState().loadServers().catch(() => undefined);
   }
@@ -251,15 +252,15 @@ export async function testServer(id: string) {
 
 /** Runs Ultra's Ultra-API script on the server ("Restart"), then checks the API again */
 export async function restartServerApi(id: string) {
-  const name = useAppStore.getState().servers.find((s) => s.id === id)?.name ?? 'Server';
-  const pending = toast.loading(`Restarting the Ultra-API on ${name}…`, {
-    description: 'Can take a couple of minutes',
+  const name = useAppStore.getState().servers.find((s) => s.id === id)?.name ?? t('Server');
+  const pending = toast.loading(t('Restarting the Ultra-API on {name}…', { name }), {
+    description: t('Can take a couple of minutes'),
   });
   try {
     const { data } = await serversApi.restartApi(id);
-    toast.success(`${name}: Ultra-API restarted`, { id: pending, description: `${data.freeSpaceGB} GB free` });
+    toast.success(t('{name}: Ultra-API restarted', { name }), { id: pending, description: t('{freeSpaceGB} GB free', { freeSpaceGB: data.freeSpaceGB }) });
   } catch (err) {
-    toast.error(`${name}: Ultra-API restart failed`, { id: pending, description: errorMessage(err) });
+    toast.error(t('{name}: Ultra-API restart failed', { name }), { id: pending, description: errorMessage(err) });
   } finally {
     useAppStore.getState().loadServers().catch(() => undefined);
   }
@@ -270,7 +271,7 @@ export async function setAutoRestartApi(id: string, autoRestartApi: boolean) {
     await serversApi.updateServer(id, { autoRestartApi });
     await useAppStore.getState().loadServers();
   } catch (err) {
-    toast.error('Could not change the automatic restart', { description: errorMessage(err) });
+    toast.error(t('Could not change the automatic restart'), { description: errorMessage(err) });
   }
 }
 
@@ -279,7 +280,7 @@ export async function refreshServerSpace(id: string) {
     await serversApi.refreshSpace(id);
     await useAppStore.getState().loadSpace();
   } catch (err) {
-    toast.error('Could not refresh space', { description: errorMessage(err) });
+    toast.error(t('Could not refresh space'), { description: errorMessage(err) });
   }
 }
 
@@ -287,27 +288,27 @@ export async function deleteServer(id: string): Promise<boolean> {
   try {
     await serversApi.deleteServer(id);
     await useAppStore.getState().loadServers();
-    toast.success('Server removed');
+    toast.success(t('Server removed'));
     return true;
   } catch (err) {
-    toast.error('Delete failed', { description: errorMessage(err) });
+    toast.error(t('Delete failed'), { description: errorMessage(err) });
     return false;
   }
 }
 
 export async function testClient(id: string) {
-  const name = useAppStore.getState().clients.find((c) => c.id === id)?.name ?? 'Client';
-  const pending = toast.loading(`Testing ${name}…`, { description: 'qBittorrent WebUI login' });
+  const name = useAppStore.getState().clients.find((c) => c.id === id)?.name ?? t('Client');
+  const pending = toast.loading(`Testing ${name}…`, { description: t('qBittorrent WebUI login') });
   try {
     const { data } = await clientsApi.testClient(id);
-    toast.success(`${name} is working`, {
+    toast.success(t('{name} is working', { name }), {
       id: pending,
       description: `qBittorrent ${data.version} · ${data.completedTorrents} finished torrents in scope${
-        data.localRelease ? ' · local release: SSH and folders OK' : ''
+        data.localRelease ? t(' · local release: SSH and folders OK') : ''
       }`,
     });
   } catch (err) {
-    toast.error(`${name} test failed`, { id: pending, description: errorMessage(err) });
+    toast.error(t('{name} test failed', { name }), { id: pending, description: errorMessage(err) });
   }
 }
 
@@ -315,22 +316,22 @@ export async function deleteClient(id: string): Promise<boolean> {
   try {
     await clientsApi.deleteClient(id);
     await useAppStore.getState().loadClients();
-    toast.success('Client removed');
+    toast.success(t('Client removed'));
     return true;
   } catch (err) {
-    toast.error('Delete failed', { description: errorMessage(err) });
+    toast.error(t('Delete failed'), { description: errorMessage(err) });
     return false;
   }
 }
 
 export async function checkTorrent(id: string) {
-  const pending = toast.loading('Looking for the torrent…');
+  const pending = toast.loading(t('Looking for the torrent…'));
   try {
     await uploadsApi.checkTorrent(id);
     await useAppStore.getState().refreshUpload(id);
     toast.dismiss(pending);
   } catch (err) {
-    toast.error('Torrent check failed', { id: pending, description: errorMessage(err) });
+    toast.error(t('Torrent check failed'), { id: pending, description: errorMessage(err) });
   }
 }
 
@@ -338,9 +339,9 @@ export async function removeTorrent(id: string) {
   try {
     await uploadsApi.removeTorrent(id);
     await useAppStore.getState().refreshUpload(id);
-    toast.success('Torrent removed from the client');
+    toast.success(t('Torrent removed from the client'));
   } catch (err) {
-    toast.error('Could not remove the torrent', { description: errorMessage(err) });
+    toast.error(t('Could not remove the torrent'), { description: errorMessage(err) });
   }
 }
 
@@ -349,15 +350,15 @@ export async function addTorrentFile(id: string, file: File) {
   try {
     const { data } = await uploadsApi.addTorrentFile(id, file);
     await useAppStore.getState().refreshUpload(id);
-    toast.success('Source torrent added', { description: [data.torrentName, data.torrentTracker].filter(Boolean).join(' · ') || undefined });
+    toast.success(t('Source torrent added'), { description: [data.torrentName, data.torrentTracker].filter(Boolean).join(' · ') || undefined });
   } catch (err) {
-    toast.error(`${file.name} not added`, { description: errorMessage(err) });
+    toast.error(t('{name} not added', { name: file.name }), { description: errorMessage(err) });
   }
 }
 
 /** Several source .torrents at once: each goes to the removed source torrents with its info hash */
 export async function importTorrentFiles(files: File[]) {
-  const pending = toast.loading(`Reading ${files.length} .torrent ${files.length === 1 ? 'file' : 'files'}…`);
+  const pending = toast.loading(tn(files.length, 'Reading {n} .torrent file…', 'Reading {n} .torrent files…'));
   const updated = new Set<string>();
   const failed: string[] = [];
   for (const file of files) {
@@ -369,13 +370,13 @@ export async function importTorrentFiles(files: File[]) {
     }
   }
   await Promise.all([...updated].map((id) => useAppStore.getState().refreshUpload(id)));
-  const summary = `Source tracker added to ${updated.size} ${updated.size === 1 ? 'upload' : 'uploads'}`;
+  const summary = tn(updated.size, 'Source tracker added to {n} upload', 'Source tracker added to {n} uploads');
   if (failed.length === 0) {
     toast.success(summary, { id: pending });
   } else {
     // The files that matched no removed source torrent, or are no .torrent
-    const shown = failed.slice(0, 5).join(' · ') + (failed.length > 5 ? ` · and ${failed.length - 5} more` : '');
-    toast.warning(`${summary}, ${failed.length} not used`, { id: pending, description: shown, duration: 20_000 });
+    const shown = failed.slice(0, 5).join(' · ') + (failed.length > 5 ? t(' · and {value} more', { value: failed.length - 5 }) : '');
+    toast.warning(t('{summary}, {count} not used', { summary, count: failed.length }), { id: pending, description: shown, duration: 20_000 });
   }
 }
 
@@ -385,9 +386,9 @@ export async function runRelease(id: string) {
     const { data } = await releaseApi.run(id);
     await useAppStore.getState().refreshUpload(id);
     // Its .torrent already made: the message says it does not wait for the queue
-    toast.success('Tracker upload queued', { description: data.releaseMessage ?? undefined });
+    toast.success(t('Tracker upload queued'), { description: data.releaseMessage ?? undefined });
   } catch (err) {
-    toast.error('Tracker upload failed to start', { description: errorMessage(err) });
+    toast.error(t('Tracker upload failed to start'), { description: errorMessage(err) });
   }
 }
 
@@ -395,9 +396,9 @@ export async function stopRelease(id: string) {
   try {
     await releaseApi.stop(id);
     await useAppStore.getState().refreshUpload(id);
-    toast.info('Stopping the tracker upload…');
+    toast.info(t('Stopping the tracker upload…'));
   } catch (err) {
-    toast.error('Stop failed', { description: errorMessage(err) });
+    toast.error(t('Stop failed'), { description: errorMessage(err) });
   }
 }
 
@@ -407,7 +408,7 @@ export async function answerRelease(id: string, text: string): Promise<boolean> 
     await useAppStore.getState().refreshUpload(id);
     return true;
   } catch (err) {
-    toast.error('Answer not sent', { description: errorMessage(err) });
+    toast.error(t('Answer not sent'), { description: errorMessage(err) });
     return false;
   }
 }
@@ -417,17 +418,17 @@ export async function dismissRelease(id: string) {
     await releaseApi.dismiss(id);
     await useAppStore.getState().refreshUpload(id);
   } catch (err) {
-    toast.error('Failed', { description: errorMessage(err) });
+    toast.error(t('Failed'), { description: errorMessage(err) });
   }
 }
 
 export async function linkRelease(id: string) {
-  const pending = toast.loading('Looking for the file and its .torrent on the server…');
+  const pending = toast.loading(t('Looking for the file and its .torrent on the server…'));
   try {
     const { data } = await releaseApi.link(id);
-    toast.success('Release linked', { id: pending, description: data.releaseMessage ?? undefined });
+    toast.success(t('Release linked'), { id: pending, description: data.releaseMessage ?? undefined });
   } catch (err) {
-    toast.error('Link failed', { id: pending, description: errorMessage(err) });
+    toast.error(t('Link failed'), { id: pending, description: errorMessage(err) });
   } finally {
     await useAppStore.getState().refreshUpload(id);
   }
@@ -436,9 +437,9 @@ export async function linkRelease(id: string) {
 export async function addReleaseTorrent(id: string, file: File) {
   try {
     const { data } = await releaseApi.addTorrent(id, file);
-    toast.success('.torrent added', { description: data.releaseTorrentName ?? file.name });
+    toast.success(t('.torrent added'), { description: data.releaseTorrentName ?? file.name });
   } catch (err) {
-    toast.error('Could not add the .torrent', { description: errorMessage(err) });
+    toast.error(t('Could not add the .torrent'), { description: errorMessage(err) });
   } finally {
     await useAppStore.getState().refreshUpload(id);
   }

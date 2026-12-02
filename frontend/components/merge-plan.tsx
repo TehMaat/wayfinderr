@@ -21,6 +21,8 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { mergeApi } from '@/lib/api';
 import { useAppStore, type MergePlan, type MergePlanCandidates, type MergePlanSide } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
+import { RIP_STATUS_META, STATUS_META } from '@/components/status-badge';
+import { t } from '@/lib/i18n';
 
 /** What a side is called: its name, else the start of its hash */
 const sideName = (side: MergePlanSide) =>
@@ -52,11 +54,11 @@ function SideRow({ side }: { side: MergePlanSide }) {
       <span className="ml-auto shrink-0 text-xs text-muted-foreground">
         {side.upload
           ? side.upload.status === 'HELD'
-            ? 'Arrived, held'
-            : `Arrived, ${side.upload.status.toLowerCase()}`
+            ? t('Arrived, held')
+            : t('Arrived, {status}', { status: STATUS_META[side.upload.status]?.label ?? side.upload.status.toLowerCase() })
           : side.rip
-            ? `Rip ${side.rip.status.toLowerCase().replace('_', ' ')}${side.rip.status === 'RIPPING' ? ` ${side.rip.progress}%` : ''}`
-            : 'Waiting for its file'}
+            ? t('Rip: {status}', { status: `${RIP_STATUS_META[side.rip.status]?.label ?? side.rip.status.toLowerCase()}${side.rip.status === 'RIPPING' ? ` ${side.rip.progress}%` : ''}` })
+            : t('Waiting for its file')}
       </span>
     </div>
   );
@@ -73,7 +75,7 @@ export function MergePlanCard({ plan }: { plan: MergePlan }) {
       await mergeApi.pairPlan(plan.id);
       await Promise.all([useAppStore.getState().loadMergePlans(), useAppStore.getState().loadMergePairs()]);
     } catch (err) {
-      toast.error('Could not create the pair', { description: errorMessage(err) });
+      toast.error(t('Could not create the pair'), { description: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -83,9 +85,9 @@ export function MergePlanCard({ plan }: { plan: MergePlan }) {
     try {
       await mergeApi.removePlan(plan.id);
       await useAppStore.getState().loadMergePlans();
-      toast.success('Planned pair removed', { description: 'Its files already held stay held' });
+      toast.success(t('Planned pair removed'), { description: t('Its files already held stay held') });
     } catch (err) {
-      toast.error('Could not remove the planned pair', { description: errorMessage(err) });
+      toast.error(t('Could not remove the planned pair'), { description: errorMessage(err) });
     }
   };
 
@@ -93,20 +95,19 @@ export function MergePlanCard({ plan }: { plan: MergePlan }) {
     <Card className="flex flex-col gap-2 p-4">
       <div className="flex items-center gap-2">
         <Badge variant={plan.status === 'ERROR' ? 'destructive' : 'info'}>
-          {plan.status === 'ERROR' ? 'Not paired' : 'Waiting for its files'}
+          {plan.status === 'ERROR' ? t('Not paired') : t('Waiting for its files')}
         </Badge>
-        {plan.origin && <span className="text-xs text-muted-foreground">from {plan.origin}</span>}
+        {plan.origin && <span className="text-xs text-muted-foreground">{t('from {origin}', { origin: plan.origin })}</span>}
         {plan.version !== null && (
-          <Badge variant="secondary">Version {versionLabel(plan.version)}</Badge>
+          <Badge variant="secondary">{t('Version {versionLabel}', { versionLabel: versionLabel(plan.version) })}</Badge>
         )}
         <div className="ml-auto flex gap-1">
           {plan.status === 'ERROR' && (
             <Button size="sm" className="h-7" onClick={pair} disabled={busy}>
               {busy ? <Loader2 className="animate-spin" /> : <Link2 />}
-              Pair again
-            </Button>
+              {t('Pair again')}</Button>
           )}
-          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Remove" onClick={() => setRemoveOpen(true)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Remove')} onClick={() => setRemoveOpen(true)}>
             <Trash2 />
           </Button>
         </div>
@@ -117,9 +118,9 @@ export function MergePlanCard({ plan }: { plan: MergePlan }) {
       <ConfirmDialog
         open={removeOpen}
         onOpenChange={setRemoveOpen}
-        title="Remove the planned pair?"
-        description="Files that arrive from now on are handled as usual. The ones already held stay held: pair them, upload them as they are or delete them."
-        confirmLabel="Remove"
+        title={t('Remove the planned pair?')}
+        description={t('Files that arrive from now on are handled as usual. The ones already held stay held: pair them, upload them as they are or delete them.')}
+        confirmLabel={t('Remove')}
         onConfirm={remove}
       />
     </Card>
@@ -191,7 +192,7 @@ export function MergePlanDialog({ open, onOpenChange }: { open: boolean; onOpenC
       .planCandidates()
       .then(({ data }) => setCandidates(data))
       .catch((err) => {
-        toast.error('Could not list the downloads', { description: errorMessage(err) });
+        toast.error(t('Could not list the downloads'), { description: errorMessage(err) });
         onOpenChange(false);
       });
   }, [open, onOpenChange]);
@@ -206,11 +207,11 @@ export function MergePlanDialog({ open, onOpenChange }: { open: boolean; onOpenC
         detail: `rip ${r.status.toLowerCase().replace('_', ' ')}`,
         search: `${r.downloadName} ${r.title ?? ''}`,
       })),
-      ...candidates.torrents.map((t) => ({
-        pick: { kind: 'torrent' as const, infoHash: t.infoHash, name: t.downloadName, label: t.name },
+      ...candidates.torrents.map((tt) => ({
+        pick: { kind: 'torrent' as const, infoHash: tt.infoHash, name: tt.downloadName, label: tt.name },
         icon: Magnet,
-        detail: `${t.client} · ${t.progress}%`,
-        search: `${t.name} ${t.downloadName}`,
+        detail: `${tt.client} · ${tt.progress}%`,
+        search: `${tt.name} ${tt.downloadName}`,
       })),
       ...candidates.uploads.map((u) => ({
         pick: { kind: 'upload' as const, id: u.id, label: u.filename },
@@ -237,12 +238,12 @@ export function MergePlanDialog({ open, onOpenChange }: { open: boolean; onOpenC
         originalLanguage: language.trim() || undefined,
       });
       await Promise.all([useAppStore.getState().loadMergePlans(), useAppStore.getState().loadMergePairs()]);
-      toast.success(data.status === 'PAIRED' ? 'Both files are here: analysis started' : 'Pair planned', {
-        description: data.status === 'PAIRED' ? undefined : 'Each file is held as it arrives',
+      toast.success(data.status === 'PAIRED' ? t('Both files are here: analysis started') : t('Pair planned'), {
+        description: data.status === 'PAIRED' ? undefined : t('Each file is held as it arrives'),
       });
       onOpenChange(false);
     } catch (err) {
-      toast.error('Could not plan the pair', { description: errorMessage(err) });
+      toast.error(t('Could not plan the pair'), { description: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -252,12 +253,9 @@ export function MergePlanDialog({ open, onOpenChange }: { open: boolean; onOpenC
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Plan a pair</DialogTitle>
+          <DialogTitle>{t('Plan a pair')}</DialogTitle>
           <DialogDescription>
-            Two downloads of the same film that will become a pair: a rip not finished, a torrent of a client or a file
-            not uploaded yet. Each file is held as it arrives, without looking for a twin; once both are there the pair is
-            created and Dyadrr analyzes it. You still confirm before the merge.
-          </DialogDescription>
+            {t('Two downloads of the same film that will become a pair: a rip not finished, a torrent of a client or a file not uploaded yet. Each file is held as it arrives, without looking for a twin; once both are there the pair is created and Dyadrr analyzes it. You still confirm before the merge.')}</DialogDescription>
         </DialogHeader>
 
         {!candidates ? (
@@ -267,15 +265,15 @@ export function MergePlanDialog({ open, onOpenChange }: { open: boolean; onOpenC
         ) : (
           <div className="space-y-3">
             {candidates.problems.length > 0 && (
-              <p className="text-xs text-warning">Not listed: {candidates.problems.join('; ')}</p>
+              <p className="text-xs text-warning">{t('Not listed: {join}', { join: candidates.problems.join('; ') })}</p>
             )}
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium">
-                Two downloads <span className="text-muted-foreground tabular">({picks.length}/2)</span>
+                {t('Two downloads')}{' '}<span className="text-muted-foreground tabular">({picks.length}/2)</span>
               </p>
               <div className="relative w-48">
                 <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" className="h-8 pl-7 text-xs" />
+                <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('Filter')} className="h-8 pl-7 text-xs" />
               </div>
             </div>
             <div className="max-h-72 space-y-1 overflow-y-auto scrollbar-thin">
@@ -294,15 +292,15 @@ export function MergePlanDialog({ open, onOpenChange }: { open: boolean; onOpenC
                 );
               })}
               {options.length === 0 && (
-                <p className="py-2 text-xs text-muted-foreground">No rip, torrent or file to plan with.</p>
+                <p className="py-2 text-xs text-muted-foreground">{t('No rip, torrent or file to plan with.')}</p>
               )}
             </div>
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">Original language</p>
+              <p className="text-sm font-medium">{t('Original language')}</p>
               <Input
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                placeholder="From TMDB (e.g. en, ja, fr)"
+                placeholder={t('From TMDB (e.g. en, ja, fr)')}
                 className="h-8 w-56 text-sm"
               />
             </div>
@@ -311,12 +309,10 @@ export function MergePlanDialog({ open, onOpenChange }: { open: boolean; onOpenC
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           <Button onClick={plan} disabled={picks.length !== 2 || busy}>
             {busy && <Loader2 className="animate-spin" />}
-            Plan the pair
-          </Button>
+            {t('Plan the pair')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

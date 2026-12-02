@@ -22,6 +22,7 @@ import { isMergeTab, MERGE_TABS, mergeTabHref, unpairedHeld, type MergeTab } fro
 import { languageName } from '@/lib/rips';
 import { useAppStore, type MergePair, type MergePairStatus, type MergePlan, type MergeStatus, type Upload } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 // The dyadrr container starts and stops outside Wayfinderr: refresh while the page is open
 const STATUS_REFRESH_MS = 10_000;
@@ -31,16 +32,14 @@ function SetupStrip({ status }: { status: MergeStatus }) {
     <div className="flex flex-wrap items-center gap-2">
       {status.runnerAlive ? (
         <Chip icon={Cpu} tone="ok">
-          Dyadrr runner online
-        </Chip>
+          {t('Dyadrr runner online')}</Chip>
       ) : (
         <Chip icon={Cpu} tone="error">
-          Dyadrr runner offline
-          <span className="opacity-80">
+          {t('Dyadrr runner offline')}<span className="opacity-80">
             ·{' '}
             {status.runnerLastSeen === null
-              ? 'The dyadrr container is not running'
-              : `Last seen ${status.runnerLastSeen} s ago`}
+              ? t('The dyadrr container is not running')
+              : t('Last seen {runnerLastSeen} s ago', { runnerLastSeen: status.runnerLastSeen })}
           </span>
         </Chip>
       )}
@@ -48,14 +47,13 @@ function SetupStrip({ status }: { status: MergeStatus }) {
         <Tooltip content="Dyadrr adds the Italian audio and subtitles of one file to the video of the other">
           <span>
             <Chip icon={Languages} tone="ok">
-              Italian
-            </Chip>
+              {t('Italian')}</Chip>
           </span>
         </Tooltip>
       ) : (
         <Chip icon={Languages} tone="error">
           {languageName(status.language)}
-          <span className="opacity-80">· Dyadrr only works with Italian: set RIP_LANGUAGE=it</span>
+          <span className="opacity-80">{t('· Dyadrr only works with Italian: set RIP_LANGUAGE=it')}</span>
         </Chip>
       )}
     </div>
@@ -79,9 +77,9 @@ function HoldAllSwitch() {
     try {
       const { data } = await mergeApi.saveSettings({ holdAll: value });
       setHoldAll(data.holdAll);
-      toast.success(data.holdAll ? 'Every new file is held' : 'New files are handled as usual');
+      toast.success(data.holdAll ? t('Every new file is held') : t('New files are handled as usual'));
     } catch (err) {
-      toast.error('Could not change the setting', { description: errorMessage(err) });
+      toast.error(t('Could not change the setting'), { description: errorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -91,8 +89,8 @@ function HoldAllSwitch() {
   return (
     <Tooltip content="While on, every file that arrives waits here instead of being uploaded: for a time when many films to merge come in">
       <label className="flex cursor-pointer items-center gap-2 text-sm">
-        <Switch checked={holdAll} onCheckedChange={change} disabled={busy} aria-label="Hold every new file" />
-        <span className={cn(holdAll ? 'text-foreground' : 'text-muted-foreground')}>Hold every new file</span>
+        <Switch checked={holdAll} onCheckedChange={change} disabled={busy} aria-label={t('Hold every new file')} />
+        <span className={cn(holdAll ? 'text-foreground' : 'text-muted-foreground')}>{t('Hold every new file')}</span>
       </label>
     </Tooltip>
   );
@@ -103,9 +101,9 @@ function PlannedPairs({ plans }: { plans: MergePlan[] }) {
   return (
     <section className="flex flex-col gap-3">
       <GroupTitle
-        title="Planned"
+        title={t('Planned')}
         count={plans.length}
-        hint="Each file is held as it arrives; once both are there the pair is created and analyzed"
+        hint={t('Each file is held as it arrives; once both are there the pair is created and analyzed')}
       />
       {plans.map((plan) => (
         <MergePlanCard key={plan.id} plan={plan} />
@@ -119,13 +117,9 @@ function HeldFiles({ uploads, onPair }: { uploads: Upload[]; onPair?: (uploadId:
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="space-y-1">
-        <h2 className="text-sm font-medium">Held for a merge ({uploads.length})</h2>
+        <h2 className="text-sm font-medium">{t('Held for a merge ({length})', { length: uploads.length })}</h2>
         <p className="text-xs text-muted-foreground">
-          Not uploaded until you say so: files without Italian audio, files whose twin of the same film (another file, a
-          rip or a torrent, by its titles in every language) is around, for sure or maybe, and files held by hand or for
-          a planned pair. Leave them here to wait for the twin, upload them as they are, or delete them. Once paired,
-          a file is followed on its pair's card, and comes back here when the pair is removed.
-        </p>
+          {t('Not uploaded until you say so: files without Italian audio, files whose twin of the same film (another file, a rip or a torrent, by its titles in every language) is around, for sure or maybe, and files held by hand or for a planned pair. Leave them here to wait for the twin, upload them as they are, or delete them. Once paired, a file is followed on its pair\'s card, and comes back here when the pair is removed.')}</p>
       </div>
       {uploads.map((upload) => (
         <HeldNotice key={upload.id} upload={upload} showName onPair={onPair ? () => onPair(upload.id) : undefined} />
@@ -136,10 +130,10 @@ function HeldFiles({ uploads, onPair }: { uploads: Upload[]; onPair?: (uploadId:
 
 // The pairs by what they wait for: Dyadrr, a merge, nothing (refused, failed, stopped), or done
 const GROUPS: { key: string; title: string; hint: string; statuses: MergePairStatus[] }[] = [
-  { key: 'active', title: 'In progress', hint: 'Dyadrr is analyzing or merging them, or they wait their turn', statuses: ['ANALYZING', 'MERGING'] },
-  { key: 'ready', title: 'Ready to merge', hint: 'The analysis passed: merge them, after the choices left to make', statuses: ['ELIGIBLE'] },
-  { key: 'stuck', title: 'Refused, errors and stopped', hint: 'Open the report to see why; analyze again once sorted out', statuses: ['REFUSED', 'ERROR', 'CANCELLED'] },
-  { key: 'merged', title: 'Merged', hint: 'The merged file goes to the upload queue', statuses: ['MERGED'] },
+  { key: 'active', title: t('In progress'), hint: t('Dyadrr is analyzing or merging them, or they wait their turn'), statuses: ['ANALYZING', 'MERGING'] },
+  { key: 'ready', title: t('Ready to merge'), hint: t('The analysis passed: merge them, after the choices left to make'), statuses: ['ELIGIBLE'] },
+  { key: 'stuck', title: t('Refused, errors and stopped'), hint: t('Open the report to see why; analyze again once sorted out'), statuses: ['REFUSED', 'ERROR', 'CANCELLED'] },
+  { key: 'merged', title: t('Merged'), hint: t('The merged file goes to the upload queue'), statuses: ['MERGED'] },
 ];
 
 function GroupTitle({ title, count, hint, action }: { title: string; count: number; hint: string; action?: React.ReactNode }) {
@@ -162,29 +156,29 @@ const inGroup = (pairs: MergePair[], key: string) =>
 /** Active, Refused, Merged, with their counts, like the filters of the Rips page */
 function MergeTabBar({ tab, onTab, counts }: { tab: MergeTab; onTab: (tab: MergeTab) => void; counts: Record<MergeTab, number> }) {
   return (
-    <div role="tablist" aria-label="Merge" className="flex gap-1 overflow-x-auto scrollbar-thin">
-      {MERGE_TABS.map((t) => {
-        const active = t.value === tab;
+    <div role="tablist" aria-label={t('Merge')} className="flex gap-1 overflow-x-auto scrollbar-thin">
+      {MERGE_TABS.map((tt) => {
+        const active = tt.value === tab;
         return (
           <button
-            key={t.value}
+            key={tt.value}
             role="tab"
             aria-selected={active}
-            onClick={() => onTab(t.value)}
+            onClick={() => onTab(tt.value)}
             className={cn(
               'flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
               active ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
             )}
           >
-            {t.label}
+            {tt.label}
             <span
               className={cn(
                 'text-xs tabular opacity-80',
                 // Refused pairs keep their files held: not to be missed from the other tabs
-                t.value === 'refused' && counts.refused > 0 && !active && 'font-semibold text-warning opacity-100'
+                tt.value === 'refused' && counts.refused > 0 && !active && 'font-semibold text-warning opacity-100'
               )}
             >
-              {counts[t.value]}
+              {counts[tt.value]}
             </span>
           </button>
         );
@@ -223,14 +217,12 @@ function TabContent({
   if (tab === 'refused') {
     const list = inGroup(pairs, 'stuck');
     if (list.length === 0) {
-      return <TabEmpty title="Nothing refused" description="A pair Dyadrr refuses, or whose analysis fails or is stopped, shows here." />;
+      return <TabEmpty title={t('Nothing refused')} description={t('A pair Dyadrr refuses, or whose analysis fails or is stopped, shows here.')} />;
     }
     return (
       <section className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">
-          Refused, failed or stopped: open the report to see why, analyze again once sorted out. Their files stay held
-          until you pair them with another, upload them as they are, or delete them.
-        </p>
+          {t('Refused, failed or stopped: open the report to see why, analyze again once sorted out. Their files stay held until you pair them with another, upload them as they are, or delete them.')}</p>
         {cards(list)}
       </section>
     );
@@ -238,12 +230,11 @@ function TabContent({
 
   if (tab === 'merged') {
     const list = inGroup(pairs, 'merged');
-    if (list.length === 0) return <TabEmpty title="Nothing merged yet" description="Once merged, a pair shows here." />;
+    if (list.length === 0) return <TabEmpty title={t('Nothing merged yet')} description={t('Once merged, a pair shows here.')} />;
     return (
       <section className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">
-          Newest first; a row opens the pair, with its reports and logs. The merged file goes to the upload queue.
-        </p>
+          {t('Newest first; a row opens the pair, with its reports and logs. The merged file goes to the upload queue.')}</p>
         <Card className="overflow-hidden">
           <MergedTable pairs={list} />
         </Card>
@@ -267,8 +258,8 @@ function TabContent({
   if (!active && !ready && plans.length === 0 && held.length === 0) {
     return (
       <TabEmpty
-        title="Nothing held for a merge"
-        description="A new file without Italian audio, or with a twin of the same film around, waits here instead of being uploaded."
+        title={t('Nothing held for a merge')}
+        description={t('A new file without Italian audio, or with a twin of the same film around, waits here instead of being uploaded.')}
       />
     );
   }
@@ -355,8 +346,8 @@ export default function MergePage() {
   return (
     <div className="flex flex-col gap-5 p-4 md:p-6">
       <PageHeader
-        title="Merge"
-        description="Two rips of the same film, one with the better video and one with the Italian audio, become one file with Dyadrr: the Italian audio is lined up with the better video and added to it, without re-encoding."
+        title={t('Merge')}
+        description={t('Two rips of the same film, one with the better video and one with the Italian audio, become one file with Dyadrr: the Italian audio is lined up with the better video and added to it, without re-encoding.')}
         actions={
           <>
             {status?.enabled && (
@@ -364,23 +355,20 @@ export default function MergePage() {
                 <Tooltip content="What to do when a pair needs a decision">
                   <Button variant="outline" size="sm" onClick={() => setChoicesOpen(true)}>
                     <SlidersHorizontal />
-                    Choices
-                  </Button>
+                    {t('Choices')}</Button>
                 </Tooltip>
                 <Tooltip content="Two downloads that will become a pair: each file is held as it arrives">
                   <Button variant="outline" size="sm" onClick={() => setPlanOpen(true)} disabled={!status.languageSupported}>
                     <CalendarPlus />
-                    Plan a pair…
-                  </Button>
+                    {t('Plan a pair…')}</Button>
                 </Tooltip>
                 <Button size="sm" onClick={() => openPair(null)} disabled={!status.languageSupported}>
                   <Link2 />
-                  Pair files…
-                </Button>
+                  {t('Pair files…')}</Button>
               </>
             )}
             <Tooltip content="Refresh">
-              <Button variant="ghost" size="icon" onClick={refresh} aria-label="Refresh">
+              <Button variant="ghost" size="icon" onClick={refresh} aria-label={t('Refresh')}>
                 <RefreshCw className={cn(refreshing && 'animate-spin')} />
               </Button>
             </Tooltip>
@@ -394,8 +382,8 @@ export default function MergePage() {
         <Card>
           <EmptyState
             icon={Merge}
-            title="Merge status unavailable"
-            description="The backend did not answer."
+            title={t('Merge status unavailable')}
+            description={t('The backend did not answer.')}
             className="py-8"
           />
         </Card>
@@ -419,11 +407,11 @@ export default function MergePage() {
         <Card>
           <EmptyState
             icon={Merge}
-            title="Merging is off"
+            title={t('Merging is off')}
             description={
               <>
-                Set <code className="font-mono">MERGE_ENABLED=true</code> and start the{' '}
-                <code className="font-mono">dyadrr</code> service with{' '}
+                {t('Set')}{' '}<code className="font-mono">MERGE_ENABLED=true</code> {' '}{t('and start the')}{' '}
+                <code className="font-mono">dyadrr</code> {' '}{t('service with')}{' '}
                 <code className="font-mono">docker compose --profile merge up -d</code>.
               </>
             }

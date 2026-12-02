@@ -14,6 +14,7 @@ import {
 import { Input, Label, Select } from '@/components/ui/input';
 import { VERSIONS, versionLabel, versionOrigin } from '@/lib/release';
 import type { VersionSource } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 const UNSET = '__unset';
 const OTHER = '__other';
@@ -73,9 +74,9 @@ export function VersionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Version</DialogTitle>
+          <DialogTitle>{t('Version')}</DialogTitle>
           <DialogDescription className="break-all">
-            The version written in the release name of <span className="font-medium text-foreground">{name}</span>.
+            {t('The version written in the release name of')}{' '}<span className="font-medium text-foreground">{name}</span>.
           </DialogDescription>
         </DialogHeader>
 
@@ -83,7 +84,7 @@ export function VersionDialog({
           {toChoose && (
             <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>Its sources disagree: the rename waits until you choose one.</span>
+              <span>{t('Its sources disagree: the rename waits until you choose one.')}</span>
             </div>
           )}
           {sources.length > 0 && (
@@ -98,19 +99,19 @@ export function VersionDialog({
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="version-choice">Version</Label>
+            <Label htmlFor="version-choice">{t('Version')}</Label>
             <Select id="version-choice" value={choice} onChange={(e) => setChoice(e.target.value)}>
               <option value={UNSET}>{unsetLabel}</option>
-              <option value="">None (standard version)</option>
+              <option value="">{t('None (standard version)')}</option>
               {VERSIONS.map((v) => (
                 <option key={v} value={v}>
                   {v}
                 </option>
               ))}
-              <option value={OTHER}>Other…</option>
+              <option value={OTHER}>{t('Other…')}</option>
             </Select>
             {choice === OTHER && (
-              <Input value={custom} onChange={(e) => setCustom(e.target.value.slice(0, 60))} placeholder="Version" autoFocus />
+              <Input value={custom} onChange={(e) => setCustom(e.target.value.slice(0, 60))} placeholder={t('Version')} autoFocus />
             )}
           </div>
 
@@ -122,20 +123,17 @@ export function VersionDialog({
             >
               <Lightbulb className="h-4 w-4 shrink-0" />
               <span>
-                The name says <span className="font-medium text-foreground">{suggestion}</span>: use it
-              </span>
+                {t('The name says')}{' '}<span className="font-medium text-foreground">{suggestion}</span>{t(': use it')}</span>
             </button>
           )}
         </div>
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           <Button disabled={busy || invalid} onClick={save}>
             {busy && <Loader2 className="animate-spin" />}
-            Save
-          </Button>
+            {t('Save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
