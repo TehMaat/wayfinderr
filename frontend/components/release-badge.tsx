@@ -3,21 +3,22 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip } from '@/components/ui/tooltip';
 import { missingInfo, versionLabel, versionOrigin } from '@/lib/release';
 import type { ReleaseStatus, TorrentClient, Upload } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 export const RELEASE_STATUS: Record<
   ReleaseStatus,
   { label: string; variant: 'success' | 'warning' | 'destructive' | 'info' | 'secondary' }
 > = {
-  CONFIRM: { label: 'Name to confirm', variant: 'warning' },
-  RENAMED: { label: 'Renamed', variant: 'success' },
-  QUEUED: { label: 'Tracker queued', variant: 'secondary' },
-  RUNNING: { label: 'On the tracker…', variant: 'info' },
-  NEEDS_INPUT: { label: 'Needs an answer', variant: 'warning' },
-  DONE: { label: 'On the tracker', variant: 'success' },
-  SKIPPED: { label: 'Tracker skipped', variant: 'secondary' },
-  UNKNOWN: { label: 'Tracker unknown', variant: 'warning' },
-  FAILED: { label: 'Tracker failed', variant: 'destructive' },
-  CANCELLED: { label: 'Tracker stopped', variant: 'secondary' },
+  CONFIRM: { label: t('Name to confirm'), variant: 'warning' },
+  RENAMED: { label: t('Renamed'), variant: 'success' },
+  QUEUED: { label: t('Tracker queued'), variant: 'secondary' },
+  RUNNING: { label: t('On the tracker…'), variant: 'info' },
+  NEEDS_INPUT: { label: t('Needs an answer'), variant: 'warning' },
+  DONE: { label: t('On the tracker'), variant: 'success' },
+  SKIPPED: { label: t('Tracker skipped'), variant: 'secondary' },
+  UNKNOWN: { label: t('Tracker unknown'), variant: 'warning' },
+  FAILED: { label: t('Tracker failed'), variant: 'destructive' },
+  CANCELLED: { label: t('Tracker stopped'), variant: 'secondary' },
 };
 
 export const releaseRunning = (u: Upload) =>
@@ -67,17 +68,16 @@ export function VersionBadge({ upload }: { upload: Upload }) {
   if (v.toChoose) {
     const said = v.sources.map((s) => `${versionLabel(s.version)} ${versionOrigin(s)}`).join(', ');
     return (
-      <Tooltip content={`The sources disagree: ${said}`}>
+      <Tooltip content={t('The sources disagree: {said}', { said })}>
         <Badge variant="warning">
           <AlertTriangle />
-          Version to choose
-        </Badge>
+          {t('Version to choose')}</Badge>
       </Tooltip>
     );
   }
   if (!v.version) return null;
   return (
-    <Tooltip content={v.origin ? `Version ${versionOrigin({ origin: v.origin, from: v.from })}` : 'Version'}>
+    <Tooltip content={v.origin ? `Version ${versionOrigin({ origin: v.origin, from: v.from })}` : t('Version')}>
       <Badge variant="secondary">
         <Clapperboard />
         {v.version}

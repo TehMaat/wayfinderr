@@ -8,13 +8,14 @@ import { DeleteHeldDialog } from '@/components/upload-actions';
 import { uploadHeld } from '@/lib/actions';
 import type { HoldKind, Upload } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 export const HOLD_LABELS: Record<HoldKind, string> = {
-  NO_ITALIAN: 'No Italian audio',
-  TWIN: 'Twin found',
-  POSSIBLE_TWIN: 'Possible twin',
-  MANUAL: 'Held by hand',
-  PLANNED: 'Planned pair',
+  NO_ITALIAN: t('No Italian audio'),
+  TWIN: t('Twin found'),
+  POSSIBLE_TWIN: t('Possible twin'),
+  MANUAL: t('Held by hand'),
+  PLANNED: t('Planned pair'),
 };
 
 /**
@@ -24,7 +25,7 @@ export const HOLD_LABELS: Record<HoldKind, string> = {
 export function HeldActions({
   upload,
   onPair,
-  pairLabel = 'Pair…',
+  pairLabel = t('Pair…'),
   onDeleted,
   className,
 }: {
@@ -54,12 +55,10 @@ export function HeldActions({
       )}
       <Button variant="outline" size="sm" onClick={upload_} disabled={busy}>
         <UploadIcon />
-        Upload as it is
-      </Button>
+        {t('Upload as it is')}</Button>
       <Button variant="outline" size="sm" onClick={() => setDeleteOpen(true)}>
         <FileX2 />
-        Delete file…
-      </Button>
+        {t('Delete file…')}</Button>
       <DeleteHeldDialog upload={upload} open={deleteOpen} onOpenChange={setDeleteOpen} onDeleted={onDeleted} />
     </div>
   );
@@ -92,14 +91,14 @@ export function HeldNotice({
             {upload.filename}
           </Link>
         ) : (
-          <p className="font-medium">Held for a merge</p>
+          <p className="font-medium">{t('Held for a merge')}</p>
         )}
         <p className="break-words text-muted-foreground">
           {/* The label, unless the message already starts with it ("Held by hand: its rip…") */}
           {upload.holdKind && !upload.holdMessage?.startsWith(HOLD_LABELS[upload.holdKind]) && (
             <span className="text-foreground">{HOLD_LABELS[upload.holdKind]} · </span>
           )}
-          {upload.holdMessage ?? 'Waiting for its twin.'}
+          {upload.holdMessage ?? t('Waiting for its twin.')}
         </p>
       </div>
       <HeldActions upload={upload} onPair={onPair} onDeleted={onDeleted} />

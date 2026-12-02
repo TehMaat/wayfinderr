@@ -16,6 +16,7 @@ import { destinationName, uploadName } from '@/lib/release';
 import type { Selection } from '@/lib/selection';
 import { useAppStore, type Upload } from '@/lib/store';
 import { cn, formatBytes, formatDate, formatDuration, formatSpeed } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function ProgressCell({ upload }: { upload: Upload }) {
   const uploading = upload.status === 'UPLOADING';
@@ -62,7 +63,7 @@ function LanguageCells({ upload, italian: showItalian, original: showOriginal }:
       )}
       {showOriginal && (
         <td>
-          <MediaBadges language={original} hint="original language" />
+          <MediaBadges language={original} hint={t('original language')} />
         </td>
       )}
     </>
@@ -73,14 +74,14 @@ function LanguageCells({ upload, italian: showItalian, original: showOriginal }:
 const COLUMNS: Column[] = [
   { id: 'select', width: 40, fixed: true },
   { id: 'name', flex: true, minWidth: 160 },
-  { id: 'size', label: 'Size', width: 90, minWidth: 64 },
-  { id: 'progress', label: 'Progress', width: 110, minWidth: 64 },
-  { id: 'status', label: 'Status', width: 180, minWidth: 80 },
-  { id: 'italian', label: 'Italian', width: 120, minWidth: 64 },
-  { id: 'original', label: 'Original', width: 120, minWidth: 64 },
-  { id: 'server', label: 'Server', width: 120, minWidth: 64 },
-  { id: 'speed', label: 'Speed · ETA', width: 150, minWidth: 72 },
-  { id: 'added', label: 'Added', width: 140, minWidth: 72 },
+  { id: 'size', label: t('Size'), width: 90, minWidth: 64 },
+  { id: 'progress', label: t('Progress'), width: 110, minWidth: 64 },
+  { id: 'status', label: t('Status'), width: 180, minWidth: 80 },
+  { id: 'italian', label: t('Italian'), width: 120, minWidth: 64 },
+  { id: 'original', label: t('Original'), width: 120, minWidth: 64 },
+  { id: 'server', label: t('Server'), width: 120, minWidth: 64 },
+  { id: 'speed', label: t('Speed · ETA'), width: 150, minWidth: 72 },
+  { id: 'added', label: t('Added'), width: 140, minWidth: 72 },
   { id: 'actions', width: 56, fixed: true },
 ];
 
@@ -127,19 +128,17 @@ export function UploadTable({
           >
             {selection && <SelectAllCell selection={selection} />}
             <ColumnHeader layout={layout} id="name" className={cn(!layout.fixed && 'w-full min-w-[10rem]')}>
-              Name
-            </ColumnHeader>
-            {show('size') && <ColumnHeader layout={layout} id="size">Size</ColumnHeader>}
-            {show('progress') && <ColumnHeader layout={layout} id="progress">Progress</ColumnHeader>}
-            {show('status') && <ColumnHeader layout={layout} id="status">Status</ColumnHeader>}
-            {show('italian') && <ColumnHeader layout={layout} id="italian">Italian</ColumnHeader>}
-            {show('original') && <ColumnHeader layout={layout} id="original">Original</ColumnHeader>}
-            {show('server') && <ColumnHeader layout={layout} id="server">Server</ColumnHeader>}
-            {show('speed') && <ColumnHeader layout={layout} id="speed">Speed · ETA</ColumnHeader>}
+              {t('Name')}</ColumnHeader>
+            {show('size') && <ColumnHeader layout={layout} id="size">{t('Size')}</ColumnHeader>}
+            {show('progress') && <ColumnHeader layout={layout} id="progress">{t('Progress')}</ColumnHeader>}
+            {show('status') && <ColumnHeader layout={layout} id="status">{t('Status')}</ColumnHeader>}
+            {show('italian') && <ColumnHeader layout={layout} id="italian">{t('Italian')}</ColumnHeader>}
+            {show('original') && <ColumnHeader layout={layout} id="original">{t('Original')}</ColumnHeader>}
+            {show('server') && <ColumnHeader layout={layout} id="server">{t('Server')}</ColumnHeader>}
+            {show('speed') && <ColumnHeader layout={layout} id="speed">{t('Speed · ETA')}</ColumnHeader>}
             {show('added') && (
               <ColumnHeader layout={layout} id="added" className={cn(compact && 'hidden 2xl:table-cell')}>
-                Added
-              </ColumnHeader>
+                {t('Added')}</ColumnHeader>
             )}
             <ColumnHeader layout={layout} id="actions" className={cn(!layout.fixed && 'w-10')} />
           </tr>
@@ -171,7 +170,7 @@ export function UploadTable({
               )}
               <td className={cn(!layout.fixed && 'w-full min-w-[10rem] max-w-0')}>
                 <Tooltip
-                  content={upload.releaseName ? `${upload.filepath} · renamed on the server` : upload.filepath}
+                  content={upload.releaseName ? t('{filepath} · renamed on the server', { filepath: upload.filepath }) : upload.filepath}
                   side="bottom"
                 >
                   <Link href={`/uploads/${upload.id}`} className="block truncate font-medium hover:text-primary">

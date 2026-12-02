@@ -3,6 +3,7 @@ import { useAuthStore } from './auth';
 import type { DyadrrReport } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
 import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputsAfter, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
+import { lang, tr } from '@/lib/i18n';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
 // The session is an HttpOnly cookie the browser sends on its own.
@@ -40,8 +41,46 @@ export const checkSession = (): Promise<void> => {
   return checking;
 };
 
+// The fields in which the backend writes a message for the user: translated with tr() (#120)
+const MESSAGE_KEYS = new Set([
+  'error',
+  'message',
+  'reason',
+  'holdMessage',
+  'torrentMessage',
+  'releaseMessage',
+  'reasonMessage',
+  'mergeReasonMessage',
+  'spaceMessage',
+  'apiRestartError',
+  'lastError',
+]);
+
+/** Translates in place the messages of the backend in a response. */
+export function translateMessages<T>(value: T): T {
+  if (lang() === 'en' || !value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    value.forEach(translateMessages);
+    return value;
+  }
+  const obj = value as Record<string, unknown>;
+  for (const [k, v] of Object.entries(obj)) {
+    if (MESSAGE_KEYS.has(k) && typeof v === 'string') obj[k] = tr(v);
+    else if (v && typeof v === 'object') translateMessages(v);
+  }
+  return value;
+}
+
 // Session expired, revoked or account reset: back to the login (or setup) screen
+apiClient.interceptors.response.use(
+  (response) => {
+    if (typeof response.data === 'object') translateMessages(response.data);
+    return response;
+  },
+  undefined,
+);
 apiClient.interceptors.response.use(undefined, (error) => {
+  if (error?.response?.data && typeof error.response.data === 'object') translateMessages(error.response.data);
   const code = error?.response?.data?.code;
   if (error?.response?.status === 401 && (code === 'auth_required' || code === 'auth_setup_required')) {
     checkSession();

@@ -140,7 +140,7 @@ fuori della LAN. Password dimenticata e menu dell'account: vedi la [Guida all'us
 
 ## Aggiungere i server
 
-**Servers** → **Add server**, scegli il tipo (Ultra.cc, altra seedbox, server SSH), compila
+**Server** → **Aggiungi server**, scegli il tipo (Ultra.cc, altra seedbox, server SSH), compila
 l'accesso SSH e la cartella remota, poi **Test**. Ogni campo è spiegato nella
 [Guida all'uso](usage.md#server). Da quel momento ogni `.mkv` nuovo nella cartella osservata viene
 caricato.

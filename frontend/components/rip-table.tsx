@@ -16,6 +16,7 @@ import { isArchivedMkv, languageName, ripName, sourceLabel, tmdbUrl, UNPACK_DISK
 import type { Selection } from '@/lib/selection';
 import { useAppStore, type Rip } from '@/lib/store';
 import { basename, cn, formatBytes, formatRuntime, timeAgo } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** The upload of the ripped file, live from the uploads list when it is there */
 function useRipUpload(rip: Rip) {
@@ -30,8 +31,8 @@ function FilmCell({ rip }: { rip: Rip }) {
   const sub = rip.title
     ? [original, rip.originalLanguage && languageName(rip.originalLanguage)].filter(Boolean).join(' · ')
     : rip.status === 'DONE'
-      ? 'Not identified on TMDB'
-      : 'Not identified yet';
+      ? t('Not identified on TMDB')
+      : t('Not identified yet');
   return (
     <div className="min-w-0 space-y-0.5">
       <div className="flex min-w-0 items-center gap-1.5">
@@ -43,7 +44,7 @@ function FilmCell({ rip }: { rip: Rip }) {
               target="_blank"
               rel="noreferrer"
               className="shrink-0 text-muted-foreground hover:text-primary"
-              aria-label="Open on TMDB"
+              aria-label={t('Open on TMDB')}
             >
               <ExternalLink className="h-3 w-3" />
             </a>
@@ -70,7 +71,7 @@ function SourceCell({ rip }: { rip: Rip }) {
       {rip.joinPart && (
         <Tooltip content="Joined with the other discs of the download into one film">
           <Badge variant="secondary" className="shrink-0 tabular">
-            Part {rip.joinPart}
+            {t('Part')}{' '}{rip.joinPart}
             {parts > 1 ? `/${parts}` : ''}
           </Badge>
         </Tooltip>
@@ -85,8 +86,7 @@ function SourceCell({ rip }: { rip: Rip }) {
       {rip.holdForMerge && rip.status !== 'DONE' && (
         <Tooltip content="Hold for merge: its file is held as it arrives, not uploaded">
           <Badge variant="info" className="shrink-0">
-            Hold
-          </Badge>
+            {t('Hold')}</Badge>
         </Tooltip>
       )}
       <Tooltip content={<span className="break-all font-mono">{path}</span>} side="bottom">
@@ -114,7 +114,7 @@ function UnpackedNote({ rip }: { rip: Rip }) {
     <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
       <PackageOpen className="h-3 w-3 shrink-0" />
       <span className="truncate">
-        Unpacked on {UNPACK_DISKS[rip.unpackedTo]}
+        {t('Unpacked on')}{' '}{UNPACK_DISKS[rip.unpackedTo]}
         {rip.unpackBytes ? ` · ${formatBytes(rip.unpackBytes, 1)}` : ''}
       </span>
     </span>
@@ -124,7 +124,7 @@ function UnpackedNote({ rip }: { rip: Rip }) {
 /** What is going on, per status: progress, reason or the resulting file */
 function DetailsCell({ rip, wrap }: { rip: Rip; wrap?: boolean }) {
   const upload = useRipUpload(rip);
-  const title = rip.titles?.find((t) => t.index === rip.titleIndex);
+  const title = rip.titles?.find((tt) => tt.index === rip.titleIndex);
 
   switch (rip.status) {
     case 'UNPACKING':
@@ -134,7 +134,7 @@ function DetailsCell({ rip, wrap }: { rip: Rip; wrap?: boolean }) {
           <span className="w-9 shrink-0 text-right text-xs tabular text-muted-foreground">{rip.progress}%</span>
           {rip.unpackedTo && (
             <span className="truncate text-xs text-muted-foreground">
-              {rip.unpackBytes ? `${formatBytes(rip.unpackBytes, 1)} on ` : 'On '}
+              {rip.unpackBytes ? `${formatBytes(rip.unpackBytes, 1)} on ` : t('On ')}
               {UNPACK_DISKS[rip.unpackedTo]}
             </span>
           )}
@@ -147,7 +147,7 @@ function DetailsCell({ rip, wrap }: { rip: Rip; wrap?: boolean }) {
           <span className="w-9 shrink-0 text-right text-xs tabular text-muted-foreground">{rip.progress}%</span>
           {title && (
             <span className="truncate text-xs text-muted-foreground">
-              {rip.engine === 'remux' ? `Without MakeMKV · ${title.name ?? `Title ${title.index}`}` : `Title ${title.index}`} ·{' '}
+              {rip.engine === 'remux' ? t('Without MakeMKV · {name}', { name: title.name ?? t('Title {index}', { index: title.index }) }) : t('Title {index}', { index: title.index })} ·{' '}
               {formatRuntime(title.durationSec)}
             </span>
           )}
@@ -161,7 +161,7 @@ function DetailsCell({ rip, wrap }: { rip: Rip; wrap?: boolean }) {
         <div className="flex min-w-0 items-center gap-2">
           <Progress value={rip.progress} animated className={wrap ? 'flex-1' : 'w-28'} />
           <span className="w-9 shrink-0 text-right text-xs tabular text-muted-foreground">{rip.progress}%</span>
-          <span className="truncate text-xs text-muted-foreground">Joining the parts with mkvmerge</span>
+          <span className="truncate text-xs text-muted-foreground">{t('Joining the parts with mkvmerge')}</span>
         </div>
       );
     case 'DONE':
@@ -174,7 +174,7 @@ function DetailsCell({ rip, wrap }: { rip: Rip; wrap?: boolean }) {
           ) : (
             <FileVideo className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="min-w-0 truncate text-xs">{rip.outputFile ? basename(rip.outputFile) : 'File moved'}</span>
+          <span className="min-w-0 truncate text-xs">{rip.outputFile ? basename(rip.outputFile) : t('File moved')}</span>
           {upload ? (
             <Link href={`/uploads/${upload.id}`} className="flex shrink-0 items-center gap-1.5 rounded-md hover:opacity-80">
               <StatusBadge status={upload.status} />
@@ -183,26 +183,26 @@ function DetailsCell({ rip, wrap }: { rip: Rip; wrap?: boolean }) {
               )}
             </Link>
           ) : (
-            <span className="shrink-0 text-xs text-muted-foreground">Waiting for the upload</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{t('Waiting for the upload')}</span>
           )}
         </div>
       );
     case 'WAITING':
-      return <span className="text-xs text-muted-foreground">Waiting for the download to finish</span>;
+      return <span className="text-xs text-muted-foreground">{t('Waiting for the download to finish')}</span>;
     case 'QUEUED':
       return (
         <span className="text-xs text-muted-foreground">
           {rip.sourceType === 'RAR' && !rip.unpackedTo
-            ? 'Waiting to unpack the archive'
+            ? t('Waiting to unpack the archive')
             : isArchivedMkv(rip)
-              ? 'Handing the film over to the upload'
+              ? t('Handing the film over to the upload')
               : rip.engine === 'remux'
-                ? 'Waiting to rip without MakeMKV'
-                : 'Waiting for MakeMKV'}
+                ? t('Waiting to rip without MakeMKV')
+                : t('Waiting for MakeMKV')}
         </span>
       );
     case 'SCANNING':
-      return <span className="text-xs text-muted-foreground">Reading the disc titles…</span>;
+      return <span className="text-xs text-muted-foreground">{t('Reading the disc titles…')}</span>;
     default:
       return (
         <div className="min-w-0 space-y-0.5">
@@ -250,20 +250,15 @@ export function RipTable({
             <tr className="text-left text-xs text-muted-foreground [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:h-9 [&>th]:whitespace-nowrap [&>th]:bg-card [&>th]:px-3 [&>th]:font-medium [&>th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
               {selection && <SelectAllCell selection={selection} />}
               <ColumnHeader layout={layout} id="film">
-                Film
-              </ColumnHeader>
+                {t('Film')}</ColumnHeader>
               <ColumnHeader layout={layout} id="source">
-                Source
-              </ColumnHeader>
+                {t('Source')}</ColumnHeader>
               <ColumnHeader layout={layout} id="status">
-                Status
-              </ColumnHeader>
+                {t('Status')}</ColumnHeader>
               <ColumnHeader layout={layout} id="details">
-                Details
-              </ColumnHeader>
+                {t('Details')}</ColumnHeader>
               <ColumnHeader layout={layout} id="updated">
-                Updated
-              </ColumnHeader>
+                {t('Updated')}</ColumnHeader>
               <ColumnHeader layout={layout} id="actions" />
             </tr>
           </thead>

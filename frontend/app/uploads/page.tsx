@@ -19,6 +19,7 @@ import { useSelection } from '@/lib/selection';
 import { UPLOAD_STATUSES, useAppStore, type Filters } from '@/lib/store';
 import { SERVER_STATES, serverState } from '@/lib/server-status';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function FilterItem({
   active,
@@ -130,24 +131,22 @@ export default function UploadsPage() {
         <div className="flex items-center justify-between px-1 pt-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <ListFilter className="h-4 w-4 text-muted-foreground" />
-            Filters
-          </h2>
+            {t('Filters')}</h2>
           {hasFilters && (
             <button
               onClick={() => set({ status: 'ALL', serverId: 'ALL', search: '' })}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              Clear
-            </button>
+              {t('Clear')}</button>
           )}
         </div>
 
-        <FilterSection title="Status">
+        <FilterSection title={t('Status')}>
           <FilterItem
             active={filters.status === 'ALL'}
             onClick={() => set({ status: 'ALL' })}
             icon={<UploadCloud />}
-            label="All"
+            label={t('All')}
             count={uploads.length}
           />
           {UPLOAD_STATUSES.map((status) => {
@@ -166,12 +165,12 @@ export default function UploadsPage() {
           })}
         </FilterSection>
 
-        <FilterSection title="Servers">
+        <FilterSection title={t('Servers')}>
           <FilterItem
             active={filters.serverId === 'ALL'}
             onClick={() => set({ serverId: 'ALL' })}
             icon={<ServerIcon />}
-            label="All servers"
+            label={t('All servers')}
             count={uploads.length}
           />
           {servers.map((server) => (
@@ -200,7 +199,7 @@ export default function UploadsPage() {
               ref={searchRef}
               value={filters.search}
               onChange={(e) => set({ search: e.target.value })}
-              placeholder="Search by file, release or torrent name…"
+              placeholder={t('Search by file, release or torrent name…')}
               className="h-8 pl-8 pr-10"
             />
             <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
@@ -214,7 +213,7 @@ export default function UploadsPage() {
             onChange={(e) => set({ status: e.target.value as Filters['status'] })}
             className="h-8 rounded-md border border-input bg-background px-2 text-xs lg:hidden"
           >
-            <option value="ALL">All statuses</option>
+            <option value="ALL">{t('All statuses')}</option>
             {UPLOAD_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {STATUS_META[s].label}
@@ -227,14 +226,14 @@ export default function UploadsPage() {
               onClick={() => set({ serverId: 'ALL' })}
               className="flex h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 text-xs text-primary"
             >
-              {servers.find((s) => s.id === filters.serverId)?.name ?? 'Server'}
+              {servers.find((s) => s.id === filters.serverId)?.name ?? t('Server')}
               <X className="h-3 w-3" />
             </button>
           )}
 
           <div className="ml-auto flex items-center gap-1">
             <Tooltip content="Add source .torrents: each is kept with the removed source torrents with its info hash, and fills their tracker">
-              <Button variant="ghost" size="icon" disabled={importing} onClick={() => torrentsRef.current?.click()} aria-label="Add source .torrents">
+              <Button variant="ghost" size="icon" disabled={importing} onClick={() => torrentsRef.current?.click()} aria-label={t('Add source .torrents')}>
                 <FilePlus />
               </Button>
             </Tooltip>
@@ -255,7 +254,7 @@ export default function UploadsPage() {
             />
             <ColumnPicker layout={columns} />
             <Tooltip content="Refresh">
-              <Button variant="ghost" size="icon" onClick={refresh} aria-label="Refresh">
+              <Button variant="ghost" size="icon" onClick={refresh} aria-label={t('Refresh')}>
                 <RefreshCw className={cn(refreshing && 'animate-spin')} />
               </Button>
             </Tooltip>
@@ -274,18 +273,17 @@ export default function UploadsPage() {
             hasFilters ? (
               <EmptyState
                 icon={FolderSearch}
-                title="No uploads match the filters"
+                title={t('No uploads match the filters')}
                 action={
                   <Button variant="outline" size="sm" onClick={() => set({ status: 'ALL', serverId: 'ALL', search: '' })}>
-                    Clear filters
-                  </Button>
+                    {t('Clear filters')}</Button>
                 }
               />
             ) : (
               <EmptyState
                 icon={UploadCloud}
-                title="No uploads yet"
-                description="New .mkv files saved by MakeMKV in the watch folder show up here automatically."
+                title={t('No uploads yet')}
+                description={t('New .mkv files saved by MakeMKV in the watch folder show up here automatically.')}
               />
             )
           ) : (
@@ -294,7 +292,7 @@ export default function UploadsPage() {
                 <SelectionBar
                   count={selection.ids.length}
                   noun={['upload', 'uploads']}
-                  actionLabel="Remove from history"
+                  actionLabel={t('Remove from history')}
                   onAction={() => setRemoveOpen(true)}
                   onClear={selection.clear}
                 />
@@ -305,16 +303,17 @@ export default function UploadsPage() {
         </div>
 
         <div className="border-t px-4 py-1.5 text-[11px] text-muted-foreground">
-          {filtered.length} of {uploads.length} uploads
+          
+          {t('{length} of {length2} uploads', { length: filtered.length, length2: uploads.length })}
         </div>
       </div>
 
       <ConfirmDialog
         open={removeOpen}
         onOpenChange={setRemoveOpen}
-        title={selection.ids.length === 1 ? 'Remove 1 upload from history?' : `Remove ${selection.ids.length} uploads from history?`}
-        description="They are removed from the list. The files themselves (local and remote) are not touched."
-        confirmLabel="Remove"
+        title={selection.ids.length === 1 ? t('Remove 1 upload from history?') : t('Remove {count} uploads from history?', { count: selection.ids.length })}
+        description={t('They are removed from the list. The files themselves (local and remote) are not touched.')}
+        confirmLabel={t('Remove')}
         onConfirm={async () => {
           await deleteUploads(selection.ids);
           selection.clear();

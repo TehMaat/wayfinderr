@@ -11,13 +11,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { t } from '@/lib/i18n';
 
 export function ConfirmDialog({
   open,
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Delete',
+  confirmLabel = t('Delete'),
   onConfirm,
 }: {
   open: boolean;
@@ -48,8 +49,7 @@ export function ConfirmDialog({
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           <Button variant="destructive" onClick={confirm} disabled={busy}>
             {busy && <Loader2 className="animate-spin" />}
             {confirmLabel}

@@ -17,6 +17,7 @@ import { mergeApi } from '@/lib/api';
 import { ASK_EACH_TIME, INPUTS_AFTER, MERGE_CHOICES, MERGE_CHOICE_NAMES } from '@/lib/merge';
 import type { MergeChoiceSettings, MergeInputsAfter } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** One segmented control: each value, or "Ask each time", with an (i) saying what it does */
 function ChoiceButtons({
@@ -51,7 +52,7 @@ function ChoiceButtons({
           >
             {o.label}
           </button>
-          <InfoHint label={`What “${o.label}” does`}>{o.hint}</InfoHint>
+          <InfoHint label={t('What “{label}” does', { label: o.label })}>{o.hint}</InfoHint>
         </div>
       ))}
     </div>
@@ -77,7 +78,7 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
         setInputs(data.inputs);
       })
       .catch((err) => {
-        toast.error('Could not read the choices', {
+        toast.error(t('Could not read the choices'), {
           description: errorMessage(err),
         });
         onOpenChange(false);
@@ -89,12 +90,12 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
     setSaving(true);
     try {
       await mergeApi.saveSettings({ choices, inputs });
-      toast.success('Choices saved', {
-        description: 'Used by the next analyses',
+      toast.success(t('Choices saved'), {
+        description: t('Used by the next analyses'),
       });
       onOpenChange(false);
     } catch (err) {
-      toast.error('Could not save the choices', {
+      toast.error(t('Could not save the choices'), {
         description: errorMessage(err),
       });
     } finally {
@@ -106,11 +107,9 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Merge choices</DialogTitle>
+          <DialogTitle>{t('Merge choices')}</DialogTitle>
           <DialogDescription>
-            Some pairs need a decision. A fixed value is used for every pair; with &ldquo;Ask each time&rdquo; the
-            analysis shows what each value would do, and you choose before the merge.
-          </DialogDescription>
+            {t('Some pairs need a decision. A fixed value is used for every pair; with “Ask each time” the analysis shows what each value would do, and you choose before the merge.')}</DialogDescription>
         </DialogHeader>
         {!choices ? (
           <div className="flex justify-center py-6">
@@ -134,15 +133,13 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
             ))}
             <div className="space-y-1.5 border-t pt-4">
               <div>
-                <p className="text-sm font-medium">The two files after a merge</p>
+                <p className="text-sm font-medium">{t('The two files after a merge')}</p>
                 <p className="text-xs text-muted-foreground">
-                  Once the merged file is verified. Files in the downloads are never deleted: they belong to the torrent
-                  client.
-                </p>
+                  {t('Once the merged file is verified. Files in the downloads are never deleted: they belong to the torrent client.')}</p>
               </div>
               <ChoiceButtons
                 ask={false}
-                label="The two files after a merge"
+                label={t('The two files after a merge')}
                 options={INPUTS_AFTER}
                 value={inputs}
                 onChange={(value) => setInputs(value as MergeInputsAfter)}
@@ -152,12 +149,10 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
         )}
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           <Button onClick={save} disabled={!choices || saving}>
             {saving && <Loader2 className="animate-spin" />}
-            Save
-          </Button>
+            {t('Save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -17,6 +17,7 @@ import { remuxRip, removeRip, retryRip, ripAgain, setRipHold, setRipVersion, ski
 import { VersionDialog } from '@/components/version-dialog';
 import { canJoin, isArchivedMkv, ripName, tmdbUrl } from '@/lib/rips';
 import { useAppStore, type Rip, type RipperStatus } from '@/lib/store';
+import { t } from '@/lib/i18n';
 
 // What the backend allows in each status
 export const canChoose = (r: Rip) =>
@@ -55,7 +56,7 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
     rip.joinId && rip.status === 'DONE' ? s.rips.filter((r) => r.joinId === rip.joinId).length : 0
   );
   // After a rip without MakeMKV, Retry goes back to MakeMKV
-  const retryLabel = rip.engine === 'remux' ? 'Retry with MakeMKV' : 'Retry';
+  const retryLabel = rip.engine === 'remux' ? t('Retry with MakeMKV') : t('Retry');
   // Nothing to choose before the disc is scanned (an archive short of space): retry once there is room
   const attention = rip.status === 'NEEDS_ATTENTION' && Boolean(rip.titles);
   const noRoom = rip.status === 'NEEDS_ATTENTION' && !rip.titles;
@@ -80,19 +81,17 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
     <div className="flex items-center justify-end gap-1">
       {attention && (
         <Button size="sm" className="h-7 px-2.5" onClick={choose}>
-          Choose…
-        </Button>
+          {t('Choose…')}</Button>
       )}
       {noRoom && (
         <Button size="sm" className="h-7 px-2.5" onClick={() => retryRip(rip.id)}>
-          Retry
-        </Button>
+          {t('Retry')}</Button>
       )}
 
       {hasItems ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Actions">
+            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Actions')}>
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
@@ -100,14 +99,12 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
             {attention && (
               <DropdownMenuItem onSelect={choose}>
                 <ListChecks />
-                Choose…
-              </DropdownMenuItem>
+                {t('Choose…')}</DropdownMenuItem>
             )}
             {noRoom && (
               <DropdownMenuItem onSelect={() => retryRip(rip.id)}>
                 <RotateCcw />
-                Retry
-              </DropdownMenuItem>
+                {t('Retry')}</DropdownMenuItem>
             )}
             {rip.status === 'FAILED' && (
               <>
@@ -118,8 +115,7 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
                 {rip.titles && (
                   <DropdownMenuItem onSelect={choose}>
                     <ListChecks />
-                    Choose…
-                  </DropdownMenuItem>
+                    {t('Choose…')}</DropdownMenuItem>
                 )}
               </>
             )}
@@ -127,60 +123,53 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
               <>
                 <DropdownMenuItem onSelect={ripAnyway}>
                   <Play />
-                  Rip anyway
-                </DropdownMenuItem>
+                  {t('Rip anyway')}</DropdownMenuItem>
                 {rip.titles && (
                   <DropdownMenuItem onSelect={() => retryRip(rip.id)}>
                     <RotateCcw />
-                    Scan again
-                  </DropdownMenuItem>
+                    {t('Scan again')}</DropdownMenuItem>
                 )}
               </>
             )}
             {rip.canRipAgain && (
               <DropdownMenuItem onSelect={() => setAgainOpen(true)}>
                 <Repeat />
-                Rip again…
-              </DropdownMenuItem>
+                {t('Rip again…')}</DropdownMenuItem>
             )}
             {remux && (
               <DropdownMenuItem onSelect={() => remuxRip(rip.id)}>
                 <Wrench />
-                Rip without MakeMKV
-              </DropdownMenuItem>
+                {t('Rip without MakeMKV')}</DropdownMenuItem>
             )}
             {joinable && (
               <DropdownMenuItem onSelect={() => setJoinOpen(true)}>
                 <Combine />
-                {rip.joinId ? 'Join discs again…' : 'Join discs…'}
+                {rip.joinId ? t('Join discs again…') : t('Join discs…')}
               </DropdownMenuItem>
             )}
             {versionable && (
               <DropdownMenuItem onSelect={() => setVersionOpen(true)}>
                 <Clapperboard />
-                Version…
-              </DropdownMenuItem>
+                {t('Version…')}</DropdownMenuItem>
             )}
             {holdable && (
               <DropdownMenuItem onSelect={() => setRipHold(rip.id, !rip.holdForMerge)}>
                 {rip.holdForMerge ? <Check /> : <Merge />}
-                {rip.holdForMerge ? 'Hold for merge (on)' : 'Hold for merge'}
+                {rip.holdForMerge ? t('Hold for merge (on)') : t('Hold for merge')}
               </DropdownMenuItem>
             )}
             {rip.upload && (
               <DropdownMenuItem asChild>
                 <Link href={`/uploads/${rip.upload.id}`}>
                   <UploadCloud />
-                  View upload
-                </Link>
+                  {t('View upload')}</Link>
               </DropdownMenuItem>
             )}
             {rip.tmdbId && (
               <DropdownMenuItem asChild>
                 <a href={tmdbUrl(rip.tmdbId)} target="_blank" rel="noreferrer">
                   <ExternalLink />
-                  Open on TMDB
-                </a>
+                  {t('Open on TMDB')}</a>
               </DropdownMenuItem>
             )}
             {canSkip(rip) && (
@@ -191,8 +180,7 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
                   onSelect={() => (confirmSkip ? setConfirmOpen(true) : skipRip(rip.id))}
                 >
                   <Ban />
-                  Skip
-                </DropdownMenuItem>
+                  {t('Skip')}</DropdownMenuItem>
               </>
             )}
             {rip.status === 'SKIPPED' && (
@@ -200,8 +188,7 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
                 <DropdownMenuSeparator />
                 <DropdownMenuItem destructive onSelect={() => removeRip(rip.id)}>
                   <Trash2 />
-                  Remove from list
-                </DropdownMenuItem>
+                  {t('Remove from list')}</DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>
@@ -213,44 +200,35 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title={joinParts > 0 ? 'Skip the whole film?' : rip.status === 'UNPACKING' ? 'Stop unpacking?' : 'Stop this rip?'}
+        title={joinParts > 0 ? t('Skip the whole film?') : rip.status === 'UNPACKING' ? t('Stop unpacking?') : t('Stop this rip?')}
         description={
           joinParts > 0 ? (
             <>
-              This disc is part {rip.joinPart} of <span className="font-medium text-foreground">{ripName(rip)}</span>: all{' '}
-              {joinParts} discs are skipped, and what was ripped of them so far is deleted. You can rip or join them again
-              later.
-            </>
+              {t('This disc is part')}{' '}{rip.joinPart} {' '}{t('of')}{' '}<span className="font-medium text-foreground">{ripName(rip)}</span>{t(': all')}{' '}
+              {joinParts} {' '}{t('discs are skipped, and what was ripped of them so far is deleted. You can rip or join them again later.')}</>
           ) : rip.status === 'UNPACKING' ? (
             <>
-              Unpacking <span className="font-medium text-foreground">{ripName(rip)}</span> stops and the files
-              unpacked so far are deleted. You can unpack it later with “Rip anyway”.
-            </>
+              {t('Unpacking')}{' '}<span className="font-medium text-foreground">{ripName(rip)}</span> {' '}{t('stops and the files unpacked so far are deleted. You can unpack it later with “Rip anyway”.')}</>
           ) : (
             <>
-              {rip.engine === 'remux' ? 'The rip without MakeMKV of' : 'MakeMKV stops ripping'}{' '}
+              {rip.engine === 'remux' ? t('The rip without MakeMKV of') : t('MakeMKV stops ripping')}{' '}
               <span className="font-medium text-foreground">{ripName(rip)}</span>
-              {rip.engine === 'remux' ? ' stops' : ''} and the partial file is removed. You can rip it later with “Rip
-              anyway”.
-            </>
+              {rip.engine === 'remux' ? ' stops' : ''} {' '}{t('and the partial file is removed. You can rip it later with “Rip anyway”.')}</>
           )
         }
-        confirmLabel="Skip"
+        confirmLabel={t('Skip')}
         onConfirm={() => skipRip(rip.id)}
       />
       <ConfirmDialog
         open={againOpen}
         onOpenChange={setAgainOpen}
-        title="Rip the film again?"
+        title={t('Rip the film again?')}
         description={
           <>
-            <span className="font-medium text-foreground">{ripName(rip)}</span> is ripped again from{' '}
-            {joinedDiscs > 0 ? `its ${joinedDiscs} discs, then joined again,` : 'its disc'} with the current settings (same
-            film and title). Its file in the watch folder, if still there, is deleted now: the new rip gets the same name and
-            its upload replaces the copy on the server.
-          </>
+            <span className="font-medium text-foreground">{ripName(rip)}</span> {' '}{t('is ripped again from')}{' '}
+            {joinedDiscs > 0 ? t('its {joinedDiscs} discs, then joined again,', { joinedDiscs }) : t('its disc')} {' '}{t('with the current settings (same film and title). Its file in the watch folder, if still there, is deleted now: the new rip gets the same name and its upload replaces the copy on the server.')}</>
         }
-        confirmLabel="Rip again"
+        confirmLabel={t('Rip again')}
         onConfirm={() => ripAgain(rip.id)}
       />
       {versionOpen && (

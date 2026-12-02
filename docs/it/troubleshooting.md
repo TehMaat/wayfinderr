@@ -3,7 +3,7 @@
 [English](../en/troubleshooting.md)
 
 I problemi frequenti e cosa fare. I comandi sono per Docker Compose; in locale leggi il terminale
-del backend invece di `docker compose logs`. La pagina **Logs** mostra lo stesso log, con i filtri,
+del backend invece di `docker compose logs`. La pagina **Log** mostra lo stesso log, con i filtri,
 senza terminale.
 
 - [Installazione e avvio](#installazione-e-avvio)
@@ -89,7 +89,7 @@ un solo conto.
 
 ### Uscito da tutti i dispositivi
 
-È normale dopo **Change password** (esce da tutti gli altri dispositivi) o **Sign out everywhere**.
+È normale dopo **Cambia password** (esce da tutti gli altri dispositivi) o **Esci da tutti i dispositivi**.
 Le sessioni finiscono anche dopo 30 giorni.
 
 ### "Cross-site request refused" dietro un reverse proxy
@@ -104,7 +104,7 @@ all'indirizzo che il browser mostra per lei, non con un altro nome della stessa 
 
 Il WebSocket è `/ws` sullo stesso indirizzo della pagina. Traefik e Pangolin non vogliono altre
 impostazioni; nginx vuole `proxy_http_version 1.1` e gli header `Upgrade`/`Connection` per `/ws`
-(esempio in [Messa in servizio](deployment.md#nginx)). La barra di stato in basso dice *Live* quando
+(esempio in [Messa in servizio](deployment.md#nginx)). La barra di stato in basso dice *Dal vivo* quando
 è collegato.
 
 ## HTTPS
@@ -183,18 +183,18 @@ lui.
 
 Confronta la chiave nuova con quella del server, da una console o dal pannello del provider:
 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` (o quella `ecdsa`/`rsa`). Se corrisponde,
-**Servers** → modifica il server → **Host key** → **Forget**, poi **Test**: si tiene la chiave
-nuova. Per una pubblicazione locale: **Clients** → modifica il client. Se non corrisponde, non
+**Server** → modifica il server → **Chiave dell'host** → **Dimentica**, poi **Test**: si tiene la chiave
+nuova. Per una pubblicazione locale: **Client** → modifica il client. Se non corrisponde, non
 dimenticare niente.
 
 ### Un server mostra "Online via SSH", o "Unreachable"
 
-**Online via SSH**: l'API dello spazio non ha risposto, quindi lo spazio libero è stato letto via
+**Collegato via SSH**: l'API dello spazio non ha risposto, quindi lo spazio libero è stato letto via
 SSH (la quota dell'utente, altrimenti il disco della cartella di caricamento) e il server accetta
-ancora caricamenti. **Unreachable**: non hanno risposto né l'API né SSH; il server non accetta
+ancora caricamenti. **Irraggiungibile**: non hanno risposto né l'API né SSH; il server non accetta
 caricamenti.
 
-Il servizio Ultra-API sul server potrebbe essersi fermato. **Restart API** nella pagina **Servers**
+Il servizio Ultra-API sul server potrebbe essersi fermato. **Riavvia l'API** nella pagina **Server**
 lancia via SSH lo script Ultra-API di Ultra e sceglie *Restart*, come farlo a mano:
 
 ```bash
@@ -228,14 +228,14 @@ docker compose exec wayfinderr-backend ffprobe -v error -show_entries stream=cod
 ```
 
 Se l'italiano manca, saltarlo è giusto. Per caricare comunque questi file, imposta la **Media
-policy** del server su *Always upload*, poi **Retry** sul caricamento. Con il merge acceso, un file
+policy** del server su *Carica sempre*, poi **Riprova** sul caricamento. Con il merge acceso, un file
 così viene invece tenuto per un merge (vedi [Merge](usage.md#merge-con-dyadrr)).
 
 ### Fermo in coda, o fallisce
 
 - Ogni server che potrebbe tenere il file potrebbe essere occupato (un caricamento per server) o
   pieno: la dashboard mostra il loro spazio libero.
-- I caricamenti falliti mostrano l'errore nella loro pagina; **Retry** li rimette in coda.
+- I caricamenti falliti mostrano l'errore nella loro pagina; **Riprova** li rimette in coda.
   Controlla l'accesso SSH con **Test** sul server.
 - "Permission denied" scrivendo il file locale (spostare un rip, `DELETE_AFTER_UPLOAD`): il
   container del backend deve poter scrivere la cartella osservata (niente `:ro` sul suo mount).
@@ -249,21 +249,21 @@ Vanno insieme `MAX_CONCURRENT_UPLOADS` caricamenti, al massimo uno per server.
 
 ### Non parte nessun rip
 
-La pagina **Rips** dice in cima cosa manca: il runner di MakeMKV non collegato (avvia il servizio
+La pagina **Rip** dice in cima cosa manca: il runner di MakeMKV non collegato (avvia il servizio
 con `--profile makemkv`, `WAYFINDERR_RUNNER=1`), TMDB non configurato, la cartella dei download non
 montata. Un download passa al rip solo quando dentro non cambia niente per `RIP_QUIET_MINUTES`; i
-download già presenti quando il rip è stato acceso compaiono come saltati (*Rip anyway*). Un
-percorso che corrisponde a una regola di esclusione viene saltato apposta (**Rips** → *Exclusions*).
+download già presenti quando il rip è stato acceso compaiono come saltati (*Fai il rip comunque*). Un
+percorso che corrisponde a una regola di esclusione viene saltato apposta (**Rip** → *Esclusioni*).
 
 ### "Needs attention"
 
 Il rip non ha indovinato: più titoli lunghi, un riconoscimento TMDB incerto, nessuna traccia
-italiana, più dischi. Con *Choose…* scegli il titolo e/o il film, e va avanti. Vedi
+italiana, più dischi. Con *Scegli…* scegli il titolo e/o il film, e va avanti. Vedi
 [Rip automatico](usage.md#rip-automatico).
 
 ### MakeMKV fallisce
 
-Una chiave `BETA` scaduta, un crash, un download rovinato. Il menu del rip → *Rip without MakeMKV*
+Una chiave `BETA` scaduta, un crash, un download rovinato. Il menu del rip → *Rip senza MakeMKV*
 fa invece il rip di un disco non cifrato con mkvmerge o ffmpeg (vedi
 [Rip senza MakeMKV](usage.md#rip-senza-makemkv)). L'interfaccia di MakeMKV sulla porta 5800 mostra
 il suo log.
@@ -276,21 +276,21 @@ proprietà di `/output` se non riesce a scriverci.
 ## Pulizia dei torrent e pubblicazione
 
 - **Il torrent non viene tolto**: si toglie da solo solo con una corrispondenza al 100%; sotto,
-  compare un suggerimento e **Remove torrent now** nella pagina del caricamento. I nomi generici
+  compare un suggerimento e **Togli il torrent adesso** nella pagina del caricamento. I nomi generici
   (`title_t00.mkv`) non corrispondono mai: rinomina il file, o fai il rip in una cartella con il
   nome del film. Imposta `TMDB_API_KEY` per riconoscere nomi in lingue diverse. Vedi
   [Togliere il torrent d'origine](usage.md#togliere-il-torrent-dorigine).
-- **Test connection** sul client fallisce: accendi la WebUI di qBittorrent; da Docker usa
+- **Prova il collegamento** sul client fallisce: accendi la WebUI di qBittorrent; da Docker usa
   `http://host.docker.internal:8080` (il compose lo mappa anche su Linux).
 - **Il torrent di una pubblicazione non viene mai tolto**: è voluto, il torrent di un film che
   Wayfinderr ha pubblicato (su un server o in locale) resta in seeding per sempre. Il caricamento
   dice *seeds the release of …: it is never removed*; toglilo tu da qBittorrent se vuoi.
 - **"mount its release folder (LOCAL_RELEASE_DIR) to pair it"**, o un film pubblicato in locale che
-  manca in **Pair…**: imposta `SEEDING_DIR` in `.env` sulla cartella di pubblicazione del client su
+  manca in **In coppia…**: imposta `SEEDING_DIR` in `.env` sulla cartella di pubblicazione del client su
   questa macchina (lo stesso disco della cartella osservata) e ricrea i container del backend e di
   `dyadrr`. Se è impostata, il file in seeding lì deve avere la dimensione di quello caricato: un
   file cambiato o spostato a mano non viene preso. Il log del backend dice quale (`docker logs
-  wayfinderr-backend`, o **Logs**, sorgente *backend*): all'avvio, `Release folder /seeding: N
+  wayfinderr-backend`, o **Log**, sorgente *backend*): all'avvio, `Release folder /seeding: N
   entries, X of Y films released locally found there`, o perché la cartella non si può leggere; poi
   una riga per ogni film lasciato fuori, `Released locally, not offered for a merge: <file>:
   <motivo>` con il percorso guardato:
@@ -332,7 +332,7 @@ ripristino: [Messa in servizio](deployment.md#backup).
 
 ## Chiedere aiuto
 
-1. Guarda la pagina **Logs** (livello *debug* con `LOG_LEVEL=debug`) o
+1. Guarda la pagina **Log** (livello *debug* con `LOG_LEVEL=debug`) o
    `docker compose logs --tail 200 wayfinderr-backend`.
 2. Cerca tra le [issue](https://github.com/TehMaat/wayfinderr/issues), anche quelle chiuse.
 3. Apri una issue nuova con le righe del log, i passi per riprodurre il problema, il modo di

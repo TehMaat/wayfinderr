@@ -18,6 +18,7 @@ import { mergeApi } from '@/lib/api';
 import { PAIR_STATUS, pairedPartners } from '@/lib/merge';
 import { useAppStore, type MergeCandidate, type MergeInputNames, type MergePair } from '@/lib/store';
 import { cn, errorMessage, formatBytes } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 // Words of a file name, for putting the likely twin first
 const words = (name: string) =>
@@ -56,7 +57,7 @@ function PairedBadge({ pair }: { pair: MergePair }) {
     <Badge
       variant={refused ? 'warning' : 'secondary'}
       className="shrink-0"
-      title="Already paired with the first file: Analyze runs that pair again"
+      title={t('Already paired with the first file: Analyze runs that pair again')}
     >
       {refused ? `Refused${pair.reasonCode ? `: ${pair.reasonCode}` : ''}` : `Paired: ${status.label.toLowerCase()}`}
     </Badge>
@@ -90,7 +91,7 @@ function CandidateRow({
       <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(Number(candidate.size), 1)}</span>
       {paired && <PairedBadge pair={paired} />}
       <Badge variant={candidate.hasItalianAudio ? 'success' : 'secondary'} className="shrink-0">
-        {candidate.hasItalianAudio ? 'ITA' : 'no ITA'}
+        {candidate.hasItalianAudio ? 'ITA' : t('no ITA')}
       </Badge>
       {candidate.status !== 'HELD' && (
         <Badge variant="secondary" className="shrink-0">
@@ -98,9 +99,8 @@ function CandidateRow({
         </Badge>
       )}
       {candidate.seeding && (
-        <Badge variant="info" className="shrink-0" title="Released locally: read where it seeds, never moved or deleted">
-          seeding
-        </Badge>
+        <Badge variant="info" className="shrink-0" title={t('Released locally: read where it seeds, never moved or deleted')}>
+          {t('seeding')}</Badge>
       )}
     </button>
   );
@@ -122,37 +122,35 @@ function InputNames({
   values: string[];
   onChange: (values: string[]) => void;
 }) {
-  if (error) return <p className="text-xs text-muted-foreground">Could not propose the names ({error}): they are chosen when pairing.</p>;
+  if (error) return <p className="text-xs text-muted-foreground">{t('Could not propose the names ({error}): they are chosen when pairing.', { error })}</p>;
   if (!names) return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
-  if (names.again) return <p className="text-xs text-muted-foreground">Already a pair: the two files keep their names.</p>;
+  if (names.again) return <p className="text-xs text-muted-foreground">{t('Already a pair: the two files keep their names.')}</p>;
   return (
     <div className="space-y-2">
       {names.files.map((f, i) =>
         f.proposed === null ? (
           <p key={f.uploadId} className="text-xs text-muted-foreground">
-            <span className="text-foreground">{f.current}.mkv</span> keeps its name (read where it seeds, or in the
-            downloads).
-          </p>
+            <span className="text-foreground">{t('{current}.mkv', { current: f.current })}</span> {' '}{t('keeps its name (read where it seeds, or in the downloads).')}</p>
         ) : (
           <div key={f.uploadId} className="space-y-0.5">
             <p className="truncate text-xs text-muted-foreground" title={`${f.current}.mkv`}>
-              {f.current}.mkv →
+              
+              {t('{current}.mkv →', { current: f.current })}
             </p>
             <div className="flex items-center gap-1">
               <Input
                 value={values[i] ?? ''}
                 onChange={(e) => onChange(values.map((v, j) => (j === i ? e.target.value : v)))}
                 className="h-8 text-sm"
-                aria-label={`New name of ${f.current}.mkv`}
+                aria-label={t('New name of {name}', { name: `${f.current}.mkv` })}
               />
-              <span className="text-sm text-muted-foreground">.mkv</span>
+              <span className="text-sm text-muted-foreground">{t('.mkv')}</span>
             </div>
           </div>
         )
       )}
       <p className="text-xs text-muted-foreground">
-        Named after what each brings, so that the merged file can have the film&apos;s usual name
-        {names.film ? ` (${names.film}.mkv)` : ''}.
+        {t('Named after what each brings, so that the merged file can have the film\'s usual name')}{names.film ? ` (${names.film}.mkv)` : ''}.
       </p>
     </div>
   );
@@ -198,7 +196,7 @@ export function MergePairDialog({
       .listCandidates()
       .then(({ data }) => setCandidates(data))
       .catch((err) => {
-        toast.error('Could not list the files', {
+        toast.error(t('Could not list the files'), {
           description: errorMessage(err),
         });
         onOpenChange(false);
@@ -254,14 +252,14 @@ export function MergePairDialog({
     try {
       const { data } = await mergeApi.createPair([first, second], language.trim() || undefined, chosenNames);
       await useAppStore.getState().refreshMergePair(data.id);
-      toast.success(again ? 'Analysis started again' : 'Analysis started', {
+      toast.success(again ? t('Analysis started again') : t('Analysis started'), {
         description: again
-          ? 'The two files were already a pair: Dyadrr checks it again'
-          : 'Dyadrr is checking whether the two files line up',
+          ? t('The two files were already a pair: Dyadrr checks it again')
+          : t('Dyadrr is checking whether the two files line up'),
       });
       onOpenChange(false);
     } catch (err) {
-      toast.error('Could not pair the files', {
+      toast.error(t('Could not pair the files'), {
         description: errorMessage(err),
       });
     } finally {
@@ -273,12 +271,9 @@ export function MergePairDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Pair two files</DialogTitle>
+          <DialogTitle>{t('Pair two files')}</DialogTitle>
           <DialogDescription>
-            Two rips of the same film, same cut: one with the better video, one with the Italian audio. Dyadrr tells
-            which is which, measures how the Italian lines up with the video and says whether they can be merged.
-            Nothing is merged yet: the files are only renamed, as shown below.
-          </DialogDescription>
+            {t('Two rips of the same film, same cut: one with the better video, one with the Italian audio. Dyadrr tells which is which, measures how the Italian lines up with the video and says whether they can be merged. Nothing is merged yet: the files are only renamed, as shown below.')}</DialogDescription>
         </DialogHeader>
 
         {!candidates ? (
@@ -287,12 +282,11 @@ export function MergePairDialog({
           </div>
         ) : candidates.length < 2 ? (
           <p className="py-4 text-sm text-muted-foreground">
-            There are not two files to pair: a file must still be on the disk, and not being uploaded.
-          </p>
+            {t('There are not two files to pair: a file must still be on the disk, and not being uploaded.')}</p>
         ) : (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">First file</p>
+              <p className="text-sm font-medium">{t('First file')}</p>
               {firstFile ? (
                 <CandidateRow candidate={firstFile} selected onSelect={() => setFirst(null)} />
               ) : (
@@ -307,13 +301,13 @@ export function MergePairDialog({
             {firstFile && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium">Its twin</p>
+                  <p className="text-sm font-medium">{t('Its twin')}</p>
                   <div className="relative w-48">
                     <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       value={filter}
                       onChange={(e) => setFilter(e.target.value)}
-                      placeholder="Filter"
+                      placeholder={t('Filter')}
                       className="h-8 pl-7 text-xs"
                     />
                   </div>
@@ -328,30 +322,30 @@ export function MergePairDialog({
                       paired={partners.get(c.id)}
                     />
                   ))}
-                  {others.length === 0 && <p className="py-2 text-xs text-muted-foreground">No other file.</p>}
+                  {others.length === 0 && <p className="py-2 text-xs text-muted-foreground">{t('No other file.')}</p>}
                 </div>
               </div>
             )}
 
             {firstFile && second && (
               <div className="space-y-1.5">
-                <p className="text-sm font-medium">File names</p>
+                <p className="text-sm font-medium">{t('File names')}</p>
                 <InputNames names={names} error={namesError} values={nameValues} onChange={setNameValues} />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">Original language</p>
+              <p className="text-sm font-medium">{t('Original language')}</p>
               <Input
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                placeholder={again ? 'As before (e.g. en, ja, fr)' : 'From TMDB (e.g. en, ja, fr)'}
+                placeholder={again ? t('As before (e.g. en, ja, fr)') : t('From TMDB (e.g. en, ja, fr)')}
                 className="h-8 w-56 text-sm"
               />
               <p className="text-xs text-muted-foreground">
                 {again
-                  ? `The two files are already a pair: it is analyzed again, not paired twice. Leave the language blank to keep ${again.originalLanguage ? `the one it had (${again.originalLanguage})` : 'measuring on English'}.`
-                  : 'The sync is measured on the original language when both files have it, else on English. Leave it blank to take it from TMDB.'}
+                  ? t('The two files are already a pair: it is analyzed again, not paired twice. Leave the language blank to keep {what}.', { what: again.originalLanguage ? t('the one it had ({originalLanguage})', { originalLanguage: again.originalLanguage }) : t('measuring on English') })
+                  : t('The sync is measured on the original language when both files have it, else on English. Leave it blank to take it from TMDB.')}
               </p>
             </div>
           </div>
@@ -359,11 +353,10 @@ export function MergePairDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           <Button onClick={analyze} disabled={!first || !second || busy || blankName}>
             {busy && <Loader2 className="animate-spin" />}
-            {again ? 'Analyze again' : 'Analyze'}
+            {again ? t('Analyze again') : t('Analyze')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -2,6 +2,7 @@
 
 import { LogViewer } from '@/components/log-viewer';
 import { MergePairShell } from '@/components/merge-pair-page';
+import { t } from '@/lib/i18n';
 
 // The pair's lines: Wayfinderr's (queued, ended, removed) and its Dyadrr jobs', as long as retention keeps them
 export default function PairLogsPage({ params }: { params: { id: string } }) {

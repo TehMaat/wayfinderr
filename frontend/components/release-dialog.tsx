@@ -18,6 +18,7 @@ import { releaseApi } from '@/lib/api';
 import { useAppStore, type ReleaseAnalysis, type ReleaseFlags, type ReleasePreview, type ReleaseProposal, type Upload } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { isTheatrical, versionLabel, versionOrigin } from '@/lib/release';
+import { t } from '@/lib/i18n';
 
 const OTHER = '__other';
 const CHOOSE = '__choose'; // the sources disagree: nothing selected until chosen
@@ -31,7 +32,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 function Analysis({ analysis }: { analysis: ReleaseAnalysis }) {
   const { video, audio, subtitles } = analysis;
   const videoLine = [
-    video.resolution ? `${video.resolution} (${video.width}×${video.height})` : 'no video',
+    video.resolution ? `${video.resolution} (${video.width}×${video.height})` : t('no video'),
     video.codec,
     video.dv ? `Dolby Vision${video.dvProfile !== null ? ` P${video.dvProfile}` : ''}` : null,
     video.hdr,
@@ -41,11 +42,11 @@ function Analysis({ analysis }: { analysis: ReleaseAnalysis }) {
   return (
     <div className="space-y-1 rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed">
       <p>
-        <span className="text-muted-foreground">Video     </span>
+        <span className="text-muted-foreground">{t('Video')}{' '}</span>
         {videoLine}
       </p>
       <p>
-        <span className="text-muted-foreground">Audio     </span>
+        <span className="text-muted-foreground">{t('Audio')}{' '}</span>
         {audio.length === 0
           ? 'none'
           : audio.map((a, i) => (
@@ -54,12 +55,12 @@ function Analysis({ analysis }: { analysis: ReleaseAnalysis }) {
                 {a.codec} {a.language}
               </span>
             ))}
-        {audio.length > 2 && <span className="text-muted-foreground"> → first 2 + MULTI</span>}
+        {audio.length > 2 && <span className="text-muted-foreground"> {' '}{t('→ first 2 + MULTI')}</span>}
       </p>
       <p>
-        <span className="text-muted-foreground">Subtitles </span>
+        <span className="text-muted-foreground">{t('Subtitles')}{' '}</span>
         {subtitles.length ? subtitles.join(' · ') : 'none'}
-        {subtitles.length > 2 && <span className="text-muted-foreground"> → first 2 + MULTI</span>}
+        {subtitles.length > 2 && <span className="text-muted-foreground"> {' '}{t('→ first 2 + MULTI')}</span>}
       </p>
     </div>
   );
@@ -167,8 +168,8 @@ export function ReleaseDialog({
     try {
       await releaseApi.confirm(upload.id, flags, overwrite, local);
       await useAppStore.getState().refreshUpload(upload.id);
-      const where = proposal?.target.local ? `Moved on ${proposal.target.name}` : 'Renamed on the server';
-      toast.success(proposal?.hasTrackerCommand ? `${where}, uploading to the tracker` : where, {
+      const where = proposal?.target.local ? t('Moved on {name}', { name: proposal.target.name }) : t('Renamed on the server');
+      toast.success(proposal?.hasTrackerCommand ? t('{where}, uploading to the tracker', { where }) : where, {
         description: preview?.filename,
       });
       onOpenChange(false);
@@ -185,11 +186,11 @@ export function ReleaseDialog({
   const hasExtra = Boolean(extra && (extra.audio.length || extra.subtitles.length));
   const action = local
     ? proposal?.hasTrackerCommand
-      ? 'Move & upload'
-      : 'Move'
+      ? t('Move & upload')
+      : t('Move')
     : proposal?.hasTrackerCommand
-      ? 'Rename & upload'
-      : 'Rename';
+      ? t('Rename & upload')
+      : t('Rename');
   const versionMissing = versionChoice === CHOOSE;
   const canConfirm = Boolean(preview && !preview.error) && !pending && !busy && !versionMissing;
   const chosen = proposal?.version;
@@ -202,19 +203,17 @@ export function ReleaseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{local ? 'Release locally' : 'Rename for the tracker'}</DialogTitle>
+          <DialogTitle>{local ? t('Release locally') : t('Rename for the tracker')}</DialogTitle>
           <DialogDescription>
             {local ? (
               <>
-                Instead of uploading it, the file is moved on {proposal?.target.name ?? 'the download client'}'s machine
-                into its own folder{proposal?.hasTrackerCommand ? ', then the tracker command uploads it and seeds it there' : ''}.
-                {(upload.status === 'QUEUED' || upload.status === 'UPLOADING') && ' Its upload stops.'}
+                {t('Instead of uploading it, the file is moved on')}{' '}{proposal?.target.name ?? t('the download client')}{t('\'s machine into its own folder')}{proposal?.hasTrackerCommand ? t(', then the tracker command uploads it and seeds it there') : ''}.
+                {(upload.status === 'QUEUED' || upload.status === 'UPLOADING') && t(' Its upload stops.')}
               </>
             ) : (
               <>
-                The file is moved on {proposal?.target.name ?? upload.server?.name ?? upload.localClient?.name ?? 'the server'}{' '}
-                into its own folder
-                {proposal?.hasTrackerCommand ? ', then the tracker command uploads it' : ''}.
+                {t('The file is moved on')}{' '}{proposal?.target.name ?? upload.server?.name ?? upload.localClient?.name ?? t('the server')}{' '}
+                {t('into its own folder')}{proposal?.hasTrackerCommand ? t(', then the tracker command uploads it') : ''}.
               </>
             )}
           </DialogDescription>
@@ -225,12 +224,11 @@ export function ReleaseDialog({
         ) : !proposal ? (
           <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Reading the file…
-          </div>
+            {t('Reading the file…')}</div>
         ) : (
           <div className="max-h-[65vh] space-y-5 overflow-y-auto pr-1 scrollbar-thin">
             <div className="space-y-2">
-              <SectionTitle>Analysis</SectionTitle>
+              <SectionTitle>{t('Analysis')}</SectionTitle>
               <Analysis analysis={proposal.analysis} />
             </div>
 
@@ -238,26 +236,24 @@ export function ReleaseDialog({
               <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  Languages other than ITA and ENG:
-                  {extra!.audio.length > 0 && <> audio {extra!.audio.join(', ')}</>}
+                  {t('Languages other than ITA and ENG:')}{extra!.audio.length > 0 && <>  {t('audio {extra}', { extra: extra!.audio.join(', ') })}</>}
                   {extra!.audio.length > 0 && extra!.subtitles.length > 0 && ';'}
-                  {extra!.subtitles.length > 0 && <> subtitles {extra!.subtitles.join(', ')}</>}. Continue anyway?
-                </span>
+                  {extra!.subtitles.length > 0 && <>  {t('subtitles {extra}', { extra: extra!.subtitles.join(', ') })}</>}{t('. Continue anyway?')}</span>
               </div>
             )}
 
             <div className="space-y-3">
-              <SectionTitle>Name</SectionTitle>
+              <SectionTitle>{t('Name')}</SectionTitle>
               <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
                 <div className="space-y-1.5">
-                  <Label htmlFor="release-title">Film name (Italian)</Label>
+                  <Label htmlFor="release-title">{t('Film name (Italian)')}</Label>
                   <Input id="release-title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
                   <p className="text-[11px] text-muted-foreground">
-                    {proposal.rip?.tmdbId ? 'From the rip (TMDB)' : 'From the file name'}
+                    {proposal.rip?.tmdbId ? t('From the rip (TMDB)') : t('From the file name')}
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="release-year">Year</Label>
+                  <Label htmlFor="release-year">{t('Year')}</Label>
                   <Input
                     id="release-year"
                     value={year}
@@ -270,23 +266,22 @@ export function ReleaseDialog({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="release-version">Version</Label>
+                  <Label htmlFor="release-version">{t('Version')}</Label>
                   <Select id="release-version" value={versionChoice} onChange={(e) => setVersionChoice(e.target.value)}>
                     {versionChoice === CHOOSE && (
                       <option value={CHOOSE} disabled>
-                        Choose a version…
-                      </option>
+                        {t('Choose a version…')}</option>
                     )}
-                    <option value="">None (standard version)</option>
+                    <option value="">{t('None (standard version)')}</option>
                     {proposal.versions.map((v) => (
                       <option key={v} value={v}>
                         {v}
                       </option>
                     ))}
-                    <option value={OTHER}>Other…</option>
+                    <option value={OTHER}>{t('Other…')}</option>
                   </Select>
                   {versionChoice === OTHER && (
-                    <Input value={customVersion} onChange={(e) => setCustomVersion(e.target.value)} placeholder="Version" />
+                    <Input value={customVersion} onChange={(e) => setCustomVersion(e.target.value)} placeholder={t('Version')} />
                   )}
                   {chosen && !chosen.toChoose && chosen.origin && (
                     <p className="text-[11px] text-muted-foreground">
@@ -300,12 +295,11 @@ export function ReleaseDialog({
                       className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
                     >
                       <Lightbulb className="h-3 w-3" />
-                      The file name says {suggestion}: use it
-                    </button>
+                      {t('The file name says')}{' '}{suggestion}{t(': use it')}</button>
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <Label>REMUX: a direct copy of the disc, not re-encoded?</Label>
+                  <Label>{t('REMUX: a direct copy of the disc, not re-encoded?')}</Label>
                   <div className="grid grid-cols-2 gap-1 rounded-md border p-0.5">
                     {[true, false].map((value) => (
                       <button
@@ -317,7 +311,7 @@ export function ReleaseDialog({
                           remux === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'
                         )}
                       >
-                        {value ? 'Yes' : 'No'}
+                        {value ? t('Yes') : t('No')}
                       </button>
                     ))}
                   </div>
@@ -328,26 +322,25 @@ export function ReleaseDialog({
                 <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
                   <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    The version is not the same everywhere:{' '}
+                    {t('The version is not the same everywhere:')}{' '}
                     {chosen.sources.map((s, i) => (
                       <span key={i}>
                         {i > 0 && ', '}
                         <span className="font-medium">{versionLabel(s.version)}</span> {versionOrigin(s)}
                       </span>
                     ))}
-                    . Choose the right one: it is kept for this file.
-                  </span>
+                    {t('. Choose the right one: it is kept for this file.')}</span>
                 </div>
               )}
 
               {askTheatrical && (
                 <div className="space-y-1.5">
-                  <Label>Theatrical: write it in the name?</Label>
+                  <Label>{t('Theatrical: write it in the name?')}</Label>
                   <div className="grid grid-cols-2 gap-1 rounded-md border p-0.5">
                     {(
                       [
-                        ['write', 'Yes, write THEATRICAL'],
-                        ['omit', 'No, no version in the name'],
+                        ['write', t('Yes, write THEATRICAL')],
+                        ['omit', t('No, no version in the name')],
                       ] as const
                     ).map(([value, label]) => (
                       <button
@@ -370,14 +363,13 @@ export function ReleaseDialog({
                 <div className="flex items-start gap-2 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm text-info">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    HYBRID added: a REMUX with Dolby Vision profile 8, a layer not native to the disc (and no VU).
-                  </span>
+                    {t('HYBRID added: a REMUX with Dolby Vision profile 8, a layer not native to the disc (and no VU).')}</span>
                 </div>
               )}
             </div>
 
             <div className="space-y-2">
-              <SectionTitle>Result</SectionTitle>
+              <SectionTitle>{t('Result')}</SectionTitle>
               <div className="space-y-1 rounded-md border bg-muted/40 p-3 font-mono text-xs">
                 {preview ? (
                   <>
@@ -398,11 +390,10 @@ export function ReleaseDialog({
                   <p className="text-muted-foreground">…</p>
                 )}
               </div>
-              <p className="break-all text-[11px] text-muted-foreground">From {proposal.remotePath}</p>
+              <p className="break-all text-[11px] text-muted-foreground">{t('From {remotePath}', { remotePath: proposal.remotePath })}</p>
               {!proposal.releaseTag && (
                 <p className="text-[11px] text-muted-foreground">
-                  No release tag: set one in the {proposal.target.local ? 'client' : 'server'} settings.
-                </p>
+                  {t('No release tag: set one in the')}{' '}{proposal.target.local ? 'client' : 'server'} {' '}{t('settings.')}</p>
               )}
             </div>
           </div>
@@ -410,7 +401,7 @@ export function ReleaseDialog({
 
         {/* Outside the scrolling part: always in sight next to the buttons */}
         {versionMissing ? (
-          <p className="text-sm text-warning">Choose the version first</p>
+          <p className="text-sm text-warning">{t('Choose the version first')}</p>
         ) : (
           preview?.error && <p className="text-sm text-destructive">{preview.error}</p>
         )}
@@ -420,14 +411,14 @@ export function ReleaseDialog({
         {conflict && (
           <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="break-all">{conflict}. Overwrite it?</span>
+            <span className="break-all">{t('{conflict}. Overwrite it?', { conflict })}</span>
           </div>
         )}
 
         <DialogFooter className="sm:items-center">
           {proposal && (
             <p className="mr-auto text-sm text-muted-foreground">
-              {proposal.hasTrackerCommand ? 'Move the file and upload it to the tracker?' : 'Move the file?'}
+              {proposal.hasTrackerCommand ? t('Move the file and upload it to the tracker?') : t('Move the file?')}
             </p>
           )}
           {upload.releaseStatus === 'CONFIRM' && (
@@ -438,16 +429,14 @@ export function ReleaseDialog({
                 onOpenChange(false);
               }}
             >
-              Not now
-            </Button>
+              {t('Not now')}</Button>
           )}
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           {conflict ? (
             <Button variant="destructive" disabled={!canConfirm} onClick={() => confirm(true)}>
               {busy && <Loader2 className="animate-spin" />}
-              Overwrite & {action.toLowerCase()}
+              {t('Overwrite &')}{' '}{action.toLowerCase()}
             </Button>
           ) : (
             <Button disabled={!canConfirm} onClick={() => confirm()}>

@@ -144,7 +144,7 @@ Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.pr
 - **Chiavi degli host SSH**: la prima chiave che mostra un server (o una macchina di pubblicazione
   locale) viene tenuta (`sshHostKey`, impronta SHA256) e controllata a ogni connessione
   (`uploadManager.connect`); un'altra viene rifiutata prima di mandare la password, un file o un
-  comando. Si svuota quando cambiano host o porta, o con **Forget** nell'interfaccia.
+  comando. Si svuota quando cambiano host o porta, o con **Dimentica** nell'interfaccia.
 - I **segreti** (password SSH, token delle API, password di qBittorrent) stanno nel database e l'API
   non li restituisce mai (`hasSshPassword`, `hasApiToken`…); i log li oscurano.
 - I backup del database contengono l'hash della password e la chiave delle sessioni: tienili

@@ -23,6 +23,7 @@ import { canJoin, languageCodes, languageName, otherAudioLanguages, ripName, tmd
 import { VERSIONS } from '@/lib/release';
 import { useAppStore, type DiscStream, type DiscTitle, type Rip, type TmdbMovie } from '@/lib/store';
 import { cn, errorMessage, formatBytes, formatRuntime } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const CHOOSABLE = ['NEEDS_ATTENTION', 'FAILED', 'SKIPPED'];
 const UNSET_VERSION = '__unset';
@@ -92,7 +93,7 @@ function LanguageChips({
     <div className="flex min-w-0 items-start gap-2">
       <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       {groups.length === 0 ? (
-        <span className="text-xs text-muted-foreground">None</span>
+        <span className="text-xs text-muted-foreground">{t('None')}</span>
       ) : (
         <div className="flex flex-wrap gap-1">
           {groups.map((group) => {
@@ -115,7 +116,7 @@ function LanguageChips({
               >
                 <Badge variant={first.commentary ? 'outline' : variant} className="font-mono uppercase">
                   {lang}
-                  {first.commentary && <span className="font-sans normal-case opacity-80">comm.</span>}
+                  {first.commentary && <span className="font-sans normal-case opacity-80">{t('comm.')}</span>}
                   {group.length > 1 && <span className="opacity-70">×{group.length}</span>}
                 </Badge>
               </Tooltip>
@@ -162,12 +163,13 @@ function TitleOption({
       <RadioDot checked={checked} />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="font-medium">Title {title.index}</span>
+          <span className="font-medium">{t('Title {index}', { index: title.index })}</span>
           <span className="tabular text-muted-foreground">
-            {formatRuntime(title.durationSec)} · {formatBytes(title.sizeBytes, 1)} · {title.chapters} chapters
+            
+            {t('{formatRuntime} · {formatBytes} · {chapters} chapters', { formatRuntime: formatRuntime(title.durationSec), formatBytes: formatBytes(title.sizeBytes, 1), chapters: title.chapters })}
           </span>
-          {longest && <Badge variant="info">Longest</Badge>}
-          {current && <Badge variant="secondary">Current choice</Badge>}
+          {longest && <Badge variant="info">{t('Longest')}</Badge>}
+          {current && <Badge variant="secondary">{t('Current choice')}</Badge>}
         </div>
         <LanguageChips icon={AudioLines} streams={audio} kept={kept} original={original} />
         <LanguageChips icon={Captions} streams={subs} kept={kept} original={original} />
@@ -214,7 +216,7 @@ function FilmOption({ movie, checked, onSelect }: { movie: TmdbMovie; checked: b
           target="_blank"
           rel="noreferrer"
           className="shrink-0 rounded p-1 text-muted-foreground hover:text-primary"
-          aria-label="Open on TMDB"
+          aria-label={t('Open on TMDB')}
         >
           <ExternalLink className="h-3.5 w-3.5" />
         </a>
@@ -257,7 +259,7 @@ export function RipChooseDialog({
 
   const titles = rip?.titles ?? null;
   const longest = useMemo(
-    () => (titles ?? []).reduce<DiscTitle | null>((a, t) => (!a || t.durationSec > a.durationSec ? t : a), null),
+    () => (titles ?? []).reduce<DiscTitle | null>((a, tt) => (!a || tt.durationSec > a.durationSec ? tt : a), null),
     [titles]
   );
 
@@ -270,7 +272,7 @@ export function RipChooseDialog({
       const { data } = await ripsApi.searchTmdb(q.trim(), parseInt(y, 10) || null);
       if (id === searchId.current) setResults(data);
     } catch (err) {
-      if (id === searchId.current) setSearchError(errorMessage(err, 'TMDB search failed'));
+      if (id === searchId.current) setSearchError(errorMessage(err, t('TMDB search failed')));
     } finally {
       if (id === searchId.current) setSearching(false);
     }
@@ -305,7 +307,7 @@ export function RipChooseDialog({
   const keptName = languageName(ripStatus?.language ?? 'it');
   const current = filmOf(rip);
   // No audio in the original language on the chosen title: another one may be kept in its place
-  const chosenTitle = titles?.find((t) => t.index === titleIndex);
+  const chosenTitle = titles?.find((tt) => tt.index === titleIndex);
   const others = chosenTitle ? otherAudioLanguages(chosenTitle, kept, languageCodes(originalLanguage)) : [];
   const second = others.some((o) => o.lang === secondLanguage) ? secondLanguage : null;
   const original = [...languageCodes(originalLanguage), ...(second ? [second] : [])];
@@ -336,17 +338,17 @@ export function RipChooseDialog({
       const name = film ? ripName({ title: film.title, year: film.year, downloadName: rip.downloadName }) : rip.downloadName;
       const filmShared = joinParts > 0 && (payload.tmdbId !== undefined || payload.secondLanguage !== undefined);
       if (queue) {
-        toast.success(titles ? (joinParts > 0 ? `Part ${rip.joinPart} of ${joinParts} queued` : 'Rip queued') : 'Film saved', {
-          description: filmShared ? `${name} · the other discs of the film go on with it` : name,
+        toast.success(titles ? (joinParts > 0 ? t('Part {joinPart} of {joinParts} queued', { joinPart: rip.joinPart, joinParts }) : t('Rip queued')) : t('Film saved'), {
+          description: filmShared ? t('{name} · the other discs of the film go on with it', { name }) : name,
         });
       } else {
-        toast.success(payload.tmdbId !== undefined ? 'Film saved' : 'Choice saved', {
-          description: `${name} · not ripped now${filmShared ? ', set on every disc of the film' : ''}`,
+        toast.success(payload.tmdbId !== undefined ? t('Film saved') : t('Choice saved'), {
+          description: filmShared ? t('{name} · not ripped now, set on every disc of the film', { name }) : t('{name} · not ripped now', { name }),
         });
       }
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, 'Could not save the choice'));
+      setError(errorMessage(err, t('Could not save the choice')));
     } finally {
       setSaving(null);
     }
@@ -370,7 +372,7 @@ export function RipChooseDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Choose what to rip</DialogTitle>
+            <DialogTitle>{t('Choose what to rip')}</DialogTitle>
             <DialogDescription className="break-all">
               {rip.discName && rip.discName !== rip.downloadName ? `${rip.discName} · ` : ''}
               {rip.downloadName}
@@ -387,15 +389,15 @@ export function RipChooseDialog({
             <div className="flex items-start gap-2.5 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm text-info">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="break-words">
-                Disc {rip.joinPart} of {joinParts} of a joined film: the title is this disc’s, the film and second language
-                are set on every disc. The other discs then go on by themselves, and once all of them are ripped they are
-                joined into one film.
+                
+                {t('Disc {joinPart} of {joinParts} of a joined film: the title is this disc’s, the film and second language are set on every disc. The other discs then go on by themselves, and once all of them are ripped they are joined into one film.', { joinPart: rip.joinPart, joinParts })}
               </span>
             </div>
           )}
           {!allowed && (
             <p className="text-xs text-muted-foreground">
-              This rip is {RIP_STATUS_META[rip.status].label.toLowerCase()} now: nothing to choose.
+              
+              {t('This rip is {RIP_STATUS_META} now: nothing to choose.', { RIP_STATUS_META: RIP_STATUS_META[rip.status].label.toLowerCase() })}
             </p>
           )}
 
@@ -405,20 +407,18 @@ export function RipChooseDialog({
               hint={
                 titles && (
                   <>
-                    <span className="text-success">{keptName}</span> and{' '}
+                    <span className="text-success">{keptName}</span> {' '}{t('and')}{' '}
                     <span className="text-info">
                       {second ? others.find((o) => o.lang === second)?.name : 'original-language'}
                     </span>{' '}
-                    tracks are kept
-                  </>
+                    {t('tracks are kept')}</>
                 )
               }
             >
-              Title on the disc
-            </SectionTitle>
+              {t('Title on the disc')}</SectionTitle>
             {!titles ? (
               <div className="flex flex-col gap-2 rounded-md border border-dashed px-3 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                <span>Not scanned yet: a retry scans the disc and picks the title on its own. Here you can only set the film.</span>
+                <span>{t('Not scanned yet: a retry scans the disc and picks the title on its own. Here you can only set the film.')}</span>
                 {allowed && (
                   <Button
                     variant="outline"
@@ -430,26 +430,24 @@ export function RipChooseDialog({
                     }}
                   >
                     <RotateCcw />
-                    Retry
-                  </Button>
+                    {t('Retry')}</Button>
                 )}
               </div>
             ) : titles.length === 0 ? (
               <div className="rounded-md border border-dashed px-3 py-3 text-sm text-muted-foreground">
-                No titles long enough on this disc.
-              </div>
+                {t('No titles long enough on this disc.')}</div>
             ) : (
-              <div role="radiogroup" aria-label="Title on the disc" className="space-y-1.5">
-                {titles.map((t) => (
+              <div role="radiogroup" aria-label={t('Title on the disc')} className="space-y-1.5">
+                {titles.map((tt) => (
                   <TitleOption
-                    key={t.index}
-                    title={t}
-                    checked={titleIndex === t.index}
-                    longest={titles.length > 1 && longest?.index === t.index}
-                    current={rip.titleIndex === t.index}
+                    key={tt.index}
+                    title={tt}
+                    checked={titleIndex === tt.index}
+                    longest={titles.length > 1 && longest?.index === tt.index}
+                    current={rip.titleIndex === tt.index}
                     kept={kept}
                     original={original}
-                    onSelect={() => setTitleIndex(t.index)}
+                    onSelect={() => setTitleIndex(tt.index)}
                   />
                 ))}
               </div>
@@ -459,8 +457,8 @@ export function RipChooseDialog({
           {/* Language kept in place of the original one, missing on the chosen title */}
           {others.length > 0 && (
             <section className="space-y-2.5">
-              <SectionTitle hint={`No ${languageName(originalLanguage)} audio on this title`}>Second language</SectionTitle>
-              <div role="radiogroup" aria-label="Second language" className="flex flex-wrap gap-1.5">
+              <SectionTitle hint={t('No {languageName} audio on this title', { languageName: languageName(originalLanguage) })}>{t('Second language')}</SectionTitle>
+              <div role="radiogroup" aria-label={t('Second language')} className="flex flex-wrap gap-1.5">
                 {[{ lang: null, name: `Only ${keptName}` }, ...others].map((option) => (
                   <button
                     key={option.lang ?? ''}
@@ -484,7 +482,7 @@ export function RipChooseDialog({
 
           {/* Film on TMDB */}
           <section className="space-y-2.5">
-            <SectionTitle hint="Names the file and sets the original language">Film on TMDB</SectionTitle>
+            <SectionTitle hint={t('Names the file and sets the original language')}>{t('Film on TMDB')}</SectionTitle>
 
             {film ? (
               <div className="flex items-center gap-3 rounded-md border bg-muted/40 px-3 py-2.5">
@@ -494,26 +492,24 @@ export function RipChooseDialog({
                     {film.year && <span className="font-normal text-muted-foreground"> ({film.year})</span>}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {[film.originalTitle !== film.title && film.originalTitle, film.originalLanguage && `Original language: ${languageName(film.originalLanguage)}`]
+                    {[film.originalTitle !== film.title && film.originalTitle, film.originalLanguage && t('Original language: {language}', { language: languageName(film.originalLanguage) })]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
                 </div>
                 {film.id === rip.tmdbId ? (
-                  <Badge variant="secondary">Current match</Badge>
+                  <Badge variant="secondary">{t('Current match')}</Badge>
                 ) : (
-                  <Badge>Selected</Badge>
+                  <Badge>{t('Selected')}</Badge>
                 )}
                 {current && film.id !== current.id && (
                   <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => setFilm(current)}>
-                    Undo
-                  </Button>
+                    {t('Undo')}</Button>
                 )}
               </div>
             ) : (
               <div className="rounded-md border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
-                No film identified
-                {titles ? ': pick one below, or the rip keeps every language and is named after the download' : ''}.
+                {t('No film identified')}{titles ? t(': pick one below, or the rip keeps every language and is named after the download') : ''}.
               </div>
             )}
 
@@ -529,8 +525,8 @@ export function RipChooseDialog({
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Film title"
-                  aria-label="Film title"
+                  placeholder={t('Film title')}
+                  aria-label={t('Film title')}
                   disabled={!tmdbConfigured}
                   className="h-8 pl-8"
                 />
@@ -538,28 +534,27 @@ export function RipChooseDialog({
               <Input
                 value={year}
                 onChange={(e) => setYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="Year"
-                aria-label="Year"
+                placeholder={t('Year')}
+                aria-label={t('Year')}
                 inputMode="numeric"
                 disabled={!tmdbConfigured}
                 className="h-8 w-20"
               />
               <Button type="submit" size="sm" variant="secondary" disabled={!tmdbConfigured || searching || !query.trim()}>
                 {searching && <Loader2 className="animate-spin" />}
-                Search
-              </Button>
+                {t('Search')}</Button>
             </form>
 
             {!tmdbConfigured ? (
-              <p className="text-xs text-warning">Searching needs TMDB_API_KEY on the backend.</p>
+              <p className="text-xs text-warning">{t('Searching needs TMDB_API_KEY on the backend.')}</p>
             ) : searchError ? (
               <p className="text-xs text-destructive">{searchError}</p>
             ) : results && results.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No films found. Try the original title or no year.</p>
+              <p className="text-xs text-muted-foreground">{t('No films found. Try the original title or no year.')}</p>
             ) : results ? (
               <div
                 role="radiogroup"
-                aria-label="Film on TMDB"
+                aria-label={t('Film on TMDB')}
                 className="max-h-56 divide-y divide-border/60 overflow-y-auto rounded-md border scrollbar-thin"
               >
                 {results.map((movie) => (
@@ -571,37 +566,36 @@ export function RipChooseDialog({
 
           <section className="flex flex-wrap items-center gap-2">
             <Label htmlFor="rip-version" className="text-sm">
-              Version
-            </Label>
+              {t('Version')}</Label>
             <Select
               id="rip-version"
               className="h-8 w-56"
               value={versionPick}
               onChange={(e) => setVersionPick(e.target.value)}
             >
-              <option value={UNSET_VERSION}>Not chosen</option>
-              <option value="">None (standard version)</option>
+              <option value={UNSET_VERSION}>{t('Not chosen')}</option>
+              <option value="">{t('None (standard version)')}</option>
               {VERSIONS.map((v) => (
                 <option key={v} value={v}>
                   {v}
                 </option>
               ))}
-              <option value={OTHER_VERSION}>Other…</option>
+              <option value={OTHER_VERSION}>{t('Other…')}</option>
             </Select>
             {versionPick === OTHER_VERSION && (
               <Input
-                aria-label="Version"
+                aria-label={t('Version')}
                 className="h-8 w-56"
                 value={customVersion}
                 onChange={(e) => setCustomVersion(e.target.value.slice(0, 60))}
-                placeholder="e.g. US Version"
+                placeholder={t('e.g. US Version')}
                 autoFocus
               />
             )}
             <span className="text-xs text-muted-foreground">
               {rip.suggestion?.version && versionPick === UNSET_VERSION
-                ? `The name says ${rip.suggestion.version}`
-                : 'Written in the release name of its file'}
+                ? t('The name says {version}', { version: rip.suggestion.version })
+                : t('Written in the release name of its file')}
             </span>
           </section>
 
@@ -615,21 +609,20 @@ export function RipChooseDialog({
             {joinable && (
               <Button variant="outline" className="sm:mr-auto" onClick={openJoin} disabled={Boolean(saving)}>
                 <Combine />
-                {rip.joinId ? 'Join discs again…' : 'Join discs…'}
+                {rip.joinId ? t('Join discs again…') : t('Join discs…')}
               </Button>
             )}
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
+              {t('Cancel')}</Button>
             <Tooltip content="Saves the choice without ripping: rip it from here when you want">
               <Button variant="outline" onClick={() => submit(false)} disabled={!canSave}>
                 {saving === 'save' ? <Loader2 className="animate-spin" /> : <Save />}
-                {payload.tmdbId !== undefined ? 'Save film' : 'Save choice'}
+                {payload.tmdbId !== undefined ? t('Save film') : t('Save choice')}
               </Button>
             </Tooltip>
             <Button onClick={() => submit(true)} disabled={!canSubmit}>
               {saving === 'queue' && <Loader2 className="animate-spin" />}
-              {titles ? (joinParts > 0 ? 'Rip this part' : 'Rip this title') : 'Use this film'}
+              {titles ? (joinParts > 0 ? t('Rip this part') : t('Rip this title')) : t('Use this film')}
             </Button>
           </DialogFooter>
         </DialogContent>

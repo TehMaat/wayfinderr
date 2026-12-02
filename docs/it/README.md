@@ -25,5 +25,4 @@
 
 La documentazione e gli screenshot si aggiornano a ogni modifica del codice
 ([Sviluppo](development.md#documentazione-e-screenshot)). Ogni nome che compare (film, torrent,
-server, tracker) è inventato. L'interfaccia, e quindi gli screenshot e i nomi dei pulsanti citati,
-sono in inglese finché non si chiude #120.
+server, tracker) è inventato.

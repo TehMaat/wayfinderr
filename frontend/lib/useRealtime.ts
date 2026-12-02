@@ -6,6 +6,7 @@ import { checkSession } from './api';
 import { useAuthStore } from './auth';
 import { getWsUrl } from './config';
 import { isArchivedMkv, ripName } from './rips';
+import { t, tr } from '@/lib/i18n';
 
 const RECONNECT_DELAY_MS = 3000;
 const SESSION_REVOKED = 4401; // close code sent by the backend
@@ -39,7 +40,7 @@ export const useRealtime = () => {
     };
 
     const nameOf = (uploadId: string) =>
-      useAppStore.getState().uploads.find((u) => u.id === uploadId)?.filename ?? 'File';
+      useAppStore.getState().uploads.find((u) => u.id === uploadId)?.filename ?? t('File');
 
     // Toast on a rip's change of status (the same status sent again is not news)
     const onRipUpdated = async (ripId: string, status: RipStatus | 'DELETED') => {
@@ -53,17 +54,17 @@ export const useRealtime = () => {
       if (previous === status) return;
 
       const rip = useAppStore.getState().rips.find((r) => r.id === ripId);
-      const name = rip ? ripName(rip) : 'Disc';
+      const name = rip ? ripName(rip) : t('Disc');
       if (status === 'NEEDS_ATTENTION') {
-        toast.warning('Rip needs a choice', {
+        toast.warning(t('Rip needs a choice'), {
           description: name,
           duration: 15_000,
-          action: { label: 'Choose', onClick: () => routerRef.current.push('/rips') },
+          action: { label: t('Choose'), onClick: () => routerRef.current.push('/rips') },
         });
       } else if (status === 'DONE') {
-        toast.success(rip && isArchivedMkv(rip) ? 'Archive unpacked' : 'Rip completed', { description: name });
+        toast.success(rip && isArchivedMkv(rip) ? t('Archive unpacked') : t('Rip completed'), { description: name });
       } else if (status === 'FAILED') {
-        toast.error('Rip failed', { description: rip?.reason ? `${name}: ${rip.reason}` : name });
+        toast.error(t('Rip failed'), { description: rip?.reason ? `${name}: ${rip.reason}` : name });
       }
     };
 
@@ -90,7 +91,7 @@ export const useRealtime = () => {
 
           case 'upload-detected':
             await store.refreshUpload(uploadId);
-            toast.info('New file detected', { description: message.filename as string });
+            toast.info(t('New file detected'), { description: message.filename as string });
             scheduleStats();
             break;
 
@@ -102,7 +103,7 @@ export const useRealtime = () => {
 
           case 'upload-completed':
             await store.refreshUpload(uploadId);
-            toast.success('Upload completed', { description: nameOf(uploadId) });
+            toast.success(t('Upload completed'), { description: nameOf(uploadId) });
             scheduleStats(true);
             break;
 
@@ -110,13 +111,13 @@ export const useRealtime = () => {
           case 'server-api-restart': {
             await store.loadServers();
             if (!message.auto) break;
-            const name = useAppStore.getState().servers.find((s) => s.id === message.serverId)?.name ?? 'Server';
+            const name = useAppStore.getState().servers.find((s) => s.id === message.serverId)?.name ?? t('Server');
             if (message.running) {
-              toast.info(`${name}: Ultra-API unreachable, restarting it`);
+              toast.info(t('{name}: Ultra-API unreachable, restarting it', { name }));
             } else if (message.ok) {
-              toast.success(`${name}: Ultra-API restarted automatically`);
+              toast.success(t('{name}: Ultra-API restarted automatically', { name }));
             } else {
-              toast.error(`${name}: automatic Ultra-API restart failed`, { description: message.message as string });
+              toast.error(t('{name}: automatic Ultra-API restart failed', { name }), { description: tr(message.message as string) });
             }
             break;
           }
@@ -130,7 +131,7 @@ export const useRealtime = () => {
           case 'upload-failed': {
             await store.refreshUpload(uploadId);
             const upload = useAppStore.getState().uploads.find((u) => u.id === uploadId);
-            toast.error('Upload failed', { description: upload?.error ?? nameOf(uploadId) });
+            toast.error(t('Upload failed'), { description: upload?.error ?? nameOf(uploadId) });
             scheduleStats();
             break;
           }
@@ -139,7 +140,7 @@ export const useRealtime = () => {
             await store.refreshUpload(uploadId);
             // byHand: a .torrent given for a torrent removed before, nothing removed now
             if (message.torrentStatus === 'REMOVED' && !message.byHand) {
-              toast.success('Torrent removed from the client', { description: nameOf(uploadId) });
+              toast.success(t('Torrent removed from the client'), { description: nameOf(uploadId) });
             }
             break;
 
@@ -150,13 +151,13 @@ export const useRealtime = () => {
 
           case 'upload-held':
             await store.refreshUpload(uploadId);
-            toast.info('Held for a merge', { description: nameOf(uploadId) });
+            toast.info(t('Held for a merge'), { description: nameOf(uploadId) });
             scheduleStats();
             break;
 
           case 'upload-skipped':
             await store.refreshUpload(uploadId);
-            toast.warning('Skipped: no Italian audio or subtitles', { description: nameOf(uploadId) });
+            toast.warning(t('Skipped: no Italian audio or subtitles'), { description: nameOf(uploadId) });
             scheduleStats();
             break;
 
@@ -166,28 +167,28 @@ export const useRealtime = () => {
 
           case 'release-updated': {
             await store.refreshUpload(uploadId);
-            const open = { label: 'Open', onClick: () => routerRef.current.push(`/uploads/${uploadId}`) };
+            const open = { label: t('Open'), onClick: () => routerRef.current.push(`/uploads/${uploadId}`) };
             const upload = useAppStore.getState().uploads.find((u) => u.id === uploadId);
             const name = upload?.releaseName ?? nameOf(uploadId);
             // A release linked by hand: no tracker run ended, its own toast says what was found
             if (message.linked) break;
             switch (message.releaseStatus) {
               case 'CONFIRM':
-                toast.info('Confirm the name for the tracker', { description: name, duration: 15_000, action: open });
+                toast.info(t('Confirm the name for the tracker'), { description: name, duration: 15_000, action: open });
                 break;
               case 'NEEDS_INPUT':
-                toast.warning('The tracker upload needs an answer', {
+                toast.warning(t('The tracker upload needs an answer'), {
                   description: (message.prompt as { text?: string } | null)?.text ?? name,
                   duration: 30_000,
                   action: open,
                 });
                 break;
               case 'DONE':
-                toast.success('Uploaded to the tracker', { description: upload?.releaseMessage ?? name });
+                toast.success(t('Uploaded to the tracker'), { description: upload?.releaseMessage ?? name });
                 break;
               case 'FAILED':
               case 'UNKNOWN':
-                toast.error(message.releaseStatus === 'FAILED' ? 'Tracker upload failed' : 'Tracker upload: outcome unknown', {
+                toast.error(message.releaseStatus === 'FAILED' ? t('Tracker upload failed') : t('Tracker upload: outcome unknown'), {
                   description: upload?.releaseMessage ?? name,
                   action: open,
                 });
@@ -198,12 +199,12 @@ export const useRealtime = () => {
 
           case 'client-updated': {
             await store.loadClients();
-            const name = useAppStore.getState().clients.find((c) => c.id === message.clientId)?.name ?? 'Client';
+            const name = useAppStore.getState().clients.find((c) => c.id === message.clientId)?.name ?? t('Client');
             // Torrents started while paused are paused again without a toast
             if (message.first && message.paused) {
-              toast.warning(`${name}: torrents paused, disk almost full`, { description: message.message as string });
+              toast.warning(t('{name}: torrents paused, disk almost full', { name }), { description: tr(message.message as string) });
             } else if (message.first) {
-              toast.success(`${name}: torrents resumed`, { description: message.message as string });
+              toast.success(t('{name}: torrents resumed', { name }), { description: tr(message.message as string) });
             }
             break;
           }
@@ -217,11 +218,11 @@ export const useRealtime = () => {
             await store.refreshMergePair(pairId);
             const status = message.status as string;
             const pair = useAppStore.getState().mergePairs.find((p) => p.id === pairId);
-            if (status === 'MERGED') toast.success('Merged', { description: pair?.outputPath?.split(/[\\/]/).pop() ?? 'The merged file is uploaded next' });
-            else if (status === 'ELIGIBLE' && pair?.mergeReasonCode) toast.error('Merge not done', { description: pair.mergeReasonMessage ?? pair.mergeReasonCode });
-            else if (status === 'ELIGIBLE') toast.success('Pair can be merged', { description: 'Dyadrr analysis passed' });
-            else if (status === 'REFUSED') toast.warning('Pair refused by Dyadrr', { description: 'See why on the Merge page' });
-            else if (status === 'ERROR') toast.error('Dyadrr analysis failed', { description: 'See why on the Merge page' });
+            if (status === 'MERGED') toast.success(t('Merged'), { description: pair?.outputPath?.split(/[\\/]/).pop() ?? t('The merged file is uploaded next') });
+            else if (status === 'ELIGIBLE' && pair?.mergeReasonCode) toast.error(t('Merge not done'), { description: pair.mergeReasonMessage ?? pair.mergeReasonCode });
+            else if (status === 'ELIGIBLE') toast.success(t('Pair can be merged'), { description: t('Dyadrr analysis passed') });
+            else if (status === 'REFUSED') toast.warning(t('Pair refused by Dyadrr'), { description: t('See why on the Merge page') });
+            else if (status === 'ERROR') toast.error(t('Dyadrr analysis failed'), { description: t('See why on the Merge page') });
             break;
           }
 
@@ -236,7 +237,7 @@ export const useRealtime = () => {
           case 'merge-plan-updated':
           case 'merge-plan-removed':
             await store.loadMergePlans();
-            if (message.status === 'ERROR') toast.error('Planned pair not created', { description: 'See why on the Merge page' });
+            if (message.status === 'ERROR') toast.error(t('Planned pair not created'), { description: t('See why on the Merge page') });
             break;
 
           case 'merge-pair-removed':

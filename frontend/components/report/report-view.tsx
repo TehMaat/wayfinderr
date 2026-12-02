@@ -35,6 +35,7 @@ import {
 import { choiceValueLabel, fileName, MERGE_CHOICES } from '@/lib/merge';
 import type { MergeChoiceName } from '@/lib/store';
 import { cn, formatBitrate, formatBytes } from '@/lib/utils';
+import { locale, t } from '@/lib/i18n';
 
 // ---------------------------------------------------------------- primitives
 
@@ -156,18 +157,18 @@ function Collapsible({ label, children }: { label: string; children: React.React
 // ---------------------------------------------------------------- sections
 
 const DECISION_TONE = { eligible: 'success', refused: 'warning', error: 'destructive', cancelled: 'secondary' } as const;
-const DECISION_LABEL = { eligible: 'Eligible', refused: 'Refused', error: 'Error', cancelled: 'Stopped' } as const;
+const DECISION_LABEL = { eligible: t('Eligible'), refused: t('Refused'), error: t('Error'), cancelled: t('Stopped') } as const;
 
 function Outcome({ report }: { report: DyadrrReport }) {
   const decision = report.decision ?? 'error';
   const calibration = report.calibration;
   return (
-    <Section id="outcome" title="Outcome" icon={ScrollText}>
+    <Section id="outcome" title={t('Outcome')} icon={ScrollText}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={DECISION_TONE[decision] ?? 'secondary'} className="px-2 py-1 text-xs">
-          {report.mode === 'merge' && decision === 'eligible' ? 'Merged and verified' : DECISION_LABEL[decision] ?? decision}
+          {report.mode === 'merge' && decision === 'eligible' ? t('Merged and verified') : DECISION_LABEL[decision] ?? decision}
         </Badge>
-        {report.mode && <span className="text-xs text-muted-foreground">dyadrr {report.mode}</span>}
+        {report.mode && <span className="text-xs text-muted-foreground">{t('dyadrr {mode}', { mode: report.mode })}</span>}
       </div>
       {(report.reasons ?? []).map((r) => (
         <div key={r.code} className="space-y-1 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
@@ -180,21 +181,21 @@ function Outcome({ report }: { report: DyadrrReport }) {
       ))}
       <Facts
         items={[
-          ['Dyadrr', report.dyadrr ?? '—'],
-          ['Duration', report.durationMs != null ? `${formatNumber(report.durationMs / 1000, 1)} s` : '—'],
-          ['Started', report.startedAt ? new Date(report.startedAt).toLocaleString() : '—'],
+          [t('Dyadrr'), report.dyadrr ?? '—'],
+          [t('Duration'), report.durationMs != null ? `${formatNumber(report.durationMs / 1000, 1)} s` : '—'],
+          [t('Started'), report.startedAt ? new Date(report.startedAt).toLocaleString(locale()) : '—'],
           [
-            'Calibration',
-            calibration ? `v${calibration.version}${calibration.provisional?.length ? ` · ${calibration.provisional.length} provisional` : ''}` : '—',
-            calibration?.provisional?.length ? `Provisional: ${calibration.provisional.join(', ')}` : undefined,
+            t('Calibration'),
+            calibration ? `v${calibration.version}${calibration.provisional?.length ? ` · ${t('{n} provisional', { n: calibration.provisional.length })}` : ''}` : '—',
+            calibration?.provisional?.length ? t('Provisional: {names}', { names: calibration.provisional.join(', ') }) : undefined,
           ],
-          ['Original language', report.arguments?.originalLanguage ?? '—'],
-          ['Measured on', report.roles?.measureLanguage?.language ?? report.measurement?.language ?? '—', report.roles?.measureLanguage?.reason],
+          [t('Original language'), report.arguments?.originalLanguage ?? '—'],
+          [t('Measured on'), report.roles?.measureLanguage?.language ?? report.measurement?.language ?? '—', report.roles?.measureLanguage?.reason],
           ...(report.tools ? (Object.entries(report.tools).map(([k, v]) => [k, v ?? '—']) as [string, string][]) : []),
         ]}
       />
       {calibration && (
-        <Collapsible label="Calibration values">
+        <Collapsible label={t('Calibration values')}>
           <div className="grid grid-cols-1 gap-x-4 gap-y-0.5 font-mono text-[11px] sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(calibration.values ?? {}).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-2">
@@ -209,8 +210,8 @@ function Outcome({ report }: { report: DyadrrReport }) {
   );
 }
 
-const trackFlags = (t: InputTrack) =>
-  [t.default && 'default', t.forced && 'forced', t.commentary && 'commentary', t.visualImpaired && 'AD'].filter(Boolean).join(', ');
+const trackFlags = (tt: InputTrack) =>
+  [tt.default && 'default', tt.forced && 'forced', tt.commentary && 'commentary', tt.visualImpaired && 'AD'].filter(Boolean).join(', ');
 
 function FileCard({ file, role, index }: { file: InputFile; role: 'reference' | 'donor' | null; index: number }) {
   const video = file.video;
@@ -223,7 +224,7 @@ function FileCard({ file, role, index }: { file: InputFile; role: 'reference' | 
         </Badge>
         {role && (
           <Badge variant={role === 'reference' ? 'info' : 'success'} className="shrink-0">
-            {role === 'reference' ? 'Video (reference)' : 'Italian (donor)'}
+            {role === 'reference' ? t('Video (reference)') : t('Italian (donor)')}
           </Badge>
         )}
         <span className="truncate text-sm font-medium" title={file.path}>
@@ -232,34 +233,34 @@ function FileCard({ file, role, index }: { file: InputFile; role: 'reference' | 
       </div>
       <Facts
         items={[
-          ['Video', video ? `${video.codec} ${video.width}×${video.height}` : '—'],
-          ['HDR', video ? `${video.hdr}${video.dvProfile ? ` · DV profile ${video.dvProfile}` : ''}` : '—'],
-          ['Frame rate', video ? `${video.fps.toFixed(3)} fps` : '—'],
-          ['Bitrate', video?.bitrate ? formatBitrate(video.bitrate) : '—'],
-          ['Duration', <Ms key="d" value={file.durationMs} />],
-          ['Size', file.fingerprint ? formatBytes(file.fingerprint.size, 1) : '—'],
+          [t('Video'), video ? `${video.codec} ${video.width}×${video.height}` : '—'],
+          ['HDR', video ? `${video.hdr}${video.dvProfile ? t(' · DV profile {dvProfile}', { dvProfile: video.dvProfile }) : ''}` : '—'],
+          [t('Frame rate'), video ? `${video.fps.toFixed(3)} fps` : '—'],
+          [t('Bitrate'), video?.bitrate ? formatBitrate(video.bitrate) : '—'],
+          [t('Duration'), <Ms key="d" value={file.durationMs} />],
+          [t('Size'), file.fingerprint ? formatBytes(file.fingerprint.size, 1) : '—'],
           [
-            'Integrity',
+            t('Integrity'),
             file.integrity ? <Result key="i" result={file.integrity.result} /> : '—',
             file.integrity?.detail,
           ],
-          ['Italian', `${file.italianAudio ? 'audio' : 'no audio'}${file.italianSubtitles ? ' + subtitles' : ''}`],
+          [t('Italian'), `${file.italianAudio ? 'audio' : t('no audio')}${file.italianSubtitles ? ' + subtitles' : ''}`],
         ]}
       />
       {tracks.length > 0 && (
-        <Table head={['ID', 'Type', 'Language', 'Codec', 'Channels', 'Name', 'Flags']}>
-          {tracks.map((t) => (
-            <tr key={t.id} className={cn(t.language === 'ita' || t.language === 'it' ? 'bg-success/5' : '')}>
-              <Td className="tabular">{t.id}</Td>
-              <Td>{t.type}</Td>
-              <Td>{t.language}</Td>
+        <Table head={['ID', t('Type'), t('Language'), t('Codec'), t('Channels'), t('Name'), t('Flags')]}>
+          {tracks.map((tt) => (
+            <tr key={tt.id} className={cn(tt.language === 'ita' || tt.language === 'it' ? 'bg-success/5' : '')}>
+              <Td className="tabular">{tt.id}</Td>
+              <Td>{tt.type}</Td>
+              <Td>{tt.language}</Td>
               <Td>
-                {t.codec}
-                {t.profile && <span className="text-muted-foreground"> · {t.profile}</span>}
+                {tt.codec}
+                {tt.profile && <span className="text-muted-foreground"> · {tt.profile}</span>}
               </Td>
-              <Td>{t.channels ? `${t.channels}${t.channelLayout ? ` (${t.channelLayout})` : ''}` : undefined}</Td>
-              <Td className="max-w-[16rem] truncate">{t.name}</Td>
-              <Td>{trackFlags(t) || undefined}</Td>
+              <Td>{tt.channels ? `${tt.channels}${tt.channelLayout ? ` (${tt.channelLayout})` : ''}` : undefined}</Td>
+              <Td className="max-w-[16rem] truncate">{tt.name}</Td>
+              <Td>{trackFlags(tt) || undefined}</Td>
             </tr>
           ))}
         </Table>
@@ -273,18 +274,18 @@ function Files({ report }: { report: DyadrrReport }) {
   const roleOf = (i: number) =>
     report.roles ? (report.roles.reference === i ? 'reference' : report.roles.donor === i ? 'donor' : null) : null;
   return (
-    <Section id="files" title="Files" icon={FileVideo}>
-      {report.roles?.reason && <p className="text-xs text-muted-foreground">Roles: {report.roles.reason}</p>}
+    <Section id="files" title={t('Files')} icon={FileVideo}>
+      {report.roles?.reason && <p className="text-xs text-muted-foreground">{t('Roles: {reason}', { reason: report.roles.reason })}</p>}
       {report.roles?.video && (
         <p className="text-xs text-muted-foreground">
-          Video comparison: <Result result={report.roles.video.result} /> {report.roles.video.detail}
+          {t('Video comparison:')}{' '}<Result result={report.roles.video.result} /> {report.roles.video.detail}
         </p>
       )}
       {inputs.length === 0 && (report.arguments?.files ?? []).length > 0 && (
         <ul className="text-sm">
           {report.arguments!.files!.map((f) => (
             <li key={f} className="truncate" title={f}>
-              {fileName(f)} <span className="text-muted-foreground">(not read)</span>
+              {fileName(f)} <span className="text-muted-foreground">{t('(not read)')}</span>
             </li>
           ))}
         </ul>
@@ -295,8 +296,7 @@ function Files({ report }: { report: DyadrrReport }) {
             <FileCard key={i} file={file} role={roleOf(i)} index={i} />
           ) : (
             <p key={i} className="rounded-md border p-3 text-sm text-muted-foreground">
-              File {i === 0 ? 'A' : 'B'}: not read
-            </p>
+              {t('File')}{' '}{i === 0 ? 'A' : 'B'}{t(': not read')}</p>
           )
         )}
       </div>
@@ -309,8 +309,8 @@ const checkOrder = (c: Check) => (c.result === 'fail' ? (c.blocking ? 0 : 1) : c
 function Checks({ checks }: { checks: Check[] }) {
   const sorted = [...checks].sort((a, b) => checkOrder(a) - checkOrder(b));
   return (
-    <Section id="checks" title="Checks" icon={ListChecks}>
-      <Table head={['Check', 'Result', 'Blocking', 'Code', 'Measured', 'Threshold', 'Detail']}>
+    <Section id="checks" title={t('Checks')} icon={ListChecks}>
+      <Table head={[t('Check'), t('Result'), t('Blocking'), t('Code'), t('Measured'), t('Threshold'), t('Detail')]}>
         {sorted.map((c) => (
           <tr key={c.name} className={cn(c.result === 'fail' && (c.blocking ? 'bg-destructive/5' : 'bg-warning/5'))}>
             <Td className="font-mono">{c.name}</Td>
@@ -333,21 +333,21 @@ function Measure({ report }: { report: DyadrrReport }) {
   const m = report.measurement!;
   const transfer = m.transfer;
   return (
-    <Section id="measure" title="Measure" icon={Gauge}>
+    <Section id="measure" title={t('Measure')} icon={Gauge}>
       <Facts
         items={[
-          ['Language', m.language],
-          ['Tracks', m.pair ? `${m.pair.referenceTrackId} → ${m.pair.donorTrackId}${m.pair.mix ? ` (${m.pair.mix})` : ''}` : '—', 'Reference track → donor track, signal used'],
-          ['Offset S', m.offset ? ms(m.offset.offsetMs) : '—', 'Final offset, for mkvmerge --sync'],
+          [t('Language'), m.language],
+          [t('Tracks'), m.pair ? `${m.pair.referenceTrackId} → ${m.pair.donorTrackId}${m.pair.mix ? ` (${m.pair.mix})` : ''}` : '—', t('Reference track → donor track, signal used')],
+          ['Offset S', m.offset ? ms(m.offset.offsetMs) : '—', t('Final offset, for mkvmerge --sync')],
           ['Anchor S', m.offset ? ms(m.offset.anchorMs) : '—'],
-          ['Median', m.offset ? ms(m.offset.medianMs, 1) : '—', 'Median of the consistent checkpoints'],
-          ['Dispersion', m.offset ? `${formatNumber(m.offset.dispersionMs, 1)} ms` : '—', 'Median absolute deviation of the consistent checkpoints'],
-          ['Speed ratio', m.speedRatio != null ? m.speedRatio.toFixed(5) : '—'],
-          ['Drift', m.drift ? `${formatNumber(m.drift.msPerHour, 2)} ms/h` : '—', m.drift ? `${formatNumber(m.drift.totalMs, 1)} ms over ${formatClock(m.drift.spanMs)}` : undefined],
-          ['Coverage', m.commonMaterial ? `${Math.round(m.commonMaterial.coverage * 100)}%` : '—'],
-          ['In common', m.commonMaterial ? <span key="c"><Ms value={m.commonMaterial.startMs} /> – <Ms value={m.commonMaterial.endMs} /></span> : '—'],
+          [t('Median'), m.offset ? ms(m.offset.medianMs, 1) : '—', t('Median of the consistent checkpoints')],
+          [t('Dispersion'), m.offset ? `${formatNumber(m.offset.dispersionMs, 1)} ms` : '—', t('Median absolute deviation of the consistent checkpoints')],
+          [t('Speed ratio'), m.speedRatio != null ? m.speedRatio.toFixed(5) : '—'],
+          [t('Drift'), m.drift ? `${formatNumber(m.drift.msPerHour, 2)} ms/h` : '—', m.drift ? t('{formatNumber} ms over {formatClock}', { formatNumber: formatNumber(m.drift.totalMs, 1), formatClock: formatClock(m.drift.spanMs) }) : undefined],
+          [t('Coverage'), m.commonMaterial ? `${Math.round(m.commonMaterial.coverage * 100)}%` : '—'],
+          [t('In common'), m.commonMaterial ? <span key="c"><Ms value={m.commonMaterial.startMs} /> – <Ms value={m.commonMaterial.endMs} /></span> : '—'],
           [
-            'Verified',
+            t('Verified'),
             m.commonMaterial && m.commonMaterial.verifiedStartMs !== null ? (
               <span key="v">
                 <Ms value={m.commonMaterial.verifiedStartMs} /> – <Ms value={m.commonMaterial.verifiedEndMs} />
@@ -355,10 +355,10 @@ function Measure({ report }: { report: DyadrrReport }) {
             ) : (
               '—'
             ),
-            'From the first to the last consistent checkpoint',
+            t('From the first to the last consistent checkpoint'),
           ],
           [
-            'Continues elsewhere',
+            t('Continues elsewhere'),
             m.commonMaterial?.continuesElsewhere
               ? [m.commonMaterial.continuesElsewhere.start && 'start', m.commonMaterial.continuesElsewhere.end && 'end'].filter(Boolean).join(', ') || 'no'
               : '—',
@@ -367,20 +367,19 @@ function Measure({ report }: { report: DyadrrReport }) {
       />
       {m.contradiction && (
         <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-xs">
-          <p className="font-medium">Contradiction: {m.contradiction.kind}</p>
+          <p className="font-medium">{t('Contradiction: {kind}', { kind: m.contradiction.kind })}</p>
           <ul className="mt-1 space-y-0.5">
             {m.contradiction.jumps.map((j, i) => (
               <li key={i} className="tabular">
-                <Ms value={j.afterMs} /> → <Ms value={j.beforeMs} />: {ms(j.fromOffsetMs)} → {ms(j.toOffsetMs)} ({ms(j.amountMs, 1)}, {j.frames} frame(s))
-              </li>
+                <Ms value={j.afterMs} /> → <Ms value={j.beforeMs} />: {ms(j.fromOffsetMs)} → {ms(j.toOffsetMs)} ({ms(j.amountMs, 1)}, {j.frames} {' '}{t('frame(s))')}</li>
             ))}
           </ul>
         </div>
       )}
       {(m.anchors ?? []).length > 0 && (
         <>
-          <p className="text-xs font-medium">Anchors</p>
-          <Table head={['Position', 'Outcome', 'Offset', 'NCC', 'Ratio']}>
+          <p className="text-xs font-medium">{t('Anchors')}</p>
+          <Table head={[t('Position'), t('Outcome'), t('Offset'), 'NCC', t('Ratio')]}>
             {m.anchors.map((a, i) => (
               <tr key={i}>
                 <Td>
@@ -398,8 +397,8 @@ function Measure({ report }: { report: DyadrrReport }) {
         </>
       )}
       {(report.roles?.pairs ?? []).length > 0 && (
-        <Collapsible label={`Track pairs tried (${report.roles!.pairs!.length})`}>
-          <Table head={['Tracks', 'Mix', 'Position', 'Offset', 'NCC', 'Ratio']}>
+        <Collapsible label={t('Track pairs tried ({count})', { count: report.roles!.pairs!.length })}>
+          <Table head={[t('Tracks'), t('Mix'), t('Position'), t('Offset'), 'NCC', t('Ratio')]}>
             {report.roles!.pairs!.map((p, i) => (
               <tr key={i}>
                 <Td className="tabular">
@@ -409,7 +408,7 @@ function Measure({ report }: { report: DyadrrReport }) {
                 <Td>
                   <Ms value={p.positionMs} />
                 </Td>
-                <Td className="tabular">{p.match ? ms(p.match.offsetMs) : 'no audio'}</Td>
+                <Td className="tabular">{p.match ? ms(p.match.offsetMs) : t('no audio')}</Td>
                 <Td className="tabular">{p.match?.ncc.toFixed(3)}</Td>
                 <Td className="tabular">{p.match?.ratio.toFixed(2)}</Td>
               </tr>
@@ -419,17 +418,17 @@ function Measure({ report }: { report: DyadrrReport }) {
       )}
       {transfer && (
         <>
-          <p className="text-xs font-medium">Italian transfer check (inside the Italian file)</p>
+          <p className="text-xs font-medium">{t('Italian transfer check (inside the Italian file)')}</p>
           <Facts
             items={[
-              ['Tracks', `${transfer.measureTrackId} ↔ ${transfer.italianTrackId}`, 'Measuring-language track ↔ Italian track'],
-              ['Same format', yes(transfer.sameFormat)],
-              ['Offset', ms(transfer.offsetMs, 1)],
-              ['Sure peaks', `${transfer.confident}${transfer.probes?.length ? ` of ${transfer.probes.length}` : ''}`],
+              [t('Tracks'), `${transfer.measureTrackId} ↔ ${transfer.italianTrackId}`, t('Measuring-language track ↔ Italian track')],
+              [t('Same format'), yes(transfer.sameFormat)],
+              [t('Offset'), ms(transfer.offsetMs, 1)],
+              [t('Sure peaks'), `${transfer.confident}${transfer.probes?.length ? ` of ${transfer.probes.length}` : ''}`],
             ]}
           />
           {(transfer.candidates ?? []).length > 1 && (
-            <Table head={['Track', 'Offset', 'Sure peaks']}>
+            <Table head={[t('Track'), t('Offset'), t('Sure peaks')]}>
               {transfer.candidates!.map((c) => (
                 <tr key={c.trackId}>
                   <Td className="tabular">{c.trackId}</Td>
@@ -446,13 +445,13 @@ function Measure({ report }: { report: DyadrrReport }) {
 }
 
 const EDGE_CASE: Record<string, [string, string]> = {
-  aligned: ['Aligned', 'Both files start (or end) together'],
-  'reference-longer': ['More video', 'The better video has more here than the Italian file'],
-  'donor-longer': ['More Italian file', 'The Italian file has more here than the better video'],
+  aligned: [t('Aligned'), t('Both files start (or end) together')],
+  'reference-longer': [t('More video'), t('The better video has more here than the Italian file')],
+  'donor-longer': [t('More Italian file'), t('The Italian file has more here than the better video')],
 };
 
 // In the plan, a time left null depends on a choice still to make
-const PENDING = 'to choose';
+const PENDING = t('to choose');
 
 function Edge({ label, edge }: { label: string; edge: PlanEdge }) {
   return (
@@ -461,14 +460,14 @@ function Edge({ label, edge }: { label: string; edge: PlanEdge }) {
       <Facts
         className="sm:grid-cols-3 lg:grid-cols-3"
         items={[
-          ['Case', EDGE_CASE[edge.case]?.[0] ?? edge.case, EDGE_CASE[edge.case]?.[1] ?? edge.case],
-          ['By', `${formatNumber(edge.amountMs)} ms`],
-          ['Other intro/ending', edge.mismatchMs ? `${formatNumber(edge.mismatchMs)} ms` : 'no', 'Italian outside the material in common'],
-          ['Cut', <Ms key="c" value={edge.cutMs} empty={edge.mismatchMs ? PENDING : 'none'} />],
-          ['Without Italian', edge.gapMs === null ? PENDING : `${formatNumber(edge.gapMs)} ms`],
-          ...(edge.cutLevelDbfs !== undefined ? ([['Level at the cut', edge.cutLevelDbfs === null ? '—' : `${edge.cutLevelDbfs.toFixed(1)} dBFS`]] as [string, string][]) : []),
+          [t('Case'), EDGE_CASE[edge.case]?.[0] ?? edge.case, EDGE_CASE[edge.case]?.[1] ?? edge.case],
+          [t('By'), `${formatNumber(edge.amountMs)} ms`],
+          [t('Other intro/ending'), edge.mismatchMs ? `${formatNumber(edge.mismatchMs)} ms` : 'no', t('Italian outside the material in common')],
+          [t('Cut'), <Ms key="c" value={edge.cutMs} empty={edge.mismatchMs ? PENDING : 'none'} />],
+          [t('Without Italian'), edge.gapMs === null ? PENDING : `${formatNumber(edge.gapMs)} ms`],
+          ...(edge.cutLevelDbfs !== undefined ? ([[t('Level at the cut'), edge.cutLevelDbfs === null ? '—' : `${edge.cutLevelDbfs.toFixed(1)} dBFS`]] as [string, string][]) : []),
           ...(edge.excess !== undefined
-            ? ([['Past the video', `${edge.excess ?? 'to choose'}${edge.excessMs ? ` · ${formatNumber(edge.excessMs)} ms` : ''}`]] as [string, string][])
+            ? ([[t('Past the video'), `${edge.excess ?? t('to choose')}${edge.excessMs ? ` · ${formatNumber(edge.excessMs)} ms` : ''}`]] as [string, string][])
             : []),
         ]}
       />
@@ -479,35 +478,34 @@ function Edge({ label, edge }: { label: string; edge: PlanEdge }) {
 function PlanSection({ report }: { report: DyadrrReport }) {
   const plan = report.plan!;
   return (
-    <Section id="plan" title="Plan" icon={Route}>
+    <Section id="plan" title={t('Plan')} icon={Route}>
       <Facts
         items={[
           ['Offset S', ms(plan.offsetMs)],
-          ['Film', <span key="f"><Ms value={plan.film?.startMs} /> – <Ms value={plan.film?.endMs} /></span>],
-          ['Italian', <span key="i"><Ms value={plan.italian?.startMs} empty={PENDING} /> – <Ms value={plan.italian?.endMs} empty={PENDING} /></span>],
+          [t('Film'), <span key="f"><Ms value={plan.film?.startMs} /> – <Ms value={plan.film?.endMs} /></span>],
+          [t('Italian'), <span key="i"><Ms value={plan.italian?.startMs} empty={PENDING} /> – <Ms value={plan.italian?.endMs} empty={PENDING} /></span>],
           [
-            'Pending',
+            t('Pending'),
             plan.pending?.length ? plan.pending.map((p) => MERGE_CHOICES[p as MergeChoiceName]?.label ?? p).join(', ') : 'none',
             plan.pending?.length ? plan.pending.map((p) => MERGE_CHOICES[p as MergeChoiceName]?.label ?? p).join(', ') : undefined,
           ],
         ]}
       />
       <div className="grid gap-3 lg:grid-cols-2">
-        {plan.start && <Edge label="Start" edge={plan.start} />}
-        {plan.end && <Edge label="End" edge={plan.end} />}
+        {plan.start && <Edge label={t('Start')} edge={plan.start} />}
+        {plan.end && <Edge label={t('End')} edge={plan.end} />}
       </div>
       {(plan.audio ?? []).length > 0 && (
         <>
           <p className="flex items-center gap-1.5 text-xs font-medium">
-            <AudioLines className="h-3.5 w-3.5" /> Italian audio
-          </p>
-          <Table head={['Track', 'Name', 'Role', 'Taken', 'From – to', 'Why']}>
+            <AudioLines className="h-3.5 w-3.5" /> {' '}{t('Italian audio')}</p>
+          <Table head={[t('Track'), t('Name'), t('Role'), t('Taken'), t('From – to'), t('Why')]}>
             {plan.audio.map((a) => (
               <tr key={a.id}>
                 <Td className="tabular">{a.id}</Td>
                 <Td>{a.name}</Td>
                 <Td>{a.role}</Td>
-                <Td>{a.taken === null ? 'to choose' : yes(a.taken)}</Td>
+                <Td>{a.taken === null ? t('to choose') : yes(a.taken)}</Td>
                 <Td>
                   <Ms value={a.startMs} empty={PENDING} /> – <Ms value={a.endMs} empty={PENDING} />
                 </Td>
@@ -519,8 +517,8 @@ function PlanSection({ report }: { report: DyadrrReport }) {
       )}
       {(plan.subtitles ?? []).length > 0 && (
         <>
-          <p className="text-xs font-medium">Subtitles of the Italian file</p>
-          <Table head={['Track', 'Language', 'Name', 'Kind', 'Forced', 'Taken', 'Why']}>
+          <p className="text-xs font-medium">{t('Subtitles of the Italian file')}</p>
+          <Table head={[t('Track'), t('Language'), t('Name'), t('Kind'), t('Forced'), t('Taken'), t('Why')]}>
             {plan.subtitles.map((s) => (
               <tr key={s.id} className={cn(!s.taken && 'text-muted-foreground')}>
                 <Td className="tabular">{s.id}</Td>
@@ -537,14 +535,14 @@ function PlanSection({ report }: { report: DyadrrReport }) {
       )}
       {(plan.referenceItalianSubtitles ?? []).length > 0 && (
         <>
-          <p className="text-xs font-medium">Italian subtitles already in the better video</p>
-          <Table head={['Track', 'Name', 'Forced', 'Kept', 'Why']}>
+          <p className="text-xs font-medium">{t('Italian subtitles already in the better video')}</p>
+          <Table head={[t('Track'), t('Name'), t('Forced'), t('Kept'), t('Why')]}>
             {plan.referenceItalianSubtitles.map((s) => (
               <tr key={s.id}>
                 <Td className="tabular">{s.id}</Td>
                 <Td>{s.name}</Td>
                 <Td>{yes(s.forced)}</Td>
-                <Td>{s.kept === null ? 'to choose' : yes(s.kept)}</Td>
+                <Td>{s.kept === null ? t('to choose') : yes(s.kept)}</Td>
                 <Td>{s.reason}</Td>
               </tr>
             ))}
@@ -560,8 +558,8 @@ const ORIGIN: Record<string, string> = { option: 'setting', env: 'environment', 
 function Choices({ report }: { report: DyadrrReport }) {
   const choices = report.choices ?? [];
   return (
-    <Section id="choices" title="Choices" icon={SlidersHorizontal}>
-      <Table head={['Choice', 'Status', 'Value', 'From', 'What each value does']}>
+    <Section id="choices" title={t('Choices')} icon={SlidersHorizontal}>
+      <Table head={[t('Choice'), t('Status'), t('Value'), t('From'), t('What each value does')]}>
         {choices.map((c) => {
           const name = c.name as MergeChoiceName;
           return (
@@ -577,9 +575,9 @@ function Choices({ report }: { report: DyadrrReport }) {
                   <ul className="space-y-0.5">
                     {c.effects!.map((e) => (
                       <li key={e.value}>
-                        <span className="font-medium">{choiceValueLabel(name, e.value)}</span>: Italian <Ms value={e.italianStartMs} /> –{' '}
+                        <span className="font-medium">{choiceValueLabel(name, e.value)}</span>{t(': Italian')}{' '}<Ms value={e.italianStartMs} /> –{' '}
                         <Ms value={e.italianEndMs} />
-                        {e.audioTrackIds && <span className="text-muted-foreground"> · tracks {e.audioTrackIds.join(', ') || 'none'}</span>}
+                        {e.audioTrackIds && <span className="text-muted-foreground">  {t('· tracks {join}', { join: e.audioTrackIds.join(', ') || 'none' })}</span>}
                         {e.warnings.length > 0 && <span className="text-warning"> · {e.warnings.join(', ')}</span>}
                       </li>
                     ))}
@@ -595,11 +593,11 @@ function Choices({ report }: { report: DyadrrReport }) {
 }
 
 const SOURCE_LABEL: Record<string, string> = {
-  analysis: 'Analysis',
-  plan: 'Plan',
-  build: 'Build',
-  verify: 'Verification',
-  inputs: 'Inputs',
+  analysis: t('Analysis'),
+  plan: t('Plan'),
+  build: t('Build'),
+  verify: t('Verification'),
+  inputs: t('Inputs'),
 };
 
 function Warnings({ report }: { report: DyadrrReport }) {
@@ -633,11 +631,11 @@ function MergeSection({ report }: { report: DyadrrReport }) {
   const build = output?.build;
   const verification = output?.verification;
   return (
-    <Section id="merge" title="Merge" icon={Merge}>
+    <Section id="merge" title={t('Merge')} icon={Merge}>
       {report.expect && (
         <div className="space-y-1 text-xs">
           <p>
-            Same as the confirmed analysis (--expect): <Result result={report.expect.result} />
+            {t('Same as the confirmed analysis (--expect):')}{' '}<Result result={report.expect.result} />
           </p>
           {report.expect.differences.length > 0 && (
             <ul className="list-inside list-disc text-warning">
@@ -652,34 +650,34 @@ function MergeSection({ report }: { report: DyadrrReport }) {
         <>
           <Facts
             items={[
-              ['File', fileName(output.path), output.path],
-              ['Delivered', yes(output.delivered)],
-              ['Size', output.sizeBytes ? formatBytes(output.sizeBytes, 1) : '—'],
-              ['Duration', <Ms key="d" value={output.durationMs} />],
-              ['First cut', <Ms key="s" value={build?.startCutMs} />],
-              ['Last cut', <Ms key="e" value={build?.endCutMs} />],
-              ['Space', build?.space ? `${formatBytes(build.space.requiredBytes, 1)} needed, ${formatBytes(build.space.availableBytes, 1)} free` : '—'],
-              ['Inputs after', output.inputs ? `${output.inputs.value} (${ORIGIN[output.inputs.origin] ?? output.inputs.origin})` : '—'],
+              [t('File'), fileName(output.path), output.path],
+              [t('Delivered'), yes(output.delivered)],
+              [t('Size'), output.sizeBytes ? formatBytes(output.sizeBytes, 1) : '—'],
+              [t('Duration'), <Ms key="d" value={output.durationMs} />],
+              [t('First cut'), <Ms key="s" value={build?.startCutMs} />],
+              [t('Last cut'), <Ms key="e" value={build?.endCutMs} />],
+              [t('Space'), build?.space ? t('{formatBytes} needed, {formatBytes2} free', { formatBytes: formatBytes(build.space.requiredBytes, 1), formatBytes2: formatBytes(build.space.availableBytes, 1) }) : '—'],
+              [t('Inputs after'), output.inputs ? `${output.inputs.value} (${ORIGIN[output.inputs.origin] ?? output.inputs.origin})` : '—'],
             ]}
           />
           {(build?.tracks ?? []).length > 0 && (
             <>
-              <p className="text-xs font-medium">Tracks of the merged file</p>
-              <Table head={['#', 'From', 'Track', 'Type', 'Codec', 'Language', 'Name', 'Flags', 'Italian from – to']}>
-                {build!.tracks.map((t, i) => (
-                  <tr key={i} className={cn(t.source === 'donor' && 'bg-success/5')}>
+              <p className="text-xs font-medium">{t('Tracks of the merged file')}</p>
+              <Table head={['#', t('From'), t('Track'), t('Type'), t('Codec'), t('Language'), t('Name'), t('Flags'), t('Italian from – to')]}>
+                {build!.tracks.map((tt, i) => (
+                  <tr key={i} className={cn(tt.source === 'donor' && 'bg-success/5')}>
                     <Td className="tabular">{i}</Td>
-                    <Td>{t.source === 'donor' ? 'Italian file' : 'Video file'}</Td>
-                    <Td className="tabular">{t.sourceTrackId}</Td>
-                    <Td>{t.type}</Td>
-                    <Td>{t.codec}</Td>
-                    <Td>{t.language}</Td>
-                    <Td>{t.name}</Td>
-                    <Td>{[t.default && 'default', t.forced && 'forced'].filter(Boolean).join(', ') || undefined}</Td>
+                    <Td>{tt.source === 'donor' ? t('Italian file') : t('Video file')}</Td>
+                    <Td className="tabular">{tt.sourceTrackId}</Td>
+                    <Td>{tt.type}</Td>
+                    <Td>{tt.codec}</Td>
+                    <Td>{tt.language}</Td>
+                    <Td>{tt.name}</Td>
+                    <Td>{[tt.default && 'default', tt.forced && 'forced'].filter(Boolean).join(', ') || undefined}</Td>
                     <Td>
-                      {t.expectedStartMs != null ? (
+                      {tt.expectedStartMs != null ? (
                         <>
-                          <Ms value={t.expectedStartMs} /> – <Ms value={t.expectedEndMs} />
+                          <Ms value={tt.expectedStartMs} /> – <Ms value={tt.expectedEndMs} />
                         </>
                       ) : undefined}
                     </Td>
@@ -690,16 +688,16 @@ function MergeSection({ report }: { report: DyadrrReport }) {
           )}
           {(build?.droppedSubtitles ?? []).length > 0 && (
             <p className="text-xs text-warning">
-              Subtitles lost at the cuts:{' '}
-              {build!.droppedSubtitles.map((d) => `track ${d.trackId} at ${formatClock(d.subtitleStartMs)} (${d.edge})`).join(', ')}
+              {t('Subtitles lost at the cuts:')}{' '}
+              {build!.droppedSubtitles.map((d) => t('track {trackId} at {formatClock} ({edge})', { trackId: d.trackId, formatClock: formatClock(d.subtitleStartMs), edge: d.edge })).join(', ')}
             </p>
           )}
           {verification && (
             <>
               <p className="flex items-center gap-2 text-xs font-medium">
-                Verification <Result result={verification.result} />
+                {t('Verification')}{' '}<Result result={verification.result} />
               </p>
-              <Table head={['Check', 'Result', 'Blocking', 'Code', 'Details']}>
+              <Table head={[t('Check'), t('Result'), t('Blocking'), t('Code'), t('Details')]}>
                 {verification.checks.map((c) => (
                   <tr key={c.name}>
                     <Td className="font-mono">{c.name}</Td>
@@ -713,27 +711,29 @@ function MergeSection({ report }: { report: DyadrrReport }) {
                 ))}
               </Table>
               {verification.italian.length > 0 && (
-                <Table head={['Italian track', 'Codec', 'Start (expected)', 'End (expected)', 'Tolerance']}>
-                  {verification.italian.map((t) => (
-                    <tr key={t.trackId}>
+                <Table head={[t('Italian track'), t('Codec'), t('Start (expected)'), t('End (expected)'), t('Tolerance')]}>
+                  {verification.italian.map((tt) => (
+                    <tr key={tt.trackId}>
                       <Td className="tabular">
-                        {t.trackId} (from {t.sourceTrackId})
+                        
+                        {t('{trackId} (from {sourceTrackId})', { trackId: tt.trackId, sourceTrackId: tt.sourceTrackId })}
                       </Td>
-                      <Td>{t.codec}</Td>
+                      <Td>{tt.codec}</Td>
                       <Td>
-                        <Ms value={t.startMs} /> (<Ms value={t.expectedStartMs} />)
+                        <Ms value={tt.startMs} /> (<Ms value={tt.expectedStartMs} />)
                       </Td>
                       <Td>
-                        <Ms value={t.endMs} /> (<Ms value={t.expectedEndMs} />)
+                        <Ms value={tt.endMs} /> (<Ms value={tt.expectedEndMs} />)
                       </Td>
-                      <Td className="tabular">±{t.toleranceMs} ms</Td>
+                      <Td className="tabular">{t('±{toleranceMs} ms', { toleranceMs: tt.toleranceMs })}</Td>
                     </tr>
                   ))}
                 </Table>
               )}
               {verification.transfer && (
                 <p className="text-xs text-muted-foreground">
-                  Transfer in the merged file: {ms(verification.transfer.offsetMs, 1)}, {verification.transfer.confident} sure peak(s)
+                  
+                  {t('Transfer in the merged file: {ms}, {confident} sure peak(s)', { ms: ms(verification.transfer.offsetMs, 1), confident: verification.transfer.confident })}
                 </p>
               )}
             </>
@@ -746,7 +746,7 @@ function MergeSection({ report }: { report: DyadrrReport }) {
                     <p className="flex items-center gap-2">
                       <span className="font-medium">{c.tool}</span>
                       <Badge variant={c.exitCode === 0 ? 'success' : c.exitCode === 1 ? 'warning' : 'destructive'}>
-                        exit {c.exitCode ?? '—'}
+                        {t('exit')}{' '}{c.exitCode ?? '—'}
                       </Badge>
                     </p>
                     <pre className="whitespace-pre-wrap break-all font-mono text-muted-foreground">{c.args.join(' ')}</pre>
@@ -761,11 +761,11 @@ function MergeSection({ report }: { report: DyadrrReport }) {
             </Collapsible>
           )}
           {output.inputs && output.inputs.deleted.length > 0 && (
-            <p className="text-xs text-muted-foreground">Deleted by Dyadrr: {output.inputs.deleted.map(fileName).join(', ')}</p>
+            <p className="text-xs text-muted-foreground">{t('Deleted by Dyadrr: {map}', { map: output.inputs.deleted.map(fileName).join(', ') })}</p>
           )}
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">No merged file: the merge stopped before building it.</p>
+        <p className="text-sm text-muted-foreground">{t('No merged file: the merge stopped before building it.')}</p>
       )}
     </Section>
   );
@@ -776,15 +776,15 @@ function MergeSection({ report }: { report: DyadrrReport }) {
 /** The sections there is something to show in, for the table of contents */
 export const reportSections = (report: DyadrrReport) =>
   [
-    ['outcome', 'Outcome', true],
-    ['merge', 'Merge', report.mode === 'merge'],
-    ['files', 'Files', (report.inputs ?? []).length > 0 || (report.arguments?.files ?? []).length > 0],
-    ['checks', 'Checks', (report.checks ?? []).length > 0],
-    ['checkpoints', 'Checkpoints', Boolean(report.measurement)],
-    ['measure', 'Measure', Boolean(report.measurement)],
-    ['plan', 'Plan', Boolean(report.plan)],
-    ['choices', 'Choices', (report.choices ?? []).length > 0],
-    ['warnings', 'Warnings', (report.warnings ?? []).length > 0],
+    ['outcome', t('Outcome'), true],
+    ['merge', t('Merge'), report.mode === 'merge'],
+    ['files', t('Files'), (report.inputs ?? []).length > 0 || (report.arguments?.files ?? []).length > 0],
+    ['checks', t('Checks'), (report.checks ?? []).length > 0],
+    ['checkpoints', t('Checkpoints'), Boolean(report.measurement)],
+    ['measure', t('Measure'), Boolean(report.measurement)],
+    ['plan', t('Plan'), Boolean(report.plan)],
+    ['choices', t('Choices'), (report.choices ?? []).length > 0],
+    ['warnings', t('Warnings'), (report.warnings ?? []).length > 0],
   ].filter(([, , shown]) => shown) as [string, string, true][];
 
 /** Dyadrr's report in sections: what it decided and why, then everything it measured. */
@@ -800,9 +800,7 @@ export function ReportView({ report }: { report: DyadrrReport }) {
       {report.format !== undefined && report.format !== REPORT_FORMAT && (
         <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          Report format {report.format}: this page reads format {REPORT_FORMAT}. Some fields may be missing or mean something
-          else; the raw JSON has everything.
-        </div>
+          {t('Report format')}{' '}{report.format}{t(': this page reads format')}{' '}{REPORT_FORMAT}{t('. Some fields may be missing or mean something else; the raw JSON has everything.')}</div>
       )}
       <nav className="flex flex-wrap gap-1.5">
         {sections.map(([id, label]) => (
@@ -818,11 +816,9 @@ export function ReportView({ report }: { report: DyadrrReport }) {
           {id === 'files' && <Files report={report} />}
           {id === 'checks' && <Checks checks={report.checks ?? []} />}
           {id === 'checkpoints' && (
-            <Section id="checkpoints" title="Checkpoints" icon={Clapperboard}>
+            <Section id="checkpoints" title={t('Checkpoints')} icon={Clapperboard}>
               <p className="text-xs text-muted-foreground">
-                Each point is a stretch of the better video looked for in the Italian file: how far from the offset S it matched
-                (or how similar, NCC), on the better video&apos;s timeline. Points without a value matched nowhere or were silent.
-              </p>
+                {t('Each point is a stretch of the better video looked for in the Italian file: how far from the offset S it matched (or how similar, NCC), on the better video\'s timeline. Points without a value matched nowhere or were silent.')}</p>
               <CheckpointChart measurement={report.measurement!} plan={report.plan ?? null} filmEndMs={filmEnd} />
             </Section>
           )}

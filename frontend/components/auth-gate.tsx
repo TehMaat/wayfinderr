@@ -8,6 +8,7 @@ import { Input, Label } from '@/components/ui/input';
 import { authApi, checkSession } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, useAuthStore } from '@/lib/auth';
 import { errorMessage } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function AuthCard({ description, children }: { description: string; children: React.ReactNode }) {
   return (
@@ -15,7 +16,7 @@ function AuthCard({ description, children }: { description: string; children: Re
       <div className="w-full max-w-sm rounded-lg border bg-card p-6 text-card-foreground shadow-2xl">
         <div className="mb-1 flex items-center gap-2.5">
           <Logo className="h-8 w-8" />
-          <span className="text-lg font-semibold tracking-tight">wayfinderr</span>
+          <span className="text-lg font-semibold tracking-tight">{t('wayfinderr')}</span>
         </div>
         <p className="mb-5 text-sm text-muted-foreground">{description}</p>
         {children}
@@ -74,7 +75,7 @@ function LoginScreen() {
       const { data } = await authApi.login({ username, password });
       useAuthStore.getState().signedIn(data.username);
     } catch (err) {
-      setError(errorMessage(err, 'Login failed'));
+      setError(errorMessage(err, t('Login failed')));
       setPassword('');
     } finally {
       setBusy(false);
@@ -82,10 +83,10 @@ function LoginScreen() {
   };
 
   return (
-    <AuthCard description={sessionEnded ? 'Your session has ended: sign in again.' : 'Sign in to continue.'}>
+    <AuthCard description={sessionEnded ? t('Your session has ended: sign in again.') : t('Sign in to continue.')}>
       <form onSubmit={submit} className="space-y-4">
         <FormError error={error} />
-        <Field id="login-username" label="Username">
+        <Field id="login-username" label={t('Username')}>
           <Input
             id="login-username"
             value={username}
@@ -95,7 +96,7 @@ function LoginScreen() {
             required
           />
         </Field>
-        <Field id="login-password" label="Password">
+        <Field id="login-password" label={t('Password')}>
           <Input
             id="login-password"
             type="password"
@@ -107,8 +108,7 @@ function LoginScreen() {
         </Field>
         <Button type="submit" className="w-full" disabled={busy || !username || !password}>
           {busy && <Loader2 className="animate-spin" />}
-          Sign in
-        </Button>
+          {t('Sign in')}</Button>
       </form>
     </AuthCard>
   );
@@ -130,7 +130,7 @@ function SetupScreen() {
       const { data } = await authApi.setup({ setupCode: form.setupCode, username: form.username, password: form.password });
       useAuthStore.getState().signedIn(data.username);
     } catch (err) {
-      setError(errorMessage(err, 'Could not create the account'));
+      setError(errorMessage(err, t('Could not create the account')));
       // Created meanwhile (another tab): the login screen
       const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
       if (code === 'auth_already_configured') checkSession();
@@ -140,15 +140,15 @@ function SetupScreen() {
   };
 
   return (
-    <AuthCard description="Create the account that protects this Wayfinderr.">
+    <AuthCard description={t('Create the account that protects this Wayfinderr.')}>
       <form onSubmit={submit} className="space-y-4">
         <FormError error={error} />
         <Field
           id="setup-code"
-          label="Setup code"
+          label={t('Setup code')}
           hint={
             <>
-              Printed in the backend log: <code className="font-mono">docker compose logs wayfinderr-backend</code>
+              {t('Printed in the backend log:')}{' '}<code className="font-mono">docker compose logs wayfinderr-backend</code>
             </>
           }
         >
@@ -164,10 +164,10 @@ function SetupScreen() {
             required
           />
         </Field>
-        <Field id="setup-username" label="Username">
+        <Field id="setup-username" label={t('Username')}>
           <Input id="setup-username" name="username" value={form.username} onChange={update} autoComplete="username" required />
         </Field>
-        <Field id="setup-password" label="Password" hint={`At least ${MIN_PASSWORD_LENGTH} characters`}>
+        <Field id="setup-password" label={t('Password')} hint={t('At least {MIN_PASSWORD_LENGTH} characters', { MIN_PASSWORD_LENGTH })}>
           <Input
             id="setup-password"
             name="password"
@@ -179,7 +179,7 @@ function SetupScreen() {
             required
           />
         </Field>
-        <Field id="setup-confirm" label="Confirm password" error={mismatch ? 'The passwords do not match' : undefined}>
+        <Field id="setup-confirm" label={t('Confirm password')} error={mismatch ? t('The passwords do not match') : undefined}>
           <Input
             id="setup-confirm"
             name="confirm"
@@ -198,8 +198,7 @@ function SetupScreen() {
           }
         >
           {busy && <Loader2 className="animate-spin" />}
-          Create account
-        </Button>
+          {t('Create account')}</Button>
       </form>
     </AuthCard>
   );
@@ -234,10 +233,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }
   if (status === 'unreachable') {
     return (
-      <AuthCard description="The backend is not reachable right now.">
+      <AuthCard description={t('The backend is not reachable right now.')}>
         <Button className="w-full" onClick={check}>
-          Retry
-        </Button>
+          {t('Retry')}</Button>
       </AuthCard>
     );
   }

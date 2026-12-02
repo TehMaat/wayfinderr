@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Takes the screenshots of the documentation (docs/img/screenshot/en, <name>-<theme>.png) from the real
- * app, filled with made-up data:
+ * Takes the screenshots of the documentation (docs/img/screenshot/<lang>/<name>-<theme>.png, in English
+ * and Italian) from the real app, filled with made-up data:
  *
  *   1. a throwaway database in a temporary folder, migrated and seeded (seed.ts);
  *   2. the backend (tsx) and a production build of the frontend, on free ports;
@@ -14,6 +14,7 @@
  * Usage (backend and frontend dependencies installed, Playwright with Chromium):
  *   node scripts/screenshots/run.mjs            # every screenshot
  *   node scripts/screenshots/run.mjs dashboard  # only the ones whose name contains it
+ *   node scripts/screenshots/run.mjs '' it      # only one language (en or it)
  *
  * Run it after every change to the UI and commit the PNGs it rewrites (see CONTRIBUTING.md).
  */
@@ -26,12 +27,14 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { configure, fixedResponse, liveMessages, patchResponse } from './fixtures.mjs';
 import { shots } from './shots.mjs';
+import { dictionary } from '../../frontend/scripts/i18n-check.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const backendDir = path.join(root, 'backend');
 const frontendDir = path.join(root, 'frontend');
-const outDir = path.join(root, 'docs/img/screenshot/en');
+const screenshotDir = path.join(root, 'docs/img/screenshot');
 const only = process.argv[2];
+const langs = process.argv[3] ? [process.argv[3]] : ['en', 'it'];
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => {
@@ -148,9 +151,15 @@ const main = async () => {
 
   const live = await liveMessages(api);
 
-  fs.mkdirSync(outDir, { recursive: true });
+  // The interface texts the shots click, in the language of the shot (frontend/lib/i18n/it.ts)
+  const it = dictionary();
   const browser = await chromium.launch();
   try {
+    for (const lang of langs) {
+    const outDir = path.join(screenshotDir, lang);
+    fs.mkdirSync(outDir, { recursive: true });
+    const tx = (text) => (lang === 'it' ? (it.get(text) ?? text) : text);
+    console.log(`— ${lang}`);
     for (const shot of shots) {
       if (only && !shot.name.includes(only)) continue;
       const context = await browser.newContext({
@@ -161,11 +170,12 @@ const main = async () => {
       });
       await context.addCookies([{ name: cookieName, value: cookieValue, url: base }]);
       await context.addInitScript(
-        ({ theme, accent }) => {
+        ({ theme, accent, lang }) => {
           localStorage.setItem('theme', theme);
           localStorage.setItem('accent', accent);
+          localStorage.setItem('wayfinderr-lang', lang);
         },
-        { theme: shot.theme ?? 'dark', accent: shot.accent ?? 'violet' }
+        { theme: shot.theme ?? 'dark', accent: shot.accent ?? 'violet', lang }
       );
       // Live data the demo cannot have: fixed answers, or the real answer adjusted
       await context.route('**/api/**', async (route) => {
@@ -188,12 +198,13 @@ const main = async () => {
       const target = typeof shot.path === 'function' ? await shot.path(api) : shot.path;
       await page.goto(`${base}${target}`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(1500);
-      if (shot.prepare) await shot.prepare(page);
+      if (shot.prepare) await shot.prepare(page, tx);
       await page.mouse.move(0, 0);
       const file = `${shot.name}-${shot.theme ?? 'dark'}.png`;
       await page.screenshot({ path: path.join(outDir, file), fullPage: shot.fullPage ?? false, animations: 'disabled' });
       console.log(`  ${file}`);
       await context.close();
+    }
     }
   } finally {
     await browser.close();
@@ -201,7 +212,7 @@ const main = async () => {
   stopAll();
   fs.rmSync(path.join(frontendDir, distDir), { recursive: true, force: true });
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(`Screenshots in ${path.relative(root, outDir)}`);
+  console.log(`Screenshots in ${path.relative(root, screenshotDir)}/{${langs.join(',')}}`);
 };
 
 main().catch((error) => {

@@ -15,6 +15,7 @@ import type { DyadrrReport } from '@/lib/dyadrr';
 import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS } from '@/lib/merge';
 import { useAppStore, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 export type PairTab = 'report' | 'merge-report' | 'logs';
 
@@ -38,21 +39,20 @@ export function MergePairShell({ id, tab, actions, children }: { id: string; tab
   const { pair, missing } = usePair(id);
   const status = pair ? PAIR_STATUS[pair.status] ?? PAIR_STATUS.ERROR : null;
   const role = (index: 0 | 1) =>
-    pair?.summary?.roles ? (pair.summary.roles.reference === index ? 'Video' : 'Italian') : null;
+    pair?.summary?.roles ? (pair.summary.roles.reference === index ? t('Video') : t('Italian')) : null;
   const tabs: { value: PairTab; label: string; shown: boolean }[] = [
-    { value: 'report', label: 'Analysis report', shown: true },
-    { value: 'merge-report', label: 'Merge report', shown: pair ? hasMergeReport(pair) : false },
-    { value: 'logs', label: 'Logs', shown: true },
+    { value: 'report', label: t('Analysis report'), shown: true },
+    { value: 'merge-report', label: t('Merge report'), shown: pair ? hasMergeReport(pair) : false },
+    { value: 'logs', label: t('Logs'), shown: true },
   ];
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <Link href={pair ? mergeTabHref(mergeTabOf(pair.status)) : '/merge'} className="flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> Merge
-      </Link>
+        <ArrowLeft className="h-3.5 w-3.5" /> {' '}{t('Merge')}</Link>
       {missing && !pair ? (
         <Card>
-          <EmptyState icon={Merge} title="Pair not found" description="It was removed, or the link is wrong." className="py-8" />
+          <EmptyState icon={Merge} title={t('Pair not found')} description={t('It was removed, or the link is wrong.')} className="py-8" />
         </Card>
       ) : !pair ? (
         <Skeleton className="h-16 w-full" />
@@ -88,17 +88,17 @@ export function MergePairShell({ id, tab, actions, children }: { id: string; tab
       )}
       <div className="flex gap-1 border-b">
         {tabs
-          .filter((t) => t.shown || t.value === tab)
-          .map((t) => (
+          .filter((tt) => tt.shown || tt.value === tab)
+          .map((tt) => (
             <Link
-              key={t.value}
-              href={`/merge/pairs/${id}/${t.value}`}
+              key={tt.value}
+              href={`/merge/pairs/${id}/${tt.value}`}
               className={cn(
                 '-mb-px border-b-2 px-3 py-2 text-sm transition-colors',
-                t.value === tab ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+                tt.value === tab ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
               )}
             >
-              {t.label}
+              {tt.label}
             </Link>
           ))}
       </div>
@@ -115,16 +115,14 @@ function RawLinks({ id, merge }: { id: string; merge: boolean }) {
         <Button variant="outline" size="sm" className="h-7" asChild>
           <a href={mergeApi.reportUrl(id, merge)} target="_blank" rel="noreferrer">
             <Braces />
-            Raw JSON
-          </a>
+            {t('Raw JSON')}</a>
         </Button>
       </Tooltip>
       <Tooltip content="Save the report">
         <Button variant="outline" size="sm" className="h-7" asChild>
           <a href={mergeApi.reportUrl(id, merge, true)} download>
             <Download />
-            Download
-          </a>
+            {t('Download')}</a>
         </Button>
       </Tooltip>
     </>
@@ -153,7 +151,7 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
         if (cancelled) return;
         setReport(null);
         const status = (err as { response?: { status?: number } })?.response?.status;
-        setError(status === 404 ? null : errorMessage(err, 'The report could not be read'));
+        setError(status === 404 ? null : errorMessage(err, t('The report could not be read')));
       })
       .finally(() => !cancelled && setLoading(false));
     return () => {
@@ -174,14 +172,14 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
         <Card>
           <EmptyState
             icon={ScrollText}
-            title={error ? 'The report could not be read' : merge ? 'No merge report' : 'No report yet'}
+            title={error ? t('The report could not be read') : merge ? t('No merge report') : t('No report yet')}
             description={
               error ??
               (pair?.status === 'ANALYZING' || pair?.status === 'MERGING'
-                ? 'Dyadrr is still working on it: the report comes when it ends.'
+                ? t('Dyadrr is still working on it: the report comes when it ends.')
                 : merge
-                  ? 'The pair has not been merged yet.'
-                  : 'The analysis has not ended, or ended without a report: see the logs.')
+                  ? t('The pair has not been merged yet.')
+                  : t('The analysis has not ended, or ended without a report: see the logs.'))
             }
             className="py-8"
           />

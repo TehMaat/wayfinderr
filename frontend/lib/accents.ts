@@ -1,12 +1,13 @@
-// Accent colors of the dashboard, chosen in the sidebar and kept in this browser.
+
+import { t } from '@/lib/i18n';// Accent colors of the dashboard, chosen in the sidebar and kept in this browser.
 // Each one has [data-accent] rules in app/globals.css and a tab icon in public/icons
 // (written by scripts/logos.mjs)
 export const ACCENTS = [
-  { id: 'violet', label: 'Violet', swatch: '#8b5cf6' },
-  { id: 'red', label: 'Red', swatch: '#ef4444' },
-  { id: 'blue', label: 'Blue', swatch: '#3b82f6' },
-  { id: 'green', label: 'Green', swatch: '#22c55e' },
-  { id: 'amber', label: 'Amber', swatch: '#f59e0b' },
+  { id: 'violet', label: t('Violet'), swatch: '#8b5cf6' },
+  { id: 'red', label: t('Red'), swatch: '#ef4444' },
+  { id: 'blue', label: t('Blue'), swatch: '#3b82f6' },
+  { id: 'green', label: t('Green'), swatch: '#22c55e' },
+  { id: 'amber', label: t('Amber'), swatch: '#f59e0b' },
 ] as const;
 
 export type Accent = (typeof ACCENTS)[number]['id'];

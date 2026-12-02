@@ -8,19 +8,21 @@ import { useAppStore } from '@/lib/store';
 import { SERVER_STATES, serverState } from '@/lib/server-status';
 import { cn } from '@/lib/utils';
 import { AccentPicker } from '@/components/accent-picker';
+import { LanguagePicker } from '@/components/language-picker';
 import { AccountMenu } from '@/components/account-menu';
 import { Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Tooltip } from '@/components/ui/tooltip';
+import { t } from '@/lib/i18n';
 
 const NAV = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/uploads', label: 'Uploads', icon: UploadCloud },
-  { href: '/rips', label: 'Rips', icon: Disc3 },
-  { href: '/merge', label: 'Merge', icon: Merge },
-  { href: '/servers', label: 'Servers', icon: ServerIcon },
-  { href: '/clients', label: 'Clients', icon: Magnet },
-  { href: '/logs', label: 'Logs', icon: ScrollText },
+  { href: '/', label: t('Dashboard'), icon: LayoutDashboard },
+  { href: '/uploads', label: t('Uploads'), icon: UploadCloud },
+  { href: '/rips', label: t('Rips'), icon: Disc3 },
+  { href: '/merge', label: t('Merge'), icon: Merge },
+  { href: '/servers', label: t('Servers'), icon: ServerIcon },
+  { href: '/clients', label: t('Clients'), icon: Magnet },
+  { href: '/logs', label: t('Logs'), icon: ScrollText },
 ];
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
@@ -49,7 +51,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex h-14 items-center gap-2.5 px-5">
         <Logo className="h-7 w-7" />
-        <span className="text-[15px] font-semibold tracking-tight text-foreground">wayfinderr</span>
+        <span className="text-[15px] font-semibold tracking-tight text-foreground">{t('wayfinderr')}</span>
       </div>
 
       <nav className="space-y-0.5 px-3 pt-2">
@@ -70,14 +72,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               <Icon className="h-4 w-4" />
               {label}
               {href === '/rips' && ripsToChoose > 0 && (
-                <Tooltip content={`${ripsToChoose} need a choice`} side="right">
+                <Tooltip content={t('{ripsToChoose} need a choice', { ripsToChoose })} side="right">
                   <span className="ml-auto rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-warning tabular">
                     {ripsToChoose}
                   </span>
                 </Tooltip>
               )}
               {href === '/merge' && heldForMerge > 0 && (
-                <Tooltip content={`${heldForMerge} held for a merge`} side="right">
+                <Tooltip content={t('{heldForMerge} held for a merge', { heldForMerge })} side="right">
                   <span className="ml-auto rounded-full bg-info/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-info tabular">
                     {heldForMerge}
                   </span>
@@ -91,7 +93,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mx-5 my-4 h-px bg-border" />
 
       <div className="flex items-center justify-between px-5 pb-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Servers</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Servers')}</span>
         <Tooltip content="Add server" side="right">
           <Link
             href="/servers?add=1"
@@ -104,7 +106,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="flex-1 space-y-0.5 overflow-y-auto px-3 scrollbar-thin">
-        {servers.length === 0 && <p className="px-3 py-1 text-xs text-muted-foreground">No servers yet</p>}
+        {servers.length === 0 && <p className="px-3 py-1 text-xs text-muted-foreground">{t('No servers yet')}</p>}
         {servers.map((server) => {
           const selected = pathname.startsWith('/uploads') && filters.serverId === server.id;
           const uploading = activeServerIds.has(server.id);
@@ -143,6 +145,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           )}
         </div>
         <div className="flex shrink-0 items-center">
+          <LanguagePicker />
           <AccentPicker />
           <ThemeToggle />
         </div>

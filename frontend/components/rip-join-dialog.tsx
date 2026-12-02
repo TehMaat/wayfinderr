@@ -17,11 +17,12 @@ import { ripsApi } from '@/lib/api';
 import { joinCandidates, ripName, sourceLabel } from '@/lib/rips';
 import { useAppStore, type Rip, type TmdbMovie } from '@/lib/store';
 import { cn, errorMessage, formatRuntime } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** The film's length on the disc: the title chosen, or the longest one once scanned */
 const filmLength = (rip: Rip) => {
   const titles = rip.titles ?? [];
-  const title = titles.find((t) => t.index === rip.titleIndex) ?? [...titles].sort((a, b) => b.durationSec - a.durationSec)[0];
+  const title = titles.find((tt) => tt.index === rip.titleIndex) ?? [...titles].sort((a, b) => b.durationSec - a.durationSec)[0];
   return title ? { seconds: title.durationSec, chosen: title.index === rip.titleIndex } : null;
 };
 
@@ -91,12 +92,12 @@ export function RipJoinDialog({
         film?.id
       );
       await useAppStore.getState().loadRips();
-      toast.success(`${parts.length} discs joined into one film`, {
-        description: 'Each disc is ripped, then mkvmerge joins them',
+      toast.success(t('{count} discs joined into one film', { count: parts.length }), {
+        description: t('Each disc is ripped, then mkvmerge joins them'),
       });
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, 'Could not join the discs'));
+      setError(errorMessage(err, t('Could not join the discs')));
     } finally {
       setSaving(false);
     }
@@ -106,14 +107,12 @@ export function RipJoinDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Join discs into one film</DialogTitle>
+          <DialogTitle>{t('Join discs into one film')}</DialogTitle>
           <DialogDescription className="break-words">
-            For a film split over several discs: each disc is ripped, then mkvmerge joins them in this order into one
-            film. The discs must have the same audio and subtitle tracks.
-          </DialogDescription>
+            {t('For a film split over several discs: each disc is ripped, then mkvmerge joins them in this order into one film. The discs must have the same audio and subtitle tracks.')}</DialogDescription>
         </DialogHeader>
 
-        <div role="group" aria-label="Discs to join" className="space-y-1.5">
+        <div role="group" aria-label={t('Discs to join')} className="space-y-1.5">
           {rows.map((r, i) => {
             const checked = selected.has(r.id);
             const part = parts.indexOf(r) + 1;
@@ -144,7 +143,7 @@ export function RipJoinDialog({
                   <span className="min-w-0 flex-1 space-y-1">
                     <span className="flex items-center gap-2 text-sm">
                       <span className={cn('w-12 shrink-0 tabular', checked ? 'font-medium' : 'text-muted-foreground')}>
-                        {checked ? `Part ${part}` : 'Left out'}
+                        {checked ? `Part ${part}` : t('Left out')}
                       </span>
                       <span className="truncate font-mono text-xs">{sourceLabel(r)}</span>
                     </span>
@@ -152,10 +151,10 @@ export function RipJoinDialog({
                       <RipStatusBadge status={r.status} />
                       {length ? (
                         <span className="tabular">
-                          {formatRuntime(length.seconds)} {length.chosen ? 'chosen title' : 'longest title'}
+                          {formatRuntime(length.seconds)} {length.chosen ? t('chosen title') : t('longest title')}
                         </span>
                       ) : (
-                        <span>Not scanned yet</span>
+                        <span>{t('Not scanned yet')}</span>
                       )}
                     </span>
                   </span>
@@ -165,7 +164,7 @@ export function RipJoinDialog({
                     variant="ghost"
                     size="icon"
                     className="h-6 w-6"
-                    aria-label="Move up"
+                    aria-label={t('Move up')}
                     disabled={i === 0}
                     onClick={() => move(i, -1)}
                   >
@@ -175,7 +174,7 @@ export function RipJoinDialog({
                     variant="ghost"
                     size="icon"
                     className="h-6 w-6"
-                    aria-label="Move down"
+                    aria-label={t('Move down')}
                     disabled={i === rows.length - 1}
                     onClick={() => move(i, 1)}
                   >
@@ -190,23 +189,19 @@ export function RipJoinDialog({
         <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
           {joinedFilm ? (
             <>
-              <span className="text-muted-foreground">Film for every disc: </span>
+              <span className="text-muted-foreground">{t('Film for every disc:')}{' '}</span>
               <span className="font-medium">
                 {ripName({ title: joinedFilm.title, year: joinedFilm.year, downloadName: rip.downloadName })}
               </span>
             </>
           ) : (
             <span className="text-muted-foreground">
-              No disc has its film yet: it is looked up on TMDB when a disc is ripped. If it isn’t certain, choose it
-              once on any of the discs and it applies to all of them.
-            </span>
+              {t('No disc has its film yet: it is looked up on TMDB when a disc is ripped. If it isn’t certain, choose it once on any of the discs and it applies to all of them.')}</span>
           )}
         </div>
 
         <p className="text-xs text-muted-foreground">
-          {total !== null && parts.length > 1 ? `Together ${formatRuntime(total)}. ` : ''}When the title on a disc isn’t
-          certain, that disc still asks you to choose it. Skipping one of the discs skips the whole film.
-        </p>
+          {total !== null && parts.length > 1 ? `Together ${formatRuntime(total)}. ` : ''}{t('When the title on a disc isn’t certain, that disc still asks you to choose it. Skipping one of the discs skips the whole film.')}</p>
 
         {error && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -216,12 +211,10 @@ export function RipJoinDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+            {t('Cancel')}</Button>
           <Button onClick={submit} disabled={saving || parts.length < 2}>
             {saving && <Loader2 className="animate-spin" />}
-            Join {parts.length} discs
-          </Button>
+            {t('Join')}{' '}{parts.length} {' '}{t('discs')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

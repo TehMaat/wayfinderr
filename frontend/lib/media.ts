@@ -1,5 +1,6 @@
 import { languageCodes, languageName } from './rips';
 import type { Rip, Upload } from './store';
+import { t } from '@/lib/i18n';
 
 export interface Track {
   language: string;
@@ -89,7 +90,7 @@ const VIDEO_CODECS: Record<string, string> = {
   hevc: 'HEVC', h264: 'AVC', av1: 'AV1', vc1: 'VC-1', mpeg2video: 'MPEG-2', mpeg4: 'MPEG-4', vp9: 'VP9',
 };
 const AUDIO_CODECS: Record<string, string> = {
-  truehd: 'TrueHD', eac3: 'E-AC-3', ac3: 'AC-3', dts: 'DTS', aac: 'AAC', flac: 'FLAC', opus: 'Opus', mp3: 'MP3', mp2: 'MP2', vorbis: 'Vorbis', alac: 'ALAC',
+  truehd: 'TrueHD', eac3: 'E-AC-3', ac3: 'AC-3', dts: 'DTS', aac: 'AAC', flac: 'FLAC', opus: t('Opus'), mp3: 'MP3', mp2: 'MP2', vorbis: t('Vorbis'), alac: 'ALAC',
 };
 const SUBTITLE_CODECS: Record<string, string> = {
   hdmv_pgs_subtitle: 'PGS', subrip: 'SRT', ass: 'ASS', ssa: 'SSA', dvd_subtitle: 'VobSub', dvb_subtitle: 'DVB', mov_text: 'TX3G', webvtt: 'WebVTT',
@@ -130,7 +131,7 @@ export function resolutionLabel(width: number, height: number): string {
   if (width >= 3800 || height >= 2000) return '4K';
   if (width >= 1900 || height >= 1000) return '1080p';
   if (width >= 1260 || height >= 700) return '720p';
-  return `${height}p`;
+  return t('{height}p', { height });
 }
 
 /** "12:5" -> "2.40:1", "16:9" -> "1.78:1"; from the frame when no ratio is stored */
@@ -159,8 +160,8 @@ export const ripOfUpload = (rips: Rip[], upload: Pick<Upload, 'id' | 'filepath'>
 export function uploadLanguages(upload: Upload, rip?: Rip): { italian: LanguageTracks; original: LanguageTracks | null } {
   const { audio, subs, parsed } = uploadTracks(upload);
   const italian: LanguageTracks = parsed
-    ? { label: 'ITA', name: 'Italian', audio: audio.filter((t) => isItalian(t.language)).length, subs: subs.filter((t) => isItalian(t.language)).length }
-    : { label: 'ITA', name: 'Italian', audio: upload.hasItalianAudio ? 1 : 0, subs: upload.hasItalianSubtitles ? 1 : 0 };
+    ? { label: 'ITA', name: t('Italian'), audio: audio.filter((tt) => isItalian(tt.language)).length, subs: subs.filter((tt) => isItalian(tt.language)).length }
+    : { label: 'ITA', name: t('Italian'), audio: upload.hasItalianAudio ? 1 : 0, subs: upload.hasItalianSubtitles ? 1 : 0 };
 
   let codes: string[];
   let name: string | null = null;
@@ -169,12 +170,12 @@ export function uploadLanguages(upload: Upload, rip?: Rip): { italian: LanguageT
     codes = [rip.originalLanguage.toLowerCase(), ...languageCodes(rip.originalLanguage)];
     name = languageName(rip.originalLanguage);
   } else {
-    const other = [...audio, ...subs].find((t) => !isItalian(t.language) && !UNKNOWN.includes(t.language.toLowerCase()));
+    const other = [...audio, ...subs].find((tt) => !isItalian(tt.language) && !UNKNOWN.includes(tt.language.toLowerCase()));
     if (!other) return { italian, original: null };
     codes = [other.language.toLowerCase()];
   }
 
-  const inOriginal = (t: Track) => codes.includes(t.language.toLowerCase());
+  const inOriginal = (tt: Track) => codes.includes(tt.language.toLowerCase());
   const first = [...audio, ...subs].find(inOriginal);
   if (!first) return { italian, original: null };
   const label = first.language.toUpperCase();

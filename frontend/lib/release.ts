@@ -1,9 +1,10 @@
 import { uploadMedia } from './media';
 import type { ReleaseVersion, Upload, VersionSource } from './store';
+import { t } from '@/lib/i18n';
 
 /** Where the file went: its server, or the download client it was released on */
 export const destinationName = (u: Pick<Upload, 'server' | 'localClient'>) =>
-  u.server?.name ?? (u.localClient ? `${u.localClient.name} (local)` : null);
+  u.server?.name ?? (u.localClient ? t('{name} (local)', { name: u.localClient.name }) : null);
 
 /** The name the file has now: the release name once renamed on the server */
 export const uploadName = (u: Pick<Upload, 'filename' | 'releaseName'>) => u.releaseName ?? u.filename;
@@ -18,34 +19,34 @@ export const matchesSearch = (u: Upload, query: string) =>
 export function missingInfo(u: Upload): string[] {
   if (u.status !== 'COMPLETED') return [];
   const missing: string[] = [];
-  if (u.remoteFound === false) missing.push('file on the server');
+  if (u.remoteFound === false) missing.push(t('file on the server'));
   if (u.releaseStatus === 'DONE' && !u.releaseTorrentHash) missing.push('.torrent');
   const media = uploadMedia(u);
-  if (!media.detailed) missing.push(media.parsed ? 'video details' : 'media info');
+  if (!media.detailed) missing.push(media.parsed ? t('video details') : t('media info'));
   if (u.torrentStatus === 'REMOVED') {
-    if (!u.torrentHash) missing.push('source hash');
-    if (!u.torrentTracker) missing.push('source tracker');
-    if (!u.torrentFileName) missing.push('source .torrent');
+    if (!u.torrentHash) missing.push(t('source hash'));
+    if (!u.torrentTracker) missing.push(t('source tracker'));
+    if (!u.torrentFileName) missing.push(t('source .torrent'));
   }
   return missing;
 }
 
 /** The versions offered (the same as the backend's release/name.ts VERSIONS, moverr's list) */
 export const VERSIONS = [
-  'Theatrical',
-  'Extended',
-  "Director's Cut",
-  'Unrated',
-  'Special Edition',
-  'Remastered',
+  t('Theatrical'),
+  t('Extended'),
+  t('Director\'s Cut'),
+  t('Unrated'),
+  t('Special Edition'),
+  t('Remastered'),
   'IMAX',
-  'Final Cut',
-  'Uncut',
-  'Anniversary Edition',
+  t('Final Cut'),
+  t('Uncut'),
+  t('Anniversary Edition'),
 ];
 
 /** "" is the standard version, on purpose */
-export const versionLabel = (version: string) => version || 'None';
+export const versionLabel = (version: string) => version || t('None');
 
 /** Theatrical: asked every time whether it goes in the name (backend isTheatrical) */
 export const isTheatrical = (version: string) =>
@@ -61,22 +62,22 @@ export const sameVersion = (a: string, b: string) => {
 export function versionOrigin(source: Pick<VersionSource, 'origin' | 'from'>): string {
   switch (source.origin) {
     case 'upload':
-      return 'chosen on this file';
+      return t('chosen on this file');
     case 'rip':
-      return 'from the rip';
+      return t('from the rip');
     case 'torrent':
-      return source.from === 'bookrr' ? 'from bookrr' : 'from the source .torrent';
+      return source.from === 'bookrr' ? t('from bookrr') : t('from the source .torrent');
     case 'plan':
-      return source.from === 'bookrr' ? 'from bookrr (merge plan)' : 'from the merge plan';
+      return source.from === 'bookrr' ? t('from bookrr (merge plan)') : t('from the merge plan');
     case 'merge':
-      return source.from ? `from ${source.from}` : 'from a merged file';
+      return source.from ? `from ${source.from}` : t('from a merged file');
   }
 }
 
 /** The version of an upload in a few words: null when nothing was chosen */
 export function versionSummary(v: ReleaseVersion | undefined): string | null {
   if (!v) return null;
-  if (v.toChoose) return 'To choose';
+  if (v.toChoose) return t('To choose');
   if (v.version === null) return null;
   return versionLabel(v.version);
 }

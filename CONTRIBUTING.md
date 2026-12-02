@@ -214,6 +214,9 @@ A pull request that changes what the user sees, sets or calls is not done until:
   (look at every PNG before committing it);
 - the diagrams still match the flow: Mermaid sources in `docs/diagrams/<name>.<lang>.mmd`, drawn
   with `node scripts/docs-diagrams.mjs` (never ASCII art);
+- every new text of the interface goes through `t()` and has its Italian translation in
+  `frontend/lib/i18n/it.ts`, a new message of the backend too (`npm test` in `frontend` checks it;
+  see [Development](docs/en/development.md#translations));
 - [CHANGELOG.md](CHANGELOG.md) has the change under `## [Unreleased]`.
 
 Every name in the docs, the screenshots and the demo data is made up: no real films, torrents,

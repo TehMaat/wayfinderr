@@ -22,11 +22,20 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { UsageBar } from '@/components/storage-bar';
 import { useAppStore, type LocalDisk, type LocalFolder } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
+
+// The folders the backend lists (diskUsage.ts), by key
+const FOLDER_LABELS: Record<string, string> = {
+  watch: t('Watch folder'),
+  downloads: t('Downloads'),
+  data: t('Database'),
+  logs: t('Logs'),
+};
 
 const KINDS: Record<LocalDisk['kind'], { icon: LucideIcon; label?: string }> = {
   disk: { icon: HardDrive },
-  network: { icon: Network, label: 'Network share' },
-  shared: { icon: FolderSymlink, label: 'Host folder' },
+  network: { icon: Network, label: t('Network share') },
+  shared: { icon: FolderSymlink, label: t('Host folder') },
   memory: { icon: MemoryStick, label: 'RAM' },
   other: { icon: HardDrive },
 };
@@ -46,7 +55,7 @@ function FolderLine({ folder, error }: { folder: LocalFolder; error?: string }) 
       className={cn('flex min-w-0 items-center gap-2 text-xs', error ? 'text-destructive' : 'text-muted-foreground')}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
-      <span className={cn('shrink-0', !error && 'text-foreground')}>{folder.label}</span>
+      <span className={cn('shrink-0', !error && 'text-foreground')}>{FOLDER_LABELS[folder.key] ?? folder.label}</span>
       <span className="truncate font-mono text-[11px]">{error ? `${error} · ${folder.path}` : folder.path}</span>
     </li>
   );
@@ -101,14 +110,13 @@ export function LocalDisksCard() {
     <Card>
       <CardHeader>
         <div className="space-y-1.5">
-          <CardTitle>This machine</CardTitle>
+          <CardTitle>{t('This machine')}</CardTitle>
           <CardDescription>
-            Disks holding the watch folder{withDownloads ? ', the downloads' : ''} and database
-          </CardDescription>
+            {t('Disks holding the watch folder')}{withDownloads ? t(', the downloads') : ''} {' '}{t('and database')}</CardDescription>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {report && report.disks.length > 1 && <Badge variant="info">{report.disks.length} disks</Badge>}
-          {report && report.disks.length === 1 && folderCount > 1 && <Badge variant="success">Same disk</Badge>}
+          {report && report.disks.length > 1 && <Badge variant="info">{t('{length} disks', { length: report.disks.length })}</Badge>}
+          {report && report.disks.length === 1 && folderCount > 1 && <Badge variant="success">{t('Same disk')}</Badge>}
           <Tooltip content="Recheck disk space">
             <Button
               variant="ghost"
@@ -116,7 +124,7 @@ export function LocalDisksCard() {
               className="h-7 w-7"
               onClick={refresh}
               disabled={refreshing}
-              aria-label="Recheck disk space"
+              aria-label={t('Recheck disk space')}
             >
               <RefreshCw className={cn(refreshing && 'animate-spin')} />
             </Button>
@@ -127,7 +135,7 @@ export function LocalDisksCard() {
         {!loaded ? (
           <Skeleton className="h-10 w-full" />
         ) : !report ? (
-          <p className="text-xs text-muted-foreground">Could not read the disk space.</p>
+          <p className="text-xs text-muted-foreground">{t('Could not read the disk space.')}</p>
         ) : (
           <>
             {report.disks.map((disk) => (

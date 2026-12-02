@@ -40,6 +40,7 @@ import {
 } from '@/lib/merge';
 import { useAppStore, type MergePair, type MergeSummary, type Upload } from '@/lib/store';
 import { errorMessage, formatBytes } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function Fact({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   const body = (
@@ -59,7 +60,7 @@ function Fact({ label, children, hint }: { label: string; children: React.ReactN
 
 /** Which file is which: the better video (reference) and the Italian one (donor); opens the pair's page */
 function Files({ pair, summary }: { pair: MergePair; summary: MergeSummary | null }) {
-  const role = (index: 0 | 1) => (summary?.roles ? (summary.roles.reference === index ? 'Video' : 'Italian') : null);
+  const role = (index: 0 | 1) => (summary?.roles ? (summary.roles.reference === index ? t('Video') : t('Italian')) : null);
   return (
     <Link href={`/merge/pairs/${pair.id}/report`} className="group min-w-0 space-y-1">
       {[pair.fileA, pair.fileB].map((file, i) => {
@@ -96,7 +97,7 @@ function Checkpoints({ pair, summary }: { pair: MergePair; summary: MergeSummary
     <Link href={`/merge/pairs/${pair.id}/report#checkpoints`} className="block space-y-1 rounded-md hover:bg-accent/40">
       <CheckpointStrip checkpoints={points} endMs={summary.film?.endMs ?? null} />
       <p className="flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
-        <span>{points.length} checkpoints</span>
+        <span>{t('{length} checkpoints', { length: points.length })}</span>
         {counts.map((o) => (
           <span key={o.value} className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full" style={{ background: o.color }} />
@@ -104,7 +105,7 @@ function Checkpoints({ pair, summary }: { pair: MergePair; summary: MergeSummary
           </span>
         ))}
         {odd.length > 0 && odd.length <= 3 && (
-          <span>at {odd.map((p) => formatMs(p.positionMs)).join(', ')}</span>
+          <span>{t('at')}{' '}{odd.map((p) => formatMs(p.positionMs)).join(', ')}</span>
         )}
       </p>
     </Link>
@@ -118,28 +119,28 @@ function Result({ summary }: { summary: MergeSummary }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Fact label="Offset" hint="Where the Italian goes on the better video's timeline (S): positive, later">
+        <Fact label={t('Offset')} hint={t('Where the Italian goes on the better video\'s timeline (S): positive, later')}>
           {formatOffset(summary.offsetMs)}
         </Fact>
-        <Fact label="In common" hint="Share of the better video matched in the Italian file">
+        <Fact label={t('In common')} hint={t('Share of the better video matched in the Italian file')}>
           {summary.coverage !== null ? `${Math.round(summary.coverage * 100)}%` : '—'}
         </Fact>
-        <Fact label="Italian" hint="Where the Italian audio is, in the merged file">
+        <Fact label={t('Italian')} hint={t('Where the Italian audio is, in the merged file')}>
           {italian ? `${formatMs(italian.startMs)} – ${formatMs(italian.endMs)}` : '—'}
-          {summary.film && <span className="text-muted-foreground"> of {formatMs(summary.film.endMs)}</span>}
+          {summary.film && <span className="text-muted-foreground">  {t('of {formatMs}', { formatMs: formatMs(summary.film.endMs) })}</span>}
         </Fact>
-        <Fact label="Measured on" hint="The language both files have, used to line them up">
+        <Fact label={t('Measured on')} hint={t('The language both files have, used to line them up')}>
           {summary.measureLanguage ?? '—'}
         </Fact>
       </div>
 
       {summary.audio.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          Italian audio:{' '}
+          {t('Italian audio:')}{' '}
           {summary.audio
             .map(
-              (t) =>
-                `${t.name ?? `track ${t.id}`} (${t.role}${t.taken === false ? ', left out' : t.taken === null ? ', to choose' : ''})`
+              (tt) =>
+                `${tt.name ?? `track ${tt.id}`} (${tt.role}${tt.taken === false ? t(', left out') : tt.taken === null ? t(', to choose') : ''})`
             )
             .join(' · ')}
         </p>
@@ -155,7 +156,7 @@ function Result({ summary }: { summary: MergeSummary }) {
 
       {pending.length > 0 && (
         <div className="space-y-2 rounded-md border border-info/40 bg-info/10 p-3">
-          <p className="text-xs font-medium">To choose before the merge</p>
+          <p className="text-xs font-medium">{t('To choose before the merge')}</p>
           {pending.map((c) => (
             <div key={c.name} className="space-y-0.5 text-xs">
               <p>{MERGE_CHOICES[c.name]?.label ?? c.name}</p>
@@ -165,13 +166,13 @@ function Result({ summary }: { summary: MergeSummary }) {
                     <span className="text-foreground">{choiceValueLabel(c.name, e.value)}</span>
                     {choiceValueHint(c.name, e.value) && (
                       <InfoHint
-                        label={`What “${choiceValueLabel(c.name, e.value)}” does`}
+                        label={t('What “{choiceValueLabel}” does', { choiceValueLabel: choiceValueLabel(c.name, e.value) })}
                         className="ml-1 align-[-2px]"
                       >
                         {choiceValueHint(c.name, e.value)}
                       </InfoHint>
                     )}
-                    : Italian {formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
+                    {t(': Italian')}{' '}{formatMs(e.italianStartMs)} – {formatMs(e.italianEndMs)}
                     {e.warnings.length > 0 && <span> · {e.warnings.join(', ')}</span>}
                   </li>
                 ))}
@@ -213,7 +214,7 @@ function HeldSides({ pair, onPair }: { pair: MergePair; onPair?: (uploadId: stri
       {held.map((upload) => (
         <div key={upload.id} className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="min-w-0 truncate text-muted-foreground">
-            <span className="text-foreground">Held</span> ·{' '}
+            <span className="text-foreground">{t('Held')}</span> ·{' '}
             <Link href={`/uploads/${upload.id}`} className="hover:underline" title={upload.filename}>
               {upload.filename}
             </Link>
@@ -273,18 +274,17 @@ export function MergePairCard({
           {pair.status === 'ELIGIBLE' && (
             <Button size="sm" className="mr-1 h-7" onClick={() => setMergeOpen(true)} disabled={busy}>
               <Merge />
-              Merge…
-            </Button>
+              {t('Merge…')}</Button>
           )}
           {analyzing ? (
-            <Tooltip content={pair.status === 'MERGING' ? 'Stop the merge' : 'Stop the analysis'}>
+            <Tooltip content={pair.status === 'MERGING' ? t('Stop the merge') : t('Stop the analysis')}>
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                aria-label="Stop"
+                aria-label={t('Stop')}
                 disabled={busy}
-                onClick={() => run(() => mergeApi.cancelPair(pair.id), 'Could not stop it')}
+                onClick={() => run(() => mergeApi.cancelPair(pair.id), t('Could not stop it'))}
               >
                 <Square className="fill-current" />
               </Button>
@@ -295,9 +295,9 @@ export function MergePairCard({
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                aria-label="Analyze again"
+                aria-label={t('Analyze again')}
                 disabled={busy}
-                onClick={() => run(() => mergeApi.analyzePair(pair.id), 'Could not analyze again')}
+                onClick={() => run(() => mergeApi.analyzePair(pair.id), t('Could not analyze again'))}
               >
                 <RotateCcw />
               </Button>
@@ -306,7 +306,7 @@ export function MergePairCard({
           {pair.mergeSummary && (
             <Tooltip content="Dyadrr's merge report">
               <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-                <Link href={`/merge/pairs/${pair.id}/merge-report`} aria-label="Merge report">
+                <Link href={`/merge/pairs/${pair.id}/merge-report`} aria-label={t('Merge report')}>
                   <FileVideo />
                 </Link>
               </Button>
@@ -315,7 +315,7 @@ export function MergePairCard({
           {summary && (
             <Tooltip content="Dyadrr's analysis report">
               <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-                <Link href={`/merge/pairs/${pair.id}/report`} aria-label="Report">
+                <Link href={`/merge/pairs/${pair.id}/report`} aria-label={t('Report')}>
                   <FileText />
                 </Link>
               </Button>
@@ -323,7 +323,7 @@ export function MergePairCard({
           )}
           <Tooltip content="The pair's logs">
             <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-              <Link href={`/merge/pairs/${pair.id}/logs`} aria-label="Logs">
+              <Link href={`/merge/pairs/${pair.id}/logs`} aria-label={t('Logs')}>
                 <ScrollText />
               </Link>
             </Button>
@@ -333,7 +333,7 @@ export function MergePairCard({
               variant="ghost"
               size="icon"
               className="h-7 w-7"
-              aria-label="Remove"
+              aria-label={t('Remove')}
               onClick={() => setRemoveOpen(true)}
             >
               <Trash2 />
@@ -348,10 +348,10 @@ export function MergePairCard({
             {pair.phase
               ? `${PHASE_LABELS[pair.phase] ?? pair.phase}${pair.progress !== null ? ` · ${pair.progress}%` : ''}`
               : pair.status === 'MERGING' && !pair.jobId
-                ? 'Waiting for the rip in progress to end'
+                ? t('Waiting for the rip in progress to end')
                 : runnerAlive
-                  ? 'Queued: Dyadrr runs one job at a time'
-                  : 'Waiting for the Dyadrr container: it is not running'}
+                  ? t('Queued: Dyadrr runs one job at a time')
+                  : t('Waiting for the Dyadrr container: it is not running')}
           </p>
           <Progress value={pair.progress ?? 0} animated={pair.progress === null} />
         </div>
@@ -361,9 +361,8 @@ export function MergePairCard({
         <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="break-words">
-            Last merge not done: {pair.mergeReasonCode && <span className="font-mono">{pair.mergeReasonCode}</span>}{' '}
-            {pair.mergeReasonMessage}. Merge again when it is sorted out.
-          </span>
+            {t('Last merge not done:')}{' '}{pair.mergeReasonCode && <span className="font-mono">{pair.mergeReasonCode}</span>}{' '}
+            {pair.mergeReasonMessage}{t('. Merge again when it is sorted out.')}</span>
         </div>
       )}
 
@@ -372,22 +371,18 @@ export function MergePairCard({
           <p className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
             <span className="min-w-0 break-words">
-              <span className="font-medium">{pair.outputPath ? fileName(pair.outputPath) : 'Merged file'}</span>
-              {pair.mergeSummary?.sizeBytes ? ` · ${formatBytes(pair.mergeSummary.sizeBytes, 1)}` : ''} — merged and
-              verified.{' '}
+              <span className="font-medium">{pair.outputPath ? fileName(pair.outputPath) : t('Merged file')}</span>
+              {pair.mergeSummary?.sizeBytes ? ` · ${formatBytes(pair.mergeSummary.sizeBytes, 1)}` : ''} {' '}{t('— merged and verified.')}{' '}
               {pair.outputUploadId ? (
                 <Link href={`/uploads/${pair.outputUploadId}`} className="underline">
-                  Its upload
-                </Link>
+                  {t('Its upload')}</Link>
               ) : (
-                'It goes to the upload queue once the watch folder picks it up.'
+                t('It goes to the upload queue once the watch folder picks it up.')
               )}
             </span>
           </p>
           <p className="text-xs text-muted-foreground">
-            The two files were {pair.inputsAfter === 'delete' ? 'deleted (the ones in the watch folder)' : 'kept'};
-            their source torrents are cleaned up once the merged file is on a server.
-          </p>
+            {t('The two files were')}{' '}{pair.inputsAfter === 'delete' ? t('deleted (the ones in the watch folder)') : 'kept'}{t('; their source torrents are cleaned up once the merged file is on a server.')}</p>
           {(pair.mergeSummary?.warnings ?? []).length > 0 && (
             <ul className="space-y-1">
               {pair.mergeSummary!.warnings.map((w, i) => (
@@ -421,7 +416,7 @@ export function MergePairCard({
       <HeldSides pair={pair} onPair={onPair} />
 
       <p className="text-[11px] text-muted-foreground">
-        Original language: {pair.originalLanguage ?? 'unknown (measured on English)'}
+        {t('Original language:')}{' '}{pair.originalLanguage ?? t('unknown (measured on English)')}
         {pair.dyadrrVersion && ` · Dyadrr ${pair.dyadrrVersion}`}
       </p>
 
@@ -438,15 +433,15 @@ export function RemovePairDialog({ pair, open, onOpenChange }: { pair: MergePair
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Remove the pair?"
-      description="The pair and its analysis are removed. The two files stay as they are."
-      confirmLabel="Remove"
+      title={t('Remove the pair?')}
+      description={t('The pair and its analysis are removed. The two files stay as they are.')}
+      confirmLabel={t('Remove')}
       onConfirm={async () => {
         try {
           await mergeApi.removePair(pair.id);
           useAppStore.getState().removeMergePair(pair.id);
         } catch (err) {
-          toast.error('Could not remove the pair', {
+          toast.error(t('Could not remove the pair'), {
             description: errorMessage(err),
           });
         }

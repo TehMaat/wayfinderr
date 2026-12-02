@@ -19,6 +19,7 @@ import { useSelection } from '@/lib/selection';
 import { languageName, matchesRipFilter, RIP_FILTERS, UNPACK_DISKS, type RipFilter } from '@/lib/rips';
 import { useAppStore, type Rip, type RipperStatus } from '@/lib/store';
 import { cn, formatBytes } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 // The runner and the TMDB key change outside Wayfinderr: refresh while the page is open
 const STATUS_REFRESH_MS = 30_000;
@@ -28,18 +29,17 @@ function UnpackChip({ unpack }: { unpack: NonNullable<RipperStatus['unpack']> })
   if (!unpack.unrar) {
     return (
       <Chip icon={PackageOpen} tone="warning">
-        unrar not found
-        <span className="opacity-80">· RAR archives can&apos;t be unpacked</span>
+        {t('unrar not found')}<span className="opacity-80">{t('· RAR archives can\'t be unpacked')}</span>
       </Chip>
     );
   }
-  const free = unpack.disks.map((d) => `${formatBytes(d.freeBytes, 1)} free on ${UNPACK_DISKS[d.disk]}`).join(', ');
+  const free = unpack.disks.map((d) => t('{formatBytes} free on {value}', { formatBytes: formatBytes(d.freeBytes, 1), value: UNPACK_DISKS[d.disk] })).join(', ');
   const both = unpack.disks.length > 1;
   const why = both
-    ? 'Each archive is unpacked on the disk with more free space left afterwards'
+    ? t('Each archive is unpacked on the disk with more free space left afterwards')
     : unpack.downloadsWritable
-      ? 'The downloads are on the watch folder disk'
-      : 'The downloads folder is read-only: mount <downloads>/.wayfinderr writable to unpack there too';
+      ? t('The downloads are on the watch folder disk')
+      : t('The downloads folder is read-only: mount <downloads>/.wayfinderr writable to unpack there too');
   return (
     <Tooltip
       content={
@@ -56,7 +56,7 @@ function UnpackChip({ unpack }: { unpack: NonNullable<RipperStatus['unpack']> })
     >
       <span>
         <Chip icon={PackageOpen} tone="ok">
-          RAR → {both ? 'downloads or watch folder disk' : 'watch folder disk'}
+          {t('RAR →')}{' '}{both ? t('downloads or watch folder disk') : t('watch folder disk')}
         </Chip>
       </span>
     </Tooltip>
@@ -67,21 +67,20 @@ function UnpackChip({ unpack }: { unpack: NonNullable<RipperStatus['unpack']> })
 function RemuxChip({ remux }: { remux: NonNullable<RipperStatus['remux']> }) {
   const bluRay = remux.mkvmerge;
   const dvd = remux.dvd;
-  const what = [bluRay && (remux.sevenZip ? 'Blu-ray (folders and ISO)' : 'Blu-ray folders'), dvd && 'DVD'].filter(Boolean).join(', ');
+  const what = [bluRay && (remux.sevenZip ? t('Blu-ray (folders and ISO)') : t('Blu-ray folders')), dvd && 'DVD'].filter(Boolean).join(', ');
   const missing = [
-    !remux.mkvmerge && 'mkvmerge (Blu-ray)',
-    !remux.sevenZip && '7-Zip (ISO images)',
-    !remux.dvd && 'ffmpeg with DVD support',
+    !remux.mkvmerge && t('mkvmerge (Blu-ray)'),
+    !remux.sevenZip && t('7-Zip (ISO images)'),
+    !remux.dvd && t('ffmpeg with DVD support'),
   ].filter(Boolean);
   return (
     <Tooltip
       content={
         <span>
-          When MakeMKV fails, “Rip without MakeMKV” remuxes unencrypted discs with mkvmerge or ffmpeg
-          {missing.length > 0 && (
+          {t('When MakeMKV fails, “Rip without MakeMKV” remuxes unencrypted discs with mkvmerge or ffmpeg')}{missing.length > 0 && (
             <>
               <br />
-              Not found: {missing.join(', ')}
+              {t('Not found:')}{' '}{missing.join(', ')}
             </>
           )}
         </span>
@@ -89,7 +88,7 @@ function RemuxChip({ remux }: { remux: NonNullable<RipperStatus['remux']> }) {
     >
       <span>
         <Chip icon={Wrench} tone={what ? 'ok' : 'warning'}>
-          {what ? `Without MakeMKV: ${what}` : 'Rip without MakeMKV unavailable'}
+          {what ? t('Without MakeMKV: {what}', { what }) : t('Rip without MakeMKV unavailable')}
         </Chip>
       </span>
     </Tooltip>
@@ -101,32 +100,28 @@ function SetupStrip({ status }: { status: RipperStatus }) {
     <div className="flex flex-wrap items-center gap-2">
       {status.runnerAlive ? (
         <Chip icon={Cpu} tone="ok">
-          MakeMKV runner online
-        </Chip>
+          {t('MakeMKV runner online')}</Chip>
       ) : (
         <Chip icon={Cpu} tone="error">
-          MakeMKV runner offline
-          <span className="opacity-80">· The wayfinderr-makemkv container is not running</span>
+          {t('MakeMKV runner offline')}<span className="opacity-80">{t('· The wayfinderr-makemkv container is not running')}</span>
         </Chip>
       )}
       {status.tmdbConfigured ? (
         <Chip icon={Clapperboard} tone="ok">
-          TMDB configured
-        </Chip>
+          {t('TMDB configured')}</Chip>
       ) : (
         <Chip icon={Clapperboard} tone="warning">
-          TMDB not configured
-          <span className="opacity-80">· set TMDB_API_KEY</span>
+          {t('TMDB not configured')}<span className="opacity-80">{t('· set TMDB_API_KEY')}</span>
         </Chip>
       )}
       <Tooltip content="Audio and subtitle tracks kept in the rip">
         <span>
-          <Chip icon={Languages}>{languageName(status.language)} + original</Chip>
+          <Chip icon={Languages}>{t('{languageName} + original', { languageName: languageName(status.language) })}</Chip>
         </span>
       </Tooltip>
       <Tooltip content="Shorter titles (extras, trailers) are ignored">
         <span>
-          <Chip icon={Timer}>Titles ≥ {Math.round(status.minLength / 60)} min</Chip>
+          <Chip icon={Timer}>{t('Titles ≥ {round} min', { round: Math.round(status.minLength / 60) })}</Chip>
         </span>
       </Tooltip>
       {status.unpack && <UnpackChip unpack={status.unpack} />}
@@ -192,16 +187,15 @@ export default function RipsPage() {
     // Takes the whole page: the list scrolls on its own, under the setup
     <div className="flex flex-col gap-5 p-4 md:h-full md:p-6">
       <PageHeader
-        title="Rips"
-        description="Film discs (ISO, Blu-ray, DVD) downloaded by qBittorrent are ripped with MakeMKV into the watch folder. RAR archives are unpacked first: the disc inside is ripped, an .mkv is uploaded."
+        title={t('Rips')}
+        description={t('Film discs (ISO, Blu-ray, DVD) downloaded by qBittorrent are ripped with MakeMKV into the watch folder. RAR archives are unpacked first: the disc inside is ripped, an .mkv is uploaded.')}
         actions={
           <>
             {status && (
               <Tooltip content="Folders never searched and discs never ripped">
                 <Button variant="outline" size="sm" onClick={() => setExclusionsOpen(true)}>
                   <ListX />
-                  Exclusions
-                  {status.exclusions.length + (status.ignoredFolders?.length ?? 0) > 0 && (
+                  {t('Exclusions')}{status.exclusions.length + (status.ignoredFolders?.length ?? 0) > 0 && (
                     <span className="text-xs tabular text-muted-foreground">
                       {status.exclusions.length + (status.ignoredFolders?.length ?? 0)}
                     </span>
@@ -210,7 +204,7 @@ export default function RipsPage() {
               </Tooltip>
             )}
             <Tooltip content="Refresh">
-              <Button variant="ghost" size="icon" onClick={refresh} aria-label="Refresh">
+              <Button variant="ghost" size="icon" onClick={refresh} aria-label={t('Refresh')}>
                 <RefreshCw className={cn(refreshing && 'animate-spin')} />
               </Button>
             </Tooltip>
@@ -226,11 +220,10 @@ export default function RipsPage() {
         <Card>
           <EmptyState
             icon={Disc3}
-            title="Automatic ripping is off"
+            title={t('Automatic ripping is off')}
             description={
               <>
-                Set <code className="font-mono">RIP_ENABLED=true</code> and mount the downloads folder on the backend.
-              </>
+                {t('Set')}{' '}<code className="font-mono">RIP_ENABLED=true</code> {' '}{t('and mount the downloads folder on the backend.')}</>
             }
             className="py-8"
           />
@@ -272,8 +265,7 @@ export default function RipsPage() {
                 onClick={() => setClearOpen(true)}
               >
                 <Trash2 />
-                Clear skipped
-              </Button>
+                {t('Clear skipped')}</Button>
             )}
           </div>
 
@@ -287,18 +279,17 @@ export default function RipsPage() {
             rips.length > 0 ? (
               <EmptyState
                 icon={FolderSearch}
-                title="Nothing in this list"
+                title={t('Nothing in this list')}
                 action={
                   <Button variant="outline" size="sm" onClick={() => setFilter('ALL')}>
-                    Show all
-                  </Button>
+                    {t('Show all')}</Button>
                 }
               />
             ) : (
               <EmptyState
                 icon={Disc3}
-                title="No discs yet"
-                description="ISO files, Blu-ray (BDMV) or DVD (VIDEO_TS) folders and RAR archives that appear in the downloads show up here."
+                title={t('No discs yet')}
+                description={t('ISO files, Blu-ray (BDMV) or DVD (VIDEO_TS) folders and RAR archives that appear in the downloads show up here.')}
               />
             )
           ) : (
@@ -307,7 +298,7 @@ export default function RipsPage() {
                 <SelectionBar
                   count={selection.ids.length}
                   noun={['rip', 'rips']}
-                  actionLabel="Remove from list"
+                  actionLabel={t('Remove from list')}
                   onAction={() => setRemoveOpen(true)}
                   onClear={selection.clear}
                 />
@@ -323,22 +314,20 @@ export default function RipsPage() {
       <ConfirmDialog
         open={clearOpen}
         onOpenChange={setClearOpen}
-        title="Clear skipped rips?"
+        title={t('Clear skipped rips?')}
         description={
           <>
-            {counts.SKIPPED === 1 ? 'The skipped rip is' : `The ${counts.SKIPPED} skipped rips are`} removed from the
-            list. The files in the downloads are not touched, and these discs are not listed again.
-          </>
+            {counts.SKIPPED === 1 ? t('The skipped rip is') : t('The {SKIPPED} skipped rips are', { SKIPPED: counts.SKIPPED })} {' '}{t('removed from the list. The files in the downloads are not touched, and these discs are not listed again.')}</>
         }
-        confirmLabel="Clear"
+        confirmLabel={t('Clear')}
         onConfirm={clearSkippedRips}
       />
       <ConfirmDialog
         open={removeOpen}
         onOpenChange={setRemoveOpen}
-        title={selection.ids.length === 1 ? 'Remove 1 skipped rip?' : `Remove ${selection.ids.length} skipped rips?`}
-        description="They are removed from the list. The files in the downloads are not touched, and these discs are not listed again."
-        confirmLabel="Remove"
+        title={selection.ids.length === 1 ? t('Remove 1 skipped rip?') : t('Remove {count} skipped rips?', { count: selection.ids.length })}
+        description={t('They are removed from the list. The files in the downloads are not touched, and these discs are not listed again.')}
+        confirmLabel={t('Remove')}
         onConfirm={async () => {
           await removeRips(selection.ids);
           selection.clear();

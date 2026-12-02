@@ -13,6 +13,7 @@ import { useColumnLayout, type Column } from '@/lib/columns';
 import { fileName } from '@/lib/merge';
 import { useAppStore, type MergePair } from '@/lib/store';
 import { timeAgo } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** The page a row opens: the merge report, else the analysis report (both with the logs) */
 const pairHref = (pair: MergePair) => `/merge/pairs/${pair.id}/${pair.mergeSummary ? 'merge-report' : 'report'}`;
@@ -23,7 +24,7 @@ const filmName = (pair: MergePair) => fileName(pair.outputPath ?? pair.fileB);
 /** The merged file's upload, or that the watch folder has not picked it up yet */
 function UploadCell({ pair }: { pair: MergePair }) {
   const upload = useAppStore((s) => (pair.outputUploadId ? s.uploads.find((u) => u.id === pair.outputUploadId) : undefined));
-  if (!upload) return <span className="text-xs text-muted-foreground">Waiting for the watch folder</span>;
+  if (!upload) return <span className="text-xs text-muted-foreground">{t('Waiting for the watch folder')}</span>;
   return (
     <Link href={`/uploads/${upload.id}`} className="inline-flex" title={upload.filename} onClick={(e) => e.stopPropagation()}>
       <StatusBadge status={upload.status} />
@@ -52,7 +53,7 @@ function Actions({ pair }: { pair: MergePair }) {
       {pair.mergeSummary && (
         <Tooltip content="Dyadrr's merge report">
           <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-            <Link href={`/merge/pairs/${pair.id}/merge-report`} aria-label="Merge report">
+            <Link href={`/merge/pairs/${pair.id}/merge-report`} aria-label={t('Merge report')}>
               <FileVideo />
             </Link>
           </Button>
@@ -61,7 +62,7 @@ function Actions({ pair }: { pair: MergePair }) {
       {pair.summary && (
         <Tooltip content="Dyadrr's analysis report">
           <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-            <Link href={`/merge/pairs/${pair.id}/report`} aria-label="Report">
+            <Link href={`/merge/pairs/${pair.id}/report`} aria-label={t('Report')}>
               <FileText />
             </Link>
           </Button>
@@ -69,13 +70,13 @@ function Actions({ pair }: { pair: MergePair }) {
       )}
       <Tooltip content="The pair's logs">
         <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-          <Link href={`/merge/pairs/${pair.id}/logs`} aria-label="Logs">
+          <Link href={`/merge/pairs/${pair.id}/logs`} aria-label={t('Logs')}>
             <ScrollText />
           </Link>
         </Button>
       </Tooltip>
       <Tooltip content="Remove the pair (the files stay)">
-        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Remove" onClick={() => setRemoveOpen(true)}>
+        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Remove')} onClick={() => setRemoveOpen(true)}>
           <Trash2 />
         </Button>
       </Tooltip>
@@ -98,7 +99,7 @@ export function MergedTable({ pairs }: { pairs: MergePair[] }) {
   const router = useRouter();
   const layout = useColumnLayout(COLUMNS, { storageKey: 'merged', resizable: true, alwaysFixed: true });
   const rows = [...pairs].sort((a, b) => (b.mergedAt ?? b.createdAt).localeCompare(a.mergedAt ?? a.createdAt));
-  const files = (pair: MergePair) => (pair.inputsAfter === 'delete' ? 'Deleted' : 'Kept');
+  const files = (pair: MergePair) => (pair.inputsAfter === 'delete' ? t('Deleted') : t('Kept'));
 
   return (
     <>
@@ -109,20 +110,15 @@ export function MergedTable({ pairs }: { pairs: MergePair[] }) {
           <thead>
             <tr className="text-left text-xs text-muted-foreground [&>th]:h-9 [&>th]:whitespace-nowrap [&>th]:bg-card [&>th]:px-3 [&>th]:font-medium [&>th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
               <ColumnHeader layout={layout} id="film">
-                Film
-              </ColumnHeader>
+                {t('Film')}</ColumnHeader>
               <ColumnHeader layout={layout} id="sources">
-                Merged from
-              </ColumnHeader>
+                {t('Merged from')}</ColumnHeader>
               <ColumnHeader layout={layout} id="upload">
-                Upload
-              </ColumnHeader>
+                {t('Upload')}</ColumnHeader>
               <ColumnHeader layout={layout} id="files">
-                The two files
-              </ColumnHeader>
+                {t('The two files')}</ColumnHeader>
               <ColumnHeader layout={layout} id="merged">
-                Merged
-              </ColumnHeader>
+                {t('Merged')}</ColumnHeader>
               <ColumnHeader layout={layout} id="actions" />
             </tr>
           </thead>
@@ -172,7 +168,7 @@ export function MergedTable({ pairs }: { pairs: MergePair[] }) {
             <Sources pair={pair} />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <UploadCell pair={pair} />
-              <span>Files {files(pair).toLowerCase()}</span>
+              <span>{t('Files {files}', { files: files(pair).toLowerCase() })}</span>
               <span className="tabular">{timeAgo(pair.mergedAt ?? pair.completedAt)}</span>
             </div>
             <Actions pair={pair} />

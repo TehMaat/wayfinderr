@@ -79,7 +79,7 @@ release o tracker veri (host `example.invalid`, titoli di fantasia).
 
 ### Screenshot
 
-`docs/img/screenshot/en/<nome>-<tema>.png` (`dark` o `light`) si prendono dall'app vera, riempita
+`docs/img/screenshot/<lingua>/<nome>-<tema>.png` (`dark` o `light`) si prendono dall'app vera, riempita
 di dati inventati:
 
 ```bash
@@ -103,8 +103,9 @@ o un rip in corso, i runner di MakeMKV e Dyadrr collegati) arriva da
 [`fixtures.mjs`](../../scripts/screenshots/fixtures.mjs). Quando l'API cambia forma, si aggiornano
 anche il seed e le fixture; ogni PNG si guarda prima di committarlo.
 
-L'interfaccia è in inglese finché non si chiude #120: per ora gli screenshot ci sono solo in
-`docs/img/screenshot/en/`, e le pagine italiane usano quelli.
+Lo script fa gli screenshot in tutte e due le lingue, in `docs/img/screenshot/en/` e `it/`
+(`node scripts/screenshots/run.mjs '' it` per una sola), e preme i pulsanti con il loro nome nella
+lingua dello scatto.
 
 ### Diagrammi
 
@@ -114,6 +115,24 @@ schemi ASCII nelle docs). `node scripts/docs-diagrams.mjs` disegna quelli cambia
 Puppeteer, oppure `CHROME_PATH`); `--check` dice solo se un SVG è più vecchio del suo sorgente. Le
 pagine li mostrano con `<picture>`, quello scuro per il tema scuro. Quando cambiano il flusso o
 l'architettura si cambia il sorgente nelle due lingue.
+
+## Traduzioni
+
+L'interfaccia è in inglese e in italiano (#120). Ogni testo visibile passa da una funzione di
+[`frontend/lib/i18n.ts`](../../frontend/lib/i18n.ts): `t('testo inglese')`, con i segnaposto
+`{nome}` (`t('Moved on {name}', { name })`), e `tn(n, '{n} disc', '{n} discs')` per singolare e
+plurale. Date e numeri usano `locale()`. Il testo inglese fa da chiave: la traduzione italiana sta in
+[`frontend/lib/i18n/it.ts`](../../frontend/lib/i18n/it.ts). La lingua è quella scelta in fondo alla
+barra laterale (tenuta nel browser, `wayfinderr-lang`), altrimenti quella del browser; sceglierne
+un'altra ricarica la pagina.
+
+I messaggi del backend restano in inglese nel suo codice e si traducono nel browser con `tr()`: il
+client dell'API (`frontend/lib/api.ts`) traduce i campi `error`, `message`, `reason` e `…Message` di
+ogni risposta, e lo stesso fanno gli eventi del WebSocket.
+[`frontend/scripts/server-messages.mjs`](../../frontend/scripts/server-messages.mjs) li trova in
+`backend/src` con i loro valori come `{a}`, `{b}`…. `npm test` in `frontend` lancia
+`scripts/i18n-check.mjs`, che fallisce se un testo dell'interfaccia o un messaggio del backend non
+ha la traduzione italiana, o se i segnaposto non coincidono.
 
 ## Versioni
 
@@ -131,7 +150,7 @@ maintainer tramite [TehMaat/unified-docs](https://github.com/TehMaat/unified-doc
   `standard/`) senza pull request e senza commit da 30 giorni.
 
 Non cancella mai il branch predefinito, i branch protetti, quelli con una pull request aperta o un
-commit negli ultimi 7 giorni, né i branch `keep/…`. Si lancia a mano da **Actions** → **Standard** →
+commit negli ultimi 7 giorni, né i branch `keep/…`. Si lancia a mano da **Azioni** → **Standard** →
 **Run workflow**: di base la pulizia dei branch elenca soltanto cosa cancellerebbe (*dry run*). Lo
 stesso workflow controlla i file comuni, tiene allineate le etichette delle issue e apre una pull
 request quando esce una versione nuova dello standard. Dependabot apre una pull request al mese per

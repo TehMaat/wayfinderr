@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { sourceTorrentsApi } from '@/lib/api';
 import type { SourceTorrent } from '@/lib/store';
 import { errorMessage, formatBytes, timeAgo } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /**
  * Source torrents' .torrent files sent before their upload exists: by bookrr once the
@@ -30,7 +31,7 @@ export function SourceTorrentsCard() {
       const { data } = await sourceTorrentsApi.list();
       setTorrents(data);
     } catch (err) {
-      toast.error('Could not load the source torrents', { description: errorMessage(err) });
+      toast.error(t('Could not load the source torrents'), { description: errorMessage(err) });
       setTorrents((current) => current ?? []);
     }
   }, []);
@@ -44,11 +45,11 @@ export function SourceTorrentsCard() {
     for (const file of files) {
       try {
         const { data } = await sourceTorrentsApi.add(file);
-        toast.success(data.uploadIds.length ? 'Source .torrent copied into its upload' : 'Source .torrent kept', {
-          description: data.uploadIds.length ? data.name : `${data.name}: copied into its upload once the rip is done`,
+        toast.success(data.uploadIds.length ? t('Source .torrent copied into its upload') : t('Source .torrent kept'), {
+          description: data.uploadIds.length ? data.name : t('{name}: copied into its upload once the rip is done', { name: data.name }),
         });
       } catch (err) {
-        toast.error(`Could not add ${file.name}`, { description: errorMessage(err) });
+        toast.error(t('Could not add {name}', { name: file.name }), { description: errorMessage(err) });
       }
     }
     await load();
@@ -60,11 +61,11 @@ export function SourceTorrentsCard() {
       await sourceTorrentsApi.remove(torrent.infoHash);
       await load();
     } catch (err) {
-      toast.error('Could not delete the source .torrent', { description: errorMessage(err) });
+      toast.error(t('Could not delete the source .torrent'), { description: errorMessage(err) });
     }
   };
 
-  const waiting = torrents?.filter((t) => t.uploadIds.length === 0).length ?? 0;
+  const waiting = torrents?.filter((tt) => tt.uploadIds.length === 0).length ?? 0;
 
   return (
     <Card className="p-4">
@@ -75,28 +76,23 @@ export function SourceTorrentsCard() {
           </div>
           <div className="min-w-0 space-y-1">
             <p className="flex flex-wrap items-center gap-2 font-semibold">
-              Source .torrent files
-              {torrents !== null && torrents.length > 0 && (
-                <Badge variant="secondary">{waiting ? `${waiting} waiting for their rip` : 'all copied'}</Badge>
+              {t('Source .torrent files')}{torrents !== null && torrents.length > 0 && (
+                <Badge variant="secondary">{waiting ? t('{waiting} waiting for their rip', { waiting }) : t('all copied')}</Badge>
               )}
             </p>
             <p className="text-xs text-muted-foreground">
-              Sent before their upload exists: by bookrr once the download is complete (with the API key, from the account
-              menu), or added here. Each one is copied into its upload as soon as the rip of its download is done, the
-              torrent removal then knows the source for sure. They are kept here for good.
-            </p>
+              {t('Sent before their upload exists: by bookrr once the download is complete (with the API key, from the account menu), or added here. Each one is copied into its upload as soon as the rip of its download is done, the torrent removal then knows the source for sure. They are kept here for good.')}</p>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
           <Tooltip content="Load again">
-            <Button size="icon" variant="ghost" onClick={load} aria-label="Load again">
+            <Button size="icon" variant="ghost" onClick={load} aria-label={t('Load again')}>
               <RefreshCw />
             </Button>
           </Tooltip>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
             {busy ? <Loader2 className="animate-spin" /> : <FilePlus />}
-            Add .torrent…
-          </Button>
+            {t('Add .torrent…')}</Button>
           <input
             ref={fileRef}
             type="file"
@@ -114,39 +110,39 @@ export function SourceTorrentsCard() {
 
       {torrents !== null && torrents.length > 0 && (
         <ul className="mt-4 divide-y divide-border/60 border-t border-border/60">
-          {torrents.map((t) => (
-            <li key={t.infoHash} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          {torrents.map((tt) => (
+            <li key={tt.infoHash} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-1">
-                <p className="break-all font-mono text-xs">{t.name}</p>
+                <p className="break-all font-mono text-xs">{tt.name}</p>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  {t.label && <Badge variant="outline">{t.label}</Badge>}
-                  {t.version !== null && <Badge variant="secondary">Version {versionLabel(t.version)}</Badge>}
-                  <Badge variant="secondary">{t.origin ?? 'by hand'}</Badge>
-                  <span className="tabular">{formatBytes(t.size)}</span>
-                  <span>· {t.tracker}</span>
-                  <span>· {timeAgo(t.createdAt)}</span>
+                  {tt.label && <Badge variant="outline">{tt.label}</Badge>}
+                  {tt.version !== null && <Badge variant="secondary">{t('Version {versionLabel}', { versionLabel: versionLabel(tt.version) })}</Badge>}
+                  <Badge variant="secondary">{tt.origin ?? t('by hand')}</Badge>
+                  <span className="tabular">{formatBytes(tt.size)}</span>
+                  <span>· {tt.tracker}</span>
+                  <span>· {timeAgo(tt.createdAt)}</span>
                   <span>·</span>
-                  {t.uploadIds.length === 0 ? (
-                    <span>waiting for its rip</span>
+                  {tt.uploadIds.length === 0 ? (
+                    <span>{t('waiting for its rip')}</span>
                   ) : (
-                    t.uploadIds.map((id, i) => (
+                    tt.uploadIds.map((id, i) => (
                       <Link key={id} href={`/uploads/${id}`} className="text-primary hover:underline">
-                        {t.uploadIds.length > 1 ? `upload ${i + 1}` : 'its upload'}
+                        {tt.uploadIds.length > 1 ? `upload ${i + 1}` : t('its upload')}
                       </Link>
                     ))
                   )}
                 </div>
               </div>
               <div className="flex shrink-0 gap-1">
-                <Tooltip content={`Download ${t.fileName}`}>
+                <Tooltip content={`Download ${tt.fileName}`}>
                   <Button size="icon" variant="ghost" asChild>
-                    <a href={sourceTorrentsApi.fileUrl(t.infoHash)} download={t.fileName} aria-label={`Download ${t.fileName}`}>
+                    <a href={sourceTorrentsApi.fileUrl(tt.infoHash)} download={tt.fileName} aria-label={`Download ${tt.fileName}`}>
                       <Download />
                     </a>
                   </Button>
                 </Tooltip>
                 <Tooltip content="Delete: the copies already in the uploads stay">
-                  <Button size="icon" variant="ghost" onClick={() => setDeleting(t)} aria-label={`Delete ${t.name}`}>
+                  <Button size="icon" variant="ghost" onClick={() => setDeleting(tt)} aria-label={`Delete ${tt.name}`}>
                     <Trash2 />
                   </Button>
                 </Tooltip>
@@ -159,11 +155,11 @@ export function SourceTorrentsCard() {
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title="Delete this .torrent?"
+        title={t('Delete this .torrent?')}
         description={`"${deleting?.name}" is forgotten here${
-          deleting?.uploadIds.length ? '; the copy in its upload stays' : ': its upload will not get it'
+          deleting?.uploadIds.length ? t('; the copy in its upload stays') : t(': its upload will not get it')
         }. bookrr may have deleted its own copy already.`}
-        confirmLabel="Delete"
+        confirmLabel={t('Delete')}
         onConfirm={async () => {
           if (deleting) await remove(deleting);
         }}

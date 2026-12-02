@@ -38,6 +38,7 @@ import { useAppStore, type Server } from '@/lib/store';
 import { SERVER_STATES, serverState, sshSpaceLabel } from '@/lib/server-status';
 import { serverTypeInfo } from '@/lib/server-types';
 import { cn, timeAgo } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function Detail({ icon: Icon, children }: { icon: typeof ServerIcon; children: React.ReactNode }) {
   return (
@@ -60,20 +61,20 @@ function UltraApiRestart({ server }: { server: Server }) {
     <div className="space-y-2 border-t px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium">Ultra-API</p>
+          <p className="text-xs font-medium">{t('Ultra-API')}</p>
           <p className="truncate text-[11px] text-muted-foreground">
             {running
-              ? 'Restarting…'
+              ? t('Restarting…')
               : server.apiRestartAt
-                ? `${server.apiRestartError ? 'Restart failed' : 'Restarted'} ${timeAgo(server.apiRestartAt)}`
-                : 'Restart it over SSH when unreachable'}
+                ? `${server.apiRestartError ? t('Restart failed') : t('Restarted')} ${timeAgo(server.apiRestartAt)}`
+                : t('Restart it over SSH when unreachable')}
           </p>
         </div>
         <Button
           variant={unreachable ? 'default' : 'outline'}
           size="sm"
           disabled={running}
-          title="Runs Ultra's Ultra-API script on the server and picks Restart"
+          title={t('Runs Ultra\'s Ultra-API script on the server and picks Restart')}
           onClick={async () => {
             setRestarting(true);
             await restartServerApi(server.id);
@@ -81,7 +82,7 @@ function UltraApiRestart({ server }: { server: Server }) {
           }}
         >
           <RotateCw className={cn(running && 'animate-spin')} />
-          {running ? 'Restarting…' : 'Restart API'}
+          {running ? t('Restarting…') : t('Restart API')}
         </Button>
       </div>
       {server.apiRestartError && !running && (
@@ -90,11 +91,11 @@ function UltraApiRestart({ server }: { server: Server }) {
         </p>
       )}
       <label className="flex cursor-pointer items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span>Restart automatically when unreachable (at most every 15 min)</span>
+        <span>{t('Restart automatically when unreachable (at most every 15 min)')}</span>
         <Switch
           checked={server.autoRestartApi}
           disabled={saving}
-          aria-label="Restart the Ultra-API automatically"
+          aria-label={t('Restart the Ultra-API automatically')}
           onCheckedChange={async (checked) => {
             setSaving(true);
             await setAutoRestartApi(server.id, checked);
@@ -134,8 +135,7 @@ function ServerCard({ server, onEdit }: { server: Server; onEdit: () => void }) 
               {uploading && (
                 <Badge className="ml-1">
                   <UploadCloud />
-                  Uploading
-                </Badge>
+                  {t('Uploading')}</Badge>
               )}
             </p>
           </div>
@@ -143,15 +143,14 @@ function ServerCard({ server, onEdit }: { server: Server; onEdit: () => void }) 
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Server actions">
+            <Button variant="ghost" size="icon" aria-label={t('Server actions')}>
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={onEdit}>
               <Pencil />
-              Edit
-            </DropdownMenuItem>
+              {t('Edit')}</DropdownMenuItem>
             <DropdownMenuItem
               onSelect={async () => {
                 setRefreshing(true);
@@ -160,13 +159,11 @@ function ServerCard({ server, onEdit }: { server: Server; onEdit: () => void }) 
               }}
             >
               <RefreshCw />
-              Refresh space
-            </DropdownMenuItem>
+              {t('Refresh space')}</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem destructive onSelect={() => setConfirmOpen(true)}>
               <Trash2 />
-              Delete
-            </DropdownMenuItem>
+              {t('Delete')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -177,16 +174,15 @@ function ServerCard({ server, onEdit }: { server: Server; onEdit: () => void }) 
 
       <div className="grid gap-2 border-t px-4 py-3">
         <Detail icon={KeyRound}>
-          {server.sshUsername}@{server.sshHost}:{server.sshPort} · {server.hasSshPassword ? 'password' : 'SSH key'}
+          {server.sshUsername}@{server.sshHost}:{server.sshPort} · {server.hasSshPassword ? 'password' : t('SSH key')}
         </Detail>
         <Detail icon={FolderOpen}>{server.sshPath}</Detail>
         <Detail icon={ShieldCheck}>
-          {server.mediaCheckPolicy === 'SKIP_NO_ITA' ? 'Only files with Italian audio/subs' : 'Uploads every file'} ·{' '}
-          {server.maxRetries} retries
-        </Detail>
+          {server.mediaCheckPolicy === 'SKIP_NO_ITA' ? t('Only files with Italian audio/subs') : t('Uploads every file')} ·{' '}
+          {server.maxRetries} {' '}{t('retries')}</Detail>
         <Detail icon={Activity}>
-          {stats?.byServer[server.id] ?? 0} uploads · space checked {timeAgo(server.lastSpaceCheckAt)}
-          {viaSsh && (isUltra ? ` ${viaSsh}: Ultra-API unreachable` : ` ${viaSsh}`)}
+          {stats?.byServer[server.id] ?? 0} {' '}{t('uploads · space checked')}{' '}{timeAgo(server.lastSpaceCheckAt)}
+          {viaSsh && (isUltra ? t(' {viaSsh}: Ultra-API unreachable', { viaSsh }) : ` ${viaSsh}`)}
           {refreshing && '…'}
         </Detail>
       </div>
@@ -206,19 +202,18 @@ function ServerCard({ server, onEdit }: { server: Server; onEdit: () => void }) 
           }}
         >
           <Activity className={cn(testing && 'animate-pulse')} />
-          {testing ? 'Testing…' : 'Test connection'}
+          {testing ? t('Testing…') : t('Test connection')}
         </Button>
         <Button variant="ghost" size="sm" onClick={onEdit}>
           <Pencil />
-          Edit
-        </Button>
+          {t('Edit')}</Button>
       </div>
 
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={`Delete ${server.name}?`}
-        description="The server is removed from Wayfinderr. Upload history is kept, files on the server are not touched."
+        description={t('The server is removed from Wayfinderr. Upload history is kept, files on the server are not touched.')}
         onConfirm={() => deleteServer(server.id)}
       />
     </Card>
@@ -248,13 +243,12 @@ export default function ServersPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
       <PageHeader
-        title="Servers"
-        description="Uploads go to the reachable server with the most free space, one file per server at a time."
+        title={t('Servers')}
+        description={t('Uploads go to the reachable server with the most free space, one file per server at a time.')}
         actions={
           <Button onClick={openAdd}>
             <Plus />
-            Add server
-          </Button>
+            {t('Add server')}</Button>
         }
       />
 
@@ -267,13 +261,12 @@ export default function ServersPage() {
         <Card>
           <EmptyState
             icon={HardDrive}
-            title="No servers configured"
-            description="Add an Ultra.cc slot, another seedbox or any server with SSH: Wayfinderr checks its free space and uploads over SFTP."
+            title={t('No servers configured')}
+            description={t('Add an Ultra.cc slot, another seedbox or any server with SSH: Wayfinderr checks its free space and uploads over SFTP.')}
             action={
               <Button onClick={openAdd}>
                 <Plus />
-                Add server
-              </Button>
+                {t('Add server')}</Button>
             }
           />
         </Card>

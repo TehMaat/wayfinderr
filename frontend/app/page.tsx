@@ -31,6 +31,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { serverTypeInfo } from '@/lib/server-types';
 import { selectTotalSpeed, useAppStore, type Upload } from '@/lib/store';
 import { cn, formatBytes, formatDuration, formatSpeed, timeAgo } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 function StatCard({
   label,
@@ -86,7 +87,7 @@ function ActiveTransfer({ upload }: { upload: Upload }) {
                 variant="ghost"
                 size="icon"
                 className="relative h-6 w-6 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
-                aria-label="Stop"
+                aria-label={t('Stop')}
                 onClick={() => setStopOpen(true)}
               >
                 <Square className="fill-current" />
@@ -99,13 +100,13 @@ function ActiveTransfer({ upload }: { upload: Upload }) {
       <div className="flex items-center justify-between text-xs text-muted-foreground tabular">
         <span>
           {uploading
-            ? `${formatBytes(upload.progressBytes)} of ${formatBytes(upload.size)}`
+            ? t('{done} of {size}', { done: formatBytes(upload.progressBytes), size: formatBytes(upload.size) })
             : formatBytes(upload.size)}
           {upload.server && <> · {upload.server.name}</>}
         </span>
         {uploading && (
           <span>
-            {formatSpeed(transfer?.speed ?? 0)} · ETA {formatDuration(eta)}
+            {formatSpeed(transfer?.speed ?? 0)} {' '}{t('· ETA')}{' '}{formatDuration(eta)}
           </span>
         )}
       </div>
@@ -131,7 +132,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
-      <PageHeader title="Dashboard" description="MakeMKV rips are sent to the server with the most free space." />
+      <PageHeader title={t('Dashboard')} description={t('MakeMKV rips are sent to the server with the most free space.')} />
 
       {ripsToChoose > 0 && (
         <Link
@@ -143,9 +144,9 @@ export default function Dashboard() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-warning">
-              {ripsToChoose === 1 ? '1 rip needs a choice' : `${ripsToChoose} rips need a choice`}
+              {ripsToChoose === 1 ? t('1 rip needs a choice') : t('{ripsToChoose} rips need a choice', { ripsToChoose })}
             </p>
-            <p className="truncate text-xs text-muted-foreground">Pick the title on the disc or the film, and the rip goes on.</p>
+            <p className="truncate text-xs text-muted-foreground">{t('Pick the title on the disc or the film, and the rip goes on.')}</p>
           </div>
           <ArrowRight className="h-4 w-4 shrink-0 text-warning" />
         </Link>
@@ -153,31 +154,31 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="Completed"
+          label={t('Completed')}
           value={stats ? by.COMPLETED ?? 0 : '–'}
-          sub={stats ? `${formatBytes(stats.completedBytes)} transferred` : undefined}
+          sub={stats ? t('{size} transferred', { size: formatBytes(stats.completedBytes) }) : undefined}
           icon={CheckCircle2}
           tone="bg-success/15 text-success"
           href="/uploads"
         />
         <StatCard
-          label="Uploading"
+          label={t('Uploading')}
           value={uploadingCount}
-          sub={uploadingCount > 0 ? formatSpeed(speed) : 'Idle'}
+          sub={uploadingCount > 0 ? formatSpeed(speed) : t('Idle')}
           icon={ArrowUpFromLine}
           tone="bg-primary/15 text-primary"
         />
         <StatCard
-          label="In queue"
+          label={t('In queue')}
           value={stats ? (by.QUEUED ?? 0) + (by.PENDING ?? 0) : '–'}
-          sub={stats ? `${by.SKIPPED ?? 0} skipped (no ITA)` : undefined}
+          sub={stats ? t('{n} skipped (no ITA)', { n: by.SKIPPED ?? 0 }) : undefined}
           icon={Clock}
           tone="bg-info/15 text-info"
         />
         <StatCard
-          label="Failed"
+          label={t('Failed')}
           value={stats ? by.FAILED ?? 0 : '–'}
-          sub={(by.FAILED ?? 0) > 0 ? 'Open uploads to retry' : 'All good'}
+          sub={(by.FAILED ?? 0) > 0 ? t('Open uploads to retry') : t('All good')}
           icon={XCircle}
           tone="bg-destructive/15 text-destructive"
           href="/uploads"
@@ -188,8 +189,8 @@ export default function Dashboard() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <div className="space-y-1.5">
-              <CardTitle>Active transfers</CardTitle>
-              <CardDescription>Live progress over SFTP</CardDescription>
+              <CardTitle>{t('Active transfers')}</CardTitle>
+              <CardDescription>{t('Live progress over SFTP')}</CardDescription>
             </div>
           </CardHeader>
           <CardContent>
@@ -201,8 +202,8 @@ export default function Dashboard() {
             ) : active.length === 0 ? (
               <EmptyState
                 icon={FolderInput}
-                title="Waiting for new files"
-                description="When MakeMKV finishes writing a .mkv in the watch folder, it is checked and uploaded automatically."
+                title={t('Waiting for new files')}
+                description={t('When MakeMKV finishes writing a .mkv in the watch folder, it is checked and uploaded automatically.')}
                 className="py-8"
               />
             ) : (
@@ -219,13 +220,12 @@ export default function Dashboard() {
           <Card>
             <CardHeader>
               <div className="space-y-1.5">
-                <CardTitle>Storage</CardTitle>
-                <CardDescription>Free space on each server</CardDescription>
+                <CardTitle>{t('Storage')}</CardTitle>
+                <CardDescription>{t('Free space on each server')}</CardDescription>
               </div>
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/servers">
-                  Manage
-                  <ArrowRight />
+                  {t('Manage')}<ArrowRight />
                 </Link>
               </Button>
             </CardHeader>
@@ -235,14 +235,13 @@ export default function Dashboard() {
               ) : servers.length === 0 ? (
                 <EmptyState
                   icon={HardDrive}
-                  title="No servers"
-                  description="Add a server (Ultra.cc, another seedbox or any SSH server) to start uploading."
+                  title={t('No servers')}
+                  description={t('Add a server (Ultra.cc, another seedbox or any SSH server) to start uploading.')}
                   action={
                     <Button size="sm" asChild>
                       <Link href="/servers?add=1">
                         <Plus />
-                        Add server
-                      </Link>
+                        {t('Add server')}</Link>
                     </Button>
                   }
                   className="py-6"
@@ -264,7 +263,7 @@ export default function Dashboard() {
                       >
                         {server.reachable === false
                           ? 'unreachable'
-                          : `${server.apiReachable === false ? 'via SSH · ' : ''}${timeAgo(server.lastSpaceCheckAt)}`}
+                          : `${server.apiReachable === false ? t('via SSH · ') : ''}${timeAgo(server.lastSpaceCheckAt)}`}
                       </span>
                     </div>
                     <StorageBar server={server} />
@@ -281,13 +280,12 @@ export default function Dashboard() {
       <Card>
         <CardHeader>
           <div className="space-y-1.5">
-            <CardTitle>Recent activity</CardTitle>
-            <CardDescription>Last files detected in the watch folder</CardDescription>
+            <CardTitle>{t('Recent activity')}</CardTitle>
+            <CardDescription>{t('Last files detected in the watch folder')}</CardDescription>
           </div>
           <Button variant="ghost" size="sm" asChild>
             <Link href="/uploads">
-              View all
-              <ArrowRight />
+              {t('View all')}<ArrowRight />
             </Link>
           </Button>
         </CardHeader>
@@ -298,7 +296,7 @@ export default function Dashboard() {
               <Skeleton className="h-9 w-full" />
             </div>
           ) : uploads.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nothing yet.</p>
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('Nothing yet.')}</p>
           ) : (
             <UploadTable uploads={uploads.slice(0, 8)} />
           )}

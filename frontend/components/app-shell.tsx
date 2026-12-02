@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
 import { useRealtime } from '@/lib/useRealtime';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 const SPACE_REFRESH_MS = 60_000;
 
@@ -54,10 +55,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-12 shrink-0 items-center border-b px-3 md:hidden">
-            <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+            <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)} aria-label={t('Open menu')}>
               <Menu />
             </Button>
-            <span className="ml-2 text-sm font-semibold">wayfinderr</span>
+            <span className="ml-2 text-sm font-semibold">{t('wayfinderr')}</span>
           </div>
           <main className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">{children}</main>
           <StatusBar />

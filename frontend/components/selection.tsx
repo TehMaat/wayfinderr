@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Selection } from '@/lib/selection';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 
 /** A row's box: the whole cell toggles it, and does not open the row */
 export function SelectCell({
@@ -44,7 +45,7 @@ export function SelectAllCell({ selection, className }: { selection: Selection; 
         indeterminate={selection.someSelected}
         disabled={!selection.allSelected && !selection.canSelectAny}
         onChange={selection.toggleAll}
-        aria-label="Select all"
+        aria-label={t('Select all')}
         className="align-middle"
       />
     </th>
@@ -68,12 +69,10 @@ export function SelectionBar({
   return (
     <div className="flex items-center gap-2 border-b bg-primary/[0.06] px-3 py-1.5">
       <span className="text-[13px] font-medium tabular">
-        {count} {count === 1 ? noun[0] : noun[1]} selected
-      </span>
+        {count} {count === 1 ? noun[0] : noun[1]} {' '}{t('selected')}</span>
       <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" onClick={onClear}>
         <X />
-        Clear
-      </Button>
+        {t('Clear')}</Button>
       <Button variant="destructive" size="sm" className="ml-auto h-7 px-2.5" onClick={onAction}>
         <Trash2 />
         {actionLabel}
