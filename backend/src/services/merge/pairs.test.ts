@@ -128,7 +128,7 @@ test('the report summary says what the video check found, and where S comes from
   ];
   const summary = reportSummary({
     format: 1,
-    dyadrr: '0.27.0',
+    dyadrr: '0.28.0',
     mode: 'analyze',
     decision: 'eligible',
     reasons: [],

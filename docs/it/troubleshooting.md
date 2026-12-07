@@ -330,7 +330,7 @@ video: su una macchina con poche CPU l'analisi di quella coppia dura minuti in p
 
 ### `BAD_ARGUMENTS` dopo aver acceso il controllo del video
 
-L'immagine di Dyadrr è più vecchia della 0.27.0 e non conosce `--video-check`: aggiornala
+L'immagine di Dyadrr è più vecchia della 0.28.0 e non conosce `--video-check`: aggiornala
 (`DYADRR_TAG`, `docker compose --profile merge pull`), o rimetti **Controllo del video** su
 *Spento*.
 

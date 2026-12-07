@@ -12,7 +12,7 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 - **Report** (#138): **Measure** shows where the offset comes from and the video check (result, the video's offset, every window).
 
 ### Upgrade notes
-- *Explain refusals* and *Merge at the video offset* need Dyadrr 0.27.0 or later (TehMaat/dyadrr#59); with *Off* nothing changes for an older image.
+- *Explain refusals* and *Merge at the video offset* need Dyadrr 0.28.0 or later (TehMaat/dyadrr#59; 0.27.0 does not have the video check); with *Off* nothing changes for an older image.
 
 ## [0.47.0] - 2026-12-02
 

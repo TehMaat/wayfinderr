@@ -316,7 +316,7 @@ analysis of that pair takes minutes more.
 
 ### `BAD_ARGUMENTS` after turning on the video check
 
-The Dyadrr image is older than 0.27.0 and does not know `--video-check`: update it (`DYADRR_TAG`,
+The Dyadrr image is older than 0.28.0 and does not know `--video-check`: update it (`DYADRR_TAG`,
 `docker compose --profile merge pull`), or set **Video check** back to *Off*.
 
 ## Database

@@ -172,7 +172,7 @@ export interface Measurement {
     probes?: { positionMs: number; match: Match | null; mix?: string }[];
     candidates?: { trackId: number; offsetMs: number | null; confident: number }[];
   } | null;
-  // Dyadrr's video check (--video-check, since 0.27.0): null when the video was not read
+  // Dyadrr's video check (--video-check, since 0.28.0): null when the video was not read
   video?: VideoMeasure | null;
   bytesRead?: { reference: number; donor: number };
 }
