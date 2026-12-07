@@ -150,7 +150,7 @@ export interface Measurement {
   pair: PairIds;
   anchors: (Match & { positionMs: number; outcome: AnchorOutcome })[];
   speedRatio: number | null;
-  offset: { anchorMs: number; medianMs: number; offsetMs: number; dispersionMs: number } | null;
+  offset: { anchorMs: number; medianMs: number; offsetMs: number; dispersionMs: number; source?: 'audio' | 'video' } | null;
   drift: { msPerHour: number; totalMs: number; spanMs: number } | null;
   contradiction: { kind: string; jumps: { afterMs: number; beforeMs: number; fromOffsetMs: number; toOffsetMs: number; amountMs: number; frames: number }[] } | null;
   checkpoints: Checkpoint[];
@@ -172,7 +172,27 @@ export interface Measurement {
     probes?: { positionMs: number; match: Match | null; mix?: string }[];
     candidates?: { trackId: number; offsetMs: number | null; confident: number }[];
   } | null;
+  // Dyadrr's video check (--video-check, since 0.27.0): null when the video was not read
+  video?: VideoMeasure | null;
   bytesRead?: { reference: number; donor: number };
+}
+
+export interface VideoWindow {
+  positionMs: number;
+  durationMs: number;
+  referenceCuts: number;
+  donorCuts: number;
+  matched: number;
+  offsetMs: number | null; // null: too few matched cuts
+}
+
+export interface VideoMeasure {
+  mode: 'diagnose' | 'merge';
+  result: 'constant' | 'changes' | 'insufficient';
+  offsetMs: number | null;
+  frames: number | null;
+  medianMs: number | null;
+  windows: VideoWindow[];
 }
 
 export interface FinalTrack {
@@ -220,7 +240,12 @@ export interface DyadrrReport {
   finishedAt?: string | null;
   durationMs?: number | null;
   tools?: Record<string, string | null> | null;
-  arguments?: { files?: string[]; originalLanguage?: string | null; choices?: Record<string, { value: string; origin: string }> } | null;
+  arguments?: {
+    files?: string[];
+    originalLanguage?: string | null;
+    videoCheck?: { value: string; origin: string };
+    choices?: Record<string, { value: string; origin: string }>;
+  } | null;
   calibration?: { version: number; values: Record<string, number>; provisional: string[] } | null;
   decision?: Decision;
   reasons?: { code: string; message: string }[] | null;
@@ -334,6 +359,7 @@ export const CODE_MEANINGS: Record<string, string> = {
   MANY_INCONCLUSIVE: t('More than 10% of the checkpoints inconclusive'),
   SUBFRAME_JUMPS: t('Jumps under a frame: the Italian is off by that much there'),
   EDGE_CONTINUES_ELSEWHERE: t('Past an edge near the end the film goes on at another offset: cut there'),
+  VIDEO_OFFSET: t('The offset comes from the video: the checkpoints disagree, the scene cuts do not'),
   MKVMERGE_WARNING: t('mkvmerge warning'),
   OUTPUT_TRANSFER_OFFSET: t('In the merged file the Italian is off the measuring language'),
   OUTPUT_TRANSFER_UNVERIFIED: t('In the merged file the Italian could not be checked again'),

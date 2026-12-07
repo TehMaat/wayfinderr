@@ -23,6 +23,12 @@ const wholeNumber = (value: string | undefined, fallback: number): number => {
   return value !== undefined && value.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
 };
 
+/** Dyadrr's video check from the environment: off when unset or not one of its values. */
+export const videoCheck = (value: string | undefined): 'off' | 'diagnose' | 'merge' => {
+  const v = (value ?? '').trim().toLowerCase();
+  return v === 'diagnose' || v === 'merge' ? v : 'off';
+};
+
 export const loadConfig = (): Config => {
   const databaseUrl = process.env.DATABASE_URL || 'file:./data/wayfinderr.db';
   const watchDir = process.env.WATCH_DIR || '/makemkv-output';
@@ -59,6 +65,8 @@ export const loadConfig = (): Config => {
     },
     MERGE: {
       ENABLED: process.env.MERGE_ENABLED === 'true',
+      // Dyadrr's video check (--video-check, issue #138): the starting value, the GUI changes it
+      VIDEO_CHECK: videoCheck(process.env.MERGE_VIDEO_CHECK),
       // Fixed by Dyadrr's file job protocol: /data/watch/.wayfinderr/dyadrr/jobs in its container
       JOBS_DIR: path.join(watchDir, '.wayfinderr', 'dyadrr', 'jobs'),
       // The folders the dyadrr service mounts as /data/<name> (docker-compose.yml)

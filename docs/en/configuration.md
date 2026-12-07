@@ -88,6 +88,7 @@ All of them are in the Docker image; for a local run install them, or point thes
 | Variable | Default | Description |
 |---|---|---|
 | `MERGE_ENABLED` | `false` | Merge two rips of a film with Dyadrr (needs the `dyadrr` service and `RIP_LANGUAGE=it`). See [Merge with Dyadrr](usage.md#merge-with-dyadrr) |
+| `MERGE_VIDEO_CHECK` | `off` | Dyadrr's video check when the checkpoints of a pair disagree: `off`, `diagnose` (the refusal says whether the video is at a constant offset) or `merge` (the pair can be merged at the video's offset, after you confirm it). It decodes the video: minutes more with few CPUs. The starting value: **Choices** on the **Merge** page changes it. See [Video check](usage.md#merge-with-dyadrr) |
 | `LOCAL_RELEASE_DIR` | – | The release folder of a local release (`SEEDING_DIR`), as the backend sees it, read only: a film released locally is paired where it seeds, and Dyadrr reads it as `/data/seeding`. Empty: not mounted. *Fixed in compose* (`/seeding`) |
 
 ## Frontend (build time)

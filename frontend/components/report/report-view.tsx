@@ -31,6 +31,7 @@ import {
   type InputFile,
   type InputTrack,
   type PlanEdge,
+  type VideoMeasure,
 } from '@/lib/dyadrr';
 import { choiceValueLabel, fileName, MERGE_CHOICES } from '@/lib/merge';
 import type { MergeChoiceName } from '@/lib/store';
@@ -329,6 +330,51 @@ function Checks({ checks }: { checks: Check[] }) {
   );
 }
 
+const VIDEO_RESULTS: Record<VideoMeasure['result'], { label: string; tone: 'success' | 'warning' | 'secondary' }> = {
+  constant: { label: t('Constant'), tone: 'success' },
+  changes: { label: t('Changes'), tone: 'warning' },
+  insufficient: { label: t('Too few cuts'), tone: 'secondary' },
+};
+
+/** Dyadrr's video check: the scene cuts of the two videos, window by window */
+function VideoCheck({ video }: { video: VideoMeasure }) {
+  const result = VIDEO_RESULTS[video.result];
+  const valid = video.windows.filter((w) => w.offsetMs !== null).length;
+  return (
+    <>
+      <p className="text-xs font-medium">{t('Video check')}</p>
+      <Facts
+        items={[
+          [t('Mode'), video.mode],
+          [t('Result'), <Badge key="r" variant={result?.tone ?? 'secondary'}>{result?.label ?? video.result}</Badge>],
+          [
+            t('Video offset'),
+            video.offsetMs !== null ? `${ms(video.offsetMs)} (${video.frames} ${t('frame(s))')}` : '—',
+            t('Median of the valid windows'),
+          ],
+          [t('Valid windows'), `${valid} / ${video.windows.length}`, t('Windows with enough scene cuts matched between the two videos')],
+        ]}
+      />
+      <Collapsible label={t('Video windows ({count})', { count: video.windows.length })}>
+        <Table head={[t('Position'), t('Cuts'), t('Matched'), t('Offset')]}>
+          {video.windows.map((w, i) => (
+            <tr key={i}>
+              <Td>
+                <Ms value={w.positionMs} />
+              </Td>
+              <Td className="tabular">
+                {w.referenceCuts} / {w.donorCuts}
+              </Td>
+              <Td className="tabular">{w.matched}</Td>
+              <Td className="tabular">{w.offsetMs !== null ? ms(w.offsetMs, 1) : '—'}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Collapsible>
+    </>
+  );
+}
+
 function Measure({ report }: { report: DyadrrReport }) {
   const m = report.measurement!;
   const transfer = m.transfer;
@@ -339,6 +385,7 @@ function Measure({ report }: { report: DyadrrReport }) {
           [t('Language'), m.language],
           [t('Tracks'), m.pair ? `${m.pair.referenceTrackId} → ${m.pair.donorTrackId}${m.pair.mix ? ` (${m.pair.mix})` : ''}` : '—', t('Reference track → donor track, signal used')],
           ['Offset S', m.offset ? ms(m.offset.offsetMs) : '—', t('Final offset, for mkvmerge --sync')],
+          [t('Offset from'), m.offset?.source === 'video' ? t('the video') : t('the audio'), t('The video: its scene cuts, when the checkpoints disagree (video check)')],
           ['Anchor S', m.offset ? ms(m.offset.anchorMs) : '—'],
           [t('Median'), m.offset ? ms(m.offset.medianMs, 1) : '—', t('Median of the consistent checkpoints')],
           [t('Dispersion'), m.offset ? `${formatNumber(m.offset.dispersionMs, 1)} ms` : '—', t('Median absolute deviation of the consistent checkpoints')],
@@ -376,6 +423,7 @@ function Measure({ report }: { report: DyadrrReport }) {
           </ul>
         </div>
       )}
+      {m.video && <VideoCheck video={m.video} />}
       {(m.anchors ?? []).length > 0 && (
         <>
           <p className="text-xs font-medium">{t('Anchors')}</p>

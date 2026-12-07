@@ -263,6 +263,18 @@ A held file is never uploaded, deleted, released locally, cleaned up with its ar
 
 ![Merge choices, with the (i) of a value open](../img/screenshot/en/merge-choices-dark.png)
 
+**Video check.** Dyadrr lines up the two files on an audio track both have. Sometimes those tracks disagree with each other while the film is the same: two English tracks a few frames apart in some stretches, and the pair is refused with `CHECKPOINT_CONTRADICTION`. Analyzing it again does not help. **Video check** in **Choices** (`MERGE_VIDEO_CHECK` in `.env` gives the starting value) lets Dyadrr read the scene cuts of the two videos when that happens:
+
+- *Off* (the default): the video is never read, as before;
+- *Explain refusals*: the refusal says whether the video is at a constant offset (*the video is at a constant 3253 ms (78 frames) in 12 windows*), changes too, or has too few cuts. The pair stays refused;
+- *Merge at the video offset*: when the video is at a constant offset and the checkpoints are within ±200 ms of it, the pair can be merged there. Its card shows the offset *(from the video)*, the warning `VIDEO_OFFSET`, and **Merge…** asks *Merge at the offset of the video* every time: the merge starts only once you choose it. It is never a fixed choice.
+
+It decodes the video in 12 windows of a minute, only for the pairs whose checkpoints disagree: minutes more on a machine with few CPUs and no hardware decoding (a seedbox with 2 vCPU), so it is off until you turn it on. With *Off* nothing new reaches Dyadrr, so an older Dyadrr image (before 0.27.0) keeps working; the other two values need Dyadrr 0.27.0 or later. A pair refused before the change is not analyzed again by itself: use **Analyze again**. The report shows what the video check found in **Measure** (result, the video's offset, every window).
+
+![Merge…: the offset of the video to confirm](../img/screenshot/en/merge-video-offset-dark.png)
+
+![The report: the offset from the video, and the video check](../img/screenshot/en/merge-video-report-dark.png)
+
 **The page.** The **Merge** page has three tabs, each with its count:
 
 - **Active**, the one that opens: the pairs Dyadrr is analyzing or merging (or waiting their turn), the ones ready to merge, the planned pairs and the files held for a merge;

@@ -107,6 +107,154 @@ const fileOf = (f: (typeof films)[number]) => `${f.title} (${f.year}).mkv`;
 const torrentOf = (f: (typeof films)[number], tag = 'DEMO') =>
   `${f.title.replace(/ /g, '.')}.${f.year}.${f.uhd ? '2160p.UHD' : '1080p'}.BluRay.${f.uhd ? 'HEVC' : 'AVC'}-${tag}`;
 
+/**
+ * Dyadrr's report (format 1, 0.27.0) of a pair whose offset comes from the video (issue #138):
+ * the checkpoints of the two English tracks are 0 to 117 ms from the video's offset, 3253 ms.
+ */
+const videoOffsetReport = (fileA: string, fileB: string) => {
+  const S = 3253;
+  const endMs = 6_700_000;
+  // Two stretches where the English of the Italian file is 117 ms later than the video
+  const late = (p: number) => (p > 1_900_000 && p < 2_600_000) || (p > 4_800_000 && p < 5_300_000);
+  const checkpoints = Array.from({ length: 30 }, (_, i) => {
+    const positionMs = Math.round(110_000 + i * 216_000);
+    const deviationMs = late(positionMs) ? 117 : [0, 1, -1, 0, 2][i % 5];
+    return {
+      requestedMs: positionMs,
+      positionMs,
+      energyDbfs: -24 - (i % 7),
+      outcome: Math.abs(deviationMs) >= 1000 / 23.976 ? 'contradictory' : 'consistent',
+      offsetMs: S + deviationMs,
+      deviationMs,
+      ncc: 0.82 + (i % 4) * 0.03,
+      ratio: 2.4 + (i % 3) * 0.4,
+      local: null,
+      wide: null,
+      alternates: [],
+    };
+  });
+  const windows = Array.from({ length: 12 }, (_, i) => ({
+    positionMs: Math.round(250_000 + i * 558_333),
+    durationMs: 60_000,
+    referenceCuts: 14 + (i % 5),
+    donorCuts: 15 + (i % 4),
+    matched: i === 11 ? 2 : 11 + (i % 4),
+    offsetMs: i === 11 ? null : S + [0.1, -0.2, 0.3, 0][i % 4],
+  }));
+  const audioTrack = (id: number, language: string, codec: string, name: string) => ({
+    id,
+    type: 'audio',
+    codec,
+    language,
+    channels: 6,
+    name,
+    default: id === 1,
+    forced: false,
+  });
+  return {
+    format: 1,
+    dyadrr: '0.27.0',
+    mode: 'analyze',
+    startedAt: ago(40).toISOString(),
+    finishedAt: ago(21).toISOString(),
+    durationMs: 1_140_000,
+    tools: { mkvmerge: '82.0', ffprobe: '7.1', ffmpeg: '7.1' },
+    arguments: { files: [fileA, fileB], originalLanguage: 'en', videoCheck: { value: 'merge', origin: 'option' }, choices: {} },
+    calibration: { version: 6, values: { toleranceMs: 10, videoAudioBandMs: 200 }, provisional: ['videoAudioBandMs'] },
+    decision: 'eligible',
+    reasons: [],
+    inputs: [
+      {
+        path: fileA,
+        durationMs: 6_720_000,
+        video: { codec: 'HEVC', width: 3840, height: 2160, fps: 23.976, hdr: 'HDR10', bitrate: 58_000_000 },
+        tracks: [{ id: 0, type: 'video', codec: 'HEVC', language: null, name: null }, audioTrack(1, 'eng', 'TrueHD Atmos', 'English')],
+        italianAudio: false,
+        italianSubtitles: false,
+      },
+      {
+        path: fileB,
+        durationMs: 6_716_000,
+        video: { codec: 'AVC', width: 1920, height: 1080, fps: 23.976, hdr: 'SDR', bitrate: 28_000_000 },
+        tracks: [
+          { id: 0, type: 'video', codec: 'AVC', language: null, name: null },
+          audioTrack(1, 'ita', 'E-AC-3', 'Italiano'),
+          audioTrack(2, 'eng', 'DTS-HD MA', 'English'),
+        ],
+        italianAudio: true,
+        italianSubtitles: true,
+      },
+    ],
+    roles: { reference: 0, donor: 1, reason: 'better video: 2160p HDR10 against 1080p SDR' },
+    measurement: {
+      language: 'eng',
+      pair: { referenceTrackId: 1, donorTrackId: 2, mix: 'center' },
+      anchors: [0.15, 0.25, 0.35, 0.5].map((f, i) => ({
+        positionMs: Math.round(6_720_000 * f),
+        outcome: i === 0 ? 'accepted' : i === 2 ? 'shifted' : 'agrees',
+        offsetMs: S + (i === 2 ? 117 : 0),
+        ncc: 0.9,
+        ratio: 3.1,
+      })),
+      speedRatio: 1,
+      offset: { source: 'video', anchorMs: S, medianMs: 3253.1, offsetMs: S, dispersionMs: 1 },
+      drift: null,
+      contradiction: null,
+      checkpoints,
+      commonMaterial: {
+        startMs: 0,
+        endMs: endMs,
+        continuesElsewhere: { start: false, end: false },
+        verifiedStartMs: windows[0].positionMs,
+        verifiedEndMs: windows[10].positionMs + 60_000,
+        coverage: 0.99,
+      },
+      edgeProbes: [],
+      transfer: { measureTrackId: 2, italianTrackId: 1, sameFormat: false, offsetMs: 0.4, confident: 5 },
+      video: { mode: 'merge', result: 'constant', offsetMs: S, frames: 78, medianMs: 3253.1, windows },
+    },
+    checks: [
+      { name: 'checkpoints', result: 'pass', blocking: true, detail: '30 consistent or within the band of the video' },
+      { name: 'distribution', result: 'pass', blocking: true, detail: 'replaced by the video: 11 valid windows' },
+      { name: 'transfer', result: 'pass', blocking: false },
+    ],
+    choices: [
+      { name: 'tail', needed: false, status: 'not-needed' },
+      { name: 'italian', needed: false, status: 'not-needed' },
+      { name: 'referenceItalianSubs', needed: false, status: 'not-needed' },
+      { name: 'edgeMismatch', needed: false, status: 'not-needed' },
+      {
+        name: 'videoOffset',
+        needed: true,
+        status: 'pending',
+        effects: [{ value: 'accept', italianStartMs: 0, italianEndMs: endMs, audioTrackIds: [1], warnings: [] }],
+      },
+    ],
+    plan: {
+      offsetMs: S,
+      film: { startMs: 0, endMs: 6_720_000 },
+      commonMaterial: { startMs: 0, endMs: endMs },
+      start: { case: 'aligned', amountMs: 0, mismatchMs: 0, cutMs: null, gapMs: null },
+      end: { case: 'reference-longer', amountMs: 20_000, mismatchMs: 0, cutMs: null, gapMs: 20_000 },
+      italian: { startMs: 0, endMs: endMs },
+      audio: [{ id: 1, name: 'Italiano', role: 'main', reason: 'the only Italian audio track', taken: true, startMs: 0, endMs: endMs }],
+      subtitles: [],
+      referenceItalianSubtitles: [],
+      pending: ['videoOffset'],
+    },
+    expect: null,
+    output: null,
+    warnings: [
+      {
+        code: 'VIDEO_OFFSET',
+        message: `the offset comes from the video, ${S} ms (78 frames): the measure tracks are between -1 and +117 ms from it: the Italian audio keeps the sync it has on the donor`,
+        value: 117,
+        source: 'analysis',
+      },
+    ],
+  };
+};
+
 async function main() {
   const alpha = await prisma.server.create({
     data: {
@@ -348,6 +496,54 @@ async function main() {
       },
     });
   }
+
+  // A pair whose offset comes from the video (issue #138): the two English tracks disagree by
+  // up to 117 ms in some stretches, the scene cuts of the two videos are at a constant 78 frames.
+  // Eligible with MERGE_VIDEO_CHECK=merge, the merge at the video's offset still to confirm
+  const grigia = { title: 'Lanterna Grigia', year: 2009, minutes: 112 };
+  const grigiaUhdName = `${grigia.title} (${grigia.year}) 2160p.mkv`;
+  const grigiaItaName = `${grigia.title} (${grigia.year}) ITA.mkv`;
+  const grigiaUhd = await prisma.upload.create({
+    data: {
+      filename: grigiaUhdName,
+      filepath: watch(grigiaUhdName),
+      size: BigInt(Math.round(66.1 * GB)),
+      mediaInfo: media({ ...grigia, uhd: true, hdr: true, original: 'eng', italian: false, title: grigia.title }),
+      status: 'HELD',
+      holdKind: 'NO_ITALIAN',
+      holdMessage: 'No Italian audio: it may be the better video of a merge',
+      createdAt: ago(95),
+    },
+  });
+  const grigiaIta = await prisma.upload.create({
+    data: {
+      filename: grigiaItaName,
+      filepath: watch(grigiaItaName),
+      size: BigInt(Math.round(29.4 * GB)),
+      mediaInfo: media({ ...grigia, original: 'eng', title: grigia.title }),
+      hasItalianAudio: true,
+      hasItalianSubtitles: true,
+      status: 'HELD',
+      holdKind: 'TWIN',
+      holdMessage: `Twin found: ${grigiaUhdName}`,
+      createdAt: ago(90),
+    },
+  });
+  await prisma.mergePair.create({
+    data: {
+      id: 'demo-video-offset',
+      uploadAId: grigiaUhd.id,
+      uploadBId: grigiaIta.id,
+      fileA: grigiaUhd.filepath,
+      fileB: grigiaIta.filepath,
+      originalLanguage: 'en',
+      status: 'ELIGIBLE',
+      dyadrrVersion: '0.27.0',
+      report: JSON.stringify(videoOffsetReport(grigiaUhd.filepath, grigiaIta.filepath)),
+      startedAt: ago(40),
+      completedAt: ago(21),
+    },
+  });
 
   // Held and not paired yet: waiting for its twin, the rip still to choose
   const mercanteUhdName = `${mercante.title.replace(/ /g, '.')}.${mercante.year}.2160p.UHD.BluRay.HEVC-EXAMPLE.mkv`;

@@ -264,6 +264,18 @@ C'è anche un film **pubblicato in locale**, con l'etichetta *seeding*, quando l
 
 ![Scelte del merge, con la (i) di un valore aperta](../img/screenshot/it/merge-choices-dark.png)
 
+**Controllo del video.** Dyadrr mette in fila i due file su una traccia audio che hanno tutti e due. A volte sono quelle tracce a non andare d'accordo tra loro mentre il film è lo stesso: due tracce inglesi a qualche fotogramma di distanza in alcuni tratti, e la coppia è rifiutata con `CHECKPOINT_CONTRADICTION`. Analizzarla di nuovo non serve. **Controllo del video** in **Scelte** (`MERGE_VIDEO_CHECK` nel `.env` dà il valore iniziale) fa leggere a Dyadrr i cambi di scena dei due video quando succede:
+
+- *Spento* (il predefinito): il video non si legge mai, come prima;
+- *Spiega i rifiuti*: il rifiuto dice se il video è a uno spostamento costante (*the video is at a constant 3253 ms (78 frames) in 12 windows*), se cambia anche lui o se ha troppo pochi tagli. La coppia resta rifiutata;
+- *Unisci allo spostamento del video*: quando il video è a uno spostamento costante e i punti di controllo sono entro ±200 ms da lui, la coppia si può unire lì. La sua scheda mostra lo spostamento *(dal video)*, l'avviso `VIDEO_OFFSET`, e **Unisci…** chiede ogni volta *Unisci allo spostamento del video*: il merge parte solo quando lo scegli. Non è mai una scelta fissa.
+
+Decodifica il video in 12 finestre di un minuto, solo per le coppie con i punti di controllo in disaccordo: minuti in più su una macchina con poche CPU e senza decodifica hardware (una seedbox con 2 vCPU), per questo è spento finché non lo accendi. Con *Spento* a Dyadrr non arriva niente di nuovo, così un'immagine di Dyadrr più vecchia (prima della 0.27.0) continua a funzionare; gli altri due valori vogliono Dyadrr 0.27.0 o successivo. Una coppia rifiutata prima del cambio non si rianalizza da sola: usa **Analizza di nuovo**. Il report mostra cosa ha trovato il controllo del video in **Misura** (esito, spostamento del video, ogni finestra).
+
+![Unisci…: lo spostamento del video da confermare](../img/screenshot/it/merge-video-offset-dark.png)
+
+![Il report: lo spostamento dal video, e il controllo del video](../img/screenshot/it/merge-video-report-dark.png)
+
 **La pagina.** La pagina **Merge** ha tre schede, ciascuna con il suo numero:
 
 - **Attive**, quella che si apre: le coppie che Dyadrr sta analizzando o unendo (o che aspettano il loro turno), quelle pronte da unire, le coppie previste e i file tenuti per un merge;

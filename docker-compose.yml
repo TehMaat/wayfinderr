@@ -33,6 +33,8 @@ services:
       - RIP_LANGUAGE=${RIP_LANGUAGE:-it}
       # Merge two rips of a film (better video + Italian audio) with Dyadrr (needs the dyadrr service)
       - MERGE_ENABLED=${MERGE_ENABLED:-false}
+      # Dyadrr's video check (off, diagnose, merge): the starting value, the GUI changes it
+      - MERGE_VIDEO_CHECK=${MERGE_VIDEO_CHECK:-off}
       # The release folder of a local release (SEEDING_DIR), read only: a film released
       # locally can still be merged where it seeds
       - LOCAL_RELEASE_DIR=/seeding

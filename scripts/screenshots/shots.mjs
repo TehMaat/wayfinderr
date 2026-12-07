@@ -91,5 +91,28 @@ export const shots = [
       await page.waitForTimeout(400);
     },
   },
+  {
+    // A pair whose offset comes from the video (issue #138): the merge at the video's offset still to confirm
+    name: 'merge-video-offset',
+    path: '/merge',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Merge…') }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('radiogroup', { name: tx('Merge at the offset of the video') }).waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // Its report: where the offset comes from, and what the video check found
+    name: 'merge-video-report',
+    path: '/merge/pairs/demo-video-offset/report',
+    prepare: async (page, tx) => {
+      const label = page.getByText(tx('Video check'), { exact: true }).first();
+      await label.waitFor();
+      await label.scrollIntoViewIfNeeded();
+      await page.evaluate(() => window.scrollBy(0, -260));
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'login', path: '/', signedOut: true },
 ];

@@ -1,7 +1,7 @@
-import type { MergeChoiceName, MergeInputsAfter, MergePair, MergePairStatus, Upload } from './store';
+import type { MergeChoiceName, MergeInputsAfter, MergePair, MergePairStatus, MergeSettingChoiceName, MergeVideoCheck, Upload } from './store';
 import { t } from '@/lib/i18n';
 
-// Dyadrr's four choices (its docs/en/cli.md, "Choices"): what each one decides and what each value does
+// Dyadrr's choices (its docs/en/cli.md, "Choices"): what each one decides and what each value does
 export const MERGE_CHOICES: Record<
   MergeChoiceName,
   { label: string; when: string; values: { value: string; label: string; hint: string }[] }
@@ -70,6 +70,17 @@ export const MERGE_CHOICES: Record<
       },
     ],
   },
+  videoOffset: {
+    label: t('Merge at the offset of the video'),
+    when: t('The checkpoints disagree, but the video is at a constant offset'),
+    values: [
+      {
+        value: 'accept',
+        label: t('Merge at the offset of the video'),
+        hint: t('The two videos match at a constant offset, from their scene cuts: the Italian goes there. Where the audio tracks used to measure disagree with the video, the Italian keeps the sync it has in its own file.'),
+      },
+    ],
+  },
 };
 
 /** "Ask each time", the value every choice also has in Choices */
@@ -94,6 +105,28 @@ export const INPUTS_AFTER: { value: MergeInputsAfter; label: string; hint: strin
 ];
 
 export const MERGE_CHOICE_NAMES = Object.keys(MERGE_CHOICES) as MergeChoiceName[];
+
+/** The choices that are settings: all but the offset of the video, confirmed before each merge */
+export const MERGE_SETTING_CHOICE_NAMES = MERGE_CHOICE_NAMES.filter((name): name is MergeSettingChoiceName => name !== 'videoOffset');
+
+/** Dyadrr's video check: what each value does, and what it costs */
+export const VIDEO_CHECKS: { value: MergeVideoCheck; label: string; hint: string }[] = [
+  {
+    value: 'off',
+    label: t('Off'),
+    hint: t('The video is never read: a pair whose checkpoints disagree is refused, as before.'),
+  },
+  {
+    value: 'diagnose',
+    label: t('Explain refusals'),
+    hint: t('When the checkpoints disagree, Dyadrr reads the scene cuts of the two videos and says in the refusal whether the video is at a constant offset. The pair stays refused.'),
+  },
+  {
+    value: 'merge',
+    label: t('Merge at the video offset'),
+    hint: t('As “Explain refusals”, and when the video is at a constant offset the pair can be merged there, after you confirm it before the merge.'),
+  },
+];
 
 /** What a value of a choice does, for its (i) */
 export const choiceValueHint = (name: MergeChoiceName, value: string | null) =>

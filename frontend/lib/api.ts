@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useAuthStore } from './auth';
 import type { DyadrrReport } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
-import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputsAfter, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
+import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputsAfter, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
 import { lang, tr } from '@/lib/i18n';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
@@ -237,10 +237,11 @@ export const ripsApi = {
     apiClient.get<TmdbMovie[]>('/api/rips/tmdb/search', { params: { query, year: year || undefined } }),
 };
 
-// The merge settings: Dyadrr's choices, the inputs after a merge, "Hold every new file"
+// The merge settings: Dyadrr's choices, the inputs after a merge, its video check, "Hold every new file"
 export interface MergeSettings {
   choices: MergeChoiceSettings;
   inputs: MergeInputsAfter;
+  videoCheck: MergeVideoCheck;
   holdAll: boolean;
 }
 
@@ -248,7 +249,7 @@ export interface MergeSettings {
 export const mergeApi = {
   getStatus: () => apiClient.get<{ status: MergeStatus }>('/api/merge'),
   getSettings: () => apiClient.get<MergeSettings>('/api/merge/settings'),
-  saveSettings: (settings: { choices?: Partial<MergeChoiceSettings>; inputs?: MergeInputsAfter; holdAll?: boolean }) =>
+  saveSettings: (settings: { choices?: Partial<MergeChoiceSettings>; inputs?: MergeInputsAfter; videoCheck?: MergeVideoCheck; holdAll?: boolean }) =>
     apiClient.put<MergeSettings>('/api/merge/settings', settings),
   // Pairs planned before their files arrive (also bookrr's, through the API)
   listPlans: () => apiClient.get<MergePlan[]>('/api/merge/plans'),
