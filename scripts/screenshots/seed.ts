@@ -108,7 +108,7 @@ const torrentOf = (f: (typeof films)[number], tag = 'DEMO') =>
   `${f.title.replace(/ /g, '.')}.${f.year}.${f.uhd ? '2160p.UHD' : '1080p'}.BluRay.${f.uhd ? 'HEVC' : 'AVC'}-${tag}`;
 
 /**
- * Dyadrr's report (format 1, 0.27.0) of a pair whose offset comes from the video (issue #138):
+ * Dyadrr's report (format 1, 0.28.0) of a pair whose offset comes from the video (issue #138):
  * the checkpoints of the two English tracks are 0 to 117 ms from the video's offset, 3253 ms.
  */
 const videoOffsetReport = (fileA: string, fileB: string) => {
@@ -153,7 +153,7 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
   });
   return {
     format: 1,
-    dyadrr: '0.27.0',
+    dyadrr: '0.28.0',
     mode: 'analyze',
     startedAt: ago(40).toISOString(),
     finishedAt: ago(21).toISOString(),
@@ -538,7 +538,7 @@ async function main() {
       fileB: grigiaIta.filepath,
       originalLanguage: 'en',
       status: 'ELIGIBLE',
-      dyadrrVersion: '0.27.0',
+      dyadrrVersion: '0.28.0',
       report: JSON.stringify(videoOffsetReport(grigiaUhd.filepath, grigiaIta.filepath)),
       startedAt: ago(40),
       completedAt: ago(21),
