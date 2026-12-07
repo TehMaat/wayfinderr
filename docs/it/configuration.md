@@ -88,6 +88,7 @@ Ci sono tutti nell'immagine Docker; in locale installali, oppure indica dove sta
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `MERGE_ENABLED` | `false` | Unisce due rip di un film con Dyadrr (servono il servizio `dyadrr` e `RIP_LANGUAGE=it`). Vedi [Merge con Dyadrr](usage.md#merge-con-dyadrr) |
+| `MERGE_VIDEO_CHECK` | `off` | Il controllo del video di Dyadrr quando i punti di controllo di una coppia non vanno d'accordo: `off`, `diagnose` (il rifiuto dice se il video è a uno spostamento costante) o `merge` (la coppia si può unire allo spostamento del video, dopo che lo confermi). Decodifica il video: minuti in più con poche CPU. Il valore iniziale: lo cambia **Scelte** nella pagina **Merge**. Vedi [Controllo del video](usage.md#merge-con-dyadrr) |
 | `LOCAL_RELEASE_DIR` | – | La cartella di pubblicazione di una pubblicazione locale (`SEEDING_DIR`), come la vede il backend, in sola lettura: un film pubblicato in locale va in coppia dove è in seeding, e Dyadrr lo legge come `/data/seeding`. Vuota: non montata. *Fissa nel compose* (`/seeding`) |
 
 ## Frontend (alla build)

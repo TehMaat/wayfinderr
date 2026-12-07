@@ -14,8 +14,8 @@ import {
 } from '@/components/ui/dialog';
 import { InfoHint } from '@/components/ui/info-hint';
 import { mergeApi } from '@/lib/api';
-import { ASK_EACH_TIME, INPUTS_AFTER, MERGE_CHOICES, MERGE_CHOICE_NAMES } from '@/lib/merge';
-import type { MergeChoiceSettings, MergeInputsAfter } from '@/lib/store';
+import { ASK_EACH_TIME, INPUTS_AFTER, MERGE_CHOICES, MERGE_SETTING_CHOICE_NAMES, VIDEO_CHECKS } from '@/lib/merge';
+import type { MergeChoiceSettings, MergeInputsAfter, MergeVideoCheck } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
@@ -61,11 +61,13 @@ function ChoiceButtons({
 
 /**
  * Dyadrr's four choices: a fixed value passed to every analysis and merge, or asked
- * each time (left pending by the analysis, chosen before the merge).
+ * each time (left pending by the analysis, chosen before the merge). Also what happens
+ * to the two files after a merge, and Dyadrr's video check (#138).
  */
 export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [choices, setChoices] = useState<MergeChoiceSettings | null>(null);
   const [inputs, setInputs] = useState<MergeInputsAfter>('keep');
+  const [videoCheck, setVideoCheck] = useState<MergeVideoCheck>('off');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
       .then(({ data }) => {
         setChoices(data.choices);
         setInputs(data.inputs);
+        setVideoCheck(data.videoCheck ?? 'off');
       })
       .catch((err) => {
         toast.error(t('Could not read the choices'), {
@@ -89,7 +92,7 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
     if (!choices) return;
     setSaving(true);
     try {
-      await mergeApi.saveSettings({ choices, inputs });
+      await mergeApi.saveSettings({ choices, inputs, videoCheck });
       toast.success(t('Choices saved'), {
         description: t('Used by the next analyses'),
       });
@@ -117,7 +120,7 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
           </div>
         ) : (
           <div className="space-y-4">
-            {MERGE_CHOICE_NAMES.map((name) => (
+            {MERGE_SETTING_CHOICE_NAMES.map((name) => (
               <div key={name} className="space-y-1.5">
                 <div>
                   <p className="text-sm font-medium">{MERGE_CHOICES[name].label}</p>
@@ -143,6 +146,20 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
                 options={INPUTS_AFTER}
                 value={inputs}
                 onChange={(value) => setInputs(value as MergeInputsAfter)}
+              />
+            </div>
+            <div className="space-y-1.5 border-t pt-4">
+              <div>
+                <p className="text-sm font-medium">{t('Video check')}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('When the checkpoints disagree, the scene cuts of the two videos tell whether the film is the same at a constant offset. It decodes the video in 12 windows of a minute: minutes more on a machine with few CPUs and no hardware decoding.')}</p>
+              </div>
+              <ChoiceButtons
+                ask={false}
+                label={t('Video check')}
+                options={VIDEO_CHECKS}
+                value={videoCheck}
+                onChange={(value) => setVideoCheck(value as MergeVideoCheck)}
               />
             </div>
           </div>

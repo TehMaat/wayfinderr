@@ -12,6 +12,7 @@ senza terminale.
 - [Caricamenti](#caricamenti)
 - [Rip](#rip)
 - [Pulizia dei torrent e pubblicazione](#pulizia-dei-torrent-e-pubblicazione)
+- [Merge](#merge)
 - [Database](#database)
 - [Chiedere aiuto](#chiedere-aiuto)
 
@@ -313,6 +314,25 @@ proprietà di `/output` se non riesce a scriverci.
 - **Il comando del tracker non parte**: il server (o la macchina del client, per una pubblicazione
   locale) deve avere `tmux` e `bash`, e il comando deve funzionare lì in una shell di login. La
   scheda **Tracker** mostra la sua uscita.
+
+## Merge
+
+### Rifiutata con `CHECKPOINT_CONTRADICTION`, ma è lo stesso film
+
+I due file si mettono in fila su una traccia audio che hanno tutti e due (di solito l'inglese), e
+quelle due tracce possono non andare d'accordo tra loro di qualche fotogramma in alcuni tratti
+mentre l'immagine è la stessa. **Analizza di nuovo** dà lo stesso risultato. Imposta **Controllo del
+video** in **Scelte** nella pagina **Merge** (o `MERGE_VIDEO_CHECK` nel `.env`) su *Spiega i rifiuti*
+e analizza di nuovo la coppia: il rifiuto dice allora se il video è a uno spostamento costante. Con
+*Unisci allo spostamento del video* una coppia così si può unire allo spostamento del video, dopo
+che lo scegli in **Unisci…** (vedi [Controllo del video](usage.md#merge-con-dyadrr)). Decodifica il
+video: su una macchina con poche CPU l'analisi di quella coppia dura minuti in più.
+
+### `BAD_ARGUMENTS` dopo aver acceso il controllo del video
+
+L'immagine di Dyadrr è più vecchia della 0.27.0 e non conosce `--video-check`: aggiornala
+(`DYADRR_TAG`, `docker compose --profile merge pull`), o rimetti **Controllo del video** su
+*Spento*.
 
 ## Database
 

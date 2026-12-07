@@ -70,6 +70,16 @@ test('an analyze job has the command, the two inputs and the given options', () 
   ]);
 });
 
+test('the video check is passed only when not off; the video offset only when confirmed (#138)', () => {
+  const job = { command: 'analyze' as const, inputs: ['/makemkv-output/A.mkv', '/makemkv-output/B.mkv'] as [string, string] };
+  // Off: nothing new reaches Dyadrr, so an older image without --video-check still works
+  assert.deepEqual(fakeJobs().jobLines({ ...job, videoCheck: 'off' }), fakeJobs().jobLines(job));
+  assert.deepEqual(fakeJobs().jobLines({ ...job, videoCheck: 'merge' }).slice(3), ['video-check=merge']);
+  assert.deepEqual(fakeJobs().jobLines({ ...job, videoCheck: 'diagnose' }).slice(3), ['video-check=diagnose']);
+  const merge = fakeJobs().jobLines({ ...job, command: 'merge', output: '/makemkv-output/Film.mkv', videoOffset: 'accept' });
+  assert.deepEqual(merge.slice(4), ['video-offset=accept', 'inputs=keep']);
+});
+
 test('a merge job always keeps the inputs: Wayfinderr deletes them itself', () => {
   const lines = fakeJobs().jobLines({
     command: 'merge',

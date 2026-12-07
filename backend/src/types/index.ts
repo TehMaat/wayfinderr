@@ -142,6 +142,7 @@ export interface LogsConfig {
 // Dyadrr container (services/merge)
 export interface MergeConfig {
   ENABLED: boolean;
+  VIDEO_CHECK: 'off' | 'diagnose' | 'merge'; // MERGE_VIDEO_CHECK: Dyadrr's video check until the GUI changes it
   JOBS_DIR: string; // shared with the Dyadrr runner, inside the watch folder
   SEEDING_DIR: string; // the release folder of a local release, read only ('' when not mounted)
   FOLDERS: { name: string; dir: string }[]; // mounted in the Dyadrr container as /data/<name>

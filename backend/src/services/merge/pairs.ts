@@ -13,7 +13,7 @@ import { filmByName } from '../filmLookup.js';
 import { outputName, ripper, safeFileName } from '../ripper/index.js';
 import { logs } from '../logs/index.js';
 import { dyadrr, mergeActive } from './index.js';
-import { currentProgress, DyadrrChoices, DyadrrEvent, DyadrrReport, jobOutcome } from './jobs.js';
+import { currentProgress, DyadrrChoices, DyadrrEvent, DyadrrReport, jobOutcome, VIDEO_CHECKS, VideoCheck } from './jobs.js';
 import { reportFileName, ReportStep } from './reportName.js';
 import { InputFile, InputNameTaken, orderMoves, pairLabels, planInputTargets, sideMedia, withoutLabel } from './inputNames.js';
 import { MediaInfo } from '../../types/index.js';
@@ -32,7 +32,12 @@ import { MediaInfo } from '../../types/index.js';
  * failed (NO_SPACE...) is not a refusal: the pair goes back to eligible, to retry.
  *
  * The four choices are settings: a fixed value, passed to every analysis, or "ask"
- * each time, left pending in the report and chosen before the merge.
+ * each time, left pending in the report and chosen before the merge. The fifth,
+ * merging at the offset of the video (issue #138), is never a setting: Dyadrr leaves
+ * it pending whenever it applies, and the user confirms it before the merge.
+ *
+ * Dyadrr's video check (off, diagnose, merge) is a setting too: MERGE_VIDEO_CHECK
+ * gives its value until the GUI changes it. Off is never passed to Dyadrr.
  *
  * A file released locally and seeding (seeding.ts) is paired where it seeds, in the
  * release folder mounted read only: it is read there, never moved or deleted, and its
@@ -50,8 +55,10 @@ export class MergeError extends Error {
 }
 
 export type ChoiceName = keyof DyadrrChoices;
+// The choices that are settings: all but videoOffset, always confirmed by the user
+export type SettingChoiceName = Exclude<ChoiceName, 'videoOffset'>;
 export type ChoiceSetting = 'ask' | string;
-export type ChoiceSettings = Record<ChoiceName, ChoiceSetting>;
+export type ChoiceSettings = Record<SettingChoiceName, ChoiceSetting>;
 
 // The values of each choice (Dyadrr's docs/en/cli.md, "Choices"), the default first
 export const CHOICE_VALUES: Record<ChoiceName, readonly string[]> = {
@@ -59,9 +66,13 @@ export const CHOICE_VALUES: Record<ChoiceName, readonly string[]> = {
   italian: ['all', 'main'],
   referenceItalianSubs: ['keep', 'drop'],
   edgeMismatch: ['drop', 'keep'],
+  videoOffset: ['accept'],
 };
 const CHOICE_NAMES = Object.keys(CHOICE_VALUES) as ChoiceName[];
+export const SETTING_CHOICE_NAMES = CHOICE_NAMES.filter((name): name is SettingChoiceName => name !== 'videoOffset');
 const SETTINGS_KEY = 'merge.choices';
+// Dyadrr's video check: off, diagnose, merge (MERGE_VIDEO_CHECK until set here)
+const VIDEO_CHECK_KEY = 'merge.videoCheck';
 // After a merge: keep the two files (deletable from the GUI) or delete them
 const INPUTS_KEY = 'merge.inputs';
 export type InputsAfter = 'keep' | 'delete';
@@ -119,7 +130,7 @@ export const parseChoiceSettings = (raw: string | undefined): ChoiceSettings => 
     stored = {};
   }
   const settings = { ...DEFAULT_CHOICES };
-  for (const name of CHOICE_NAMES) {
+  for (const name of SETTING_CHOICE_NAMES) {
     const value = stored[name];
     if (typeof value === 'string' && (value === 'ask' || CHOICE_VALUES[name].includes(value))) settings[name] = value;
   }
@@ -129,9 +140,13 @@ export const parseChoiceSettings = (raw: string | undefined): ChoiceSettings => 
 /** The fixed choices, passed to Dyadrr; the ones to ask are left out (pending in the report). */
 export const fixedChoices = (settings: ChoiceSettings): DyadrrChoices => {
   const fixed: Record<string, string> = {};
-  for (const name of CHOICE_NAMES) if (settings[name] !== 'ask') fixed[name] = settings[name];
+  for (const name of SETTING_CHOICE_NAMES) if (settings[name] !== 'ask') fixed[name] = settings[name];
   return fixed as DyadrrChoices;
 };
+
+/** The video check saved in the GUI, else MERGE_VIDEO_CHECK. */
+export const parseVideoCheck = (stored: string | undefined): VideoCheck =>
+  stored && VIDEO_CHECKS.includes(stored as VideoCheck) ? (stored as VideoCheck) : config.MERGE.VIDEO_CHECK;
 
 /** What the GUI shows of a report: the full one is large (every checkpoint, every track). */
 export const reportSummary = (report: DyadrrReport | null) => {
@@ -148,6 +163,19 @@ export const reportSummary = (report: DyadrrReport | null) => {
     measureLanguage: measurement?.language ?? null,
     offsetMs: measurement?.offset?.offsetMs ?? plan?.offsetMs ?? null,
     dispersionMs: measurement?.offset?.dispersionMs ?? null,
+    // Where S comes from: the audio, or the video's scene cuts (Dyadrr's --video-check merge)
+    offsetSource: measurement?.offset?.source === 'video' ? 'video' : 'audio',
+    // Dyadrr's video check, when it read the video: what it found, in how many windows
+    video: measurement?.video
+      ? {
+          mode: measurement.video.mode,
+          result: measurement.video.result,
+          offsetMs: measurement.video.offsetMs ?? null,
+          frames: measurement.video.frames ?? null,
+          validWindows: (measurement.video.windows ?? []).filter((w: Record<string, unknown>) => typeof w.offsetMs === 'number').length,
+          windows: (measurement.video.windows ?? []).length,
+        }
+      : null,
     coverage: measurement?.commonMaterial?.coverage ?? null,
     film: plan?.film ?? null,
     commonMaterial: plan?.commonMaterial ?? null,
@@ -275,6 +303,18 @@ class MergePairs extends EventEmitter {
     return value;
   }
 
+  async getVideoCheck(): Promise<VideoCheck> {
+    return parseVideoCheck((await db.getSettings([VIDEO_CHECK_KEY]))[VIDEO_CHECK_KEY]);
+  }
+
+  async setVideoCheck(value: unknown): Promise<VideoCheck> {
+    if (typeof value !== 'string' || !VIDEO_CHECKS.includes(value as VideoCheck)) {
+      throw new MergeError(`videoCheck must be one of ${VIDEO_CHECKS.join(', ')}`, 400);
+    }
+    await db.setSettings({ [VIDEO_CHECK_KEY]: value });
+    return value as VideoCheck;
+  }
+
   async getChoiceSettings(): Promise<ChoiceSettings> {
     return parseChoiceSettings((await db.getSettings([SETTINGS_KEY]))[SETTINGS_KEY]);
   }
@@ -282,12 +322,13 @@ class MergePairs extends EventEmitter {
   async setChoiceSettings(values: Record<string, unknown>): Promise<ChoiceSettings> {
     const settings = await this.getChoiceSettings();
     for (const [name, value] of Object.entries(values)) {
-      if (!CHOICE_NAMES.includes(name as ChoiceName)) throw new MergeError(`Unknown choice: ${name}`, 400);
-      const allowed = ['ask', ...CHOICE_VALUES[name as ChoiceName]];
+      if (name === 'videoOffset') throw new MergeError('videoOffset is not a setting: it is confirmed before each merge', 400);
+      if (!SETTING_CHOICE_NAMES.includes(name as SettingChoiceName)) throw new MergeError(`Unknown choice: ${name}`, 400);
+      const allowed = ['ask', ...CHOICE_VALUES[name as SettingChoiceName]];
       if (typeof value !== 'string' || !allowed.includes(value)) {
         throw new MergeError(`${name} must be one of ${allowed.join(', ')}`, 400);
       }
-      settings[name as ChoiceName] = value;
+      settings[name as SettingChoiceName] = value;
     }
     await db.setSettings({ [SETTINGS_KEY]: JSON.stringify(settings) });
     return settings;
@@ -411,6 +452,7 @@ class MergePairs extends EventEmitter {
       inputs: [a.file, b.file],
       originalLanguage: language ?? undefined,
       ...fixedChoices(await this.getChoiceSettings()),
+      videoCheck: await this.getVideoCheck(),
     });
     this.lastProgress.delete(id);
     const updated = await db.updateMergePair(id, {

@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-07
+
+### New
+- **Video check** (#138): **Choices** on the **Merge** page, and `MERGE_VIDEO_CHECK` in `.env` for the starting value, set Dyadrr's video check: *Off* (the default), *Explain refusals* (a pair whose checkpoints disagree is refused with what the scene cuts of the two videos say) or *Merge at the video offset* (such a pair can be merged at the video's offset when it is constant). It decodes the video, so it stays off until turned on.
+- **Merge at the offset of the video** (#138): a pair whose offset comes from the video shows it *(from the video)* with the `VIDEO_OFFSET` warning, and **Merge…** always asks to confirm it; it is never a fixed choice.
+- **Report** (#138): **Measure** shows where the offset comes from and the video check (result, the video's offset, every window).
+
+### Upgrade notes
+- *Explain refusals* and *Merge at the video offset* need Dyadrr 0.27.0 or later (TehMaat/dyadrr#59); with *Off* nothing changes for an older image.
+
 ## [0.47.0] - 2026-12-02
 
 ### New

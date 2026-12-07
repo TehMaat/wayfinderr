@@ -378,9 +378,13 @@ export interface MergeStatus {
   held: number; // files held for a merge
 }
 
-// Dyadrr's four choices (its docs/en/cli.md): a fixed value for every merge, or 'ask' each time
-export type MergeChoiceName = 'tail' | 'italian' | 'referenceItalianSubs' | 'edgeMismatch';
-export type MergeChoiceSettings = Record<MergeChoiceName, string>;
+// Dyadrr's choices (its docs/en/cli.md): a fixed value for every merge, or 'ask' each time;
+// videoOffset (merge at the offset of the video, #138) is never a setting, always confirmed
+export type MergeChoiceName = 'tail' | 'italian' | 'referenceItalianSubs' | 'edgeMismatch' | 'videoOffset';
+export type MergeSettingChoiceName = Exclude<MergeChoiceName, 'videoOffset'>;
+export type MergeChoiceSettings = Record<MergeSettingChoiceName, string>;
+// Dyadrr's video check (--video-check): off, a diagnosis of a refusal, or the offset of the merge
+export type MergeVideoCheck = 'off' | 'diagnose' | 'merge';
 
 // A source torrent's .torrent sent before its upload exists (bookrr, by hand): copied
 // into its upload once the rip of its download is done (GET /api/source-torrents)
@@ -458,6 +462,16 @@ export interface MergeSummary {
   measureLanguage: string | null;
   offsetMs: number | null;
   dispersionMs: number | null;
+  offsetSource?: 'audio' | 'video'; // S from the video's scene cuts, confirmed before the merge
+  // Dyadrr's video check, when it read the video
+  video?: {
+    mode: 'diagnose' | 'merge';
+    result: 'constant' | 'changes' | 'insufficient';
+    offsetMs: number | null;
+    frames: number | null;
+    validWindows: number;
+    windows: number;
+  } | null;
   coverage: number | null; // 0-1
   film: { startMs: number; endMs: number } | null;
   commonMaterial: { startMs: number; endMs: number } | null;

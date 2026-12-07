@@ -121,6 +121,11 @@ function Result({ summary }: { summary: MergeSummary }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Fact label={t('Offset')} hint={t('Where the Italian goes on the better video\'s timeline (S): positive, later')}>
           {formatOffset(summary.offsetMs)}
+          {summary.offsetSource === 'video' && (
+            <span className="text-muted-foreground" title={t('From the scene cuts of the two videos: the checkpoints disagree, confirm it before the merge')}>
+              {' '}{t('(from the video)')}
+            </span>
+          )}
         </Fact>
         <Fact label={t('In common')} hint={t('Share of the better video matched in the Italian file')}>
           {summary.coverage !== null ? `${Math.round(summary.coverage * 100)}%` : '—'}

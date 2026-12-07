@@ -32,7 +32,14 @@ export interface DyadrrChoices {
   italian?: 'all' | 'main';
   referenceItalianSubs?: 'keep' | 'drop';
   edgeMismatch?: 'drop' | 'keep';
+  // Merge at the offset of the video (Dyadrr's --video-offset): never a setting, always confirmed by the user
+  videoOffset?: 'accept';
 }
+
+// Dyadrr's video check (its docs/en/cli.md, "Video check"): off is never written to a job,
+// so an older Dyadrr image without the option still runs the analyses
+export type VideoCheck = 'off' | 'diagnose' | 'merge';
+export const VIDEO_CHECKS: readonly VideoCheck[] = ['off', 'diagnose', 'merge'];
 
 export interface DyadrrJob extends DyadrrChoices {
   command: DyadrrCommand;
@@ -41,6 +48,7 @@ export interface DyadrrJob extends DyadrrChoices {
   expect?: string; // merge only: the confirmed analyze report
   tempDir?: string;
   originalLanguage?: string; // ISO 639-1 or 639-2, from TMDB
+  videoCheck?: VideoCheck; // analyze only; left out when off
 }
 
 // A folder shared with the Dyadrr container, mounted there as /data/<name>
@@ -208,6 +216,8 @@ export class DyadrrJobs {
       ['italian', job.italian],
       ['reference-italian-subs', job.referenceItalianSubs],
       ['edge-mismatch', job.edgeMismatch],
+      ['video-offset', job.videoOffset],
+      ['video-check', job.videoCheck === 'off' ? undefined : job.videoCheck],
     ];
     for (const [key, value] of values) {
       if (value !== undefined) lines.push(`${key}=${noLineBreak(key, value)}`);

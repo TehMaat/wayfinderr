@@ -12,6 +12,7 @@ filters, without a terminal.
 - [Uploads](#uploads)
 - [Rips](#rips)
 - [Torrent cleanup and release](#torrent-cleanup-and-release)
+- [Merge](#merge)
 - [Database](#database)
 - [Asking for help](#asking-for-help)
 
@@ -299,6 +300,24 @@ Set its `USER_ID`/`GROUP_ID` to the owner of the watch folder: at start it takes
 - **The tracker command does not start**: the server (or the client's machine, for a local release)
   needs `tmux` and `bash`, and the command must work in a login shell there. The **Tracker** card
   shows its output.
+
+## Merge
+
+### Refused with `CHECKPOINT_CONTRADICTION`, but it is the same film
+
+The two files are lined up on an audio track both have (usually English), and those two tracks
+can disagree with each other by a few frames in some stretches while the picture is the same.
+**Analyze again** gives the same result. Set **Video check** in **Choices** on the **Merge** page
+(or `MERGE_VIDEO_CHECK` in `.env`) to *Explain refusals* and analyze the pair again: the refusal
+then says whether the video is at a constant offset. With *Merge at the video offset* such a pair
+can be merged at the video's offset, after you choose it in **Merge…** (see
+[Video check](usage.md#merge-with-dyadrr)). It decodes the video: on a machine with few CPUs the
+analysis of that pair takes minutes more.
+
+### `BAD_ARGUMENTS` after turning on the video check
+
+The Dyadrr image is older than 0.27.0 and does not know `--video-check`: update it (`DYADRR_TAG`,
+`docker compose --profile merge pull`), or set **Video check** back to *Off*.
 
 ## Database
 

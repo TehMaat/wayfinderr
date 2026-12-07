@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DyadrrReport } from './jobs.js';
-import { DEFAULT_CHOICES, fixedChoices, pairOfUploads, pairToForget, parseChoiceSettings, progressPercent, reportSummary } from './pairs.js';
+import { DEFAULT_CHOICES, fixedChoices, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
 
 test('choice settings: "ask" by default, invalid stored values dropped', () => {
   assert.deepEqual(parseChoiceSettings(undefined), DEFAULT_CHOICES);
@@ -20,6 +20,19 @@ test('only the fixed choices are passed to Dyadrr: the others stay pending', () 
     tail: 'trim',
     referenceItalianSubs: 'drop',
   });
+});
+
+test('the video offset is never a setting: always confirmed before the merge (#138)', () => {
+  assert.ok(!SETTING_CHOICE_NAMES.includes('videoOffset' as never));
+  assert.equal(parseChoiceSettings(JSON.stringify({ videoOffset: 'accept' })).hasOwnProperty('videoOffset'), false);
+  assert.deepEqual(fixedChoices({ ...DEFAULT_CHOICES }), {});
+});
+
+test('the video check: the saved value, else MERGE_VIDEO_CHECK (off when unset)', () => {
+  assert.equal(parseVideoCheck('merge'), 'merge');
+  assert.equal(parseVideoCheck('diagnose'), 'diagnose');
+  assert.equal(parseVideoCheck('always'), 'off');
+  assert.equal(parseVideoCheck(undefined), 'off');
 });
 
 test('progress within a phase: percent, done of total, or step of steps', () => {
@@ -103,7 +116,31 @@ test('a refused report, and one written by the runner with the outcome only', ()
   assert.equal(refused.offsetMs, null);
   assert.deepEqual(refused.choices, []);
   assert.deepEqual(refused.checkpoints, []);
+  assert.equal(refused.video, null);
+  assert.equal(refused.offsetSource, 'audio');
   assert.equal(reportSummary(null), null);
+});
+
+test('the report summary says what the video check found, and where S comes from (#138)', () => {
+  const windows = [
+    ...Array.from({ length: 10 }, (_, i) => ({ positionMs: i * 600000, durationMs: 60000, referenceCuts: 14, donorCuts: 15, matched: 12, offsetMs: 3253.2 })),
+    { positionMs: 6000000, durationMs: 60000, referenceCuts: 2, donorCuts: 2, matched: 1, offsetMs: null },
+  ];
+  const summary = reportSummary({
+    format: 1,
+    dyadrr: '0.27.0',
+    mode: 'analyze',
+    decision: 'eligible',
+    reasons: [],
+    measurement: {
+      language: 'eng',
+      offset: { anchorMs: 3290, medianMs: 3260, offsetMs: 3253, dispersionMs: 18, source: 'video' },
+      video: { mode: 'merge', result: 'constant', offsetMs: 3253, frames: 78, medianMs: 3253.2, windows },
+    },
+    warnings: [{ code: 'VIDEO_OFFSET', message: 'the offset comes from the video, 3253 ms (78 frames)', source: 'analysis' }],
+  } as unknown as DyadrrReport)!;
+  assert.equal(summary.offsetSource, 'video');
+  assert.deepEqual(summary.video, { mode: 'merge', result: 'constant', offsetMs: 3253, frames: 78, validWindows: 10, windows: 11 });
 });
 
 test('the merge summary: the delivered file, the --expect check, the warnings', async () => {

@@ -1,6 +1,6 @@
 {
   "name": "wayfinderr-backend",
-  "version": "0.47.0",
+  "version": "0.48.0",
   "description": "Wayfinderr - Automatic MKV file uploader with smart server selection",
   "main": "dist/index.js",
   "scripts": {
