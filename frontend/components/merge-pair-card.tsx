@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileText,
+  FileX2,
   FileVideo,
   Loader2,
   Merge,
@@ -24,6 +25,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { HeldActions } from '@/components/held-notice';
 import { MergeConfirmDialog } from '@/components/merge-confirm-dialog';
+import { DeleteInputsDialog, hasFilesToDelete } from '@/components/merge-delete-inputs-dialog';
 import { CheckpointStrip } from '@/components/report/checkpoint-chart';
 import { CHECKPOINT_OUTCOMES, withClock } from '@/lib/dyadrr';
 import { mergeApi } from '@/lib/api';
@@ -254,6 +256,7 @@ export function MergePairCard({
   const analyzing = pair.status === 'ANALYZING' || pair.status === 'MERGING';
   const merged = pair.status === 'MERGED';
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [deleteFilesOpen, setDeleteFilesOpen] = useState(false);
 
   const run = async (action: () => Promise<unknown>, failure: string) => {
     setBusy(true);
@@ -386,8 +389,7 @@ export function MergePairCard({
               )}
             </span>
           </p>
-          <p className="text-xs text-muted-foreground">
-            {t('The two files were')}{' '}{pair.inputsAfter === 'delete' ? t('deleted (the ones in the watch folder)') : 'kept'}{t('; their source torrents are cleaned up once the merged file is on a server.')}</p>
+          <MergedFiles pair={pair} onDelete={() => setDeleteFilesOpen(true)} />
           {(pair.mergeSummary?.warnings ?? []).length > 0 && (
             <ul className="space-y-1">
               {pair.mergeSummary!.warnings.map((w, i) => (
@@ -428,7 +430,31 @@ export function MergePairCard({
       {mergeOpen && <MergeConfirmDialog pair={pair} open={mergeOpen} onOpenChange={setMergeOpen} />}
 
       <RemovePairDialog pair={pair} open={removeOpen} onOpenChange={setRemoveOpen} />
+      {deleteFilesOpen && <DeleteInputsDialog pair={pair} open={deleteFilesOpen} onOpenChange={setDeleteFilesOpen} />}
     </Card>
+  );
+}
+
+/** The two files a pair was merged from: kept or deleted, and Delete files… while one can go (issue #144) */
+function MergedFiles({ pair, onDelete }: { pair: MergePair; onDelete: () => void }) {
+  return (
+    <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0 space-y-0.5">
+        {pair.inputFiles.map((f) => (
+          <p key={f.uploadId + f.file} className="break-all">
+            <span className={f.deletedAt ? 'line-through' : 'text-foreground'}>{fileName(f.file)}</span>{' '}
+            · {f.deletedAt ? t('deleted') : f.where === 'seeding' ? t('kept: a film released locally seeds from it') : t('kept')}
+          </p>
+        ))}
+        <p>{t('Their source torrents are cleaned up once the merged file is on a server or released locally.')}</p>
+      </div>
+      {hasFilesToDelete(pair) && (
+        <Button size="sm" variant="outline" className="shrink-0" onClick={onDelete}>
+          <FileX2 />
+          {t('Delete files…')}
+        </Button>
+      )}
+    </div>
   );
 }
 

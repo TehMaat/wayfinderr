@@ -182,6 +182,24 @@ router.get('/pairs/:id/merge-report', async (req: Request, res: Response) => {
   }
 });
 
+// GET the two files of a merged pair, each with where it stands: what can be deleted (issue #144)
+router.get('/pairs/:id/inputs', async (req: Request, res: Response) => {
+  try {
+    res.json(await mergePairs.inputs(req.params.id));
+  } catch (error) {
+    fail(res, error, 'read the files of the pair');
+  }
+});
+
+// POST delete some of the two files of a merged pair, kept after the merge: { uploadIds: [...] }
+router.post('/pairs/:id/inputs/delete', async (req: Request, res: Response) => {
+  try {
+    res.json(await mergePairs.deleteInputs(req.params.id, req.body?.uploadIds));
+  } catch (error) {
+    fail(res, error, 'delete the files of the pair');
+  }
+});
+
 router.post('/pairs/:id/cancel', async (req: Request, res: Response) => {
   try {
     res.json(await mergePairs.cancel(req.params.id));

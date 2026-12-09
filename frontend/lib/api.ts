@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useAuthStore } from './auth';
 import type { DyadrrReport } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
-import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputsAfter, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
+import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
 import { lang, tr } from '@/lib/i18n';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
@@ -278,6 +278,9 @@ export const mergeApi = {
     apiClient.post<MergePair>(`/api/merge/pairs/${id}/analyze`, originalLanguage === undefined ? {} : { originalLanguage }),
   cancelPair: (id: string) => apiClient.post<MergePair>(`/api/merge/pairs/${id}/cancel`),
   removePair: (id: string) => apiClient.delete(`/api/merge/pairs/${id}`),
+  // The two files of a merged pair as they stand now, and deleting some of them (issue #144)
+  pairInputs: (id: string) => apiClient.get<MergeInputNow[]>(`/api/merge/pairs/${id}/inputs`),
+  deleteInputs: (id: string, uploadIds: string[]) => apiClient.post<MergePair>(`/api/merge/pairs/${id}/inputs/delete`, { uploadIds }),
   // Dyadrr's full reports: the analysis, and the merge's
   getReport: (id: string) => apiClient.get<DyadrrReport>(`/api/merge/pairs/${id}/report`),
   getMergeReport: (id: string) => apiClient.get<DyadrrReport>(`/api/merge/pairs/${id}/merge-report`),

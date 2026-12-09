@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FileText, FileVideo, ScrollText, Trash2 } from 'lucide-react';
+import { FileText, FileVideo, FileX2, ScrollText, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ColGroup, ColumnHeader } from '@/components/column-layout';
 import { RemovePairDialog } from '@/components/merge-pair-card';
+import { DeleteInputsDialog, hasFilesToDelete } from '@/components/merge-delete-inputs-dialog';
 import { StatusBadge } from '@/components/status-badge';
 import { useColumnLayout, type Column } from '@/lib/columns';
 import { fileName } from '@/lib/merge';
@@ -32,21 +33,22 @@ function UploadCell({ pair }: { pair: MergePair }) {
   );
 }
 
+/** The two files it was merged from: a deleted one struck through */
 function Sources({ pair }: { pair: MergePair }) {
   return (
     <div className="min-w-0 text-xs text-muted-foreground">
-      <div className="truncate" title={fileName(pair.fileA)}>
-        {fileName(pair.fileA)}
-      </div>
-      <div className="truncate" title={fileName(pair.fileB)}>
-        {fileName(pair.fileB)}
-      </div>
+      {pair.inputFiles.map((f) => (
+        <div key={f.uploadId + f.file} className={f.deletedAt ? 'truncate line-through' : 'truncate'} title={fileName(f.file)}>
+          {fileName(f.file)}
+        </div>
+      ))}
     </div>
   );
 }
 
 function Actions({ pair }: { pair: MergePair }) {
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [deleteFilesOpen, setDeleteFilesOpen] = useState(false);
   return (
     // The row opens the pair: the buttons do their own thing
     <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
@@ -75,12 +77,20 @@ function Actions({ pair }: { pair: MergePair }) {
           </Link>
         </Button>
       </Tooltip>
+      {hasFilesToDelete(pair) && (
+        <Tooltip content={t('Delete the files it was merged from')}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Delete files…')} onClick={() => setDeleteFilesOpen(true)}>
+            <FileX2 />
+          </Button>
+        </Tooltip>
+      )}
       <Tooltip content="Remove the pair (the files stay)">
         <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Remove')} onClick={() => setRemoveOpen(true)}>
           <Trash2 />
         </Button>
       </Tooltip>
       <RemovePairDialog pair={pair} open={removeOpen} onOpenChange={setRemoveOpen} />
+      {deleteFilesOpen && <DeleteInputsDialog pair={pair} open={deleteFilesOpen} onOpenChange={setDeleteFilesOpen} />}
     </div>
   );
 }
@@ -91,7 +101,7 @@ const COLUMNS: Column[] = [
   { id: 'upload', width: 160, minWidth: 96 },
   { id: 'files', width: 112, minWidth: 80 },
   { id: 'merged', width: 96, minWidth: 64 },
-  { id: 'actions', width: 136, fixed: true },
+  { id: 'actions', width: 164, fixed: true },
 ];
 
 /** The merged pairs, newest first, one row each: a row opens the pair's page */
@@ -99,7 +109,10 @@ export function MergedTable({ pairs }: { pairs: MergePair[] }) {
   const router = useRouter();
   const layout = useColumnLayout(COLUMNS, { storageKey: 'merged', resizable: true, alwaysFixed: true });
   const rows = [...pairs].sort((a, b) => (b.mergedAt ?? b.createdAt).localeCompare(a.mergedAt ?? a.createdAt));
-  const files = (pair: MergePair) => (pair.inputsAfter === 'delete' ? t('Deleted') : t('Kept'));
+  const files = (pair: MergePair) => {
+    const deleted = pair.inputFiles.filter((f) => f.deletedAt).length;
+    return deleted === 0 ? t('Kept') : deleted === 1 ? t('One deleted') : t('Deleted');
+  };
 
   return (
     <>

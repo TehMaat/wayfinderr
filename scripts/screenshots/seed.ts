@@ -470,18 +470,48 @@ async function main() {
     },
   });
 
-  // Merged pairs, for the Merged tab, their two files named after what each brings: one on a server (the two files deleted), one the watch folder has not picked up yet
+  // Merged pairs, for the Merged tab, their two files named after what each brings: one on a server (the two files
+  // deleted after the merge), one the watch folder has not picked up yet, its two files kept (Delete files…, issue #144)
   const uhdName = (f: (typeof films)[number]) => `${f.title} (${f.year}) 2160p.mkv`;
   const itaName = (f: (typeof films)[number]) => `${f.title} (${f.year}) ITA.mkv`;
   for (const [f, upload, minutesAgo, inputsAfter] of [
     [lanterne, lanterneUpload, 230, 'delete'],
     [sabbia, null, 2, 'keep'],
   ] as const) {
+    const kept = inputsAfter === 'keep';
+    // Kept: the two files are still there, one merged, the other already on a server before the merge
+    const inputs = kept
+      ? await Promise.all(
+          [
+            { name: uhdName(f), status: 'MERGED', share: 2.4, uhd: true, minutesAgo: 90 },
+            { name: itaName(f), status: 'COMPLETED', share: 1, uhd: false, minutesAgo: 60 * 24 * 12 },
+          ].map(({ name, status, share, uhd, minutesAgo: created }) => {
+            writeFileSync(watch(name), '');
+            const size = BigInt(Math.round(f.gb * share * GB));
+            return prisma.upload.create({
+              data: {
+                filename: name,
+                filepath: watch(name),
+                size,
+                status,
+                mediaInfo: media({ ...f, uhd, hdr: uhd, original: f.lang, italian: !uhd, title: f.title }),
+                hasItalianAudio: !uhd,
+                hasItalianSubtitles: !uhd,
+                createdAt: ago(created),
+                holdMessage: status === 'MERGED' ? `Merged into ${fileOf(f)}` : null,
+                ...(status === 'COMPLETED'
+                  ? { serverId: beta.id, progress: 100, progressBytes: size, startedAt: ago(created - 20), completedAt: ago(created - 40) }
+                  : {}),
+              },
+            });
+          })
+        )
+      : null;
+    // Deleted: the two uploads are gone (removed from the history); their paths stay on the pair
     await prisma.mergePair.create({
       data: {
-        // The two files are gone from the uploads (deleted after the merge): their paths stay on the pair
-        uploadAId: `demo-merged-${f.year}-a`,
-        uploadBId: `demo-merged-${f.year}-b`,
+        uploadAId: inputs?.[0].id ?? `demo-merged-${f.year}-a`,
+        uploadBId: inputs?.[1].id ?? `demo-merged-${f.year}-b`,
         fileA: watch(uhdName(f)),
         fileB: watch(itaName(f)),
         originalLanguage: f.lang.slice(0, 2),
@@ -490,6 +520,8 @@ async function main() {
         outputPath: watch(fileOf(f)),
         outputUploadId: upload?.id ?? null,
         inputsAfter,
+        fileADeletedAt: kept ? null : ago(minutesAgo),
+        fileBDeletedAt: kept ? null : ago(minutesAgo),
         mergedAt: ago(minutesAgo),
         startedAt: ago(minutesAgo + 40),
         completedAt: ago(minutesAgo + 25),
