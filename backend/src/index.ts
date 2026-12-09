@@ -197,16 +197,10 @@ jobQueue.on('upload-completed', ({ uploadId }) => {
     type: 'upload-completed',
     uploadId,
   });
-  // Uploaded: the source torrent can go; for a merged file, the ones of both its inputs too
+  // Uploaded: the source torrent can go; for a merged file, the ones of both its inputs
   torrentCleanup
     .handleUploadCompleted(uploadId)
     .catch((error) => logger.error({ uploadId, error }, 'Torrent cleanup failed'));
-  mergePairs
-    .inputsOfUploadedOutput(uploadId)
-    .then(async (inputs) => {
-      for (const input of inputs) await torrentCleanup.handleUploadCompleted(input);
-    })
-    .catch((error) => logger.error({ uploadId, error }, 'Torrent cleanup of the merge inputs failed'));
   // On the server: the name to confirm (releaseAuto), then the tracker
   releaseManager
     .handleUploadCompleted(uploadId)

@@ -387,7 +387,7 @@ export function MergePairCard({
             </span>
           </p>
           <p className="text-xs text-muted-foreground">
-            {t('The two files were')}{' '}{pair.inputsAfter === 'delete' ? t('deleted (the ones in the watch folder)') : 'kept'}{t('; their source torrents are cleaned up once the merged file is on a server.')}</p>
+            {t('The two files were')}{' '}{pair.inputsAfter === 'delete' ? t('deleted (the ones in the watch folder)') : t('kept')}{t('; their source torrents are cleaned up once the merged file is on a server or released locally.')}</p>
           {(pair.mergeSummary?.warnings ?? []).length > 0 && (
             <ul className="space-y-1">
               {pair.mergeSummary!.warnings.map((w, i) => (

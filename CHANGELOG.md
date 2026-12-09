@@ -4,6 +4,11 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.48.1] - 2026-12-09
+
+### Fixed
+- **Torrent cleanup after a merge** (#141): a merged file released locally now cleans up the source torrents of its two files too, as when it is uploaded to a server. Before, they stayed in the download client.
+
 ## [0.48.0] - 2026-12-07
 
 ### New
