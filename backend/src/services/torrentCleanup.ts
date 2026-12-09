@@ -142,6 +142,22 @@ const recentMkvActivity = async (): Promise<string | null> => {
 const isMergeOutput = async (uploadId: string): Promise<boolean> =>
   (await db.getMergePairsByStatus(['MERGING', 'MERGED'])).some((p) => p.outputUploadId === uploadId);
 
+/**
+ * The inputs of a merged file, once it is done (on a server, or released locally): the
+ * ones counted as done through the merge (MERGED). An input already on a server had its
+ * torrent cleaned up after its own upload.
+ */
+const mergedInputsOf = async (uploadId: string): Promise<Upload[]> => {
+  const pair = (await db.getMergePairsByStatus(['MERGED'])).find((p) => p.outputUploadId === uploadId);
+  if (!pair) return [];
+  const inputs: Upload[] = [];
+  for (const id of [pair.uploadAId, pair.uploadBId]) {
+    const input = await db.getUploadById(id);
+    if (input?.status === 'MERGED') inputs.push(input);
+  }
+  return inputs;
+};
+
 export class TorrentCleanup extends EventEmitter {
   // One pending removal per torrent hash
   private timers = new Map<string, NodeJS.Timeout>();
@@ -220,13 +236,18 @@ export class TorrentCleanup extends EventEmitter {
     ids.forEach((uploadId) => this.emit('torrent-updated', { uploadId, torrentStatus }));
   }
 
-  /** Called once an upload is COMPLETED: find its torrent and schedule the removal */
+  /**
+   * Called once an upload is done, on a server or released locally (COMPLETED): find
+   * its torrent and schedule the removal. A merged file has no source torrent of its
+   * own: the ones of its two inputs go instead (issue #141).
+   */
   async handleUploadCompleted(uploadId: string): Promise<void> {
     const upload = await db.getUploadById(uploadId);
-    // MERGED: an input of a merge, done once the merged file is on a server
-    if (!upload || (upload.status !== 'COMPLETED' && upload.status !== 'MERGED')) return;
-    // A merged file has no source torrent of its own: its sources are its two inputs'
-    if (await isMergeOutput(uploadId)) return;
+    if (!upload || upload.status !== 'COMPLETED') return;
+    if (await isMergeOutput(uploadId)) {
+      for (const input of await mergedInputsOf(uploadId)) await this.findTorrent(input);
+      return;
+    }
     await this.findTorrent(upload);
   }
 

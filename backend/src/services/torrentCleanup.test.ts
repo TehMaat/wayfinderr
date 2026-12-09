@@ -1,7 +1,9 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MergePair, Upload } from '@prisma/client';
+import { db } from './database.js';
 import { QbitTorrent } from './qbittorrent.js';
-import { scoreAgainst, topLevelName } from './torrentCleanup.js';
+import { scoreAgainst, topLevelName, torrentCleanup } from './torrentCleanup.js';
 import { parseName } from './nameMatch.js';
 
 const torrent = (name: string, save_path: string, content_path: string) =>
@@ -34,4 +36,55 @@ test('the best of the MKV names and torrent titles counts', () => {
   const names = [parseName('IL_PADRINO_t00.mkv')];
   const match = scoreAgainst(names, { titles: ['the godfather', 'il padrino', 'der pate'], year: 1972 });
   assert.deepEqual(match, { score: 100, matched: 'il padrino', dated: false });
+});
+
+// Uploads and merge pairs in memory; findTorrent records the uploads it is asked for
+const cleanupWith = (uploads: Partial<Upload>[], pairs: Partial<MergePair>[]) => {
+  mock.restoreAll();
+  mock.method(db, 'getUploadById', async (id: string) => (uploads.find((u) => u.id === id) as Upload) ?? null);
+  mock.method(db, 'getMergePairsByStatus', async (statuses: string[]) =>
+    pairs.filter((p) => statuses.includes(p.status!)) as MergePair[]
+  );
+  const looked: string[] = [];
+  mock.method(torrentCleanup as unknown as { findTorrent: (u: Upload) => Promise<void> }, 'findTorrent', async (u: Upload) => {
+    looked.push(u.id);
+  });
+  return looked;
+};
+
+test('a merged file done (uploaded or released locally): the torrents of its merged inputs, not its own', async () => {
+  const looked = cleanupWith(
+    [
+      { id: 'out', status: 'COMPLETED' },
+      { id: 'a', status: 'MERGED' },
+      // Already on a server before the merge: its torrent went after its own upload
+      { id: 'b', status: 'COMPLETED' },
+    ],
+    [{ id: 'p', status: 'MERGED', outputUploadId: 'out', uploadAId: 'a', uploadBId: 'b' }]
+  );
+  await torrentCleanup.handleUploadCompleted('out');
+  assert.deepEqual(looked, ['a']);
+  mock.restoreAll();
+});
+
+test('an upload done that is no merged file: its own torrent', async () => {
+  const looked = cleanupWith([{ id: 'u', status: 'COMPLETED' }], []);
+  await torrentCleanup.handleUploadCompleted('u');
+  assert.deepEqual(looked, ['u']);
+  mock.restoreAll();
+});
+
+test('an upload not done, or a file still being merged: nothing yet', async () => {
+  const looked = cleanupWith(
+    [
+      { id: 'q', status: 'QUEUED' },
+      { id: 'out', status: 'COMPLETED' },
+      { id: 'a', status: 'MERGED' },
+    ],
+    [{ id: 'p', status: 'MERGING', outputUploadId: 'out', uploadAId: 'a', uploadBId: 'b' }]
+  );
+  await torrentCleanup.handleUploadCompleted('q');
+  await torrentCleanup.handleUploadCompleted('out');
+  assert.deepEqual(looked, []);
+  mock.restoreAll();
 });
