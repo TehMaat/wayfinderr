@@ -142,5 +142,32 @@ export const shots = [
       await page.waitForTimeout(400);
     },
   },
+  {
+    // The points behind the warnings of a report, with their times (issue #148)
+    name: 'report-spots',
+    path: '/merge/pairs/demo-video-offset/report#warnings',
+    prepare: async (page) => {
+      const warnings = page.locator('#warnings');
+      await warnings.waitFor();
+      await warnings.getByRole('button', { name: /^0:41:26/ }).waitFor();
+      await warnings.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    // A point downloaded from both files (issue #148)
+    name: 'report-clips',
+    path: '/merge/pairs/demo-video-offset/report#warnings',
+    prepare: async (page, tx) => {
+      const warnings = page.locator('#warnings');
+      await warnings.waitFor();
+      await warnings.scrollIntoViewIfNeeded();
+      await warnings.getByRole('button', { name: /^0:41:26/ }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: tx('Download both') }).waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
   { name: 'login', path: '/', signedOut: true },
 ];

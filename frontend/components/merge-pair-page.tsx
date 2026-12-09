@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip } from '@/components/ui/tooltip';
 import { EmptyState } from '@/components/empty-state';
 import { ReportView } from '@/components/report/report-view';
+import type { SpotFiles } from '@/components/report/spot-clips';
 import { mergeApi } from '@/lib/api';
 import type { DyadrrReport } from '@/lib/dyadrr';
 import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS } from '@/lib/merge';
@@ -129,9 +130,37 @@ function RawLinks({ id, merge }: { id: string; merge: boolean }) {
   );
 }
 
+/** The pair's two uploads, in the order of Dyadrr's inputs (A, B), read again when the page opens */
+function usePairUploads(pair: MergePair | undefined) {
+  // One selector per file: a new array at every read would render again and again
+  const a = useAppStore((s) => s.uploads.find((u) => u.id === pair?.uploadAId));
+  const b = useAppStore((s) => s.uploads.find((u) => u.id === pair?.uploadBId));
+  const [read, setRead] = useState(false);
+  const key = pair ? `${pair.uploadAId}|${pair.uploadBId}` : '';
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    setRead(false);
+    Promise.all(key.split('|').map((id) => useAppStore.getState().refreshUpload(id))).then(() => !cancelled && setRead(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+  // Not in the store once read: removed from the history
+  return [a, b].map((u) => u ?? (read ? null : undefined));
+}
+
+/** The files by role, for the clips at the points of the report (#148) */
+const spotFiles = (report: DyadrrReport, uploads: ReturnType<typeof usePairUploads>): SpotFiles | null => {
+  const roles = report.roles;
+  if (!roles) return null;
+  return { reference: uploads[roles.reference], donor: uploads[roles.donor] };
+};
+
 /** A report tab: read when opened, and again when the pair's job ends */
 export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   const { pair } = usePair(id);
+  const uploads = usePairUploads(pair);
   const [report, setReport] = useState<DyadrrReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -167,7 +196,7 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
           <Skeleton className="h-64 w-full" />
         </div>
       ) : report ? (
-        <ReportView report={report} />
+        <ReportView report={report} files={spotFiles(report, uploads)} />
       ) : (
         <Card>
           <EmptyState

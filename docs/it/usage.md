@@ -83,6 +83,25 @@ Un film pubblicato in locale, letto dove è in seeding, non si scarica da qui: h
 
 ![Scaricare un estratto](../img/screenshot/it/download-clip-dark.png)
 
+#### Estratti nei punti di un report
+
+Gli avvisi e i rifiuti di Dyadrr dicono quanti punti del film non tornano (`16 measure(s) match within a frame…`, `4 of 30 checkpoints are inconclusive`), non dove. Nel report di una coppia, sotto ognuno di quelli che riguardano punti del film, **Estratti a** elenca quei punti con il loro orario sul video migliore e, quando hanno trovato corrispondenza, quanto sono lontani dallo spostamento S (`45:12 +26.9 ms`):
+
+| Codice | Punti |
+|---|---|
+| `SUBFRAME_JUMPS` | ancore, punti di conferma e ricerche oltre i confini a meno di un fotogramma da S, oltre la tolleranza |
+| `MANY_INCONCLUSIVE` | i punti di conferma non conclusivi (silenzio, o un picco a S non unico) |
+| `CHECKPOINT_CONTRADICTION` | le ancore e i punti di conferma a un altro spostamento; se non ce ne sono, le ricerche oltre i confini dove il film continua a un altro spostamento |
+| `CHECKPOINT_UNMATCHED` | i punti di conferma senza corrispondenza |
+| `VIDEO_OFFSET` | i punti di conferma contraddittori o senza corrispondenza, quando lo spostamento viene dal video |
+| `EDGE_CONTINUES_ELSEWHERE` | le ricerche oltre i confini a un altro spostamento |
+
+Un clic su un orario scarica quel tratto da **tutti e due i file** della coppia, tagliato come sopra: nel video migliore intorno al punto, nel file italiano allo stesso momento del film, spostato di quanto ha trovato quel punto (di S se non ha trovato corrispondenza), così i due estratti mostrano la stessa scena. 1 minuto di base, fino a 30, centrato sul tratto misurato da Dyadrr; il dialogo mostra dove comincia ogni estratto e quanto pesa più o meno. Il browser può chiedere una volta il permesso di scaricare più file. Un file che non è più su questa macchina non si può tagliare: il dialogo dice quale.
+
+![I punti dietro gli avvisi di un report](../img/screenshot/it/report-spots-dark.png)
+
+![Un punto scaricato dai due file](../img/screenshot/it/report-clips-dark.png)
+
 ## Server
 
 ![Server](../img/screenshot/it/servers-dark.png)

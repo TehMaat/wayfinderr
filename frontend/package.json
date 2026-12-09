@@ -1,13 +1,13 @@
 {
   "name": "wayfinderr-frontend",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "description": "Wayfinderr - Frontend UI for automatic MKV file uploader",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "node server.js",
-    "test": "node --test https/https.test.js && node scripts/i18n-check.mjs",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test https/https.test.js lib/report-spots.test.mjs && node scripts/i18n-check.mjs",
     "lint": "next lint"
   },
   "dependencies": {

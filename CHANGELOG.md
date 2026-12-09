@@ -4,6 +4,11 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-09
+
+### New
+- **Clips at the points of a report** (#148): under each refusal or warning of Dyadrr about points of the film (`SUBFRAME_JUMPS`, `MANY_INCONCLUSIVE`, `CHECKPOINT_CONTRADICTION`, `CHECKPOINT_UNMATCHED`, `VIDEO_OFFSET`, `EDGE_CONTINUES_ELSEWHERE`), the report lists those points with their time and how far they are from the offset. A click downloads that stretch from both files of the pair, each at the same moment of the film (the Italian file moved by the offset), 1 minute by default and up to 30, cut without re-encoding.
+
 ## [0.50.0] - 2026-12-09
 
 ### New

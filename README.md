@@ -41,7 +41,7 @@ film.
 - 🧲 **Torrent cleanup**: once uploaded, the source torrent is found (its download, or names and TMDB titles in every language) and removed from qBittorrent
 - 🏷️ **Tracker release**: rename on the server and run your tracker upload command in `tmux`, following its output; or release locally from the qBittorrent machine. The version (Extended, Director's Cut…) can be chosen beforehand, on the rip or from bookrr
 - 🔀 **Merge** (in progress): two rips of a film, better video and Italian audio, merged by [Dyadrr](https://github.com/TehMaat/dyadrr) without re-encoding
-- ⬇️ **Download from the browser**: a rip still on the disk, whole or a clip of a few minutes (the first, the last, or from a time) cut without re-encoding, to look at it before a merge when Wayfinderr runs in the cloud
+- ⬇️ **Download from the browser**: a rip still on the disk, whole or a clip of a few minutes (the first, the last, or from a time) cut without re-encoding, to look at it before a merge when Wayfinderr runs in the cloud; in a pair's report, the points Dyadrr flags (`SUBFRAME_JUMPS`, `MANY_INCONCLUSIVE`…) from both files with a click
 - 🔐 **Login**: one account, sessions, API key for scripts; one reverse proxy entry is enough
 - 🔒 **Built-in HTTPS**: with a certificate you copy in, the app's own port speaks HTTPS, no other container or port; a new certificate is taken up without a restart
 - 🌗 **Dark and light theme**, five accent colors

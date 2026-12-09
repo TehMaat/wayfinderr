@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip } from '@/components/ui/tooltip';
 import { CheckpointChart } from '@/components/report/checkpoint-chart';
+import { SpotClips, type SpotFiles } from '@/components/report/spot-clips';
 import {
   CODE_MEANINGS,
   formatClock,
@@ -160,7 +161,7 @@ function Collapsible({ label, children }: { label: string; children: React.React
 const DECISION_TONE = { eligible: 'success', refused: 'warning', error: 'destructive', cancelled: 'secondary' } as const;
 const DECISION_LABEL = { eligible: t('Eligible'), refused: t('Refused'), error: t('Error'), cancelled: t('Stopped') } as const;
 
-function Outcome({ report }: { report: DyadrrReport }) {
+function Outcome({ report, files }: { report: DyadrrReport; files: SpotFiles | null }) {
   const decision = report.decision ?? 'error';
   const calibration = report.calibration;
   return (
@@ -178,6 +179,7 @@ function Outcome({ report }: { report: DyadrrReport }) {
             {CODE_MEANINGS[r.code] && <span className="text-xs text-muted-foreground">{CODE_MEANINGS[r.code]}</span>}
           </div>
           <p className="break-words">{withClock(r.message)}</p>
+          {files && <SpotClips report={report} code={r.code} files={files} />}
         </div>
       ))}
       <Facts
@@ -648,7 +650,7 @@ const SOURCE_LABEL: Record<string, string> = {
   inputs: t('Inputs'),
 };
 
-function Warnings({ report }: { report: DyadrrReport }) {
+function Warnings({ report, files }: { report: DyadrrReport; files: SpotFiles | null }) {
   const warnings = report.warnings ?? [];
   const groups = new Map<string, typeof warnings>();
   for (const w of warnings) groups.set(w.source ?? 'other', [...(groups.get(w.source ?? 'other') ?? []), w]);
@@ -661,10 +663,13 @@ function Warnings({ report }: { report: DyadrrReport }) {
             {list.map((w, i) => (
               <li key={i} className="flex flex-wrap items-start gap-2 text-xs">
                 <Code code={w.code} tone="warning" />
-                <span className="min-w-0 flex-1 break-words">
-                  {w.message}
-                  {w.value !== undefined && <span className="text-muted-foreground tabular"> · {formatNumber(w.value, 1)}</span>}
-                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="break-words">
+                    {w.message}
+                    {w.value !== undefined && <span className="text-muted-foreground tabular"> · {formatNumber(w.value, 1)}</span>}
+                  </p>
+                  {files && <SpotClips report={report} code={w.code} files={files} />}
+                </div>
               </li>
             ))}
           </ul>
@@ -835,8 +840,11 @@ export const reportSections = (report: DyadrrReport) =>
     ['warnings', t('Warnings'), (report.warnings ?? []).length > 0],
   ].filter(([, , shown]) => shown) as [string, string, true][];
 
-/** Dyadrr's report in sections: what it decided and why, then everything it measured. */
-export function ReportView({ report }: { report: DyadrrReport }) {
+/**
+ * Dyadrr's report in sections: what it decided and why, then everything it measured. With the
+ * pair's files, the points behind a refusal or a warning can be downloaded from both (#148).
+ */
+export function ReportView({ report, files = null }: { report: DyadrrReport; files?: SpotFiles | null }) {
   const sections = reportSections(report);
   const filmEnd =
     report.plan?.film?.endMs ??
@@ -859,7 +867,7 @@ export function ReportView({ report }: { report: DyadrrReport }) {
       </nav>
       {sections.map(([id]) => (
         <Fragment key={id}>
-          {id === 'outcome' && <Outcome report={report} />}
+          {id === 'outcome' && <Outcome report={report} files={files} />}
           {id === 'merge' && <MergeSection report={report} />}
           {id === 'files' && <Files report={report} />}
           {id === 'checks' && <Checks checks={report.checks ?? []} />}
@@ -873,7 +881,7 @@ export function ReportView({ report }: { report: DyadrrReport }) {
           {id === 'measure' && <Measure report={report} />}
           {id === 'plan' && <PlanSection report={report} />}
           {id === 'choices' && <Choices report={report} />}
-          {id === 'warnings' && <Warnings report={report} />}
+          {id === 'warnings' && <Warnings report={report} files={files} />}
         </Fragment>
       ))}
     </div>
