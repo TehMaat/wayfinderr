@@ -493,6 +493,29 @@ POST /api/uploads/:id/media
 
 Runs ffprobe on the local file again and stores the result (the upload detail page calls it for uploads without `container`, and its **Read again** button any time). When the local file is gone, a `COMPLETED` upload is probed on the server instead (ffprobe over SSH, on `remotePath`). Returns the updated upload; `409` when the file is in neither place.
 
+### Download the File, or a Clip
+
+The file of an upload while it is still on this machine (issue #142): to look at a rip, or the two files of a pair before the merge, when Wayfinderr runs on a server in the cloud. The list and the details of an upload have `localFile`: `true` when it can be downloaded.
+
+```
+GET /api/uploads/:id/file
+```
+
+The whole file, streamed, named after the upload (`Content-Disposition: attachment`). `Range` requests work: an interrupted download resumes, a player seeks. Only the file of the upload is served, and only from the watch folder or from an archive unpacked next to the downloads (`<downloads>/.wayfinderr/unpack`): never a file released locally where it seeds (`LOCAL_RELEASE_DIR`), never one a link points outside those folders. Reading it changes nothing: a held file stays held, a merge or an upload does not wait. `404` when the upload or its file is not there (uploaded and deleted, outside those folders).
+
+```
+GET /api/uploads/:id/clip?from=end&minutes=5
+```
+
+A few minutes of the file cut without re-encoding (ffmpeg, stream copy: a few seconds of one CPU, no GPU), sent as Matroska while it is cut, with no temporary file. ffmpeg seeks on the file's index first, so only the clip is read from the disk.
+
+- `from`: `start` (the first minutes, the default), `end` (the last ones) or a time in seconds. A clip too close to the end is moved back to last as asked; one longer than the film is the whole film.
+- `minutes`: 1 to 30 (default 5).
+
+Every track (video, audio, subtitles, chapters) is kept. Copied as it is, the video starts on the keyframe before the start, a few seconds earlier, and the clip's time starts at 0: the name says where it comes from, `<file> - 01.52.30-01.57.30.mkv`. No `Content-Length`, no `Range`.
+
+**Errors:** `400` (`from` or `minutes` not valid, a start after the end of the film), `404`, `409` (`from=end` when the length of the film is not known), `429` (4 clips are being cut already), `500` (ffmpeg failed before sending anything; once the clip has started, an error cuts it short).
+
 ### Retry Failed Upload
 
 ```

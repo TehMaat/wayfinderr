@@ -17,6 +17,7 @@ import { canRelease, localReleaseClient, releaseRunning } from '@/components/rel
 import { deleteHeld, deleteUpload, holdUpload, retryUpload, setUploadVersion, stopUpload, uploadHeld } from '@/lib/actions';
 import { uploadName } from '@/lib/release';
 import { VersionDialog } from '@/components/version-dialog';
+import { ClipDialog, DownloadMenuItems } from '@/components/file-download';
 import { pairIdle, partnerOf } from '@/lib/merge';
 import { useAppStore, type Upload } from '@/lib/store';
 import { t } from '@/lib/i18n';
@@ -126,6 +127,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [localOpen, setLocalOpen] = useState(false);
   const [deleteHeldOpen, setDeleteHeldOpen] = useState(false);
+  const [clipOpen, setClipOpen] = useState(false);
   const localClient = useAppStore((s) => localReleaseClient(upload, s.clients));
   const mergeOn = useMergeOn();
 
@@ -143,6 +145,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
               <Eye />
               {t('Details')}</Link>
           </DropdownMenuItem>
+          <DownloadMenuItems upload={upload} onClip={() => setClipOpen(true)} />
           {isHeld(upload) && (
             <DropdownMenuItem onSelect={() => uploadHeld(upload.id)}>
               <UploadIcon />
@@ -200,6 +203,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
       </DropdownMenu>
 
       <StopUploadDialog upload={upload} open={stopOpen} onOpenChange={setStopOpen} />
+      {clipOpen && <ClipDialog upload={upload} open={clipOpen} onOpenChange={setClipOpen} />}
       {versionOpen && <UploadVersionDialog upload={upload} open={versionOpen} onOpenChange={setVersionOpen} />}
       <DeleteHeldDialog upload={upload} open={deleteHeldOpen} onOpenChange={setDeleteHeldOpen} onDeleted={onDeleted} />
       {releaseOpen && <ReleaseDialog upload={upload} open={releaseOpen} onOpenChange={setReleaseOpen} />}
