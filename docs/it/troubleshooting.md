@@ -246,6 +246,22 @@ così viene invece tenuto per un merge (vedi [Merge](usage.md#merge-con-dyadrr))
 Il caricamento va in SFTP dalla macchina dove gira Wayfinderr: il limite è la sua banda in uscita.
 Vanno insieme `MAX_CONCURRENT_UPLOADS` caricamenti, al massimo uno per server.
 
+### Un download dal browser si ferma, o arriva più corto
+
+- **Scarica** manda il file mentre lo legge dal disco. Il proxy del frontend chiude una connessione
+  ferma da 5 minuti: un download messo in pausa nel browser più a lungo si ferma. Riprendilo: il
+  browser chiede la parte che manca (`Range`), non ricomincia da capo.
+- Un reverse proxy davanti a Wayfinderr può interromperlo prima, o tenere tutto il file prima di
+  mandarlo: spegni il buffering delle risposte e alza il suo timeout di lettura per `/api/uploads/`
+  (nginx: `proxy_buffering off; proxy_read_timeout 1h;`).
+- **Scarica** non c'è: il file non è più su questa macchina (caricato con `DELETE_AFTER_UPLOAD=true`,
+  cancellato dopo un merge), o è un film pubblicato in locale, letto dove è in seeding (scarica il
+  suo .torrent).
+- Un estratto fallisce con `La durata del film non è nota`: il file è stato letto prima che se ne
+  salvasse la durata. **Rileggi** nella sua pagina, o taglia l'estratto da un punto.
+- Un estratto mostra qualche secondo prima del punto chiesto: il video si copia senza ricodificare,
+  quindi parte dal fotogramma chiave precedente. Il suo tempo parte da 0; il nome dice da dove viene.
+
 ## Rip
 
 ### Non parte nessun rip

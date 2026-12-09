@@ -13,10 +13,31 @@ import { HoldError, MANUAL_MESSAGE, manualHolds } from '../services/merge/manual
 import { mergePlans } from '../services/merge/plans.js';
 import { parseVersion } from '../services/release/version.js';
 import { withReleaseVersion } from '../services/release/versionSources.js';
+import { attachmentHeader } from '../services/merge/reportName.js';
+import {
+  canDownload,
+  clipFileName,
+  clipWindow,
+  DownloadError,
+  parseClipQuery,
+  resolveDownload,
+  startClip,
+} from '../services/fileDownload.js';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
 
 const router = Router();
+
+// The folders an upload's file is downloaded from (issue #142): the watch folder, and the archives
+// unpacked next to the downloads; never the release folder of a local release (it has its .torrent)
+const downloadRoots = () => [config.WATCH_DIR, path.join(config.RIP.SOURCE_DIR, '.wayfinderr', 'unpack')];
+const downloadExcluded = () => [config.MERGE.SEEDING_DIR];
+
+/** An upload as the API returns it: its version, and whether its file can be downloaded from here */
+const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T) => ({
+  ...(await withReleaseVersion(upload)),
+  localFile: await canDownload(upload.filepath, downloadRoots(), downloadExcluded()),
+});
 
 // GET all uploads with pagination
 router.get('/', async (req: Request, res: Response) => {
@@ -25,7 +46,7 @@ router.get('/', async (req: Request, res: Response) => {
     const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
 
     const { uploads, total } = await db.getUploads(limit, offset);
-    res.json({ uploads: await Promise.all(uploads.map(withReleaseVersion)), total, limit, offset });
+    res.json({ uploads: await Promise.all(uploads.map(asApi)), total, limit, offset });
   } catch (error) {
     logger.error(error, 'Failed to fetch uploads');
     res.status(500).json({ error: 'Failed to fetch uploads' });
@@ -50,10 +71,111 @@ router.get('/:id', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
-    res.json(await withReleaseVersion(upload));
+    res.json(await asApi(upload));
   } catch (error) {
     logger.error(error, 'Failed to fetch upload');
     res.status(500).json({ error: 'Failed to fetch upload' });
+  }
+});
+
+// GET the file itself, while it is still on this machine (Range requests: a download resumes, a player seeks)
+router.get('/:id/file', async (req: Request, res: Response) => {
+  try {
+    const upload = await db.getUploadById(req.params.id);
+    if (!upload) {
+      res.status(404).json({ error: 'Upload not found' });
+      return;
+    }
+    const file = await resolveDownload(upload.filepath, downloadRoots(), downloadExcluded());
+    if (!req.headers.range) logger.info({ uploadId: upload.id, filepath: file.path, size: file.size }, 'File download started');
+    res.sendFile(
+      file.path,
+      { dotfiles: 'allow', headers: { 'Content-Disposition': attachmentHeader(upload.filename) } },
+      (error?: NodeJS.ErrnoException) => {
+        // The browser stopped the download, or asked for a range already sent: nothing to answer
+        if (!error || res.headersSent || error.code === 'ECONNABORTED' || error.code === 'ECONNRESET') return;
+        logger.warn({ uploadId: upload.id, error: error.message }, 'File download failed');
+        res.status(404).json({ error: 'The file is no longer on this machine' });
+      },
+    );
+  } catch (error) {
+    if (error instanceof DownloadError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    logger.error({ uploadId: req.params.id, error }, 'Failed to send the file');
+    res.status(500).json({ error: 'Failed to send the file' });
+  }
+});
+
+// Clips being cut now: a few at a time (the start and the end of both files of a pair), so the
+// disk keeps up with the uploads and Dyadrr
+const MAX_CLIPS = 4;
+let clipsRunning = 0;
+
+// GET a clip of the file, cut without re-encoding (?from=start|end|<seconds>&minutes=<1-30>)
+router.get('/:id/clip', async (req: Request, res: Response) => {
+  const clip = parseClipQuery(req.query);
+  if (typeof clip === 'string') {
+    res.status(400).json({ error: clip });
+    return;
+  }
+  try {
+    const upload = await db.getUploadById(req.params.id);
+    if (!upload) {
+      res.status(404).json({ error: 'Upload not found' });
+      return;
+    }
+    const file = await resolveDownload(upload.filepath, downloadRoots(), downloadExcluded());
+    if (clipsRunning >= MAX_CLIPS) {
+      res.status(429).json({ error: `${MAX_CLIPS} clips are being cut already: try again when one has finished` });
+      return;
+    }
+    // The film's length: from its media info, else read now
+    let duration: number | null = null;
+    try {
+      duration = upload.mediaInfo ? (JSON.parse(upload.mediaInfo).container?.duration ?? null) : null;
+    } catch {
+      duration = null;
+    }
+    if (duration === null) duration = (await mediaInfoParser.parseFile(file.path).catch(() => null))?.container?.duration ?? null;
+    const { start, length } = clipWindow(clip, duration);
+
+    clipsRunning++;
+    const cut = startClip(config.RIP.FFMPEG_PATH, file.path, start, length);
+    const name = clipFileName(upload.filename, start, length);
+    logger.info({ uploadId: upload.id, filepath: file.path, start, length }, 'Clip download started');
+    let sent = 0;
+    // The browser went away before the end: ffmpeg stops
+    res.on('close', () => {
+      if (!res.writableEnded) cut.stop();
+    });
+    // The headers go with the first bytes: an ffmpeg that fails at once still gets an error answer
+    cut.stdout.once('data', () => {
+      res.status(200).set({ 'Content-Type': 'video/x-matroska', 'Content-Disposition': attachmentHeader(name) });
+    });
+    cut.stdout.on('data', (chunk: Buffer) => {
+      sent += chunk.length;
+    });
+    cut.stdout.pipe(res, { end: false });
+    const failure = await cut.done;
+    clipsRunning--;
+    if (!res.headersSent) {
+      // Nothing written: ffmpeg failed, or found nothing there (a file shorter than its media info says)
+      logger.warn({ uploadId: upload.id, failure }, 'Clip failed');
+      res.status(500).json({ error: failure ? `The clip could not be cut: ${failure}` : 'The clip came out empty' });
+      return;
+    }
+    if (failure) logger.warn({ uploadId: upload.id, failure, sent }, 'Clip stopped');
+    else logger.info({ uploadId: upload.id, sent }, 'Clip sent');
+    res.end();
+  } catch (error) {
+    if (error instanceof DownloadError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    logger.error({ uploadId: req.params.id, error }, 'Failed to cut the clip');
+    if (!res.headersSent) res.status(500).json({ error: 'Failed to cut the clip' });
   }
 });
 

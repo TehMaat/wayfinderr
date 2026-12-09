@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-09
+
+### New
+- **Download a file** (#142): while an upload's file is still on this machine, **Download** on its page, on every held file in **Merge** and in its menu sends it to the browser, to look at a rip or the two files of a pair before merging them when Wayfinderr runs in the cloud. An interrupted download resumes. Films released locally are not offered (they have their .torrent).
+- **Download a clip** (#142): a few minutes of the file cut without re-encoding (the first, the last, or from a time; 5 by default, up to 30), with every track, to check the tracks, the sync or a different opening or ending without downloading the whole film. It costs a few seconds of one CPU and needs no temporary space.
+
 ## [0.48.0] - 2026-12-07
 
 ### New

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { FileX2, Link2, Merge, Upload as UploadIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DeleteHeldDialog } from '@/components/upload-actions';
+import { DownloadButton } from '@/components/file-download';
 import { uploadHeld } from '@/lib/actions';
 import type { HoldKind, Upload } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -27,6 +28,7 @@ export function HeldActions({
   onPair,
   pairLabel = t('Pair…'),
   onDeleted,
+  download = true,
   className,
 }: {
   upload: Upload;
@@ -34,6 +36,8 @@ export function HeldActions({
   onPair?: () => void;
   pairLabel?: string;
   onDeleted?: () => void;
+  // The file or a clip of it, to look at before the merge (issue #142)
+  download?: boolean;
   className?: string;
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -59,6 +63,7 @@ export function HeldActions({
       <Button variant="outline" size="sm" onClick={() => setDeleteOpen(true)}>
         <FileX2 />
         {t('Delete file…')}</Button>
+      {download && <DownloadButton upload={upload} />}
       <DeleteHeldDialog upload={upload} open={deleteOpen} onOpenChange={setDeleteOpen} onDeleted={onDeleted} />
     </div>
   );
@@ -73,6 +78,7 @@ export function HeldNotice({
   showName = false,
   onDeleted,
   onPair,
+  download = true,
   className,
 }: {
   upload: Upload;
@@ -80,6 +86,8 @@ export function HeldNotice({
   onDeleted?: () => void;
   // Pairs it with its twin for a merge (shown when merging is on)
   onPair?: () => void;
+  // Its Download button (the upload's page has its own)
+  download?: boolean;
   className?: string;
 }) {
   return (
@@ -101,7 +109,7 @@ export function HeldNotice({
           {upload.holdMessage ?? t('Waiting for its twin.')}
         </p>
       </div>
-      <HeldActions upload={upload} onPair={onPair} onDeleted={onDeleted} />
+      <HeldActions upload={upload} onPair={onPair} onDeleted={onDeleted} download={download} />
     </div>
   );
 }

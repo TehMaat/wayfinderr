@@ -494,6 +494,29 @@ POST /api/uploads/:id/media
 
 Lancia di nuovo ffprobe sul file locale e salva il risultato (la pagina dei dettagli lo chiama per i caricamenti senza `container`, e il suo pulsante **Read again** in qualsiasi momento). Quando il file locale non c'è più, un caricamento `COMPLETED` si legge invece sul server (ffprobe via SSH, su `remotePath`). Restituisce il caricamento aggiornato; `409` quando il file non è in nessuno dei due posti.
 
+### Scaricare il file, o un estratto
+
+Il file di un caricamento finché è ancora su questa macchina (issue #142): per guardare un rip, o i due file di una coppia prima del merge, quando Wayfinderr gira su un server in cloud. L'elenco e i dettagli di un caricamento hanno `localFile`: `true` quando si può scaricare.
+
+```
+GET /api/uploads/:id/file
+```
+
+Il file intero, mandato a flusso, con il nome del caricamento (`Content-Disposition: attachment`). Le richieste `Range` funzionano: un download interrotto riprende, un lettore salta nel film. Si manda solo il file del caricamento, e solo dalla cartella osservata o da un archivio estratto accanto ai download (`<download>/.wayfinderr/unpack`): mai un file pubblicato in locale dove è in seeding (`LOCAL_RELEASE_DIR`), mai uno a cui punta un link fuori da quelle cartelle. Leggerlo non cambia niente: un file tenuto resta tenuto, un merge o un caricamento non aspettano. `404` quando il caricamento o il suo file non ci sono (caricato e cancellato, fuori da quelle cartelle).
+
+```
+GET /api/uploads/:id/clip?from=end&minutes=5
+```
+
+Pochi minuti del file tagliati senza ricodificare (ffmpeg, copia delle tracce: pochi secondi di una CPU, niente GPU), mandati come Matroska mentre si tagliano, senza file temporanei. ffmpeg salta prima al punto con l'indice del file, quindi dal disco si legge solo l'estratto.
+
+- `from`: `start` (i primi minuti, il predefinito), `end` (gli ultimi) o un tempo in secondi. Un estratto troppo vicino alla fine si sposta indietro per durare quanto chiesto; uno più lungo del film è tutto il film.
+- `minutes`: da 1 a 30 (di base 5).
+
+Tiene tutte le tracce (video, audio, sottotitoli, capitoli). Copiato così com'è, il video parte dal fotogramma chiave prima dell'inizio, qualche secondo prima, e il tempo dell'estratto parte da 0: il nome dice da dove viene, `<file> - 01.52.30-01.57.30.mkv`. Niente `Content-Length`, niente `Range`.
+
+**Errori:** `400` (`from` o `minutes` non validi, un inizio dopo la fine del film), `404`, `409` (`from=end` quando la durata del film non è nota), `429` (si stanno già tagliando 4 estratti), `500` (ffmpeg è fallito prima di mandare qualcosa; a estratto partito, un errore lo interrompe).
+
 ### Riprovare un caricamento fallito
 
 ```
