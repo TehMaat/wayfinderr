@@ -237,6 +237,22 @@ merge instead (see [Merge](usage.md#merge-with-dyadrr)).
 The upload runs over SFTP from the machine Wayfinderr runs on: its upload bandwidth is the limit.
 `MAX_CONCURRENT_UPLOADS` uploads run at once, at most one per server.
 
+### A download from the browser stops, or comes out short
+
+- **Download** sends the file as it is read from the disk. The frontend proxy closes a connection
+  where nothing has moved for 5 minutes: a download paused in the browser for longer stops. Resume
+  it: the browser asks for the part still missing (`Range`), it does not start over.
+- A reverse proxy in front of Wayfinderr can cut it sooner, or hold the whole file before sending
+  it: switch off response buffering and raise its read timeout for `/api/uploads/`
+  (nginx: `proxy_buffering off; proxy_read_timeout 1h;`).
+- **Download** is not offered: the file is no longer on this machine (uploaded with
+  `DELETE_AFTER_UPLOAD=true`, deleted after a merge), or it is a film released locally, read where
+  it seeds (download its .torrent instead).
+- A clip fails with `The length of the film is not known`: the file was probed before the length was
+  stored. **Read again** on its page, or cut the clip from a time.
+- A clip shows a few seconds before the time asked: the video is copied without re-encoding, so it
+  starts on the keyframe before. Its time starts at 0; its name says where it comes from.
+
 ## Rips
 
 ### Nothing is ripped

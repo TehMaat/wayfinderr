@@ -14,6 +14,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { HeldNotice } from '@/components/held-notice';
+import { DownloadButton } from '@/components/file-download';
 import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn } from '@/components/upload-actions';
@@ -561,7 +562,8 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <DownloadButton upload={upload} />
           {canRetry(upload) && (
             <Button size="sm" onClick={() => retryUpload(upload.id)}>
               <RotateCcw />
@@ -600,7 +602,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
         </Card>
       )}
 
-      {upload.status === 'HELD' && <HeldNotice upload={upload} onDeleted={() => router.push('/uploads')} />}
+      {upload.status === 'HELD' && <HeldNotice upload={upload} download={false} onDeleted={() => router.push('/uploads')} />}
 
       {upload.error && (
         <div

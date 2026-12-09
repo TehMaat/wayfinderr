@@ -683,6 +683,11 @@ async function main() {
     });
   }
 
+  // The files not uploaded yet are on the disk (empty), so that they can be downloaded (issue #142)
+  for (const upload of await prisma.upload.findMany({ where: { status: { notIn: ['COMPLETED', 'MERGED'] } } })) {
+    if (upload.filepath.startsWith(watch(''))) writeFileSync(upload.filepath, '', { flag: 'a' });
+  }
+
   console.log('Demo data seeded');
 }
 

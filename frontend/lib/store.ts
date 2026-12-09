@@ -150,6 +150,8 @@ export interface Upload {
   // The version its release name starts from: version chosen by hand (null: from its sources)
   version: string | null;
   releaseVersion?: ReleaseVersion;
+  // Its file is still on this machine and can be downloaded (uploadsApi.fileUrl, clipUrl)
+  localFile?: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -37,6 +37,23 @@ export const shots = [
       await page.waitForTimeout(600);
     },
   },
+  {
+    // A clip of a held file, to look at before the merge (issue #142): its last minutes
+    name: 'download-clip',
+    path: async (api) => {
+      const { uploads } = await api('/api/uploads?limit=50');
+      const upload = uploads.find((u) => u.filename.startsWith('Notte sul Lago Ferro (1998) 2160p'));
+      return `/uploads/${upload.id}`;
+    },
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Download') }).first().click();
+      await page.getByRole('menuitem', { name: tx('A clip…') }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByLabel(tx('Which part')).selectOption('end');
+      await page.waitForTimeout(600);
+    },
+  },
   { name: 'servers', path: '/servers' },
   {
     name: 'server-dialog',

@@ -150,6 +150,10 @@ export const uploadsApi = {
     }),
   // The source .torrent kept once added by hand
   torrentFileUrl: (id: string) => `/api/uploads/${id}/torrent/file`,
+  // The file itself, while it is on this machine, or a clip of it cut without re-encoding
+  fileUrl: (id: string) => `/api/uploads/${id}/file`,
+  clipUrl: (id: string, from: 'start' | 'end' | number, minutes: number) =>
+    `/api/uploads/${id}/clip?${new URLSearchParams({ from: String(from), minutes: String(minutes) })}`,
 };
 
 // local: a file not uploaded yet, released on the machine of its download client instead
