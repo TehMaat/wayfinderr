@@ -823,21 +823,6 @@ class MergePairs extends EventEmitter {
   }
 
   /**
-   * The merged file is on a server: the source torrents of both inputs can go
-   * (each input's upload is MERGED, which the torrent cleanup treats as uploaded).
-   */
-  async inputsOfUploadedOutput(uploadId: string): Promise<string[]> {
-    const pair = (await db.getMergePairsByStatus(['MERGED'])).find((p) => p.outputUploadId === uploadId);
-    if (!pair) return [];
-    const inputs = [];
-    for (const id of [pair.uploadAId, pair.uploadBId]) {
-      const upload = await db.getUploadById(id);
-      if (upload?.status === 'MERGED') inputs.push(id);
-    }
-    return inputs;
-  }
-
-  /**
    * Removes a pair; its files stay as they are. Not while Dyadrr runs it; a job the
    * runner has not picked up yet (container stopped) is withdrawn.
    */

@@ -9,6 +9,11 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 ### New
 - **Delete files…** (#144): the two files of a merge kept after it (*Keep* in **Choices**, the default) can be deleted later from the GUI, as soon as the merge is done: on the pair's card, in the **Merged** tab and on the page of either file. Tick one or both; only files in the watch folder go (never one a film released locally seeds from, nor the downloads, nor the merged file), and a file already on a server loses only its copy here. The card and the **Merged** tab show which files were deleted.
 
+## [0.49.1] - 2026-12-09
+
+### Fixed
+- **Torrent cleanup after a merge** (#141): a merged file released locally now cleans up the source torrents of its two files too, as when it is uploaded to a server. Before, they stayed in the download client.
+
 ## [0.49.0] - 2026-12-09
 
 ### New
