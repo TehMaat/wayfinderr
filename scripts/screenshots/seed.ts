@@ -116,8 +116,25 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
   const endMs = 6_700_000;
   // Two stretches where the English of the Italian file is 117 ms later than the video
   const late = (p: number) => (p > 1_900_000 && p < 2_600_000) || (p > 4_800_000 && p < 5_300_000);
+  // Four silent stretches: inconclusive, a warning with its points to download (issue #148)
+  const silent = [3, 14, 17, 27];
   const checkpoints = Array.from({ length: 30 }, (_, i) => {
     const positionMs = Math.round(110_000 + i * 216_000);
+    if (silent.includes(i)) {
+      return {
+        requestedMs: positionMs,
+        positionMs,
+        energyDbfs: -68,
+        outcome: 'inconclusive',
+        offsetMs: null,
+        deviationMs: null,
+        ncc: null,
+        ratio: null,
+        local: null,
+        wide: null,
+        alternates: [],
+      };
+    }
     const deviationMs = late(positionMs) ? 117 : [0, 1, -1, 0, 2][i % 5];
     return {
       requestedMs: positionMs,
@@ -214,7 +231,7 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
       video: { mode: 'merge', result: 'constant', offsetMs: S, frames: 78, medianMs: 3253.1, windows },
     },
     checks: [
-      { name: 'checkpoints', result: 'pass', blocking: true, detail: '30 consistent or within the band of the video' },
+      { name: 'checkpoints', result: 'pass', blocking: true, detail: '26 consistent or within the band of the video' },
       { name: 'distribution', result: 'pass', blocking: true, detail: 'replaced by the video: 11 valid windows' },
       { name: 'transfer', result: 'pass', blocking: false },
     ],
@@ -249,6 +266,12 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
         code: 'VIDEO_OFFSET',
         message: `the offset comes from the video, ${S} ms (78 frames): the measure tracks are between -1 and +117 ms from it: the Italian audio keeps the sync it has on the donor`,
         value: 117,
+        source: 'analysis',
+      },
+      {
+        code: 'MANY_INCONCLUSIVE',
+        message: '4 of 30 checkpoints are inconclusive (silence, or a similar but not unique peak at the offset)',
+        value: 0.1333,
         source: 'analysis',
       },
     ],

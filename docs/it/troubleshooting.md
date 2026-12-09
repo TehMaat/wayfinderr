@@ -259,6 +259,9 @@ Vanno insieme `MAX_CONCURRENT_UPLOADS` caricamenti, al massimo uno per server.
   suo .torrent).
 - Un estratto fallisce con `La durata del film non è nota`: il file è stato letto prima che se ne
   salvasse la durata. **Rileggi** nella sua pagina, o taglia l'estratto da un punto.
+- **Scarica tutti e due** nel report dà un estratto solo: il browser ha bloccato il secondo download.
+  Permetti al sito di scaricare più file (Chrome lo chiede una volta, nella barra degli indirizzi) e
+  clicca di nuovo.
 - Un estratto mostra qualche secondo prima del punto chiesto: il video si copia senza ricodificare,
   quindi parte dal fotogramma chiave precedente. Il suo tempo parte da 0; il nome dice da dove viene.
 

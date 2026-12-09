@@ -250,6 +250,8 @@ The upload runs over SFTP from the machine Wayfinderr runs on: its upload bandwi
   it seeds (download its .torrent instead).
 - A clip fails with `The length of the film is not known`: the file was probed before the length was
   stored. **Read again** on its page, or cut the clip from a time.
+- **Download both** in the report gives only one clip: the browser blocked the second download.
+  Allow the site to download several files (Chrome asks once, in the address bar) and click again.
 - A clip shows a few seconds before the time asked: the video is copied without re-encoding, so it
   starts on the keyframe before. Its time starts at 0; its name says where it comes from.
 

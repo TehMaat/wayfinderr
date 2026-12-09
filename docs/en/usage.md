@@ -83,6 +83,25 @@ A film released locally, read where it seeds, is not downloaded from here: it ha
 
 ![Download a clip](../img/screenshot/en/download-clip-dark.png)
 
+#### Clips at the points of a report
+
+Dyadrr's warnings and refusals say how many points of the film are off (`16 measure(s) match within a frame…`, `4 of 30 checkpoints are inconclusive`), not where. In a pair's report, under each of them that is about points of the film, **Clips at** lists those points with their time on the better video and, when they matched, how far from the offset S (`45:12 +26.9 ms`):
+
+| Code | Points |
+|---|---|
+| `SUBFRAME_JUMPS` | anchors, checkpoints and searches past the edges less than a frame from S, beyond the tolerance |
+| `MANY_INCONCLUSIVE` | the inconclusive checkpoints (silence, or a peak at S that is not unique) |
+| `CHECKPOINT_CONTRADICTION` | the anchors and checkpoints at another offset; if there are none, the searches past the edges where the film continues at another offset |
+| `CHECKPOINT_UNMATCHED` | the checkpoints that match nowhere |
+| `VIDEO_OFFSET` | the checkpoints contradictory or without a match, where the offset comes from the video |
+| `EDGE_CONTINUES_ELSEWHERE` | the searches past the edges at another offset |
+
+A click on a time downloads that stretch from **both files** of the pair, cut as above: in the better video around the point, in the Italian file at the same moment of the film, moved by the offset where that point matched (by S when it matched nowhere), so the two clips show the same scene. 1 minute by default, up to 30, centred on the stretch Dyadrr measured; the dialog shows where each clip starts and about how big it is. The browser may ask once to allow downloading several files. A file no longer on this machine cannot be cut: the dialog says which.
+
+![The points behind the warnings of a report](../img/screenshot/en/report-spots-dark.png)
+
+![A point downloaded from both files](../img/screenshot/en/report-clips-dark.png)
+
 ## Servers
 
 ![Servers](../img/screenshot/en/servers-dark.png)
