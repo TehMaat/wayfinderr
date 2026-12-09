@@ -8,7 +8,7 @@ import logger from '../../config/logger.js';
 import { db } from '../database.js';
 import { fileWatcher } from '../fileWatcher.js';
 import { mkvNames } from '../torrentCleanup.js';
-import { describeMiss, lookupUploadFile, UploadFile } from '../seeding.js';
+import { describeMiss, isSeedingPath, lookupUploadFile, UploadFile } from '../seeding.js';
 import { filmByName } from '../filmLookup.js';
 import { outputName, ripper, safeFileName } from '../ripper/index.js';
 import { logs } from '../logs/index.js';
@@ -93,6 +93,50 @@ const inWatchDir = (file: string): boolean => {
   const relative = path.relative(config.WATCH_DIR, file);
   return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
 };
+
+/**
+ * Where one of the two files of a merged pair stands, for deleting it (issue #144):
+ * - present: in the watch folder, still the upload's own file: it can be deleted;
+ * - deleted: Wayfinderr deleted it (after the merge, or by hand);
+ * - missing: its path is in the watch folder, but no file is there any more;
+ * - seeding: read where a film released locally seeds: never deleted;
+ * - downloads: outside the watch folder (the downloads belong to the torrent client);
+ * - removed: its upload was removed from the history;
+ * - moved: the upload's file is somewhere else now, or the path is the merged file's.
+ */
+export type InputFileState = 'present' | 'deleted' | 'missing' | 'seeding' | 'downloads' | 'removed' | 'moved';
+export const DELETABLE_STATES: InputFileState[] = ['present', 'missing'];
+// Why a file cannot be deleted (the API's error; the GUI says it in its own words)
+export const INPUT_STATE_TEXT: Record<InputFileState, string> = {
+  present: 'it can be deleted',
+  deleted: 'already deleted',
+  missing: 'already gone from the watch folder',
+  seeding: 'a film released locally seeds from it',
+  downloads: 'it is not in the watch folder (the downloads belong to the torrent client)',
+  removed: 'its upload was removed from the history',
+  moved: 'its upload is another file now',
+};
+
+export const inputFileState = (input: {
+  file: string;
+  deletedAt: Date | null;
+  upload: Pick<Upload, 'filepath'> | null;
+  outputPath: string | null;
+  exists: boolean;
+  seedingDir?: string;
+}): InputFileState => {
+  if (input.deletedAt) return 'deleted';
+  if (isSeedingPath(input.file, input.seedingDir)) return 'seeding';
+  if (!inWatchDir(input.file)) return 'downloads';
+  if (!input.upload) return 'removed';
+  const same = (a: string, b: string) => path.resolve(a) === path.resolve(b);
+  if (!same(input.upload.filepath, input.file) || (input.outputPath && same(input.outputPath, input.file))) return 'moved';
+  return input.exists ? 'present' : 'missing';
+};
+
+/** Where a pair's file is, from its path alone: only one in the watch folder can be deleted. */
+const fileWhere = (file: string): 'watch' | 'seeding' | 'elsewhere' =>
+  isSeedingPath(file) ? 'seeding' : inWatchDir(file) ? 'watch' : 'elsewhere';
 
 /** A file name given by hand, without .mkv: what is left once made safe for a file system ("" when nothing). */
 const cleanName = (name: string): string => safeFileName(name.trim().replace(/\.mkv$/i, '')).trim();
@@ -236,6 +280,11 @@ const publicPair = (pair: MergePair) => {
   const { report, mergeReport, mergeChoices, ...rest } = pair;
   return {
     ...rest,
+    // The two files, and whether each is deleted: the GUI offers to delete the ones in the watch folder
+    inputFiles: [
+      { uploadId: pair.uploadAId, file: pair.fileA, deletedAt: pair.fileADeletedAt, where: fileWhere(pair.fileA) },
+      { uploadId: pair.uploadBId, file: pair.fileB, deletedAt: pair.fileBDeletedAt, where: fileWhere(pair.fileB) },
+    ],
     mergeChoices: parseJson<Record<string, string>>(mergeChoices),
     summary: reportSummary(parseJson<DyadrrReport>(report)),
     mergeSummary: mergeSummary(parseJson<DyadrrReport>(mergeReport)),
@@ -260,6 +309,7 @@ class MergePairs extends EventEmitter {
 
   start(): void {
     if (this.timer) return;
+    this.backfillDeleted().catch((error) => logger.error({ error }, 'Cannot record the merge inputs deleted before'));
     this.timer = setInterval(() => {
       if (this.polling) return;
       this.polling = true;
@@ -983,20 +1033,19 @@ class MergePairs extends EventEmitter {
   /** The two inputs after a verified merge: MERGED, and deleted when the setting says so. */
   private async afterMerge(pair: MergePair, inputsAfter: InputsAfter): Promise<void> {
     const name = pair.outputPath ? path.basename(pair.outputPath) : 'the merged file';
-    for (const [uploadId, file] of [
-      [pair.uploadAId, pair.fileA],
-      [pair.uploadBId, pair.fileB],
-    ]) {
+    for (const side of ['A', 'B'] as const) {
+      const uploadId = side === 'A' ? pair.uploadAId : pair.uploadBId;
+      const file = side === 'A' ? pair.fileA : pair.fileB;
       const upload = await db.getUploadById(uploadId);
       if (!upload) continue;
       // Only the upload's own file, in the watch folder: the downloads belong to the torrent
       // client, and a file read where it seeds (released locally) stays there. Its old path
       // in the watch folder may be the merged file's name by now
-      const relative = path.relative(config.WATCH_DIR, upload.filepath);
-      const inWatch =
-        path.resolve(file) === path.resolve(upload.filepath) && Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
-      if (inputsAfter === 'delete' && inWatch) {
+      const deleted =
+        inputsAfter === 'delete' && inputFileState({ file, deletedAt: null, upload, outputPath: pair.outputPath, exists: true }) === 'present';
+      if (deleted) {
         await rm(upload.filepath, { force: true });
+        await db.updateMergePair(pair.id, side === 'A' ? { fileADeletedAt: new Date() } : { fileBDeletedAt: new Date() });
         logger.info({ pairId: pair.id, filepath: upload.filepath }, 'Merge input deleted');
       }
       // An input already on a server stays COMPLETED; the others count as done, through the merge
@@ -1004,10 +1053,73 @@ class MergePairs extends EventEmitter {
         await db.updateUpload(uploadId, {
           status: 'MERGED',
           holdKind: null,
-          holdMessage: `Merged into ${name}${inputsAfter === 'delete' && inWatch ? ' (file deleted)' : ''}`,
+          holdMessage: `Merged into ${name}${deleted ? ' (file deleted)' : ''}`,
         });
         this.emit('upload-merged', { uploadId });
       }
+    }
+  }
+
+  /** The two files of a merged pair, each with where it stands now: what can be deleted (issue #144). */
+  async inputs(id: string) {
+    const pair = await this.find(id);
+    return Promise.all(
+      (['A', 'B'] as const).map(async (side) => {
+        const uploadId = side === 'A' ? pair.uploadAId : pair.uploadBId;
+        const file = side === 'A' ? pair.fileA : pair.fileB;
+        const deletedAt = side === 'A' ? pair.fileADeletedAt : pair.fileBDeletedAt;
+        const upload = await db.getUploadById(uploadId);
+        const state = inputFileState({ file, deletedAt, upload, outputPath: pair.outputPath, exists: existsSync(file) });
+        return { side, uploadId, file, filename: path.basename(file), uploadStatus: upload?.status ?? null, deletedAt, state };
+      })
+    );
+  }
+
+  /**
+   * Deletes some of the two files of a merged pair, kept after the merge (issue #144):
+   * only the ones in the watch folder, still their upload's own file, never the merged
+   * file nor one where a film released locally seeds. One already gone is recorded as
+   * deleted. An input already on a server loses only its copy here. Checked first:
+   * when one cannot be deleted, none is.
+   */
+  async deleteInputs(id: string, uploadIds: unknown): Promise<PublicPair> {
+    const pair = await this.find(id);
+    if (pair.status !== 'MERGED') throw new MergeError('Only the files of a merged pair are deleted here', 409);
+    const inputs = await this.inputs(id);
+    const ids = Array.isArray(uploadIds) ? [...new Set(uploadIds)] : [];
+    const chosen = inputs.filter((input) => ids.includes(input.uploadId));
+    if (chosen.length === 0 || chosen.length !== ids.length) throw new MergeError('Choose which of the two files to delete', 400);
+    const stuck = chosen.find((input) => !DELETABLE_STATES.includes(input.state));
+    if (stuck) throw new MergeError(`${stuck.filename} cannot be deleted: ${INPUT_STATE_TEXT[stuck.state]}`, 409);
+
+    const name = pair.outputPath ? path.basename(pair.outputPath) : 'the merged file';
+    for (const input of chosen) {
+      if (input.state === 'present') await rm(input.file, { force: true });
+      await db.updateMergePair(id, input.side === 'A' ? { fileADeletedAt: new Date() } : { fileBDeletedAt: new Date() });
+      if (input.uploadStatus === 'MERGED') {
+        await db.updateUpload(input.uploadId, { holdMessage: `Merged into ${name} (file deleted)` });
+        this.emit('upload-merged', { uploadId: input.uploadId });
+      }
+      logger.info({ pairId: id, filepath: input.file, gone: input.state === 'missing' }, 'Merge input deleted by hand');
+    }
+    const updated = await this.find(id);
+    this.emit('pair-updated', { pairId: id, status: updated.status });
+    return publicPair(updated);
+  }
+
+  /**
+   * Pairs merged before the files deleted were recorded one by one: with "delete", the
+   * ones in the watch folder went at the merge (afterMerge). Recorded once, at start.
+   */
+  private async backfillDeleted(): Promise<void> {
+    for (const pair of await db.getMergePairsByStatus(['MERGED'])) {
+      if (pair.inputsAfter !== 'delete' || pair.fileADeletedAt || pair.fileBDeletedAt) continue;
+      const at = pair.mergedAt ?? new Date();
+      const data = {
+        ...(fileWhere(pair.fileA) === 'watch' ? { fileADeletedAt: at } : {}),
+        ...(fileWhere(pair.fileB) === 'watch' ? { fileBDeletedAt: at } : {}),
+      };
+      if (Object.keys(data).length) await db.updateMergePair(pair.id, data);
     }
   }
 

@@ -284,6 +284,8 @@ model MergePair {
   mergeReasonCode  String?
   mergeReasonMessage String?
   inputsAfter      String?   // keep | delete: what was done with the two files
+  fileADeletedAt   DateTime? // when Wayfinderr deleted that file, after the merge or later by hand (issue #144)
+  fileBDeletedAt   DateTime?
   outputUploadId   String?   // the upload of the merged file, once picked up
   mergedAt         DateTime?
 

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Download, ExternalLink, FilePlus, FileVideo, Film, Magnet, Merge, RefreshCw, RotateCcw, Search, Square, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, RefreshCw, RotateCcw, Search, Square, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { HeldNotice } from '@/components/held-notice';
+import { DeleteInputsDialog } from '@/components/merge-delete-inputs-dialog';
 import { DownloadButton } from '@/components/file-download';
 import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
@@ -392,6 +393,22 @@ function MergeSourcesCard({ pair }: { pair: MergePair }) {
   );
 }
 
+/** One of the two files of a merged pair, still in the watch folder: Delete file… (issue #144) */
+function DeleteMergedFile({ pair, uploadId }: { pair: MergePair; uploadId: string }) {
+  const [open, setOpen] = useState(false);
+  const mine = pair.status === 'MERGED' ? pair.inputFiles.find((f) => f.uploadId === uploadId) : undefined;
+  if (!mine || mine.deletedAt || mine.where !== 'watch') return null;
+  return (
+    <>
+      <Button size="sm" variant="outline" className="h-7" onClick={() => setOpen(true)}>
+        <FileX2 />
+        {t('Delete file…')}
+      </Button>
+      {open && <DeleteInputsDialog pair={pair} open={open} onOpenChange={setOpen} initial={uploadId} />}
+    </>
+  );
+}
+
 /** The merge pairs the file is in (or came out of): their report and their Dyadrr logs */
 function MergePairsCard({ upload }: { upload: Upload }) {
   const pairs = useAppStore((s) =>
@@ -427,6 +444,7 @@ function MergePairsCard({ upload }: { upload: Upload }) {
                   {t('Report')}</Link>
                 <Link href={`/merge/pairs/${pair.id}/logs`} className="text-xs text-primary underline-offset-2 hover:underline">
                   {t('Logs')}</Link>
+                <DeleteMergedFile pair={pair} uploadId={upload.id} />
               </span>
             </div>
           );

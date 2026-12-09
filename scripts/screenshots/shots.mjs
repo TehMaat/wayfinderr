@@ -79,6 +79,17 @@ export const shots = [
   { name: 'merge-refused', path: '/merge?tab=refused' },
   { name: 'merge-merged', path: '/merge?tab=merged' },
   {
+    // The two files of a merged pair, kept after the merge: which ones to delete (issue #144)
+    name: 'merge-delete-files',
+    path: '/merge?tab=merged',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Delete files…') }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('checkbox').first().waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
     // Two rips of one film paired: the names they get, so that the merged file has the usual one (issue #112)
     name: 'merge-pair',
     path: '/merge',

@@ -491,6 +491,25 @@ export interface MergeSummary {
   }[];
 }
 
+export interface MergeInputFile {
+  uploadId: string;
+  file: string;
+  deletedAt: string | null;
+  where: 'watch' | 'seeding' | 'elsewhere';
+}
+
+// One of the two files of a merged pair as it stands now (GET /api/merge/pairs/:id/inputs)
+export type MergeInputState = 'present' | 'deleted' | 'missing' | 'seeding' | 'downloads' | 'removed' | 'moved';
+export interface MergeInputNow {
+  side: 'A' | 'B';
+  uploadId: string;
+  file: string;
+  filename: string;
+  uploadStatus: string | null;
+  deletedAt: string | null;
+  state: MergeInputState;
+}
+
 export interface MergePair {
   id: string;
   uploadAId: string;
@@ -515,6 +534,10 @@ export interface MergePair {
   mergeReasonCode: string | null; // the last merge stopped or failed (the pair is eligible again)
   mergeReasonMessage: string | null;
   inputsAfter: MergeInputsAfter | null;
+  fileADeletedAt: string | null;
+  fileBDeletedAt: string | null;
+  // The two files: whether each is deleted, and where it is (only one in the watch folder can be deleted)
+  inputFiles: MergeInputFile[];
   outputUploadId: string | null;
   mergedAt: string | null;
   mergeSummary: MergeResult | null;
