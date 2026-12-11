@@ -4,6 +4,11 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.51.1] - 2026-12-11
+
+### Fixed
+- **Merge**: the *Pair with another…* button on the held files of a pair is now translated in Italian (#146).
+
 ## [0.51.0] - 2026-12-09
 
 ### New
