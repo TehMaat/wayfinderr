@@ -281,8 +281,12 @@ export const mergeApi = {
   // What pairing the two files renames (TMDB lookups for the film's name)
   inputNames: (uploadIds: [string, string]) =>
     apiClient.get<MergeInputNames>('/api/merge/input-names', { params: { uploadIds: uploadIds.join(',') }, timeout: 60000 }),
-  analyzePair: (id: string, originalLanguage?: string | null) =>
-    apiClient.post<MergePair>(`/api/merge/pairs/${id}/analyze`, originalLanguage === undefined ? {} : { originalLanguage }),
+  // creditsStartMs: the start of the end credits marked by hand (#164), null for the one measured
+  analyzePair: (id: string, originalLanguage?: string | null, creditsStartMs?: number | null) =>
+    apiClient.post<MergePair>(`/api/merge/pairs/${id}/analyze`, {
+      ...(originalLanguage === undefined ? {} : { originalLanguage }),
+      ...(creditsStartMs === undefined ? {} : { creditsStartMs }),
+    }),
   cancelPair: (id: string) => apiClient.post<MergePair>(`/api/merge/pairs/${id}/cancel`),
   removePair: (id: string) => apiClient.delete(`/api/merge/pairs/${id}`),
   // The two files of a merged pair as they stand now, and deleting some of them (issue #144)

@@ -80,6 +80,15 @@ test('the video check is passed only when not off; the video offset only when co
   assert.deepEqual(merge.slice(4), ['video-offset=accept', 'inputs=keep']);
 });
 
+test('the start of the end credits marked by hand is passed in ms, only when there is one (#164)', () => {
+  const job = { command: 'analyze' as const, inputs: ['/makemkv-output/A.mkv', '/makemkv-output/B.mkv'] as [string, string] };
+  // Without it nothing new reaches Dyadrr: an image older than 0.35.0 still works
+  assert.ok(!fakeJobs().jobLines(job).some((l) => l.startsWith('credits-start=')));
+  assert.deepEqual(fakeJobs().jobLines({ ...job, creditsStartMs: 7_110_000 }).slice(3), ['credits-start=7110000']);
+  const merge = fakeJobs().jobLines({ ...job, command: 'merge', output: '/makemkv-output/Film.mkv', creditsStartMs: 7_110_000.4 });
+  assert.deepEqual(merge.slice(4), ['credits-start=7110000', 'inputs=keep']);
+});
+
 test('a merge job always keeps the inputs: Wayfinderr deletes them itself', () => {
   const lines = fakeJobs().jobLines({
     command: 'merge',

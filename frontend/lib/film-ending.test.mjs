@@ -91,3 +91,21 @@ test('end credits not recognized: frames at the signals and where Dyadrr started
   // Recognized: none
   assert.deepEqual(filmEnding(report(credits())).lookFrames, []);
 });
+
+test('the start of the end credits marked by hand: used for the ending, with the start the signals agree on (#164)', () => {
+  // Marked at 1:58:00, the signals agree on 1:58:35
+  const e = filmEnding(report(credits({ startMs: 7_080_000, origin: 'option', measuredStartMs: 7_115_000 })));
+  assert.equal(e.creditsStartMs, 7_080_000);
+  assert.deepEqual([e.byHand, e.measuredStartMs], [true, 7_115_000]);
+  assert.deepEqual(e.creditsFrames.map((f) => f.atMs), [7_020_000, 7_060_000, 7_080_000, 7_100_000, 7_140_000]);
+  assert.deepEqual(e.lookFrames, []);
+  // Not recognized by the signals: marked by hand, nothing measured
+  const alone = filmEnding(report(credits({ startMs: 7_080_000, origin: 'option', measuredStartMs: null, agreeing: [], reason: 'no video signal' })));
+  assert.deepEqual([alone.byHand, alone.measuredStartMs, alone.creditsStartMs], [true, null, 7_080_000]);
+  // Measured (or a Dyadrr before 0.35.0): the measured start is the one used
+  const measured = filmEnding(report(credits()));
+  assert.deepEqual([measured.byHand, measured.measuredStartMs], [false, 7_115_000]);
+  // A start marked before the credits window is on the bar too
+  const early = filmEnding(report(credits({ startMs: 6_000_000, origin: 'option', measuredStartMs: null })));
+  assert.equal(early.fromMs, 5_940_000);
+});

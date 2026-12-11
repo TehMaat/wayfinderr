@@ -1,7 +1,7 @@
 // The timeline of a pair's report (issue #163): run by `npm test`, with Node's type stripping.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_TIMELINE_STEP, timeline, timelineMarks } from './timeline.ts';
+import { DEFAULT_TIMELINE_STEP, refineFrames, timeline, timelineMarks } from './timeline.ts';
 
 // A made-up film of 10:30, S = 1500 ms, the Italian from 0:20 to 9:40, the credits from 9:00
 const report = (overrides = {}) => ({
@@ -53,4 +53,10 @@ test('timeline: without a plan or measured credits, from the better video; null 
   assert.deepEqual(t.frames[0].marks.map((m) => m.kind), ['common-start']);
   assert.deepEqual(t.frames[2].marks.map((m) => m.kind), ['common-end']);
   assert.equal(timeline({ measurement: null, plan: null }), null);
+});
+
+test('frames to choose the start of the end credits from: every 5 s, 30 s either side, inside the film (#164)', () => {
+  assert.deepEqual(refineFrames(540_000, 0, 630_000), [510_000, 515_000, 520_000, 525_000, 530_000, 535_000, 540_000, 545_000, 550_000, 555_000, 560_000, 565_000, 570_000]);
+  assert.deepEqual(refineFrames(620_000, 0, 630_000), [590_000, 595_000, 600_000, 605_000, 610_000, 615_000, 620_000, 625_000]);
+  assert.deepEqual(refineFrames(10_000, 0, 630_000), [5000, 10_000, 15_000, 20_000, 25_000, 30_000, 35_000, 40_000]);
 });

@@ -132,6 +132,16 @@ Nothing is read until the timeline is opened; then the frames are read a few at 
 
 ![The timeline of a pair's report, a frame every 5 minutes](../img/screenshot/en/report-timeline-dark.png)
 
+### Marking the start of the end credits
+
+When Dyadrr does not recognize the end credits, or recognizes them in the wrong place, you can mark where they start (with Dyadrr 0.35.0 or later, on a pair that is not being analyzed or merged). The small flag under a frame, in **Film ending** or in the timeline, opens the frames every 5 s from half a minute before to half a minute after it: choose the first frame of the credits and confirm. The pair is analyzed again with that start (Dyadrr's `--credits-start`): the ending check (the Italian must not stop before the credits) and the coverage use it instead of the start Dyadrr measured, and the merge uses it too.
+
+**Film ending** then says that the start was marked by hand, and where the signals put it (if they recognize the credits); **Use the start Dyadrr measured** takes it away and analyzes the pair again.
+
+![Choosing the first frame of the end credits, every 5 s](../img/screenshot/en/report-credits-start-dark.png)
+
+![The end of the film checked from the start marked by hand](../img/screenshot/en/report-ending-by-hand-dark.png)
+
 ## Servers
 
 ![Servers](../img/screenshot/en/servers-dark.png)

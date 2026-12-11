@@ -197,6 +197,11 @@ export interface CreditsMeasure {
   agreeing: CreditsSignal[];
   /** The accepted start; null when not recognized, with the reason */
   startMs: number | null;
+  /** Since Dyadrr 0.35.0 (TehMaat/dyadrr#83): option when startMs is the one given with --credits-start */
+  origin?: 'measured' | 'option';
+  /** Since Dyadrr 0.35.0: the start the signals agree on, also with --credits-start; null when not recognized */
+  measuredStartMs?: number | null;
+  /** Why the signals do not recognize the credits; null when they do */
   reason: string | null;
   /** The ending check after the plan (study §9.7); null when the analysis did not get to the plan */
   ending: EndingCheck | null;
@@ -277,6 +282,8 @@ export interface DyadrrReport {
     files?: string[];
     originalLanguage?: string | null;
     videoCheck?: { value: string; origin: string };
+    // --credits-start in ms (since Dyadrr 0.35.0, #164)
+    creditsStartMs?: number | null;
     choices?: Record<string, { value: string; origin: string }>;
   } | null;
   calibration?: { version: number; values: Record<string, number>; provisional: string[] } | null;
@@ -317,6 +324,18 @@ export const withClock = (message: string) =>
   message.replace(/\b(\d{5,}) ms\b/g, (whole, n: string) => `${whole} (${formatClock(Number(n))})`);
 
 /** A plain number with spaces for thousands: 3 761 412 */
+/** The first Dyadrr that takes the start of the end credits marked by hand (--credits-start, TehMaat/dyadrr#83) */
+export const CREDITS_START_SINCE = '0.35.0';
+
+/** True when a Dyadrr version (1.2.3, maybe with a suffix) is the same as or later than another */
+export const versionAtLeast = (version: string | null | undefined, least: string): boolean => {
+  const parts = (v: string) => (/^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim()) ?? []).slice(1, 4).map(Number);
+  const [a, b] = [parts(version ?? ''), parts(least)];
+  if (a.length < 3) return false;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
+  return true;
+};
+
 export const formatNumber = (n: number | null | undefined, digits = 0): string => {
   if (n === null || n === undefined || !Number.isFinite(n)) return '—';
   const fixed = n.toFixed(digits);

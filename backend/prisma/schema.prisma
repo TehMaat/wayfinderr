@@ -274,6 +274,7 @@ model MergePair {
   fileA            String    // their paths, kept when an upload is deleted
   fileB            String
   originalLanguage String?   // passed as --original-language (from TMDB, or typed in)
+  creditsStartMs   Int?      // passed as --credits-start: the start of the end credits marked by hand (#164)
 
   // ANALYZING (job queued or running) | ELIGIBLE | REFUSED | ERROR | CANCELLED, then
   // MERGING (job queued or running) | MERGED; a merge stopped or failed goes back to ELIGIBLE

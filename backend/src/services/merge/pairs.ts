@@ -276,6 +276,18 @@ export const mergeSummary = (report: DyadrrReport | null) => {
   };
 };
 
+/** The first Dyadrr that takes --credits-start (TehMaat/dyadrr#83) */
+export const CREDITS_START_SINCE = '0.35.0';
+
+/** True when a version (1.2.3, maybe with a suffix) is the same as or later than another */
+export const versionAtLeast = (version: string, least: string): boolean => {
+  const parts = (v: string) => (/^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim()) ?? []).slice(1, 4).map(Number);
+  const [a, b] = [parts(version), parts(least)];
+  if (a.length < 3) return true; // a version that cannot be read: let Dyadrr say
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
+  return true;
+};
+
 const publicPair = (pair: MergePair) => {
   const { report, mergeReport, mergeChoices, ...rest } = pair;
   return {
@@ -487,13 +499,18 @@ class MergePairs extends EventEmitter {
     };
   }
 
-  /** Runs (again) the analysis of a pair that is not analyzing. */
-  async analyze(id: string, originalLanguage?: unknown): Promise<PublicPair> {
+  /**
+   * Runs (again) the analysis of a pair that is not analyzing. `creditsStartMs` is the start of
+   * the end credits marked by hand (#164): a time in ms, null to go back to the one measured,
+   * left out to keep the one the pair has.
+   */
+  async analyze(id: string, originalLanguage?: unknown, creditsStartMs?: unknown): Promise<PublicPair> {
     if (!mergeActive()) throw new MergeError('Merging is off (MERGE_ENABLED, RIP_LANGUAGE=it)');
     const pair = await this.find(id);
     if (ACTIVE.includes(pair.status)) throw new MergeError(`The pair is already ${pair.status === 'MERGING' ? 'being merged' : 'being analyzed'}`);
     if (pair.status === 'MERGED') throw new MergeError('The pair is already merged');
     const language = originalLanguage === undefined ? pair.originalLanguage : this.checkLanguage(originalLanguage);
+    const creditsStart = creditsStartMs === undefined ? pair.creditsStartMs : this.checkCreditsStart(creditsStartMs, pair);
     // Where each file is now: a file released since the pair was made is read where it seeds
     const [a, b] = [await this.pairable(pair.uploadAId, pair.id), await this.pairable(pair.uploadBId, pair.id)];
 
@@ -503,6 +520,7 @@ class MergePairs extends EventEmitter {
       originalLanguage: language ?? undefined,
       ...fixedChoices(await this.getChoiceSettings()),
       videoCheck: await this.getVideoCheck(),
+      ...(creditsStart === null ? {} : { creditsStartMs: creditsStart }),
     });
     this.lastProgress.delete(id);
     const updated = await db.updateMergePair(id, {
@@ -511,6 +529,7 @@ class MergePairs extends EventEmitter {
       fileA: a.file,
       fileB: b.file,
       originalLanguage: language,
+      creditsStartMs: creditsStart,
       phase: null,
       progress: null,
       reasonCode: null,
@@ -782,6 +801,8 @@ class MergePairs extends EventEmitter {
       output: pair.outputPath!,
       expect,
       originalLanguage: pair.originalLanguage ?? undefined,
+      // The same as the confirmed analysis: Dyadrr compares it with --expect
+      ...(pair.creditsStartMs === null ? {} : { creditsStartMs: pair.creditsStartMs }),
       ...choices,
     });
     logger.info({ pairId: pair.id, jobId, outputPath: pair.outputPath, choices }, 'Merge queued');
@@ -888,6 +909,21 @@ class MergePairs extends EventEmitter {
       throw new MergeError('originalLanguage must be a language code (en, eng, ja, pt-BR)', 400);
     }
     return value.trim().toLowerCase();
+  }
+
+  /**
+   * The start of the end credits marked by hand (#164): a whole number of ms, or null. Dyadrr
+   * takes it from 0.35.0 (TehMaat/dyadrr#83): an older one would stop the analysis.
+   */
+  private checkCreditsStart(value: unknown, pair: MergePair): number | null {
+    if (value === null) return null;
+    if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+      throw new MergeError('creditsStartMs must be a time in ms on the better video, or null', 400);
+    }
+    if (pair.dyadrrVersion && !versionAtLeast(pair.dyadrrVersion, CREDITS_START_SINCE)) {
+      throw new MergeError(`Dyadrr ${pair.dyadrrVersion} cannot be given the start of the end credits: it needs ${CREDITS_START_SINCE} or later`, 400);
+    }
+    return value;
   }
 
   /** The upload, and where its file is read: its own path, or where it seeds (released locally). */

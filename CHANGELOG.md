@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-11
+
+### New
+
+- **Mark the start of the end credits by hand**: a flag under the frames of **Film ending** and of the timeline opens the frames every 5 s around it; the first frame of the credits chosen there is passed to Dyadrr (`--credits-start`, Dyadrr 0.35.0 or later) and the pair is analyzed again: the ending check, the coverage and the merge use it instead of the start Dyadrr measured. **Use the start Dyadrr measured** takes it away. `POST /api/merge/pairs/:id/analyze` takes `creditsStartMs` (#164).
+
+### Upgrade notes
+
+- A database migration adds the pair's `creditsStartMs`; it runs at start. Marking the start needs Dyadrr 0.35.0 or later (#164).
+
 ## [0.57.0] - 2026-12-11
 
 ### New

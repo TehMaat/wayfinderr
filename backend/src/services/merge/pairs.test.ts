@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DyadrrReport } from './jobs.js';
-import { DEFAULT_CHOICES, fixedChoices, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
+import { CREDITS_START_SINCE, DEFAULT_CHOICES, fixedChoices, versionAtLeast, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
 
 test('choice settings: "ask" by default, invalid stored values dropped', () => {
   assert.deepEqual(parseChoiceSettings(undefined), DEFAULT_CHOICES);
@@ -177,4 +177,16 @@ test('the same two files paired again: the pair already there, in either order, 
 test('a held file deleted takes along its pairs still to act on, not a running or merged one', () => {
   for (const status of ['ELIGIBLE', 'REFUSED', 'ERROR', 'CANCELLED']) assert.equal(pairToForget(status), true, status);
   for (const status of ['ANALYZING', 'MERGING', 'MERGED']) assert.equal(pairToForget(status), false, status);
+});
+
+test('Dyadrr versions: --credits-start from 0.35.0 (#164)', () => {
+  assert.equal(CREDITS_START_SINCE, '0.35.0');
+  assert.ok(versionAtLeast('0.35.0', CREDITS_START_SINCE));
+  assert.ok(versionAtLeast('0.36.2', CREDITS_START_SINCE));
+  assert.ok(versionAtLeast('1.0.0', CREDITS_START_SINCE));
+  assert.ok(versionAtLeast('v0.35.1-dev', CREDITS_START_SINCE));
+  assert.ok(!versionAtLeast('0.34.9', CREDITS_START_SINCE));
+  assert.ok(!versionAtLeast('0.9.0', CREDITS_START_SINCE));
+  // One that cannot be read: Dyadrr says whether it takes the option
+  assert.ok(versionAtLeast('unknown', CREDITS_START_SINCE));
 });

@@ -9,6 +9,8 @@ import { formatMs } from '@/lib/merge';
 import type { Spot } from '@/lib/report-spots';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { Button } from '@/components/ui/button';
+import { CreditsStartDialog, MarkCreditsButton, type CreditsStartSetter } from './credits-start';
 import { Frame, videoUpload } from './frame';
 import { SpotClipDialog, type SpotFiles } from './spot-clips';
 
@@ -101,8 +103,18 @@ function EndingBar({ e }: { e: FilmEnding }) {
  * as Dyadrr recognized them (TehMaat/dyadrr#69), with frames at both points and the clips ready.
  * Null when the report has no end credits measured.
  */
-export function FilmEnding({ report, files }: { report: DyadrrReport; files: SpotFiles | null }) {
+export function FilmEnding({
+  report,
+  files,
+  onCreditsStart = null,
+}: {
+  report: DyadrrReport;
+  files: SpotFiles | null;
+  onCreditsStart?: CreditsStartSetter | null;
+}) {
   const [open, setOpen] = useState<Spot | null>(null);
+  const [marking, setMarking] = useState<number | null>(null);
+  const [resetting, setResetting] = useState(false);
   const e = filmEnding(report);
   if (!e) return null;
   const video = videoUpload(files);
@@ -113,7 +125,18 @@ export function FilmEnding({ report, files }: { report: DyadrrReport; files: Spo
   return (
     <div className="space-y-4">
       <div className="space-y-1 text-sm">
-        {e.creditsStartMs !== null ? (
+        {e.byHand ? (
+          <p>
+            {t('The end credits start at {time}, marked by hand.', { time: formatMs(e.creditsStartMs!) })}{' '}
+            <span className="text-muted-foreground">
+              {e.measuredStartMs === null
+                ? t('Dyadrr does not recognize them.')
+                : e.measuredStartMs === e.creditsStartMs
+                  ? t('The signals agree.')
+                  : t('The signals agree on {time}.', { time: formatMs(e.measuredStartMs) })}
+            </span>
+          </p>
+        ) : e.creditsStartMs !== null ? (
           <p>
             {t('The end credits start at {time}: {signals} agree.', {
               time: formatMs(e.creditsStartMs),
@@ -139,6 +162,28 @@ export function FilmEnding({ report, files }: { report: DyadrrReport; files: Spo
           </p>
         ) : (
           <p className="text-muted-foreground">{t('The Italian stops at {time}.', { time: formatMs(e.italianEndMs) })}</p>
+        )}
+        {onCreditsStart && e.byHand && (
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-xs"
+              disabled={resetting}
+              onClick={() => {
+                setResetting(true);
+                onCreditsStart(null).finally(() => setResetting(false));
+              }}
+            >
+              {t('Use the start Dyadrr measured')}
+            </Button>
+            {t('The pair is analyzed again without the start marked by hand.')}
+          </p>
+        )}
+        {onCreditsStart && !e.byHand && (
+          <p className="text-xs text-muted-foreground">
+            {t('Not the right place? The flag under a frame, here or in the timeline, marks the start of the end credits by hand.')}
+          </p>
         )}
         {(e.ending?.refusedValues ?? []).map((v) => (
           <p key={`${v.choice}-${v.value}`} className="text-xs text-warning">
@@ -166,6 +211,12 @@ export function FilmEnding({ report, files }: { report: DyadrrReport; files: Spo
                 caption={
                   <>
                     {formatMs(f.atMs)} <span className={f.offsetMs === 0 ? 'text-info' : undefined}>{signed(f.offsetMs)}</span>
+                    {onCreditsStart && (
+                      <>
+                        {' '}
+                        <MarkCreditsButton onClick={() => setMarking(f.atMs)} />
+                      </>
+                    )}
                   </>
                 }
               />
@@ -182,7 +233,22 @@ export function FilmEnding({ report, files }: { report: DyadrrReport; files: Spo
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {e.lookFrames.map((f) => (
-              <Frame key={`${f.kind}-${f.atMs}`} upload={video} atMs={f.atMs} caption={`${LOOK_LABELS[f.kind]} ${formatMs(f.atMs)}`} />
+              <Frame
+                key={`${f.kind}-${f.atMs}`}
+                upload={video}
+                atMs={f.atMs}
+                caption={
+                  <>
+                    {`${LOOK_LABELS[f.kind]} ${formatMs(f.atMs)}`}
+                    {onCreditsStart && (
+                      <>
+                        {' '}
+                        <MarkCreditsButton onClick={() => setMarking(f.atMs)} />
+                      </>
+                    )}
+                  </>
+                }
+              />
             ))}
           </div>
         </div>
@@ -243,6 +309,9 @@ export function FilmEnding({ report, files }: { report: DyadrrReport; files: Spo
         </div>
       )}
       {open && files && <SpotClipDialog report={report} spot={open} files={files} onClose={() => setOpen(null)} />}
+      {marking !== null && onCreditsStart && (
+        <CreditsStartDialog report={report} files={files} atMs={marking} onMark={onCreditsStart} onClose={() => setMarking(null)} />
+      )}
     </div>
   );
 }
