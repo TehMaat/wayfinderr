@@ -655,7 +655,7 @@ function Warnings({ report, files }: { report: DyadrrReport; files: SpotFiles | 
   const groups = new Map<string, typeof warnings>();
   for (const w of warnings) groups.set(w.source ?? 'other', [...(groups.get(w.source ?? 'other') ?? []), w]);
   return (
-    <Section id="warnings" title={`Warnings (${warnings.length})`} icon={AlertTriangle}>
+    <Section id="warnings" title={t('Warnings ({n})', { n: warnings.length })} icon={AlertTriangle}>
       {[...groups.entries()].map(([source, list]) => (
         <div key={source} className="space-y-1">
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{SOURCE_LABEL[source] ?? source}</p>

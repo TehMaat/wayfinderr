@@ -4,6 +4,11 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.51.2] - 2026-12-11
+
+### Fixed
+- **Report**: the title of the warnings section (*Warnings (N)*) is now translated in Italian (#151).
+
 ## [0.51.1] - 2026-12-11
 
 ### Fixed

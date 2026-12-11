@@ -804,6 +804,7 @@ const it: Record<string, string> = {
   'No merged file: the merge stopped before building it.': 'Nessun file unito: il merge si è fermato prima di costruirlo.',
   'Checkpoints': 'Punti di controllo',
   'Warnings': 'Avvisi',
+  'Warnings ({n})': 'Avvisi ({n})',
   'Report format': 'Formato del report',
   ': this page reads format': ': questa pagina legge il formato',
   '. Some fields may be missing or mean something else; the raw JSON has everything.': '. Alcuni campi potrebbero mancare o voler dire altro; il JSON grezzo ha tutto.',
