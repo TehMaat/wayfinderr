@@ -248,7 +248,7 @@ class MergePlans extends EventEmitter {
     }
     const torrents = [];
     const problems: string[] = [];
-    for (const client of (await db.getTorrentClients()).filter((c) => c.enabled)) {
+    for (const client of (await db.getActiveLocalClients())) {
       try {
         for (const t of await getQbitClient(client).getTorrents(client.category)) {
           torrents.push({
@@ -392,7 +392,7 @@ class MergePlans extends EventEmitter {
     const names = new Set<string>();
     const sent = await db.getSourceTorrent(infoHash);
     if (sent) names.add(sent.name);
-    for (const client of (await db.getTorrentClients()).filter((c) => c.enabled)) {
+    for (const client of (await db.getActiveLocalClients())) {
       try {
         const torrent: QbitTorrent | null = await getQbitClient(client).getTorrent(infoHash);
         if (torrent) {

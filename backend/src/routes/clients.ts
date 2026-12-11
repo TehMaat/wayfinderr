@@ -4,6 +4,7 @@ import { db } from '../services/database.js';
 import { describeError, getQbitClient } from '../services/qbittorrent.js';
 import { spaceGuard } from '../services/spaceGuard.js';
 import { releaseManager } from '../services/release/index.js';
+import { testRemoteLogin } from '../services/merge/remoteTwin.js';
 import logger from '../config/logger.js';
 
 const router = Router();
@@ -31,10 +32,13 @@ const STRING_FIELDS = [
   'releaseDir',
   'releaseTag',
   'trackerCommand',
+  // Search only (issue #85): its downloads folder as qBittorrent sees it and over SSH
+  'qbitDir',
+  'sshDir',
 ] as const;
 // Secrets: blank on edit means "keep the current one"
 const SECRET_FIELDS = new Set(['password', 'apiKey', 'sshPassword']);
-const BOOLEAN_FIELDS = ['enabled', 'autoRemove', 'deleteFiles', 'localRelease'] as const;
+const BOOLEAN_FIELDS = ['enabled', 'autoRemove', 'deleteFiles', 'localRelease', 'searchOnly'] as const;
 
 const parseClientBody = (body: Record<string, unknown>) => {
   const data: Record<string, string | boolean | number | null> = {};
@@ -57,6 +61,19 @@ const parseClientBody = (body: Record<string, unknown>) => {
   else if (body.minFreeGB !== undefined) data.minFreeGB = Number(body.minFreeGB);
   if (body.sshPort !== undefined && body.sshPort !== '') data.sshPort = Number(body.sshPort);
   return data;
+};
+
+/**
+ * A search-only client (another machine, issue #85) is never changed: no cleanup, no
+ * deleted files, no pause for low space, no local release. Its downloads folder is mapped
+ * with both paths or none.
+ */
+const searchOnlyRules = (data: Record<string, string | boolean | number | null>, current?: Record<string, unknown>) => {
+  const merged = { ...current, ...data };
+  if (merged.searchOnly === true) Object.assign(data, { autoRemove: false, deleteFiles: false, localRelease: false, minFreeGB: null });
+  return Boolean(merged.qbitDir) !== Boolean(merged.sshDir)
+    ? 'The downloads folder needs both paths: as qBittorrent sees it and over SSH'
+    : null;
 };
 
 const validPort = (value: unknown) => value === undefined || (Number.isInteger(value) && Number(value) > 0 && Number(value) < 65536);
@@ -98,7 +115,9 @@ router.post('/', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'The minimum free space must be a number of GB above 0' });
       return;
     }
-    const invalid = !validPort(data.sshPort) ? 'The SSH port must be a number from 1 to 65535' : localReleaseError(data);
+    const invalid = !validPort(data.sshPort)
+      ? 'The SSH port must be a number from 1 to 65535'
+      : (searchOnlyRules(data) ?? localReleaseError(data));
     if (invalid) {
       res.status(400).json({ error: invalid });
       return;
@@ -140,7 +159,9 @@ router.put('/:id', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Client not found' });
       return;
     }
-    const invalid = !validPort(data.sshPort) ? 'The SSH port must be a number from 1 to 65535' : localReleaseError({ ...current, ...data });
+    const invalid = !validPort(data.sshPort)
+      ? 'The SSH port must be a number from 1 to 65535'
+      : (searchOnlyRules(data, current) ?? localReleaseError({ ...current, ...data }));
     if (invalid) {
       res.status(400).json({ error: invalid });
       return;
@@ -160,7 +181,8 @@ router.put('/:id', async (req: Request, res: Response) => {
 });
 
 // POST test: login + version + how many finished torrents it would look at;
-// with local release, also the SSH login and the folders on that machine
+// with local release, also the SSH login and the folders on that machine; search only,
+// the SSH login and its downloads folder, when it has them (to fetch a twin, issue #85)
 router.post('/:id/test', async (req: Request, res: Response) => {
   const client = await db.getTorrentClientById(req.params.id).catch(() => null);
   if (!client) {
@@ -179,7 +201,17 @@ router.post('/:id/test', async (req: Request, res: Response) => {
         return;
       }
     }
-    res.json({ ok: true, version, completedTorrents: torrents.length, localRelease: client.localRelease });
+    let ssh = false;
+    if (client.searchOnly && client.sshHost) {
+      try {
+        await testRemoteLogin(client);
+        ssh = true;
+      } catch (error) {
+        res.status(502).json({ error: `SSH: ${(error as Error).message}` });
+        return;
+      }
+    }
+    res.json({ ok: true, version, completedTorrents: torrents.length, localRelease: client.localRelease, searchOnly: client.searchOnly, ssh });
   } catch (error) {
     res.status(502).json({ error: `qBittorrent: ${describeError(error)}` });
   }

@@ -136,7 +136,7 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | Where | What |
 |---|---|
 | **Servers** | Upload servers: type, SSH login, remote folder, media policy (skip files without Italian, or always upload), Ultra-API token, tracker release settings |
-| **Clients** | qBittorrent clients: WebUI login, category, removal rules, low-space pause, local release |
+| **Clients** | qBittorrent clients: WebUI login, category, removal rules, low-space pause, local release; a client of another machine has the role *search only*: only searched for twins, with an SSH login and its downloads folder to fetch them ([User guide](usage.md#merge-with-dyadrr)) |
 | **Rips** → *Exclusions* | Paths never ripped, folders never searched, "downloads arrive complete" |
 | **Merge** → *Choices* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge |
 | Account menu | Change password, API key (`X-Api-Key`), sign out everywhere |

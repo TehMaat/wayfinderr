@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useAuthStore } from './auth';
 import type { DyadrrReport } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
-import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, Upload } from './store';
+import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
 import { lang, tr } from '@/lib/i18n';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
@@ -133,6 +133,10 @@ export const uploadsApi = {
   // A file held for a merge: uploaded as it is, or deleted with its file
   uploadHeld: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/hold/upload`),
   deleteHeld: (id: string) => apiClient.post(`/api/uploads/${id}/hold/delete`),
+  // The twin on another machine (issue #85): what fetching it would do, and the copy
+  twin: (id: string) => apiClient.get<TwinPlan>(`/api/uploads/${id}/twin`),
+  fetchTwin: (id: string) => apiClient.post<TwinFetch>(`/api/uploads/${id}/twin/fetch`),
+  cancelTwinFetch: (id: string) => apiClient.delete<TwinFetch>(`/api/uploads/${id}/twin/fetch`),
   // ffprobe on the local file; slow on a network share
   probeMedia: (id: string) => apiClient.post(`/api/uploads/${id}/media`, null, { timeout: 60000 }),
   checkTorrent: (id: string) => apiClient.post(`/api/uploads/${id}/torrent/check`, null, { timeout: 120000 }),

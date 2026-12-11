@@ -257,7 +257,7 @@ export class TorrentCleanup extends EventEmitter {
     // Already handled (e.g. "check again" on a removed one)
     if (upload.torrentStatus === 'REMOVED') return;
 
-    const clients = (await db.getTorrentClients()).filter((c) => c.enabled);
+    const clients = (await db.getActiveLocalClients());
     if (clients.length === 0) return;
 
     try {
@@ -614,7 +614,7 @@ export class TorrentCleanup extends EventEmitter {
     if (await isMergeOutput(uploadId)) {
       throw new Error('A merged file has no source torrent of its own: its sources are the ones of its two inputs');
     }
-    if ((await db.getTorrentClients()).filter((c) => c.enabled).length === 0) {
+    if ((await db.getActiveLocalClients()).length === 0) {
       throw new Error('No download client configured');
     }
     await this.findTorrent(upload);
@@ -684,7 +684,7 @@ export class TorrentCleanup extends EventEmitter {
     const why = 'Added by hand from its .torrent';
     const fields = { torrentHash: infoHash, torrentName: name, torrentTracker: tracker, torrentScore: null, ...file };
     const unreachable: string[] = [];
-    for (const client of (await db.getTorrentClients()).filter((c) => c.enabled)) {
+    for (const client of (await db.getActiveLocalClients())) {
       try {
         if (!(await getQbitClient(client).getTorrent(infoHash))) continue;
       } catch (error) {

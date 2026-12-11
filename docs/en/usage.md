@@ -96,15 +96,17 @@ Dyadrr's warnings and refusals say how many points of the film are off (`16 meas
 | `VIDEO_OFFSET` | the checkpoints contradictory or without a match, where the offset comes from the video |
 | `EDGE_CONTINUES_ELSEWHERE` | the searches past the edges at another offset |
 
-A click on a time downloads that stretch from **both files** of the pair, cut as above: in the better video around the point, in the Italian file at the same moment of the film, moved by the offset where that point matched (by S when it matched nowhere), so the two clips show the same scene. 1 minute by default, up to 30, centred on the stretch Dyadrr measured; the dialog shows where each clip starts and about how big it is. The browser may ask once to allow downloading several files. A file no longer on this machine cannot be cut: the dialog says which.
+A click on a time opens the point in **both files** side by side: the frame of the better video at the centre of the stretch Dyadrr measured, and the frame of the Italian file at the same moment of the film by the offset S, with the frames two seconds before and after (for scenes that hardly move). When the point matched more than half a frame away from S, a third column shows the Italian file where it matched. The same picture means that the video there is lined up with S (or with the offset of that point); another shot means a cut or a different scene there. A frame is an instant: it shows the video lined up within a few frames, not the audio in sync. The frames are read from the files with ffmpeg, without changing them (see `GET /api/uploads/:id/frame` in the [API](api.md)); once the Italian file is deleted only the better video (or the merged file) is shown.
+
+The same dialog downloads that stretch from **both files** of the pair, cut as above: in the better video around the point, in the Italian file at the same moment of the film, moved by the offset where that point matched (by S when it matched nowhere), so the two clips show the same scene. 1 minute by default, up to 30, centred on the stretch Dyadrr measured; the dialog shows where each clip starts and about how big it is. The browser may ask once to allow downloading several files. A file no longer on this machine cannot be cut: the dialog says which.
 
 In the report of a **merged** pair the dialog also offers **Download the merged file**: the same stretch of the merged file, at the same time as the better video (the merged file has its timeline), to hear the Italian audio over the better video, where a warning such as `SUBFRAME_JUMPS` says it is off by a few ms. The button is there while the merged file is still on this machine (in the watch folder, picked up as an upload), also when the two files of the pair have been deleted after the merge. At a point before the Italian starts, or after it ends, the dialog says that there the merged file has no Italian audio.
 
 ![The points behind the warnings of a report](../img/screenshot/en/report-spots-dark.png)
 
-![A point downloaded from both files](../img/screenshot/en/report-clips-dark.png)
+![A point seen in both files and downloaded from both](../img/screenshot/en/report-clips-dark.png)
 
-![A point of a merged pair downloaded from the merged file](../img/screenshot/en/report-merged-clips-dark.png)
+![A point of a merged pair: the frames of the merged file, and its clip](../img/screenshot/en/report-merged-clips-dark.png)
 
 ### The end of the film
 
@@ -287,6 +289,14 @@ With merging on, a new file in the watch folder can be **held** instead of uploa
 - with no twin it is uploaded as before.
 
 A twin torrent that is the **release of a film Wayfinderr already sent** (by its info hash, or for a local release by its name on that client) is that film: the hold names it, says whether it has the Italian audio, and whether it can be paired where it seeds. That is the usual upgrade: the 1080p disc with Italian was ripped and released locally, now the UHD without Italian arrives, *Its twin may be the file "Notte sul Lago Ferro (1998).mkv" (with Italian audio), released locally and seeding as "Lago.Ferro.1998.1080p.REMUX-NOI.mkv" in qBittorrent: it can be paired where it seeds*.
+
+**A twin on another machine.** With two Wayfinderr on two machines, each with its qBittorrent, the twin often seeds on the other one: the Italian 1080p of *Notte sul Lago Ferro* seeds on host A, the UHD without Italian arrives on host B, where Dyadrr cannot read a file of host A. Add host A's qBittorrent on the **Clients** page of host B with the role **Another machine: search only**: its torrents are searched for twins by the same rules (same TMDB film, titles in every language), and it is never changed (no cleanup, no pause for low space, no local release). With its **SSH login** (and, when its qBittorrent runs in a container, its downloads folder as qBittorrent sees it and the same folder over SSH, e.g. `/downloads` and `/srv/torrents`) the twin found there is looked at over SSH: the torrent must be complete, with an MKV (a disc image has to be ripped on that machine first), at the path qBittorrent gives with the same size, and its first 16 MB say whether it has the Italian audio (a twin without Italian for a file without Italian is no pair). The held file says so: *Its twin may be the file "Il.Mercante.di.Nuvole.2010.1080p.BluRay.REMUX.ITA-NOI.mkv" (with Italian audio, 31.8 GB), seeding as "…" in Host B, on another machine: it can be fetched to pair it (Fetch twin…)*, or why it cannot be fetched.
+
+**Fetch twin…** on the held file looks at the twin again and shows where it is, where the copy goes (its own name in the watch folder) and the free space there (the file and 2 GB of margin). **Fetch** copies it over SFTP into the watch folder as a hidden `.part` file, renamed when complete with the size of the original; the held file shows how far it is, with **Stop** (what was written is deleted). One copy at a time, and it waits while a rip writes, as merges do. A copy cut off (network, restart) resumes from what is there with **Fetch twin…** → **Resume the copy**. The copy arrives like any other file and is held as the twin of the file it was fetched for (*Twin of the held file "…", fetched from Host B: pair them*): pair them with **Pair…**; after the merge it is deleted, or kept, like the other inputs (**Choices**). The file on the other machine is only read: never moved, renamed or deleted, and its torrent keeps seeding. The whole file is copied, not only its Italian tracks: Dyadrr measures the sync on the whole film.
+
+![A client of another machine, only searched for twins](../img/screenshot/en/client-search-only-dark.png)
+
+![Fetch twin…: the twin on another machine, copied into the watch folder](../img/screenshot/en/merge-fetch-twin-dark.png)
 
 **Holding by hand.** When Wayfinderr cannot tell on its own (the other torrent is not in the client yet, its name says nothing, the second disc is ripped later), say it yourself:
 
