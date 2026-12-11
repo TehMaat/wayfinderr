@@ -229,7 +229,7 @@ function HeldSides({ pair, onPair }: { pair: MergePair; onPair?: (uploadId: stri
           <HeldActions
             upload={upload}
             onPair={onPair ? () => onPair(upload.id) : undefined}
-            pairLabel="Pair with another…"
+            pairLabel={t('Pair with another…')}
           />
         </div>
       ))}

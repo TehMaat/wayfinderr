@@ -386,6 +386,7 @@ const it: Record<string, string> = {
   'Held by hand': 'Tenuto a mano',
   'Planned pair': 'Coppia prevista',
   'Pair…': 'In coppia…',
+  'Pair with another…': 'In coppia con un altro…',
   'Upload as it is': 'Carica così com\'è',
   'Delete file…': 'Cancella il file…',
   'Held for a merge': 'Tenuto per un merge',
