@@ -23,6 +23,9 @@ import {
   resolveDownload,
   startClip,
 } from '../services/fileDownload.js';
+import { FrameCache, FrameQueue, parseFrameQuery, readFrame } from '../services/frames.js';
+import { parseRemoteTwin } from '../services/merge/remoteTwin.js';
+import { FetchError, twinFetcher } from '../services/merge/twinFetch.js';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
 
@@ -33,10 +36,15 @@ const router = Router();
 const downloadRoots = () => [config.WATCH_DIR, path.join(config.RIP.SOURCE_DIR, '.wayfinderr', 'unpack')];
 const downloadExcluded = () => [config.MERGE.SEEDING_DIR];
 
-/** An upload as the API returns it: its version, and whether its file can be downloaded from here */
+/**
+ * An upload as the API returns it: its version, whether its file can be downloaded from here,
+ * and its twin on another machine with the copy of it, if any (issue #85)
+ */
 const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T) => ({
   ...(await withReleaseVersion(upload)),
   localFile: await canDownload(upload.filepath, downloadRoots(), downloadExcluded()),
+  holdTwin: parseRemoteTwin(upload.holdTwin),
+  twinFetch: twinFetcher.state(upload.id),
 });
 
 // GET all uploads with pagination
@@ -176,6 +184,101 @@ router.get('/:id/clip', async (req: Request, res: Response) => {
     }
     logger.error({ uploadId: req.params.id, error }, 'Failed to cut the clip');
     if (!res.headersSent) res.status(500).json({ error: 'Failed to cut the clip' });
+  }
+});
+
+// Frames read now, a few at a time, and those already read (issue #152)
+const frameQueue = new FrameQueue();
+const frameCache = new FrameCache();
+
+// GET one frame of the film as a JPEG (?at=<seconds>&width=<64-640>), read without touching the file
+// The twin of a held file on another machine (issue #85): GET what fetching it would do, looked
+// at again now; POST fetch starts the copy into the watch folder; DELETE fetch stops it
+const fetchFail = (res: Response, error: unknown, what: string) => {
+  if (error instanceof FetchError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  logger.error({ error }, `Failed to ${what}`);
+  res.status(500).json({ error: `Failed to ${what}` });
+};
+
+router.get('/:id/twin', async (req: Request, res: Response) => {
+  try {
+    res.json(await twinFetcher.plan(req.params.id));
+  } catch (error) {
+    fetchFail(res, error, 'look at the twin');
+  }
+});
+
+router.post('/:id/twin/fetch', async (req: Request, res: Response) => {
+  try {
+    res.status(202).json(await twinFetcher.start(req.params.id));
+  } catch (error) {
+    fetchFail(res, error, 'fetch the twin');
+  }
+});
+
+router.delete('/:id/twin/fetch', async (req: Request, res: Response) => {
+  try {
+    const state = await twinFetcher.cancel(req.params.id);
+    if (!state) {
+      res.status(404).json({ error: 'The twin is not being fetched' });
+      return;
+    }
+    res.json(state);
+  } catch (error) {
+    fetchFail(res, error, 'stop fetching the twin');
+  }
+});
+
+router.get('/:id/frame', async (req: Request, res: Response) => {
+  const frame = parseFrameQuery(req.query);
+  if (typeof frame === 'string') {
+    res.status(400).json({ error: frame });
+    return;
+  }
+  try {
+    const upload = await db.getUploadById(req.params.id);
+    if (!upload) {
+      res.status(404).json({ error: 'Upload not found' });
+      return;
+    }
+    const file = await resolveDownload(upload.filepath, downloadRoots(), downloadExcluded());
+    let media: { container?: { duration?: number | null }; videoTracks?: { hdr?: string | null }[] } | null = null;
+    try {
+      media = upload.mediaInfo ? JSON.parse(upload.mediaInfo) : null;
+    } catch {
+      media = null;
+    }
+    const duration = media?.container?.duration ?? null;
+    if (duration !== null && frame.at >= duration) {
+      res.status(400).json({ error: 'The frame is after the end of the film' });
+      return;
+    }
+    const send = (jpeg: Buffer) =>
+      res.status(200).set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' }).send(jpeg);
+    const key = await frameCache.key(file.path, frame);
+    const cached = await frameCache.get(key);
+    if (cached) {
+      send(cached);
+      return;
+    }
+    const hdr = Boolean(media?.videoTracks?.[0]?.hdr);
+    const jpeg = await frameQueue.run(() => readFrame(config.RIP.FFMPEG_PATH, file.path, frame, hdr));
+    if (jpeg === null) {
+      res.status(429).json({ error: 'Too many frames are being read: try again in a moment' });
+      return;
+    }
+    await frameCache.put(key, jpeg).catch((error) => logger.warn({ uploadId: upload.id, error }, 'Frame not cached'));
+    send(jpeg);
+  } catch (error) {
+    if (error instanceof DownloadError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    logger.warn({ uploadId: req.params.id, error: error instanceof Error ? error.message : error }, 'Failed to read the frame');
+    if (!res.headersSent) res.status(500).json({ error: `The frame could not be read: ${error instanceof Error ? error.message : 'unknown error'}` });
   }
 });
 
@@ -386,7 +489,9 @@ router.post('/:id/hold/upload', async (req: Request, res: Response) => {
       res.status(409).json({ error: 'Dyadrr is analyzing this file in a pair: stop it first' });
       return;
     }
-    await db.updateUpload(upload.id, { holdKind: null, holdMessage: null });
+    // Its twin on another machine is no longer needed: a copy running stops (issue #85)
+    await twinFetcher.cancel(upload.id);
+    await db.updateUpload(upload.id, { holdKind: null, holdMessage: null, holdTwin: null });
     await jobQueue.enqueueUpload({ uploadId: upload.id, filepath: upload.filepath });
     res.json(await db.getUploadById(upload.id));
   } catch (error) {
@@ -414,6 +519,8 @@ router.post('/:id/hold/delete', async (req: Request, res: Response) => {
     // Only a file of the watch folder: one unpacked next to the downloads is deleted
     // by the ripper once its record is gone
     const relative = path.relative(config.WATCH_DIR, upload.filepath);
+    // A copy of its twin running stops, what it wrote goes (issue #85)
+    await twinFetcher.cancel(upload.id);
     if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
       await rm(upload.filepath, { force: true });
     }

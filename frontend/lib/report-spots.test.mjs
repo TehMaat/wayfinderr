@@ -1,7 +1,7 @@
 // The points behind Dyadrr's codes (issue #148): run by `npm test`, with Node's type stripping.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reportSpots, spotClipStarts } from './report-spots.ts';
+import { reportSpots, spotClipStarts, spotFrames } from './report-spots.ts';
 
 const match = (offsetMs, ncc = 0.8, ratio = 4) => ({ offsetMs, ncc, ratio });
 const cp = (positionMs, outcome, offsetMs = null) => ({ positionMs, outcome, offsetMs, energyDbfs: -20, deviationMs: null, ncc: null, ratio: null });
@@ -79,4 +79,31 @@ test('the clips are centred on the window, the other file moved by the offset', 
   assert.deepEqual(spotClipStarts({ ...spot, positionMs: 10_000 }, 5), { reference: 0, donor: 0 });
   // A negative offset: the other file is later
   assert.deepEqual(spotClipStarts({ ...spot, offsetMs: -3000 }, 1), { reference: 2675, donor: 2678 });
+});
+
+test('spotFrames: both files at the centre of the window, two seconds before and after (#153)', () => {
+  // A checkpoint that matched 125 ms from S = 1500: three frames at 24 fps, so shown both ways
+  const contradictory = reportSpots(report(), 'VIDEO_OFFSET').find((s) => s.positionMs === 4_000_000);
+  const f = spotFrames(report(), contradictory);
+  assert.equal(f.centreMs, 4_005_000);
+  assert.equal(f.offsetMs, 1500);
+  assert.equal(f.matchedMs, 1625);
+  assert.deepEqual(f.frames, [
+    { stepMs: -2000, videoMs: 4_003_000, atOffsetMs: 4_001_500, whereMatchedMs: 4_001_375 },
+    { stepMs: 0, videoMs: 4_005_000, atOffsetMs: 4_003_500, whereMatchedMs: 4_003_375 },
+    { stepMs: 2000, videoMs: 4_007_000, atOffsetMs: 4_005_500, whereMatchedMs: 4_005_375 },
+  ]);
+});
+
+test('spotFrames: only at S when the point matched nowhere or within half a frame', () => {
+  const unmatched = reportSpots(report(), 'CHECKPOINT_UNMATCHED')[0];
+  const f = spotFrames(report(), unmatched);
+  assert.equal(f.offsetMs, 1500);
+  assert.equal(f.matchedMs, null);
+  assert.deepEqual(f.frames.map((x) => x.whereMatchedMs), [null, null, null]);
+  // 20 ms from S at 24 fps (a frame is 41.7 ms): the same frame
+  const shifted = reportSpots(report(), 'SUBFRAME_JUMPS').find((s) => s.kind === 'anchor');
+  assert.equal(shifted.deviationMs, 20);
+  assert.equal(spotFrames(report(), shifted).matchedMs, null);
+  assert.equal(spotFrames(report(), shifted).frames[1].atOffsetMs, 3_015_000 - 1500);
 });

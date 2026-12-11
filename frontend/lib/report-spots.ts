@@ -6,7 +6,8 @@
 
 import type { DyadrrReport, Match } from './dyadrr';
 
-export type SpotKind = 'anchor' | 'checkpoint' | 'probe';
+// ending: where the Italian stops or the end credits start (#152)
+export type SpotKind = 'anchor' | 'checkpoint' | 'probe' | 'ending';
 
 /** A point of the film: a window of the better video, and where the same stretch is in the other file */
 export interface Spot {
@@ -125,4 +126,48 @@ export function spotClipStarts(spot: Spot, minutes: number): { reference: number
   const centre = spot.positionMs + spot.windowMs / 2;
   const start = (ms: number) => Math.max(0, Math.floor((ms - half) / 1000));
   return { reference: start(centre), donor: start(centre - spot.offsetMs) };
+}
+
+/** The frames shown at a point (#153): a little before, at the point, a little after */
+export const SPOT_FRAME_STEPS_MS = [-2000, 0, 2000] as const;
+
+// When the frame rate is not in the report: about one frame at 25 fps
+const DEFAULT_FRAME_MS = 40;
+
+export interface SpotFrame {
+  /** From the point: one of SPOT_FRAME_STEPS_MS */
+  stepMs: number;
+  /** The better video, on its own timeline */
+  videoMs: number;
+  /** The Italian file at the same point of the film by the offset S */
+  atOffsetMs: number;
+  /** The Italian file by the offset measured at this point; null when it is not shown */
+  whereMatchedMs: number | null;
+}
+
+/**
+ * The frames of both files at a point (issue #153), at the centre of its window and two seconds
+ * before and after. The Italian file is shown at the offset S, which shows whether the video
+ * there is aligned with the rest of the film, and, for a point that matched more than half a
+ * frame away from S, also at the offset measured there, which shows whether there it is aligned.
+ */
+export function spotFrames(report: DyadrrReport, spot: Spot): { centreMs: number; offsetMs: number; matchedMs: number | null; frames: SpotFrame[] } {
+  const centreMs = Math.round(spot.positionMs + spot.windowMs / 2);
+  const S = spot.offsetMs - (spot.deviationMs ?? 0);
+  const frameMs = frameOf(report) ?? DEFAULT_FRAME_MS;
+  const matched = spot.deviationMs !== null && Math.abs(spot.deviationMs) >= frameMs / 2 ? spot.offsetMs : null;
+  return {
+    centreMs,
+    offsetMs: S,
+    matchedMs: matched,
+    frames: SPOT_FRAME_STEPS_MS.map((stepMs) => {
+      const videoMs = centreMs + stepMs;
+      return {
+        stepMs,
+        videoMs,
+        atOffsetMs: Math.round(videoMs - S),
+        whereMatchedMs: matched === null ? null : Math.round(videoMs - matched),
+      };
+    }),
+  };
 }

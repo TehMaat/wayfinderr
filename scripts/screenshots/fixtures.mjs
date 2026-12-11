@@ -6,6 +6,8 @@
  * Every name here is made up (see seed.ts).
  */
 
+import { execFileSync } from 'node:child_process';
+
 const GB = 1024 ** 3;
 const TB = 1024 * GB;
 const bytes = (n) => String(Math.round(n));
@@ -177,4 +179,94 @@ export const patchResponse = (url, body) => {
   if (p === '/api/clients') return json.map((c) => ({ ...c, spaceMessage: null, spacePausedAt: null }));
 
   return json;
+};
+
+// ---- The ending of "Codice Aurora" (issue #152) ----------------------------
+
+// The same times as ENDING_DEMO in seed.ts: S, where the Italian stops, where the credits start
+const ENDING = { offsetMs: 1834, italianEndMs: 6_700_000, creditsStartMs: 7_005_000 };
+const ENDING_VIDEO_ID = 'demo-ending-video';
+
+/**
+ * A made-up frame, drawn by ffmpeg: the film is a gradient with a few shapes that move with the
+ * time, the credits are lines of "text" on black. The Italian file is a shorter version: its
+ * credits start where its Italian stops.
+ */
+const fakeFrame = (uploadId, atMs, width) => {
+  const video = uploadId === ENDING_VIDEO_ID;
+  const credits = video ? atMs >= ENDING.creditsStartMs : atMs >= ENDING.italianEndMs - ENDING.offsetMs;
+  const h = Math.round((width * 9) / 16 / 2) * 2;
+  const k = Math.floor(atMs / 20_000);
+  const filter = credits
+    ? [`color=c=black:s=${width}x${h}`, ...[0.3, 0.42, 0.54, 0.66].map((y, i) =>
+        `drawbox=x=${Math.round(width * (0.3 + (i % 2) * 0.05))}:y=${Math.round(h * y)}:w=${Math.round(width * (0.4 - (i % 2) * 0.1))}:h=${Math.max(2, Math.round(h * 0.035))}:color=white@0.85:t=fill`)].join(',')
+    : [`gradients=s=${width}x${h}:c0=0x1d3557:c1=0x${['e9c46a', 'f4a261', 'a8dadc', '90be6d'][k % 4]}:x0=0:y0=0:x1=${width}:y1=${h}:seed=${k}`,
+        `drawbox=x=${Math.round(width * (0.1 + (k % 5) * 0.12))}:y=${Math.round(h * 0.45)}:w=${Math.round(width * 0.18)}:h=${Math.round(h * 0.45)}:color=0x264653:t=fill`,
+        `drawbox=x=${Math.round(width * 0.62)}:y=${Math.round(h * (0.2 + (k % 3) * 0.1))}:w=${Math.round(width * 0.12)}:h=${Math.round(h * 0.6)}:color=0x2a9d8f:t=fill`].join(',');
+  return execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', filter, '-frames:v', '1', '-f', 'image2', '-c:v', 'mjpeg', 'pipe:1']);
+};
+
+/**
+ * The shots with frames (#152, #153): the frames are made up, and the two files of the ending
+ * count as still on this machine (the demo has no MKV to read a frame from). Any other file of
+ * the demo shows the film. True when the request was answered here.
+ */
+export const framesRoute = async (route, url) => {
+  const frame = /^\/api\/uploads\/([^/]+)\/frame$/.exec(url.pathname);
+  if (frame) {
+    const jpeg = fakeFrame(frame[1], Number(url.searchParams.get('at')) * 1000, Number(url.searchParams.get('width') ?? 320));
+    await route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpeg });
+    return true;
+  }
+  // Its two files, in the list and one by one
+  const local = (u) => (/^Codice[ .]Aurora/.test(u?.filename ?? '') ? { ...u, localFile: true } : u);
+  if (route.request().method() === 'GET' && /^\/api\/uploads(\/[^/]+)?$/.test(url.pathname) && url.pathname !== '/api/uploads/stats') {
+    const response = await route.fetch();
+    const json = patchResponse(url, await response.json());
+    await route.fulfill({ response, json: Array.isArray(json.uploads) ? { ...json, uploads: json.uploads.map(local) } : local(json) });
+    return true;
+  }
+  return false;
+};
+
+// ---- The twin on another machine (issue #85) -------------------------------
+
+// The same as REMOTE_TWIN_DEMO in seed.ts
+const REMOTE_TWIN = {
+  torrent: 'Il.Mercante.di.Nuvole.2010.1080p.BluRay.REMUX.ITA-NOI',
+  file: 'Il.Mercante.di.Nuvole.2010.1080p.BluRay.REMUX.ITA-NOI.mkv',
+  size: Math.round(31.8 * 1024 ** 3),
+};
+
+/**
+ * The shot of "Fetch twin…": what fetching it would do, as the backend would answer after
+ * looking at the twin on Host B (the demo has no other machine). True when answered here.
+ */
+export const twinRoute = async (route, url) => {
+  if (route.request().method() !== 'GET' || !/^\/api\/uploads\/[^/]+\/twin$/.test(url.pathname)) return false;
+  const GB = 1024 ** 3;
+  await route.fulfill({
+    status: 200,
+    json: {
+      twin: {
+        clientId: 'demo-host-b',
+        clientName: 'Host B',
+        hash: '0'.repeat(40),
+        torrent: REMOTE_TWIN.torrent,
+        filename: `${REMOTE_TWIN.torrent}/${REMOTE_TWIN.file}`,
+        path: `/srv/torrents/films/${REMOTE_TWIN.torrent}/${REMOTE_TWIN.file}`,
+        size: String(REMOTE_TWIN.size),
+        hasItalianAudio: true,
+        fetchable: true,
+        reason: null,
+      },
+      target: `/makemkv-output/${REMOTE_TWIN.file}`,
+      exists: false,
+      partBytes: '0',
+      freeBytes: String(Math.round(412.6 * GB)),
+      needBytes: String(REMOTE_TWIN.size + 2 * GB),
+      state: null,
+    },
+  });
+  return true;
 };

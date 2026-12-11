@@ -219,6 +219,11 @@ export class DatabaseService {
     return this.prisma.torrentClient.findMany({ orderBy: { createdAt: 'asc' } });
   }
 
+  /** The enabled clients of this machine: not the search-only ones of other machines (issue #85), never changed */
+  async getActiveLocalClients(): Promise<TorrentClient[]> {
+    return (await this.getTorrentClients()).filter((c) => c.enabled && !c.searchOnly);
+  }
+
   async getTorrentClientById(id: string): Promise<TorrentClient | null> {
     return this.prisma.torrentClient.findUnique({ where: { id } });
   }

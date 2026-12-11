@@ -3,9 +3,13 @@
  *
  * path: the page (or a function of the API that returns it); prepare: what to click
  * before the shot (a dialog open...), with tx() giving a text of the interface in the language
- * of the shot. theme: dark (default) or light.
+ * of the shot. theme: dark (default) or light. route: answers some of the page's requests itself
+ * (see fixtures.mjs).
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
+
+import { framesRoute, twinRoute } from './fixtures.mjs';
+
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
 const startsWith = (text) => new RegExp(`^${esc(text.replace(/…$/, ''))}`);
@@ -75,7 +79,34 @@ export const shots = [
     },
   },
   { name: 'clients', path: '/clients' },
+  {
+    // A client of another machine, only searched for twins (issue #85)
+    name: 'client-search-only',
+    path: '/clients',
+    viewport: { width: 1440, height: 1720 },
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Client actions') }).nth(1).click();
+      await page.getByRole('menuitem', { name: tx('Edit') }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByText(tx('Fetch the twin'), { exact: true }).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'merge', path: '/merge' },
+  {
+    // The twin of a held file on another machine, fetched into the watch folder (issue #85)
+    name: 'merge-fetch-twin',
+    path: '/merge',
+    route: twinRoute,
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Fetch twin…') }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: tx('Fetch'), exact: true }).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'merge-refused', path: '/merge?tab=refused' },
   { name: 'merge-merged', path: '/merge?tab=merged' },
   {
@@ -155,9 +186,11 @@ export const shots = [
     },
   },
   {
-    // A point downloaded from both files (issue #148)
+    // A point seen in both files (issue #153) and downloaded from both (issue #148)
     name: 'report-clips',
     path: '/merge/pairs/demo-video-offset/report#warnings',
+    viewport: { width: 1440, height: 1200 },
+    route: framesRoute,
     prepare: async (page, tx) => {
       const warnings = page.locator('#warnings');
       await warnings.waitFor();
@@ -166,6 +199,7 @@ export const shots = [
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
       await dialog.getByRole('button', { name: tx('Download both') }).waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog] img')].every((img) => img.complete && img.naturalWidth > 0));
       await page.waitForTimeout(600);
     },
   },
@@ -173,6 +207,8 @@ export const shots = [
     // A point of a merged pair downloaded from the merged file, its two files deleted (issue #149)
     name: 'report-merged-clips',
     path: '/merge/pairs/demo-merged/report#warnings',
+    viewport: { width: 1440, height: 1200 },
+    route: framesRoute,
     prepare: async (page, tx) => {
       const warnings = page.locator('#warnings');
       await warnings.waitFor();
@@ -181,6 +217,21 @@ export const shots = [
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
       await dialog.getByRole('button', { name: tx('Download the merged file') }).waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog] img')].every((img) => img.complete && img.naturalWidth > 0));
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // The end of the film: where the Italian stops and where the end credits start, with frames (issue #152)
+    name: 'report-ending',
+    path: '/merge/pairs/demo-ending/report#ending',
+    viewport: { width: 1440, height: 1200 },
+    route: framesRoute,
+    prepare: async (page) => {
+      const ending = page.locator('#ending');
+      await ending.waitFor();
+      await ending.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForFunction(() => [...document.querySelectorAll('#ending img')].every((img) => img.complete && img.naturalWidth > 0));
       await page.waitForTimeout(600);
     },
   },

@@ -33,6 +33,7 @@ import { sourceTorrents } from './services/sourceTorrents.js';
 import { releaseManager } from './services/release/index.js';
 import { mergeActive } from './services/merge/index.js';
 import { checkHold, HoldDecision } from './services/merge/hold.js';
+import { twinFetcher } from './services/merge/twinFetch.js';
 import { mergePairs } from './services/merge/pairs.js';
 import { HOLD_ALL_MESSAGE, manualHolds, RIP_MESSAGE } from './services/merge/manual.js';
 import { mergePlans } from './services/merge/plans.js';
@@ -276,6 +277,7 @@ mergePairs.on('upload-renamed', ({ uploadId }) => broadcast({ type: 'upload-rena
 // Held by hand (an upload, or a file of a planned pair already there)
 manualHolds.on('upload-held', ({ uploadId, kind }) => broadcast({ type: 'upload-held', uploadId, kind }));
 // Planned pairs: the Merge page refetches them
+twinFetcher.on('twin-fetch', (state) => broadcast({ type: 'twin-fetch', ...state }));
 mergePlans.on('plan-updated', ({ planId, status }) => broadcast({ type: 'merge-plan-updated', planId, status }));
 mergePlans.on('plan-removed', ({ planId }) => broadcast({ type: 'merge-plan-removed', planId }));
 
@@ -321,8 +323,13 @@ const holdForMerge = async (uploadId: string): Promise<boolean> => {
       return { kind: 'POSSIBLE_TWIN' as const, message: `Could not look for a twin: ${error.message}` };
     }));
   if (!hold) return false;
-  await db.updateUpload(uploadId, { status: 'HELD', holdKind: hold.kind, holdMessage: hold.message });
-  logger.info({ uploadId, hold }, 'Held for a merge');
+  await db.updateUpload(uploadId, {
+    status: 'HELD',
+    holdKind: hold.kind,
+    holdMessage: hold.message,
+    holdTwin: hold.twin ? JSON.stringify(hold.twin) : null,
+  });
+  logger.info({ uploadId, kind: hold.kind, message: hold.message }, 'Held for a merge');
   broadcast({ type: 'upload-held', uploadId, kind: hold.kind });
   // Its planned pair: created once the other file is there too
   if (byHand?.planId) {

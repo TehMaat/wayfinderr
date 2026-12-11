@@ -177,6 +177,7 @@ export const PHASE_LABELS: Record<string, string> = {
   checkpoints: t('Checkpoints'),
   'edge-probes': t('Beyond the edges'),
   transfer: t('Italian transfer check'),
+  credits: t('End credits'),
   plan: t('Start and end plan'),
   intermediate: t('Italian tracks'),
   merge: t('Merging'),

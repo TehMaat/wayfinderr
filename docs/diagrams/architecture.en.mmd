@@ -13,6 +13,7 @@ flowchart LR
     S["Upload servers<br/><i>Ultra.cc, seedboxes, SSH servers</i><br/>SFTP · space via API or SSH"]
     Q["qBittorrent<br/><i>WebUI API · downloads</i><br/>torrent cleanup, local release"]
     T["TMDB<br/><i>film titles in every language</i><br/>file names, name matching"]
+    Q2["qBittorrent of another machine<br/><i>optional · search only, never changed</i><br/>twins for a merge, copied over SSH"]:::opt
   end
   B -- "pages, /api, /ws (HTTP or HTTPS)" --> F
   F -- "proxy" --> K
@@ -23,4 +24,5 @@ flowchart LR
   K -- "SFTP upload" --> S
   K -- "HTTP APIs" --> Q
   K -- "HTTP APIs" --> T
+  K -- "HTTP API, SFTP read" --> Q2
   classDef opt stroke-dasharray:5 4
