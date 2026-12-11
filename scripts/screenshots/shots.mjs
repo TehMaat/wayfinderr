@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { framesRoute, twinRoute } from './fixtures.mjs';
+import { framesRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -227,6 +227,20 @@ export const shots = [
     path: '/merge/pairs/demo-ending/report#ending',
     viewport: { width: 1440, height: 1200 },
     route: framesRoute,
+    prepare: async (page) => {
+      const ending = page.locator('#ending');
+      await ending.waitFor();
+      await ending.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForFunction(() => [...document.querySelectorAll('#ending img')].every((img) => img.complete && img.naturalWidth > 0));
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // The end credits not recognized: the frames at Dyadrr's signals (#161)
+    name: 'report-ending-unrecognized',
+    path: '/merge/pairs/demo-ending/report#ending',
+    viewport: { width: 1440, height: 1200 },
+    route: unrecognizedEndingRoute,
     prepare: async (page) => {
       const ending = page.locator('#ending');
       await ending.waitFor();

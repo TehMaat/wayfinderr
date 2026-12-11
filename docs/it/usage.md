@@ -114,12 +114,15 @@ Con Dyadrr 0.33.0 o successivo il report di una coppia ha una sezione **Finale d
 
 - una barra degli ultimi minuti del film, con dove si ferma l'italiano e dove cominciano i titoli, e l'istante di ognuno dei quattro segnali (quelli che concordano evidenziati). Se l'italiano si ferma prima dei titoli, il tratto in mezzo è rosso, con i minuti di film senza italiano; quando i titoli non sono riconosciuti dice perché;
 - **fotogrammi intorno all'inizio dei titoli**, dal video migliore: 1 minuto e 20 s prima, all'inizio, 20 s e 1 minuto dopo. Prima si deve vedere il film, dopo il testo su nero;
+- quando i titoli non sono riconosciuti, al loro posto i **fotogrammi nei segnali trovati da Dyadrr** e dove ha cominciato a leggere il video (per esempio su un rip di MakeMKV, il cui indice ha solo il video): guardandoli si vede dove cominciano i titoli;
 - **fotogrammi dove si ferma l'italiano**, affiancati: il video migliore, che continua senza italiano, e il file italiano nello stesso punto del film. Se il file italiano mostra un'altra scena (o i suoi titoli), il suo finale è diverso;
 - **estratti** dei due file nei due punti, pronti da scaricare come sopra (e del file unito, per una coppia unita).
 
 I fotogrammi li legge Wayfinderr quando la sezione si vede, dai file ancora su questa macchina (il video migliore, o il file unito quando i due file sono stati cancellati), e li tiene in una cache. Un fotogramma di un film 4K richiede qualche secondo.
 
 ![Il finale del film nel report di una coppia](../img/screenshot/it/report-ending-dark.png)
+
+![Il finale del film con i titoli non riconosciuti: i fotogrammi nei segnali di Dyadrr](../img/screenshot/it/report-ending-unrecognized-dark.png)
 
 ## Server
 

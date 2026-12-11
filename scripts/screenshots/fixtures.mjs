@@ -229,6 +229,31 @@ export const framesRoute = async (route, url) => {
   return false;
 };
 
+/**
+ * The same ending with the end credits not recognized (#161), as on a rip whose index has only
+ * the video: no subtitles, the video read only near the end and dark throughout, the audio
+ * signal in the last seconds. The frames at the signals stand in for those of the credits.
+ */
+export const unrecognizedEndingRoute = async (route, url) => {
+  if (route.request().method() === 'GET' && url.pathname === '/api/merge/pairs/demo-ending/report') {
+    const response = await route.fetch();
+    const report = await response.json();
+    const credits = report.measurement.credits;
+    report.measurement.credits = {
+      ...credits,
+      signals: { subtitles: null, chapters: 6_990_000, audio: 7_245_000, video: null },
+      video: [{ startMs: 7_125_000, endMs: 7_260_000, kind: 'stretch', frames: 135, darkFraction: 1, cuts: 0 }],
+      agreeing: [],
+      startMs: null,
+      reason: 'no video signal (dark frames with few cuts until the end)',
+      ending: { ...credits.ending, creditsStartMs: null, missingMs: null, result: 'not-recognized' },
+    };
+    await route.fulfill({ response, json: report });
+    return true;
+  }
+  return framesRoute(route, url);
+};
+
 // ---- The twin on another machine (issue #85) -------------------------------
 
 // The same as REMOTE_TWIN_DEMO in seed.ts

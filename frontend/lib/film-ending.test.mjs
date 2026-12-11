@@ -63,3 +63,31 @@ test('credits near the end of a short film: only the frames inside the film', ()
   assert.deepEqual(e.creditsFrames.map((f) => f.offsetMs), [-60_000, -20_000, 0, 20_000]);
   assert.equal(e.missingMs, 0);
 });
+
+test('end credits not recognized: frames at the signals and where Dyadrr started reading the video (#161)', () => {
+  // Like a MakeMKV rip with Dyadrr 0.33.0: only the audio, 15 s before the end, and the video read from 2 min before it
+  const c = credits({
+    signals: { subtitles: null, chapters: null, audio: 7_485_000, video: null },
+    video: [
+      { startMs: 7_365_000, endMs: 7_500_000, kind: 'stretch', frames: 135, darkFraction: 1, cuts: 0 },
+      { startMs: 7_490_000, endMs: 7_500_000, kind: 'probe', frames: 10, darkFraction: 1, cuts: 0 },
+    ],
+    agreeing: [],
+    startMs: null,
+    reason: 'no video signal (dark frames with few cuts until the end)',
+    ending: { creditsStartMs: null, italianEndMs: null, missingMs: null, result: 'not-recognized', refusedValues: [] },
+  });
+  const e = filmEnding(report(c));
+  assert.equal(e.creditsStartMs, null);
+  assert.deepEqual(e.creditsFrames, []);
+  // The probes are not frames to look at; in film order
+  assert.deepEqual(e.lookFrames, [
+    { kind: 'read', atMs: 7_365_000 },
+    { kind: 'audio', atMs: 7_485_000 },
+  ]);
+  // Two points a few seconds apart are one frame; nothing beyond the end of the film
+  const near = filmEnding(report(credits({ ...c, signals: { subtitles: 7_363_000, chapters: null, audio: 7_500_000, video: null } })));
+  assert.deepEqual(near.lookFrames, [{ kind: 'subtitles', atMs: 7_363_000 }]);
+  // Recognized: none
+  assert.deepEqual(filmEnding(report(credits())).lookFrames, []);
+});

@@ -1819,6 +1819,11 @@ const it: Record<string, string> = {
   'where the Italian stops': 'dove si ferma l\'italiano',
   'the start of the end credits': 'l\'inizio dei titoli di coda',
   'Film ending': 'Finale del film',
+  // Frames with the end credits not recognized (#161)
+  'Video read from': 'Video letto da',
+  'At the signals Dyadrr found': 'Nei segnali trovati da Dyadrr',
+  'Dyadrr did not recognize the end credits: the better video at each of its signals and where it started reading the video, to see where they start.':
+    'Dyadrr non ha riconosciuto i titoli di coda: il video migliore in ognuno dei suoi segnali e dove ha cominciato a leggere il video, per vedere dove cominciano.',
   'The Italian file is cut at the offset S.': 'Il file italiano si taglia allo spostamento S.',
   'The Italian audio stops before the end credits: the film would end without Italian': 'L\'audio italiano si ferma prima dei titoli di coda: il film finirebbe senza italiano',
   'The frame is after the end of the film': 'Il fotogramma è dopo la fine del film',

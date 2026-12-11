@@ -114,12 +114,15 @@ With Dyadrr 0.33.0 or later the report of a pair has a **Film ending** section: 
 
 - a bar of the last minutes of the film, with where the Italian stops and where the credits start, and the time of each of the four signals (those that agree highlighted). If the Italian stops before the credits, the stretch in between is red, with its minutes of film without Italian; when the credits are not recognized it says why;
 - **frames around the start of the credits**, from the better video: 1 minute and 20 s before, at the start, 20 s and 1 minute after. Before it you should see the film, after it text on black;
+- when the credits are not recognized, **frames at the signals Dyadrr found** instead, and where it started reading the video (for example on a MakeMKV rip whose index has only the video): look at them to see where the credits start;
 - **frames where the Italian stops**, side by side: the better video, which goes on without Italian, and the Italian file at the same point of the film. If the Italian file shows another scene (or its own credits), its ending is different;
 - **clips** of both files at the two points, ready to download as above (and of the merged file, for a merged pair).
 
 Frames are read by Wayfinderr when the section is shown, from the files still on this machine (the better video, or the merged file once the two files are deleted), and kept in a cache. A frame of a 4K film takes a few seconds.
 
 ![The end of the film in a pair's report](../img/screenshot/en/report-ending-dark.png)
+
+![The end of the film with the credits not recognized: frames at Dyadrr's signals](../img/screenshot/en/report-ending-unrecognized-dark.png)
 
 ## Servers
 

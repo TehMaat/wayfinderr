@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-11
+
+### New
+
+- When Dyadrr does not recognize the end credits, the **Film ending** section of a pair's report shows the better video at each of its signals and where it started reading the video, to see where the credits start (#161).
+
 ## [0.55.0] - 2026-12-11
 
 ### New
