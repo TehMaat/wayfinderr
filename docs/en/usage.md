@@ -96,15 +96,17 @@ Dyadrr's warnings and refusals say how many points of the film are off (`16 meas
 | `VIDEO_OFFSET` | the checkpoints contradictory or without a match, where the offset comes from the video |
 | `EDGE_CONTINUES_ELSEWHERE` | the searches past the edges at another offset |
 
-A click on a time downloads that stretch from **both files** of the pair, cut as above: in the better video around the point, in the Italian file at the same moment of the film, moved by the offset where that point matched (by S when it matched nowhere), so the two clips show the same scene. 1 minute by default, up to 30, centred on the stretch Dyadrr measured; the dialog shows where each clip starts and about how big it is. The browser may ask once to allow downloading several files. A file no longer on this machine cannot be cut: the dialog says which.
+A click on a time opens the point in **both files** side by side: the frame of the better video at the centre of the stretch Dyadrr measured, and the frame of the Italian file at the same moment of the film by the offset S, with the frames two seconds before and after (for scenes that hardly move). When the point matched more than half a frame away from S, a third column shows the Italian file where it matched. The same picture means that the video there is lined up with S (or with the offset of that point); another shot means a cut or a different scene there. A frame is an instant: it shows the video lined up within a few frames, not the audio in sync. The frames are read from the files with ffmpeg, without changing them (see `GET /api/uploads/:id/frame` in the [API](api.md)); once the Italian file is deleted only the better video (or the merged file) is shown.
+
+The same dialog downloads that stretch from **both files** of the pair, cut as above: in the better video around the point, in the Italian file at the same moment of the film, moved by the offset where that point matched (by S when it matched nowhere), so the two clips show the same scene. 1 minute by default, up to 30, centred on the stretch Dyadrr measured; the dialog shows where each clip starts and about how big it is. The browser may ask once to allow downloading several files. A file no longer on this machine cannot be cut: the dialog says which.
 
 In the report of a **merged** pair the dialog also offers **Download the merged file**: the same stretch of the merged file, at the same time as the better video (the merged file has its timeline), to hear the Italian audio over the better video, where a warning such as `SUBFRAME_JUMPS` says it is off by a few ms. The button is there while the merged file is still on this machine (in the watch folder, picked up as an upload), also when the two files of the pair have been deleted after the merge. At a point before the Italian starts, or after it ends, the dialog says that there the merged file has no Italian audio.
 
 ![The points behind the warnings of a report](../img/screenshot/en/report-spots-dark.png)
 
-![A point downloaded from both files](../img/screenshot/en/report-clips-dark.png)
+![A point seen in both files and downloaded from both](../img/screenshot/en/report-clips-dark.png)
 
-![A point of a merged pair downloaded from the merged file](../img/screenshot/en/report-merged-clips-dark.png)
+![A point of a merged pair: the frames of the merged file, and its clip](../img/screenshot/en/report-merged-clips-dark.png)
 
 ### The end of the film
 

@@ -207,10 +207,11 @@ const fakeFrame = (uploadId, atMs, width) => {
 };
 
 /**
- * The shot of the ending: its frames are made up, and its two files count as still on this
- * machine (the demo has no MKV to read a frame from). True when the request was answered here.
+ * The shots with frames (#152, #153): the frames are made up, and the two files of the ending
+ * count as still on this machine (the demo has no MKV to read a frame from). Any other file of
+ * the demo shows the film. True when the request was answered here.
  */
-export const endingRoute = async (route, url) => {
+export const framesRoute = async (route, url) => {
   const frame = /^\/api\/uploads\/([^/]+)\/frame$/.exec(url.pathname);
   if (frame) {
     const jpeg = fakeFrame(frame[1], Number(url.searchParams.get('at')) * 1000, Number(url.searchParams.get('width') ?? 320));

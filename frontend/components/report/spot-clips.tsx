@@ -11,10 +11,11 @@ import { CLIP_MAX_MINUTES, clipWindow, clock } from '@/lib/download';
 import { formatNumber, type DyadrrReport } from '@/lib/dyadrr';
 import { uploadMedia } from '@/lib/media';
 import { fileName } from '@/lib/merge';
-import { reportSpots, spotClipStarts, type Spot } from '@/lib/report-spots';
+import { reportSpots, spotClipStarts, spotFrames, type Spot } from '@/lib/report-spots';
 import type { Upload } from '@/lib/store';
 import { cn, formatBytes } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { Frame, videoUpload } from './frame';
 
 /**
  * The pair's two files, by role, and the merged file once the pair is merged and the file picked
@@ -34,7 +35,7 @@ const deviation = (ms: number) => `${ms > 0 ? '+' : ''}${formatNumber(ms, Number
 
 /**
  * The points of the film behind a code (issue #148): their time on the better video, and a
- * click to download that stretch from both files.
+ * click to see the point in both files (#153) and download that stretch from both.
  */
 export function SpotClips({ report, code, files }: { report: DyadrrReport; code: string; files: SpotFiles }) {
   const spots = reportSpots(report, code);
@@ -54,7 +55,7 @@ export function SpotClips({ report, code, files }: { report: DyadrrReport; code:
           type="button"
           onClick={() => setOpen(spot)}
           className="rounded-md border px-1.5 py-0.5 tabular hover:bg-accent hover:text-foreground"
-          title={t('Download this stretch from both files')}
+          title={t('See this point in both files and download it')}
         >
           {spotTime(spot)}
           {spot.deviationMs !== null && <span className="text-muted-foreground"> {deviation(spot.deviationMs)}</span>}
@@ -99,6 +100,69 @@ const outsideItalian = (report: DyadrrReport, spot: Spot): boolean => {
   return centre < italian.startMs || centre > italian.endMs;
 };
 
+const step = (ms: number) => (ms === 0 ? '' : ` ${ms > 0 ? '+' : '−'}${Math.abs(ms / 1000)} s`);
+
+/**
+ * The two files side by side at a point (issue #153): the better video at the point and the
+ * Italian file at the same point of the film, at the offset S and, when the point matched
+ * elsewhere, where it matched; two seconds before and after too, for scenes that hardly move.
+ */
+function SpotFrames({ report, spot, files }: { report: DyadrrReport; spot: Spot; files: SpotFiles }) {
+  const f = spotFrames(report, spot);
+  const video = videoUpload(files);
+  // A deleted Italian file would only repeat its notice under every frame
+  const donorGone = files.donor !== undefined && !files.donor?.localFile;
+  const columns = [
+    { key: 'video', label: t('Video'), tone: 'info' as const, upload: video, at: (x: (typeof f.frames)[number]) => x.videoMs },
+    ...(donorGone ? [] : [{ key: 'offset', label: t('Italian at the offset S'), tone: 'success' as const, upload: files.donor, at: (x: (typeof f.frames)[number]) => x.atOffsetMs }]),
+    ...(f.matchedMs === null || donorGone
+      ? []
+      : [
+          {
+            key: 'matched',
+            label: t('Italian where this point matched'),
+            tone: 'warning' as const,
+            upload: files.donor,
+            at: (x: (typeof f.frames)[number]) => x.whereMatchedMs!,
+          },
+        ]),
+  ];
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs text-muted-foreground">
+        {t('Both files at this point of the film, and two seconds before and after: the same picture means that the video there is lined up.')}{' '}
+        {t('A frame is an instant: it shows the video lined up within a few frames, not the audio in sync.')}
+      </p>
+      {donorGone && <p className="text-xs text-warning">{t('The Italian file is no longer on this machine: only the better video is shown.')}</p>}
+      <div className={cn('grid gap-2', columns.length === 3 ? 'grid-cols-3' : columns.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+        {columns.map((c) => (
+          // Only the better video: its label over its three frames in a row
+          <div key={c.key} className={cn('min-w-0', columns.length === 1 && 'col-span-3')}>
+            <Badge variant={c.tone} className="max-w-full truncate">
+              {c.label}
+            </Badge>
+          </div>
+        ))}
+        {f.frames.map((x) =>
+          columns.map((c) => (
+            <Frame
+              key={`${x.stepMs}-${c.key}`}
+              upload={c.upload}
+              atMs={c.at(x)}
+              caption={
+                <>
+                  {clock(Math.max(0, c.at(x)) / 1000)}
+                  {step(x.stepMs)}
+                </>
+              }
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function SpotClipDialog({ report, spot, files, onClose }: { report: DyadrrReport; spot: Spot; files: SpotFiles; onClose: () => void }) {
   const [minutes, setMinutes] = useState(String(SPOT_MINUTES));
   useEffect(() => setMinutes(String(SPOT_MINUTES)), [spot]);
@@ -125,14 +189,15 @@ export function SpotClipDialog({ report, spot, files, onClose }: { report: Dyadr
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('Clips at {time}', { time: spotTime(spot) })}</DialogTitle>
+          <DialogTitle>{t('Frames and clips at {time}', { time: spotTime(spot) })}</DialogTitle>
           <DialogDescription>
-            {t('The same stretch of the film from both files of the pair, cut without re-encoding, to compare them on this computer.')}</DialogDescription>
+            {t('The same point of the film in both files of the pair, and the same stretch cut without re-encoding, to compare them on this computer.')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
+          <SpotFrames report={report} spot={spot} files={files} />
           <div className="w-28 space-y-1.5">
             <Label htmlFor="spot-minutes">{t('Minutes')}</Label>
             <Input id="spot-minutes" type="number" min={1} max={CLIP_MAX_MINUTES} value={minutes} onChange={(e) => setMinutes(e.target.value)} />

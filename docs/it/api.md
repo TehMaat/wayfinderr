@@ -521,7 +521,7 @@ Tiene tutte le tracce (video, audio, sottotitoli, capitoli). Copiato così com'�
 GET /api/uploads/:id/frame?at=6820.5&width=320
 ```
 
-Un fotogramma del file come JPEG, per il finale del film nel report di una coppia (#152). ffmpeg cerca sull'indice del file prima di leggere (pochi MB, anche di un film 4K), decodifica il primo fotogramma lì e lo rimpicciolisce; il file si legge soltanto. Un film HDR (HDR10, HLG, Dolby Vision) si converte in SDR se l'ffmpeg dell'immagine lo sa fare (`zscale`), altrimenti il fotogramma esce slavato. Si leggono gli stessi file di `/file` e `/clip`.
+Un fotogramma del file come JPEG, per il finale del film nel report di una coppia (#152) e per i punti del report visti affiancati (#153). ffmpeg cerca sull'indice del file prima di leggere (pochi MB, anche di un film 4K), decodifica il primo fotogramma lì e lo rimpicciolisce; il file si legge soltanto. Un film HDR (HDR10, HLG, Dolby Vision) si converte in SDR se l'ffmpeg dell'immagine lo sa fare (`zscale`), altrimenti il fotogramma esce slavato. Si leggono gli stessi file di `/file` e `/clip`.
 
 - `at`: l'istante in secondi (anche con i decimali).
 - `width`: da 64 a 640 pixel (di base 320); l'altezza segue l'immagine.

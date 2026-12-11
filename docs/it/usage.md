@@ -96,15 +96,17 @@ Gli avvisi e i rifiuti di Dyadrr dicono quanti punti del film non tornano (`16 m
 | `VIDEO_OFFSET` | i punti di conferma contraddittori o senza corrispondenza, quando lo spostamento viene dal video |
 | `EDGE_CONTINUES_ELSEWHERE` | le ricerche oltre i confini a un altro spostamento |
 
-Un clic su un orario scarica quel tratto da **tutti e due i file** della coppia, tagliato come sopra: nel video migliore intorno al punto, nel file italiano allo stesso momento del film, spostato di quanto ha trovato quel punto (di S se non ha trovato corrispondenza), così i due estratti mostrano la stessa scena. 1 minuto di base, fino a 30, centrato sul tratto misurato da Dyadrr; il dialogo mostra dove comincia ogni estratto e quanto pesa più o meno. Il browser può chiedere una volta il permesso di scaricare più file. Un file che non è più su questa macchina non si può tagliare: il dialogo dice quale.
+Un clic su un orario apre il punto nei **due file** affiancati: il fotogramma del video migliore al centro del tratto misurato da Dyadrr e quello del file italiano allo stesso momento del film secondo lo spostamento S, con i fotogrammi due secondi prima e dopo (per le scene quasi ferme). Quando il punto ha trovato corrispondenza a più di mezzo fotogramma da S, una terza colonna mostra il file italiano dove l'ha trovata. La stessa immagine vuol dire che lì il video è allineato a S (o allo spostamento di quel punto); un'altra inquadratura vuol dire che lì c'è un taglio o una scena diversa. Un fotogramma è un istante: mostra il video allineato entro qualche fotogramma, non l'audio in sincrono. I fotogrammi si leggono dai file con ffmpeg, senza cambiarli (vedi `GET /api/uploads/:id/frame` nelle [API](api.md)); quando il file italiano è stato cancellato si vede solo il video migliore (o il file unito).
+
+Lo stesso dialogo scarica quel tratto da **tutti e due i file** della coppia, tagliato come sopra: nel video migliore intorno al punto, nel file italiano allo stesso momento del film, spostato di quanto ha trovato quel punto (di S se non ha trovato corrispondenza), così i due estratti mostrano la stessa scena. 1 minuto di base, fino a 30, centrato sul tratto misurato da Dyadrr; il dialogo mostra dove comincia ogni estratto e quanto pesa più o meno. Il browser può chiedere una volta il permesso di scaricare più file. Un file che non è più su questa macchina non si può tagliare: il dialogo dice quale.
 
 Nel report di una coppia **già unita** il dialogo offre anche **Scarica il file unito**: lo stesso tratto del file unito, allo stesso orario del video migliore (il file unito ha la sua linea del tempo), per sentire l'audio italiano sopra il video migliore, dove un avviso come `SUBFRAME_JUMPS` dice che è fuori di qualche ms. Il pulsante c'è finché il file unito è su questa macchina (nella cartella osservata, preso come caricamento), anche quando i due file della coppia sono stati cancellati dopo il merge. In un punto prima dell'inizio dell'italiano, o dopo la sua fine, il dialogo dice che lì il file unito non ha l'audio italiano.
 
 ![I punti dietro gli avvisi di un report](../img/screenshot/it/report-spots-dark.png)
 
-![Un punto scaricato dai due file](../img/screenshot/it/report-clips-dark.png)
+![Un punto visto nei due file e scaricato da tutti e due](../img/screenshot/it/report-clips-dark.png)
 
-![Un punto di una coppia unita scaricato dal file unito](../img/screenshot/it/report-merged-clips-dark.png)
+![Un punto di una coppia unita: i fotogrammi del file unito e il suo estratto](../img/screenshot/it/report-merged-clips-dark.png)
 
 ### Il finale del film
 

@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-11
+
+### New
+
+- A point of a report opens in both files side by side: the frame of the better video and the frame of the Italian file at the same moment by the offset S, two seconds before and after, and also where the point matched when that is more than half a frame away, to see a cut or a different scene without downloading anything; the clips are in the same dialog (#153)
+
 ## [0.53.0] - 2026-12-11
 
 ### New
