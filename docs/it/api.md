@@ -588,6 +588,16 @@ POST /api/uploads/:id/hold
 
 Tiene a mano un file non ancora su un server (`PENDING`, `QUEUED`, `FAILED`, `SKIPPED`, `CANCELLED`): un caricamento in coda prima esce dalla coda, come fa `/cancel`, poi diventa `HELD` con `holdKind: "MANUAL"` e `holdMessage: "Held by hand"`, e manda `upload-held`. Da lì valgono le azioni solite di un file tenuto. **Risposta:** 200 OK (il caricamento), 404, 409 con il merge spento, mentre è `UPLOADING` (prima fermalo), una volta `COMPLETED` (anche quando il trasferimento è finito prima di poterlo fermare), quando è già tenuto, o quando il file non è più sul disco.
 
+**Il gemello su un'altra macchina** (issue #85). Quando il gemello migliore è un torrent di un client *solo ricerca* (vedi [Clients API](#clients-api-qbittorrent)), il caricamento tenuto lo porta in `holdTwin`, controllato su quella macchina via SSH: `clientId`, `clientName`, `hash`, `torrent`, `filename` (il suo MKV nel torrent), `path` (via SSH), `size`, `hasItalianAudio` (dai suoi primi 16 MB; `null` se non letto), `fetchable` e `reason` (perché no), e `fetchedPath` una volta copiato. `twinFetch` è la copia nella cartella osservata dall'avvio del backend (`status` `QUEUED` · `WAITING` per un rip che scrive · `COPYING` · `DONE` · `FAILED` · `CANCELLED`, `bytes`, `total`, `target`, `message`), altrimenti `null`.
+
+```
+GET    /api/uploads/:id/twin
+POST   /api/uploads/:id/twin/fetch
+DELETE /api/uploads/:id/twin/fetch
+```
+
+`GET` controlla di nuovo il gemello (il torrent nel suo client, il file via SSH), lo tiene sul caricamento con il suo `holdMessage`, e risponde che cosa farebbe la copia: `{ twin, target, exists, partBytes, freeBytes, needBytes, state }` (`target`: il nome dell'MKV nella cartella osservata; `exists`: lì c'è già un file con quel nome; `partBytes`: quello che ha lasciato una copia precedente, ripresa; `needBytes`: il resto del file e 2 GB). `POST` avvia la copia, o la mette in fila (una alla volta): `202` con `twinFetch`; `409` mentre gira, quando è già recuperato o il nome è occupato, `507` senza spazio, `400` quando non si può recuperare (`reason`). Il file si scrive come `.<nome>.part` e si rinomina quando è completo con la dimensione dell'originale; la copia poi viene tenuta come gemello di questo caricamento (`holdKind` `TWIN`). `DELETE` la ferma e cancella il file parziale (`404` quando non gira niente). Il file sull'altra macchina si legge soltanto. Anche caricare così com'è il file tenuto, o cancellarlo, ferma una copia. Ogni cambiamento manda un evento WebSocket `twin-fetch`.
+
 ### Riconoscere il torrent di un caricamento
 
 ```
@@ -845,6 +855,8 @@ DELETE /api/clients/:id
 `minFreeGB` (`null` = spento): quando un disco di questa macchina con la cartella osservata, i download o il database ha meno spazio libero, ogni torrent attivo del client (di qualsiasi categoria) va in pausa e riceve l'etichetta `wayfinderr-low-space` in qBittorrent; si controlla ogni 30 secondi e subito dopo un salvataggio. Quando il disco ha il 10% di spazio libero in più (almeno 1 GB in più), ripartono solo i torrent con l'etichetta, così quelli messi in pausa a mano restano in pausa. Ripartono anche quando il valore si svuota, il client si spegne o si cancella. Le risposte hanno anche `spacePausedAt` (impostato durante la pausa) e `spaceMessage` (l'ultima pausa o ripartenza, o perché è fallita).
 
 **Pubblicazione locale** (vedi [Release API](#release-api)): `localRelease` aggiunge la pubblicazione sulla macchina dove gira questo client, raggiunta via SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, vuota = la chiave in `SSH_PRIVATE_KEY_PATH`; una password vuota tiene quella salvata, `"clearSshPassword": true` la toglie, le risposte hanno solo `hasSshPassword`). `hostWatchDir` è la cartella osservata come la vede quella macchina; `releaseDir`, `releaseTag` e `trackerCommand` funzionano come su un server. Con `localRelease` acceso servono `sshHost`, `sshUsername`, `hostWatchDir` e `releaseDir` (`400`).
+
+**Solo ricerca** (issue #85): `"searchOnly": true` è un client di un'altra macchina, solo cercato per il gemello di un file tenuto (vedi [File tenuti per un merge](#file-tenuti-per-un-merge)) e mai modificato: `autoRemove`, `deleteFiles` e `localRelease` si salvano `false` e `minFreeGB` `null`, e la pulizia dei torrent, la pausa per poco spazio, le coppie pianificate e la pubblicazione locale lo lasciano fuori. Con `sshHost` e `sshUsername` (gli stessi campi di sopra) il suo gemello si può recuperare via SSH; `qbitDir` e `sshDir` (tutti e due o nessuno, `400`) fanno corrispondere la sua cartella dei download come la vede qBittorrent, per un qBittorrent in un container, alla stessa cartella via SSH: `"qbitDir": "/downloads", "sshDir": "/srv/torrents"`. **Prova** allora entra anche via SSH e controlla `sshDir` (`"ssh": true` nella risposta).
 
 ### Provare un client
 
@@ -1379,6 +1391,9 @@ Un caricamento è diventato `MERGED`: un ingresso di un merge verificato.
 
 #### upload-renamed
 Il file di un caricamento è stato rinominato mettendolo in coppia per un merge (`{ "type": "upload-renamed", "uploadId": "upload123" }`): sono cambiati `filepath` e `filename`.
+
+#### twin-fetch
+La copia di un gemello da un'altra macchina è andata avanti (`{ "type": "twin-fetch", "uploadId": "upload123", "status": "COPYING", "bytes": "1073741824", "total": "34144990003", "target": "/makemkv-output/film.mkv", "message": null }`), al più una volta al secondo; `DONE` quando è nella cartella osservata, `FAILED` con `message`.
 
 #### merge-pair-updated, merge-pair-progress, merge-pair-removed
 Una coppia ha cambiato `status` (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE" }`), la sua analisi è andata avanti (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), o è stata tolta.

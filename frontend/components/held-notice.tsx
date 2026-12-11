@@ -6,6 +6,7 @@ import { FileX2, Link2, Merge, Upload as UploadIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DeleteHeldDialog } from '@/components/upload-actions';
 import { DownloadButton } from '@/components/file-download';
+import { FetchTwinButton, TwinFetchProgress } from '@/components/fetch-twin';
 import { uploadHeld } from '@/lib/actions';
 import type { HoldKind, Upload } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -20,7 +21,8 @@ export const HOLD_LABELS: Record<HoldKind, string> = {
 };
 
 /**
- * What can be done with a held file: pair it, upload it as it is, delete it. On the held
+ * What can be done with a held file: pair it, fetch its twin from another machine (#85),
+ * upload it as it is, delete it. On the held
  * card, and on the card of a pair it is in that Dyadrr is not running.
  */
 export function HeldActions({
@@ -57,6 +59,8 @@ export function HeldActions({
           {pairLabel}
         </Button>
       )}
+      {/* Its twin on another machine, copied here (issue #85) */}
+      <FetchTwinButton upload={upload} />
       <Button variant="outline" size="sm" onClick={upload_} disabled={busy}>
         <UploadIcon />
         {t('Upload as it is')}</Button>
@@ -108,6 +112,7 @@ export function HeldNotice({
           )}
           {upload.holdMessage ?? t('Waiting for its twin.')}
         </p>
+        <TwinFetchProgress upload={upload} />
       </div>
       <HeldActions upload={upload} onPair={onPair} onDeleted={onDeleted} download={download} />
     </div>

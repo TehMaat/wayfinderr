@@ -39,6 +39,9 @@ const emptyForm = (client?: TorrentClient) => ({
   releaseDir: client?.releaseDir ?? '',
   releaseTag: client?.releaseTag ?? '',
   trackerCommand: client?.trackerCommand ?? '',
+  searchOnly: client?.searchOnly ?? false,
+  qbitDir: client?.qbitDir ?? '',
+  sshDir: client?.sshDir ?? '',
 });
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -104,13 +107,57 @@ export function ClientDialog({
     }
   };
 
+  // The SSH login of the client's machine: required for local release, optional to fetch twins (#85)
+  const sshFields = (required: boolean) => (
+    <>
+      <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
+        <Field label={t('SSH host')} hint={t('The machine qBittorrent runs on; from Docker, its address on the Docker network')}>
+          <Input name="sshHost" value={form.sshHost} onChange={update} placeholder="172.19.19.1" required={required} />
+        </Field>
+        <Field label={t('SSH port')}>
+          <Input name="sshPort" type="number" min="1" max="65535" value={form.sshPort} onChange={update} />
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t('SSH username')}>
+          <Input name="sshUsername" value={form.sshUsername} onChange={update} autoComplete="off" required={required} />
+        </Field>
+        <Field label={t('SSH password')} hint={t('Blank: the key in SSH_PRIVATE_KEY_PATH')}>
+          <Input
+            name="sshPassword"
+            type="password"
+            value={form.sshPassword}
+            onChange={update}
+            autoComplete="new-password"
+            placeholder={isEdit && client?.hasSshPassword ? t('Unchanged') : ''}
+          />
+        </Field>
+      </div>
+      {client && (
+        <SshHostKey
+          hostKey={client.sshHostKey}
+          moved={
+            form.sshHost.trim() !== (client.sshHost ?? '') ||
+            (form.sshPort.trim() === '' ? 22 : Number(form.sshPort)) !== client.sshPort
+          }
+          onForget={async () => {
+            await clientsApi.forgetHostKey(client.id);
+          }}
+        />
+      )}
+    </>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{isEdit ? `Edit ${client?.name}` : t('Add qBittorrent client')}</DialogTitle>
           <DialogDescription>
-            {t('After an upload, the torrent the MKV was ripped from is found here and removed.')}</DialogDescription>
+            {form.searchOnly
+              ? t('A client of another machine: only searched for the twin of a held file, and its twin fetched from there.')
+              : t('After an upload, the torrent the MKV was ripped from is found here and removed.')}
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-5">
@@ -122,6 +169,20 @@ export function ClientDialog({
 
           <Field label={t('Name')}>
             <Input name="name" value={form.name} onChange={update} placeholder="qBittorrent" required autoFocus />
+          </Field>
+
+          <Field
+            label={t('Role')}
+            hint={
+              form.searchOnly
+                ? t('Another machine: only searched for the twin of a held file, never changed (no cleanup, no pause, no local release). With an SSH login its twin can be fetched into the watch folder')
+                : t('The torrents ripped by this Wayfinderr: cleanup after the upload, pause for low disk space, local release')
+            }
+          >
+            <Select name="searchOnly" value={String(form.searchOnly)} onChange={updateFlag}>
+              <option value="false">{t('This machine')}</option>
+              <option value="true">{t('Another machine: search only')}</option>
+            </Select>
           </Field>
 
           <div className="space-y-3">
@@ -167,113 +228,113 @@ export function ClientDialog({
           </div>
 
           <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Cleanup')}</p>
-            <Field label={t('Category')} hint={t('Only torrents in this category are considered. Blank = all finished torrents')}>
-              <Input name="category" value={form.category} onChange={update} placeholder="rip" />
-            </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t('When matched')}>
-                <Select name="autoRemove" value={String(form.autoRemove)} onChange={updateFlag}>
-                  <option value="true">{t('Remove automatically if 100% certain')}</option>
-                  <option value="false">{t('Only suggest, I remove it')}</option>
-                </Select>
-              </Field>
-              <Field label={t('Downloaded files')}>
-                <Select name="deleteFiles" value={String(form.deleteFiles)} onChange={updateFlag}>
-                  <option value="false">{t('Keep (remove the torrent only)')}</option>
-                  <option value="true">{t('Delete with the torrent')}</option>
-                </Select>
-              </Field>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Disk space')}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {form.searchOnly ? t('Twin search') : t('Cleanup')}
+            </p>
             <Field
-              label={t('Pause all torrents below (GB free)')}
-              hint={t('When a disk of this machine (watch folder, downloads, database) has less free space, every torrent is paused; they resume with 10% more free (at least 1 GB). Blank = off')}
+              label={t('Category')}
+              hint={
+                form.searchOnly
+                  ? t('Only torrents in this category are searched. Blank = all')
+                  : t('Only torrents in this category are considered. Blank = all finished torrents')
+              }
             >
-              <Input
-                name="minFreeGB"
-                type="number"
-                inputMode="decimal"
-                min="0.1"
-                step="any"
-                value={form.minFreeGB}
-                onChange={update}
-                placeholder={t('Off')}
-              />
+              <Input name="category" value={form.category} onChange={update} placeholder={form.searchOnly ? '' : 'rip'} />
             </Field>
-          </div>
-
-          <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Local release')}</p>
-            <Field
-              label={t('Release on this client\'s machine')}
-              hint={t('Adds Release locally to files not uploaded yet: over SSH, the file is moved from the watch folder into its own folder in the release folder, then the tracker command uploads it and seeds it from this client')}
-            >
-              <Select name="localRelease" value={String(form.localRelease)} onChange={updateFlag}>
-                <option value="false">{t('Off')}</option>
-                <option value="true">{t('On')}</option>
-              </Select>
-            </Field>
-            {form.localRelease && (
-              <>
-                <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
-                  <Field label={t('SSH host')} hint={t('The machine qBittorrent runs on; from Docker, its address on the Docker network')}>
-                    <Input name="sshHost" value={form.sshHost} onChange={update} placeholder="172.19.19.1" required />
-                  </Field>
-                  <Field label={t('SSH port')}>
-                    <Input name="sshPort" type="number" min="1" max="65535" value={form.sshPort} onChange={update} />
-                  </Field>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={t('SSH username')}>
-                    <Input name="sshUsername" value={form.sshUsername} onChange={update} autoComplete="off" required />
-                  </Field>
-                  <Field label={t('SSH password')} hint={t('Blank: the key in SSH_PRIVATE_KEY_PATH')}>
-                    <Input
-                      name="sshPassword"
-                      type="password"
-                      value={form.sshPassword}
-                      onChange={update}
-                      autoComplete="new-password"
-                      placeholder={isEdit && client?.hasSshPassword ? t('Unchanged') : ''}
-                    />
-                  </Field>
-                </div>
-                {client && (
-                  <SshHostKey
-                    hostKey={client.sshHostKey}
-                    moved={
-                      form.sshHost.trim() !== (client.sshHost ?? '') ||
-                      (form.sshPort.trim() === '' ? 22 : Number(form.sshPort)) !== client.sshPort
-                    }
-                    onForget={async () => {
-                      await clientsApi.forgetHostKey(client.id);
-                    }}
-                  />
-                )}
-                <Field
-                  label={t('Watch folder on that machine')}
-                  hint={t('The folder Wayfinderr watches (WATCH_DIR), as that machine sees it. It must be on the same disk as the release folder')}
-                >
-                  <Input name="hostWatchDir" value={form.hostWatchDir} onChange={update} placeholder="/mnt/data/extracted-mkv" required />
+            {!form.searchOnly && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t('When matched')}>
+                  <Select name="autoRemove" value={String(form.autoRemove)} onChange={updateFlag}>
+                    <option value="true">{t('Remove automatically if 100% certain')}</option>
+                    <option value="false">{t('Only suggest, I remove it')}</option>
+                  </Select>
                 </Field>
-                <Field label={t('Release folder')} hint={t('Where the release folders go, seen by qBittorrent too. Relative to the SSH home, or absolute')}>
-                  <Input name="releaseDir" value={form.releaseDir} onChange={update} placeholder="/mnt/data/downloads/releases" required />
+                <Field label={t('Downloaded files')}>
+                  <Select name="deleteFiles" value={String(form.deleteFiles)} onChange={updateFlag}>
+                    <option value="false">{t('Keep (remove the torrent only)')}</option>
+                    <option value="true">{t('Delete with the torrent')}</option>
+                  </Select>
                 </Field>
-                <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
-                  <Field label={t('Release tag')} hint={t('-TAG at the end')}>
-                    <Input name="releaseTag" value={form.releaseTag} onChange={update} placeholder={t('None')} />
-                  </Field>
-                  <Field label={t('Tracker command')} hint={t('{path} {folder} {name} are replaced. Blank: move only')}>
-                    <Input name="trackerCommand" value={form.trackerCommand} onChange={update} placeholder={t('uploader -u {path}')} className="font-mono" />
-                  </Field>
-                </div>
-              </>
+              </div>
             )}
           </div>
+
+          {form.searchOnly ? (
+            <div className="space-y-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Fetch the twin')}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {t('Over SSH the twin is copied from that machine into the watch folder, to merge it here; the file there is only read. Blank: twins are found, not fetched')}
+              </p>
+              {sshFields(false)}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label={t('Downloads folder in qBittorrent')}
+                  hint={t('As qBittorrent sees it, if it runs in a container (e.g. /downloads). Blank: the same paths over SSH')}
+                >
+                  <Input name="qbitDir" value={form.qbitDir} onChange={update} placeholder="/downloads" />
+                </Field>
+                <Field label={t('The same folder over SSH')}>
+                  <Input name="sshDir" value={form.sshDir} onChange={update} placeholder="/srv/torrents" required={form.qbitDir.trim() !== ''} />
+                </Field>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Disk space')}</p>
+                <Field
+                  label={t('Pause all torrents below (GB free)')}
+                  hint={t('When a disk of this machine (watch folder, downloads, database) has less free space, every torrent is paused; they resume with 10% more free (at least 1 GB). Blank = off')}
+                >
+                  <Input
+                    name="minFreeGB"
+                    type="number"
+                    inputMode="decimal"
+                    min="0.1"
+                    step="any"
+                    value={form.minFreeGB}
+                    onChange={update}
+                    placeholder={t('Off')}
+                  />
+                </Field>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Local release')}</p>
+                <Field
+                  label={t('Release on this client\'s machine')}
+                  hint={t('Adds Release locally to files not uploaded yet: over SSH, the file is moved from the watch folder into its own folder in the release folder, then the tracker command uploads it and seeds it from this client')}
+                >
+                  <Select name="localRelease" value={String(form.localRelease)} onChange={updateFlag}>
+                    <option value="false">{t('Off')}</option>
+                    <option value="true">{t('On')}</option>
+                  </Select>
+                </Field>
+                {form.localRelease && (
+                  <>
+                    {sshFields(true)}
+                    <Field
+                      label={t('Watch folder on that machine')}
+                      hint={t('The folder Wayfinderr watches (WATCH_DIR), as that machine sees it. It must be on the same disk as the release folder')}
+                    >
+                      <Input name="hostWatchDir" value={form.hostWatchDir} onChange={update} placeholder="/mnt/data/extracted-mkv" required />
+                    </Field>
+                    <Field label={t('Release folder')} hint={t('Where the release folders go, seen by qBittorrent too. Relative to the SSH home, or absolute')}>
+                      <Input name="releaseDir" value={form.releaseDir} onChange={update} placeholder="/mnt/data/downloads/releases" required />
+                    </Field>
+                    <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+                      <Field label={t('Release tag')} hint={t('-TAG at the end')}>
+                        <Input name="releaseTag" value={form.releaseTag} onChange={update} placeholder={t('None')} />
+                      </Field>
+                      <Field label={t('Tracker command')} hint={t('{path} {folder} {name} are replaced. Blank: move only')}>
+                        <Input name="trackerCommand" value={form.trackerCommand} onChange={update} placeholder={t('uploader -u {path}')} className="font-mono" />
+                      </Field>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
 
           <div className="space-y-3">
             <Field label={t('Status')}>

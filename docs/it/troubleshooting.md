@@ -353,6 +353,23 @@ L'immagine di Dyadrr è più vecchia della 0.28.0 e non conosce `--video-check`:
 (`DYADRR_TAG`, `docker compose --profile merge pull`), o rimetti **Controllo del video** su
 *Spento*.
 
+### Un gemello su un'altra macchina "non si può recuperare"
+
+Il file tenuto dice perché, dopo *it cannot be fetched:*; **Recupera gemello…** lo controlla di nuovo.
+
+- *the client has no SSH login*: imposta **Host SSH** e **Nome utente SSH** sul client di sola
+  ricerca (pagina **Client**), poi **Prova**.
+- *not found over SSH at …*: qBittorrent gira in un container e vede i suoi download sotto un altro
+  percorso. Imposta sul client **Cartella dei download in qBittorrent** (`/downloads`) e **La stessa
+  cartella via SSH** (`/srv/torrents`).
+- *still downloading*: aspetta che il torrent sia completo, poi di nuovo **Recupera gemello…**.
+- *no MKV in the torrent*: un'immagine del disco (ISO, BDMV) va prima passata al rip su quella
+  macchina.
+- *it has no Italian audio either* / *it has Italian audio too*: i due file non farebbero una coppia
+  (a uno serve l'audio italiano, all'altro no).
+- Una copia interrotta (rete, riavvio) riprende da dov'era: **Recupera gemello…** → **Riprendi la
+  copia**.
+
 ## Database
 
 ### Errori del database, o file rovinato

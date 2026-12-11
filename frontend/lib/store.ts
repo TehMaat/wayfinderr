@@ -10,6 +10,44 @@ export type UploadStatus = 'PENDING' | 'QUEUED' | 'UPLOADING' | 'COMPLETED' | 'F
 // by hand (the upload, its rip, or "hold every new file"), or a side of a planned pair
 export type HoldKind = 'NO_ITALIAN' | 'TWIN' | 'POSSIBLE_TWIN' | 'MANUAL' | 'PLANNED';
 
+/** The twin of a held file in a search-only client of another machine (issue #85) */
+export interface RemoteTwin {
+  clientId: string;
+  clientName: string;
+  hash: string;
+  torrent: string;
+  filename: string | null; // the MKV in the torrent
+  path: string | null; // where it is on that machine, over SSH
+  size: string | null; // bytes
+  hasItalianAudio: boolean | null; // null: not read
+  fetchable: boolean;
+  reason: string | null; // why it cannot be fetched
+  fetchedPath?: string | null; // its copy in the watch folder, once fetched
+}
+
+export type TwinFetchStatus = 'QUEUED' | 'WAITING' | 'COPYING' | 'DONE' | 'FAILED' | 'CANCELLED';
+
+/** What fetching the twin would do, looked at again (GET /api/uploads/:id/twin) */
+export interface TwinPlan {
+  twin: RemoteTwin;
+  target: string | null;
+  exists: boolean; // a file with that name is in the watch folder already
+  partBytes: string; // what an earlier copy left, resumed
+  freeBytes: string | null;
+  needBytes: string | null;
+  state: TwinFetch | null;
+}
+
+/** The copy of a twin into the watch folder (issue #85) */
+export interface TwinFetch {
+  uploadId: string;
+  status: TwinFetchStatus;
+  bytes: string;
+  total: string;
+  target: string;
+  message: string | null;
+}
+
 export type TorrentStatus = 'NO_MATCH' | 'REVIEW' | 'WAITING' | 'REMOVED' | 'ERROR';
 
 // Rename on the server, then the tracker command (ITTUP / Unit3Dup)
@@ -147,6 +185,9 @@ export interface Upload {
   // Held for a merge (status HELD): why, and the twin found
   holdKind: HoldKind | null;
   holdMessage: string | null;
+  // Its twin on another machine, and the copy of it (issue #85)
+  holdTwin?: RemoteTwin | null;
+  twinFetch?: TwinFetch | null;
   // The version its release name starts from: version chosen by hand (null: from its sources)
   version: string | null;
   releaseVersion?: ReleaseVersion;
@@ -183,6 +224,10 @@ export interface TorrentClient {
   releaseDir: string | null;
   releaseTag: string | null;
   trackerCommand: string | null;
+  // Search only (issue #85): a client of another machine, only searched for twins
+  searchOnly: boolean;
+  qbitDir: string | null; // its downloads folder as qBittorrent sees it
+  sshDir: string | null; // the same folder over SSH
   createdAt: string;
 }
 
@@ -614,6 +659,7 @@ interface AppState {
   removeUpload: (id: string) => void;
   applyProgress: (id: string, progress: number, bytes: number) => void;
   setReleaseLog: (id: string, log: string) => void;
+  setTwinFetch: (state: TwinFetch) => void;
   setConnected: (connected: boolean) => void;
   setFilters: (filters: Partial<Filters>) => void;
   loadRips: () => Promise<void>;
@@ -782,6 +828,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }),
 
   setReleaseLog: (id, log) => set((state) => ({ releaseLogs: { ...state.releaseLogs, [id]: log } })),
+  setTwinFetch: (fetch) =>
+    set((state) => ({ uploads: state.uploads.map((u) => (u.id === fetch.uploadId ? { ...u, twinFetch: fetch } : u)) })),
 
   setConnected: (connected) => set({ connected }),
 

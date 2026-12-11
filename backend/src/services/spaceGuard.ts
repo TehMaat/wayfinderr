@@ -87,7 +87,8 @@ export class SpaceGuard extends EventEmitter {
   }
 
   private async run(): Promise<void> {
-    const clients = await db.getTorrentClients();
+    // A search-only client (another machine, issue #85) is never paused: only a pause from before is undone
+    const clients = (await db.getTorrentClients()).filter((c) => !c.searchOnly || c.spacePausedAt);
     // Nothing to watch or to undo: skip reading the disks
     if (!clients.some((c) => (c.enabled && c.minFreeGB) || c.spacePausedAt)) return;
 

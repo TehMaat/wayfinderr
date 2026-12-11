@@ -41,7 +41,10 @@ sulla porta dell'app.
    il caricamento registra se ci sono audio o sottotitoli italiani.
 3. **Tenuto per un merge** (`services/merge/hold.ts`, solo con `MERGE_ENABLED`): un file senza
    audio italiano, o con un gemello dello stesso film in giro (un file tenuto, un rip non fatto, un
-   torrent dei client, riconosciuto da ogni titolo TMDB), viene tenuto invece di andare in coda.
+   torrent dei client, riconosciuto da ogni titolo TMDB), viene tenuto invece di andare in coda. Un
+   torrent di un client di un'altra macchina (*solo ricerca*) si controlla lì via SSH
+   (`merge/remoteTwin.ts`) e si può copiare via SFTP nella cartella osservata (`merge/twinFetch.ts`),
+   dove arriva come un file nuovo.
 4. **Scelta del server** (`services/serverManager.ts`): lo spazio libero di ogni server (Ultra-API
    per Ultra.cc, altrimenti via SSH: la quota dell'account o il disco; tenuto in cache 60 secondi);
    lo prende il server raggiungibile con più spazio libero in cui il file ci sta e che non è

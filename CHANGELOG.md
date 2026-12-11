@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-11
+
+### New
+
+- A qBittorrent client of another machine can be added as **search only**: its torrents are searched for the twin of a held file, and it is never changed (no cleanup, no pause for low space, no local release). With its SSH login the twin found there is looked at over SSH (complete, an MKV, its Italian audio) and named in the hold message, and **Fetch twin…** copies it into the watch folder over SFTP, resuming a copy cut off; the copy is held as the twin of that file, to pair them. The file on the other machine is only read (#85)
+
+### Upgrade notes
+
+- A database migration adds the search-only role to the clients and the twin on another machine to the held files: it runs by itself at start (#85)
+
 ## [0.54.0] - 2026-12-11
 
 ### New

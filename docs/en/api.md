@@ -588,6 +588,16 @@ POST /api/uploads/:id/hold
 
 Holds by hand a file not on a server yet (`PENDING`, `QUEUED`, `FAILED`, `SKIPPED`, `CANCELLED`): a queued upload is taken out of the queue first, as `/cancel` does, then it becomes `HELD` with `holdKind: "MANUAL"` and `holdMessage: "Held by hand"`, and sends `upload-held`. From there the held file's usual actions apply. **Response:** 200 OK (the upload), 404, 409 with merging off, while `UPLOADING` (stop it first), once `COMPLETED` (also when the transfer finished before it could be stopped), when already held, or when the file is no longer on the disk.
 
+**The twin on another machine** (issue #85). When the best twin is a torrent of a *search-only* client (see [Clients API](#clients-api-qbittorrent)), the held upload carries it in `holdTwin`, looked at on that machine over SSH: `clientId`, `clientName`, `hash`, `torrent`, `filename` (its MKV in the torrent), `path` (over SSH), `size`, `hasItalianAudio` (from its first 16 MB; `null` when not read), `fetchable` and `reason` (why not), and `fetchedPath` once copied. `twinFetch` is the copy into the watch folder since the backend started (`status` `QUEUED` · `WAITING` for a rip writing · `COPYING` · `DONE` · `FAILED` · `CANCELLED`, `bytes`, `total`, `target`, `message`), `null` otherwise.
+
+```
+GET    /api/uploads/:id/twin
+POST   /api/uploads/:id/twin/fetch
+DELETE /api/uploads/:id/twin/fetch
+```
+
+`GET` looks at the twin again (the torrent in its client, the file over SSH), keeps it on the upload with its `holdMessage`, and answers what the copy would do: `{ twin, target, exists, partBytes, freeBytes, needBytes, state }` (`target`: the MKV's name in the watch folder; `exists`: a file with that name is there; `partBytes`: what an earlier copy left, resumed; `needBytes`: the rest of the file and 2 GB). `POST` starts the copy, or puts it in line (one at a time): `202` with `twinFetch`; `409` while it runs, once fetched or when the name is taken, `507` without the space, `400` when it cannot be fetched (`reason`). The file is written as `.<name>.part` and renamed when complete with the original's size; the copy is then held as the twin of this upload (`holdKind` `TWIN`). `DELETE` stops it and deletes the part file (`404` when nothing runs). The file on the other machine is only read. Uploading the held file as it is, or deleting it, stops a copy too. Each change sends a `twin-fetch` WebSocket event.
+
 ### Match Upload to its Torrent
 
 ```
@@ -845,6 +855,8 @@ DELETE /api/clients/:id
 `minFreeGB` (`null` = off): when a disk of this machine holding the watch folder, the downloads or the database has less free space, every running torrent of the client (any category) is paused and tagged `wayfinderr-low-space` in qBittorrent; checked every 30 seconds and right after a save. Once the disk has 10% more free space than that (at least 1 GB more), only the tagged torrents are resumed, so torrents paused by hand stay paused. They are resumed too when the value is cleared, the client is disabled or deleted. Responses also carry `spacePausedAt` (set while paused) and `spaceMessage` (the last pause/resume, or why it failed).
 
 **Local release** (see [Release API](#release-api)): `localRelease` adds the release on the machine this client runs on, reached over SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, blank = the key in `SSH_PRIVATE_KEY_PATH`; a blank password keeps the stored one, `"clearSshPassword": true` removes it, responses only carry `hasSshPassword`). `hostWatchDir` is the watch folder as that machine sees it; `releaseDir`, `releaseTag` and `trackerCommand` work as on a server. With `localRelease` on, `sshHost`, `sshUsername`, `hostWatchDir` and `releaseDir` are required (`400`).
+
+**Search only** (issue #85): `"searchOnly": true` is a client of another machine, only searched for the twin of a held file (see [Files Held for a Merge](#files-held-for-a-merge)) and never changed: `autoRemove`, `deleteFiles` and `localRelease` are stored `false` and `minFreeGB` `null`, and the torrent cleanup, the low-space pause, the planned pairs and the local release leave it out. With `sshHost` and `sshUsername` (same fields as above) its twin can be fetched over SSH; `qbitDir` and `sshDir` (both or none, `400`) map its downloads folder as qBittorrent sees it, for a qBittorrent in a container, to the same folder over SSH: `"qbitDir": "/downloads", "sshDir": "/srv/torrents"`. **Test** then also logs in over SSH and checks `sshDir` (`"ssh": true` in the response).
 
 ### Test Client
 
@@ -1379,6 +1391,9 @@ An upload became `MERGED`: an input of a verified merge.
 
 #### upload-renamed
 An upload's file was renamed when paired for a merge (`{ "type": "upload-renamed", "uploadId": "upload123" }`): its `filepath` and `filename` changed.
+
+#### twin-fetch
+The copy of a twin from another machine moved on (`{ "type": "twin-fetch", "uploadId": "upload123", "status": "COPYING", "bytes": "1073741824", "total": "34144990003", "target": "/makemkv-output/film.mkv", "message": null }`), at most once a second; `DONE` once it is in the watch folder, `FAILED` with `message`.
 
 #### merge-pair-updated, merge-pair-progress, merge-pair-removed
 A merge pair changed `status` (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE" }`), its analysis moved on (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), or it was removed.

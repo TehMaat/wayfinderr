@@ -337,6 +337,22 @@ analysis of that pair takes minutes more.
 The Dyadrr image is older than 0.28.0 and does not know `--video-check`: update it (`DYADRR_TAG`,
 `docker compose --profile merge pull`), or set **Video check** back to *Off*.
 
+### A twin on another machine "cannot be fetched"
+
+The held file says why, after *it cannot be fetched:*; **Fetch twin…** looks at it again.
+
+- *the client has no SSH login*: set **SSH host** and **SSH username** on the search-only client
+  (**Clients** page), then **Test**.
+- *not found over SSH at …*: qBittorrent runs in a container and sees its downloads under another
+  path. Set **Downloads folder in qBittorrent** (`/downloads`) and **The same folder over SSH**
+  (`/srv/torrents`) on the client.
+- *still downloading*: wait for the torrent to complete, then **Fetch twin…** again.
+- *no MKV in the torrent*: a disc image (ISO, BDMV) has to be ripped on that machine first.
+- *it has no Italian audio either* / *it has Italian audio too*: the two files would not make a
+  pair (one needs the Italian audio, the other not).
+- A copy that stopped (network, restart) resumes from where it was: **Fetch twin…** → **Resume the
+  copy**.
+
 ## Database
 
 ### Database errors, or a corrupted file

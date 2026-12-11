@@ -279,6 +279,13 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
 };
 
 /** The made-up ending of "Codice Aurora" (issue #152): the fake frames of fixtures.mjs use the same times */
+// The twin of "Il Mercante di Nuvole" in the search-only client Host B (issue #85); the same in fixtures.mjs
+const REMOTE_TWIN_DEMO = {
+  torrent: 'Il.Mercante.di.Nuvole.2010.1080p.BluRay.REMUX.ITA-NOI',
+  file: 'Il.Mercante.di.Nuvole.2010.1080p.BluRay.REMUX.ITA-NOI.mkv',
+  size: Math.round(31.8 * 1024 ** 3),
+};
+
 const ENDING_DEMO = { offsetMs: 1834, italianEndMs: 6_700_000, creditsStartMs: 7_005_000, filmEndMs: 7_260_000 };
 
 /**
@@ -431,6 +438,22 @@ async function main() {
       releaseDir: '/mnt/data/downloads/releases',
       releaseTag: '-DEMO',
       trackerCommand: 'release-tool -u {path}',
+    },
+  });
+
+  // A client of another machine, only searched for twins (issue #85): its twin can be fetched over SSH
+  const hostB = await prisma.torrentClient.create({
+    data: {
+      name: 'Host B',
+      url: 'http://host-b.example.invalid:8080',
+      username: 'admin',
+      password: 'demo',
+      autoRemove: false,
+      searchOnly: true,
+      sshHost: 'host-b.example.invalid',
+      sshUsername: 'demo',
+      qbitDir: '/downloads',
+      sshDir: '/srv/torrents',
     },
   });
 
@@ -701,8 +724,9 @@ async function main() {
     },
   });
 
-  // Held and not paired yet: waiting for its twin, the rip still to choose
+  // Held and not paired yet: its twin seeds on another machine, in a search-only client (issue #85)
   const mercanteUhdName = `${mercante.title.replace(/ /g, '.')}.${mercante.year}.2160p.UHD.BluRay.HEVC-EXAMPLE.mkv`;
+  const twin = REMOTE_TWIN_DEMO;
   await prisma.upload.create({
     data: {
       filename: mercanteUhdName,
@@ -711,7 +735,19 @@ async function main() {
       mediaInfo: media({ ...mercante, uhd: true, hdr: true, original: 'jpn', italian: false, title: mercante.title }),
       status: 'HELD',
       holdKind: 'NO_ITALIAN',
-      holdMessage: `No Italian audio: kept as the better video of a merge. Its twin may be the rip of "${torrentOf(mercante)}"`,
+      holdMessage: `No Italian audio: kept as the better video of a merge. Its twin may be the file "${twin.file}" (with Italian audio, ${(twin.size / GB).toFixed(1)} GB), seeding as "${twin.torrent}" in Host B, on another machine: it can be fetched to pair it (Fetch twin…) (TMDB: ${mercante.title} (${mercante.year}))`,
+      holdTwin: JSON.stringify({
+        clientId: hostB.id,
+        clientName: 'Host B',
+        hash: createHash('sha1').update('wayfinderr-demo-twin').digest('hex'),
+        torrent: twin.torrent,
+        filename: `${twin.torrent}/${twin.file}`,
+        path: `/srv/torrents/films/${twin.torrent}/${twin.file}`,
+        size: String(twin.size),
+        hasItalianAudio: true,
+        fetchable: true,
+        reason: null,
+      }),
       createdAt: ago(20),
     },
   });

@@ -305,7 +305,7 @@ export async function testClient(id: string) {
       id: pending,
       description: `qBittorrent ${data.version} · ${data.completedTorrents} finished torrents in scope${
         data.localRelease ? t(' · local release: SSH and folders OK') : ''
-      }`,
+      }${data.ssh ? t(' · twin fetch: SSH and folder OK') : ''}`,
     });
   } catch (err) {
     toast.error(t('{name} test failed', { name }), { id: pending, description: errorMessage(err) });
