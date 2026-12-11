@@ -23,6 +23,7 @@ import {
   resolveDownload,
   startClip,
 } from '../services/fileDownload.js';
+import { FrameCache, FrameQueue, parseFrameQuery, readFrame } from '../services/frames.js';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
 
@@ -176,6 +177,61 @@ router.get('/:id/clip', async (req: Request, res: Response) => {
     }
     logger.error({ uploadId: req.params.id, error }, 'Failed to cut the clip');
     if (!res.headersSent) res.status(500).json({ error: 'Failed to cut the clip' });
+  }
+});
+
+// Frames read now, a few at a time, and those already read (issue #152)
+const frameQueue = new FrameQueue();
+const frameCache = new FrameCache();
+
+// GET one frame of the film as a JPEG (?at=<seconds>&width=<64-640>), read without touching the file
+router.get('/:id/frame', async (req: Request, res: Response) => {
+  const frame = parseFrameQuery(req.query);
+  if (typeof frame === 'string') {
+    res.status(400).json({ error: frame });
+    return;
+  }
+  try {
+    const upload = await db.getUploadById(req.params.id);
+    if (!upload) {
+      res.status(404).json({ error: 'Upload not found' });
+      return;
+    }
+    const file = await resolveDownload(upload.filepath, downloadRoots(), downloadExcluded());
+    let media: { container?: { duration?: number | null }; videoTracks?: { hdr?: string | null }[] } | null = null;
+    try {
+      media = upload.mediaInfo ? JSON.parse(upload.mediaInfo) : null;
+    } catch {
+      media = null;
+    }
+    const duration = media?.container?.duration ?? null;
+    if (duration !== null && frame.at >= duration) {
+      res.status(400).json({ error: 'The frame is after the end of the film' });
+      return;
+    }
+    const send = (jpeg: Buffer) =>
+      res.status(200).set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' }).send(jpeg);
+    const key = await frameCache.key(file.path, frame);
+    const cached = await frameCache.get(key);
+    if (cached) {
+      send(cached);
+      return;
+    }
+    const hdr = Boolean(media?.videoTracks?.[0]?.hdr);
+    const jpeg = await frameQueue.run(() => readFrame(config.RIP.FFMPEG_PATH, file.path, frame, hdr));
+    if (jpeg === null) {
+      res.status(429).json({ error: 'Too many frames are being read: try again in a moment' });
+      return;
+    }
+    await frameCache.put(key, jpeg).catch((error) => logger.warn({ uploadId: upload.id, error }, 'Frame not cached'));
+    send(jpeg);
+  } catch (error) {
+    if (error instanceof DownloadError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    logger.warn({ uploadId: req.params.id, error: error instanceof Error ? error.message : error }, 'Failed to read the frame');
+    if (!res.headersSent) res.status(500).json({ error: `The frame could not be read: ${error instanceof Error ? error.message : 'unknown error'}` });
   }
 });
 

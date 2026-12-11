@@ -516,6 +516,19 @@ Every track (video, audio, subtitles, chapters) is kept. Copied as it is, the vi
 
 **Errors:** `400` (`from` or `minutes` not valid, a start after the end of the film), `404`, `409` (`from=end` when the length of the film is not known), `429` (4 clips are being cut already), `500` (ffmpeg failed before sending anything; once the clip has started, an error cuts it short).
 
+```
+GET /api/uploads/:id/frame?at=6820.5&width=320
+```
+
+One frame of the file as a JPEG, for the end of the film in a pair's report (#152). ffmpeg seeks on the file's index before reading (a few MB, also of a 4K film), decodes the first frame there and scales it down; the file is only read. An HDR film (HDR10, HLG, Dolby Vision) is converted to SDR when the ffmpeg of the image can (`zscale`), else the frame comes out washed out. The same files as `/file` and `/clip` can be read.
+
+- `at`: the time in seconds (decimals allowed).
+- `width`: 64 to 640 pixels (default 320); the height follows the picture.
+
+Frames are kept in a cache folder (`<temp>/wayfinderr-frames`, the 400 most recent), keyed by the file, its size and date, the time and the width: opening the report again reads nothing. Two frames are read at a time, up to 24 more wait in line. `Cache-Control: private, max-age=86400`.
+
+**Errors:** `400` (`at` or `width` not valid, a time after the end of the film), `404`, `429` (too many frames waiting), `500` (ffmpeg found no frame there, or failed).
+
 ### Retry Failed Upload
 
 ```

@@ -41,7 +41,7 @@ rip dello stesso film.
 - 🧲 **Pulizia dei torrent**: dopo il caricamento il torrent d'origine viene trovato (il suo download, o i nomi e i titoli TMDB in ogni lingua) e tolto da qBittorrent
 - 🏷️ **Pubblicazione sul tracker**: rinomina sul server e lancia il tuo comando di upload in `tmux`, seguendone l'uscita; oppure pubblica in locale dalla macchina di qBittorrent. La versione (Extended, Director's Cut…) si può scegliere prima, sul rip o da bookrr
 - 🔀 **Merge** (in corso): due rip di un film, video migliore e audio italiano, uniti da [Dyadrr](https://github.com/TehMaat/dyadrr) senza ricodificare
-- ⬇️ **Download dal browser**: un rip ancora sul disco, intero o un estratto di pochi minuti (i primi, gli ultimi, o da un punto) tagliato senza ricodificare, per guardarlo prima di un merge quando Wayfinderr gira in cloud; nel report di una coppia, i punti segnalati da Dyadrr (`SUBFRAME_JUMPS`, `MANY_INCONCLUSIVE`…) dai due file con un clic, e dal file unito dopo il merge
+- ⬇️ **Download dal browser**: un rip ancora sul disco, intero o un estratto di pochi minuti (i primi, gli ultimi, o da un punto) tagliato senza ricodificare, per guardarlo prima di un merge quando Wayfinderr gira in cloud; nel report di una coppia, i punti segnalati da Dyadrr (`SUBFRAME_JUMPS`, `MANY_INCONCLUSIVE`…) dai due file con un clic, e dal file unito dopo il merge; il finale del film, con i fotogrammi dove si ferma l'italiano e dove cominciano i titoli di coda
 - 🔐 **Accesso**: un account, sessioni, chiave API per gli script; basta una voce nel reverse proxy
 - 🔒 **HTTPS integrato**: con un certificato copiato a mano, la porta dell'app parla HTTPS, senza altri container o porte; un certificato nuovo si usa senza riavviare
 - 🌗 **Tema scuro e chiaro**, cinque colori d'accento

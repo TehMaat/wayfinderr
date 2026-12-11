@@ -99,7 +99,7 @@ const outsideItalian = (report: DyadrrReport, spot: Spot): boolean => {
   return centre < italian.startMs || centre > italian.endMs;
 };
 
-function SpotClipDialog({ report, spot, files, onClose }: { report: DyadrrReport; spot: Spot; files: SpotFiles; onClose: () => void }) {
+export function SpotClipDialog({ report, spot, files, onClose }: { report: DyadrrReport; spot: Spot; files: SpotFiles; onClose: () => void }) {
   const [minutes, setMinutes] = useState(String(SPOT_MINUTES));
   useEffect(() => setMinutes(String(SPOT_MINUTES)), [spot]);
   const mins = Number(minutes);
@@ -168,7 +168,9 @@ function SpotClipDialog({ report, spot, files, onClose }: { report: DyadrrReport
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            {spot.deviationMs === null
+            {spot.kind === 'ending'
+              ? t('The Italian file is cut at the offset S.')
+              : spot.deviationMs === null
               ? t('This point matched nowhere: the Italian file is cut at the offset S.')
               : t('The Italian file is cut where this point matched, {deviation} from the offset S.', { deviation: deviation(spot.deviationMs) })}{' '}
             {t('The browser may ask once to allow downloading several files.')}</p>

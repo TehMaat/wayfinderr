@@ -3,9 +3,13 @@
  *
  * path: the page (or a function of the API that returns it); prepare: what to click
  * before the shot (a dialog open...), with tx() giving a text of the interface in the language
- * of the shot. theme: dark (default) or light.
+ * of the shot. theme: dark (default) or light. route: answers some of the page's requests itself
+ * (see fixtures.mjs).
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
+
+import { endingRoute } from './fixtures.mjs';
+
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
 const startsWith = (text) => new RegExp(`^${esc(text.replace(/…$/, ''))}`);
@@ -181,6 +185,20 @@ export const shots = [
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
       await dialog.getByRole('button', { name: tx('Download the merged file') }).waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // The end of the film: where the Italian stops and where the end credits start, with frames (issue #152)
+    name: 'report-ending',
+    path: '/merge/pairs/demo-ending/report#ending',
+    viewport: { width: 1440, height: 1200 },
+    route: endingRoute,
+    prepare: async (page) => {
+      const ending = page.locator('#ending');
+      await ending.waitFor();
+      await ending.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForFunction(() => [...document.querySelectorAll('#ending img')].every((img) => img.complete && img.naturalWidth > 0));
       await page.waitForTimeout(600);
     },
   },

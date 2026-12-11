@@ -161,6 +161,8 @@ export interface Measurement {
     verifiedStartMs: number | null;
     verifiedEndMs: number | null;
     coverage: number;
+    // Since Dyadrr 0.33.0: the coverage is on the film without the end credits
+    creditsExcluded?: boolean;
   } | null;
   edgeProbes?: { side: 'start' | 'end'; positionMs: number; match: Match | null }[] | null;
   transfer: {
@@ -174,7 +176,38 @@ export interface Measurement {
   } | null;
   // Dyadrr's video check (--video-check, since 0.28.0): null when the video was not read
   video?: VideoMeasure | null;
+  // Dyadrr's end credits (since 0.33.0, TehMaat/dyadrr#69): null when the measure stopped before them
+  credits?: CreditsMeasure | null;
   bytesRead?: { reference: number; donor: number };
+}
+
+export const CREDITS_SIGNALS = ['subtitles', 'chapters', 'audio', 'video'] as const;
+export type CreditsSignal = (typeof CREDITS_SIGNALS)[number];
+
+/** Where the end credits of the better video start, from four signals (Dyadrr's study §4.11) */
+export interface CreditsMeasure {
+  filmStartMs: number;
+  filmEndMs: number;
+  windowStartMs: number;
+  signals: Record<CreditsSignal, number | null>;
+  subtitles: { file: 'reference' | 'donor'; trackId: number; endMs: number }[];
+  lastChapterMs: number | null;
+  audio: { trackId: number; samples: { positionMs: number; centerDbfs: number; leftRightDbfs: number }[] } | null;
+  video: { startMs: number; endMs: number; kind: 'stretch' | 'probe'; frames: number; darkFraction: number; cuts: number }[];
+  agreeing: CreditsSignal[];
+  /** The accepted start; null when not recognized, with the reason */
+  startMs: number | null;
+  reason: string | null;
+  /** The ending check after the plan (study §9.7); null when the analysis did not get to the plan */
+  ending: EndingCheck | null;
+}
+
+export interface EndingCheck {
+  creditsStartMs: number | null;
+  italianEndMs: number | null;
+  missingMs: number | null;
+  result: 'pass' | 'fail' | 'pending' | 'not-recognized';
+  refusedValues: { choice: string; value: string; missingMs: number }[];
 }
 
 export interface VideoWindow {
@@ -321,6 +354,7 @@ export const CODE_MEANINGS: Record<string, string> = {
   DRIFT: t('The offset grows with time'),
   TOO_FEW_CHECKPOINTS: t('Too few consistent checkpoints, or badly spread'),
   LOW_COVERAGE: t('The material in common covers too little of the film'),
+  ENDING_WITHOUT_ITALIAN: t('The Italian audio stops before the end credits: the film would end without Italian'),
   // Errors (exit 30, 40)
   BAD_ARGUMENTS: t('Invalid arguments, options or calibration, or an --expect report that cannot be used'),
   INPUT_UNREADABLE: t('A file missing, unreadable or not MKV, or audio that does not decode'),
