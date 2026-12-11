@@ -98,9 +98,13 @@ Gli avvisi e i rifiuti di Dyadrr dicono quanti punti del film non tornano (`16 m
 
 Un clic su un orario scarica quel tratto da **tutti e due i file** della coppia, tagliato come sopra: nel video migliore intorno al punto, nel file italiano allo stesso momento del film, spostato di quanto ha trovato quel punto (di S se non ha trovato corrispondenza), così i due estratti mostrano la stessa scena. 1 minuto di base, fino a 30, centrato sul tratto misurato da Dyadrr; il dialogo mostra dove comincia ogni estratto e quanto pesa più o meno. Il browser può chiedere una volta il permesso di scaricare più file. Un file che non è più su questa macchina non si può tagliare: il dialogo dice quale.
 
+Nel report di una coppia **già unita** il dialogo offre anche **Scarica il file unito**: lo stesso tratto del file unito, allo stesso orario del video migliore (il file unito ha la sua linea del tempo), per sentire l'audio italiano sopra il video migliore, dove un avviso come `SUBFRAME_JUMPS` dice che è fuori di qualche ms. Il pulsante c'è finché il file unito è su questa macchina (nella cartella osservata, preso come caricamento), anche quando i due file della coppia sono stati cancellati dopo il merge. In un punto prima dell'inizio dell'italiano, o dopo la sua fine, il dialogo dice che lì il file unito non ha l'audio italiano.
+
 ![I punti dietro gli avvisi di un report](../img/screenshot/it/report-spots-dark.png)
 
 ![Un punto scaricato dai due file](../img/screenshot/it/report-clips-dark.png)
+
+![Un punto di una coppia unita scaricato dal file unito](../img/screenshot/it/report-merged-clips-dark.png)
 
 ## Server
 

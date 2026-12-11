@@ -98,9 +98,13 @@ Dyadrr's warnings and refusals say how many points of the film are off (`16 meas
 
 A click on a time downloads that stretch from **both files** of the pair, cut as above: in the better video around the point, in the Italian file at the same moment of the film, moved by the offset where that point matched (by S when it matched nowhere), so the two clips show the same scene. 1 minute by default, up to 30, centred on the stretch Dyadrr measured; the dialog shows where each clip starts and about how big it is. The browser may ask once to allow downloading several files. A file no longer on this machine cannot be cut: the dialog says which.
 
+In the report of a **merged** pair the dialog also offers **Download the merged file**: the same stretch of the merged file, at the same time as the better video (the merged file has its timeline), to hear the Italian audio over the better video, where a warning such as `SUBFRAME_JUMPS` says it is off by a few ms. The button is there while the merged file is still on this machine (in the watch folder, picked up as an upload), also when the two files of the pair have been deleted after the merge. At a point before the Italian starts, or after it ends, the dialog says that there the merged file has no Italian audio.
+
 ![The points behind the warnings of a report](../img/screenshot/en/report-spots-dark.png)
 
 ![A point downloaded from both files](../img/screenshot/en/report-clips-dark.png)
+
+![A point of a merged pair downloaded from the merged file](../img/screenshot/en/report-merged-clips-dark.png)
 
 ## Servers
 

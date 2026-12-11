@@ -10,15 +10,20 @@ import { uploadsApi } from '@/lib/api';
 import { CLIP_MAX_MINUTES, clipWindow, clock } from '@/lib/download';
 import { formatNumber, type DyadrrReport } from '@/lib/dyadrr';
 import { uploadMedia } from '@/lib/media';
+import { fileName } from '@/lib/merge';
 import { reportSpots, spotClipStarts, type Spot } from '@/lib/report-spots';
 import type { Upload } from '@/lib/store';
-import { formatBytes } from '@/lib/utils';
+import { cn, formatBytes } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
-/** The pair's two files, by role; undefined while they are read */
+/**
+ * The pair's two files, by role, and the merged file once the pair is merged and the file picked
+ * up (#149); undefined while they are read, null when gone (merged: or never there).
+ */
 export interface SpotFiles {
   reference: Upload | null | undefined;
   donor: Upload | null | undefined;
+  merged?: Upload | null | undefined;
 }
 
 const SPOT_MINUTES = 1;
@@ -60,7 +65,7 @@ export function SpotClips({ report, code, files }: { report: DyadrrReport; code:
           {all ? t('fewer') : t('{n} more', { n: spots.length - SHOWN })}
         </button>
       )}
-      {open && <SpotClipDialog spot={open} files={files} onClose={() => setOpen(null)} />}
+      {open && <SpotClipDialog report={report} spot={open} files={files} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -79,7 +84,22 @@ function downloadAll(urls: string[]) {
   );
 }
 
-function SpotClipDialog({ spot, files, onClose }: { spot: Spot; files: SpotFiles; onClose: () => void }) {
+/** The name of a file of the pair from the report, when its upload is gone */
+const pathName = (report: DyadrrReport, role: 'reference' | 'donor'): string => {
+  const index = report.roles?.[role];
+  const file = index === undefined ? undefined : (report.inputs?.[index]?.path ?? report.arguments?.files?.[index]);
+  return file ? fileName(file) : '…';
+};
+
+/** Where the merged file has no Italian audio: before or after the Italian of the plan */
+const outsideItalian = (report: DyadrrReport, spot: Spot): boolean => {
+  const italian = report.plan?.italian;
+  if (!italian || italian.startMs === null || italian.endMs === null) return false;
+  const centre = spot.positionMs + spot.windowMs / 2;
+  return centre < italian.startMs || centre > italian.endMs;
+};
+
+function SpotClipDialog({ report, spot, files, onClose }: { report: DyadrrReport; spot: Spot; files: SpotFiles; onClose: () => void }) {
   const [minutes, setMinutes] = useState(String(SPOT_MINUTES));
   useEffect(() => setMinutes(String(SPOT_MINUTES)), [spot]);
   const mins = Number(minutes);
@@ -88,13 +108,20 @@ function SpotClipDialog({ spot, files, onClose }: { spot: Spot; files: SpotFiles
   const sides = [
     { role: 'reference' as const, label: t('Video'), tone: 'info' as const, upload: files.reference, start: starts.reference },
     { role: 'donor' as const, label: t('Italian'), tone: 'success' as const, upload: files.donor, start: starts.donor },
+    // The merged file has the timeline of the better video: the same start (#149)
+    ...(files.merged !== null && files.merged !== undefined
+      ? [{ role: 'merged' as const, label: t('Merged file'), tone: 'default' as const, upload: files.merged, start: starts.reference }]
+      : []),
   ].map((side) => {
     const duration = side.upload ? (uploadMedia(side.upload).container?.duration ?? null) : null;
     const clip = minutesValid ? clipWindow(side.start, mins, duration) : null;
     const size = clip && side.upload && duration ? (clip.length * Number(side.upload.size)) / duration : null;
     return { ...side, clip, size, local: Boolean(side.upload?.localFile) };
   });
-  const ready = minutesValid && sides.every((s) => s.local && s.clip);
+  const inputs = sides.filter((s) => s.role !== 'merged');
+  const merged = sides.find((s) => s.role === 'merged');
+  const ready = minutesValid && inputs.every((s) => s.local && s.clip);
+  const mergedReady = Boolean(minutesValid && merged?.local && merged.clip);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -114,11 +141,11 @@ function SpotClipDialog({ spot, files, onClose }: { spot: Spot; files: SpotFiles
             {sides.map((s) => (
               <div key={s.role} className="space-y-0.5">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Badge variant={s.tone} className="w-14 shrink-0 justify-center">
+                  <Badge variant={s.tone} className={cn('shrink-0 justify-center', merged ? 'w-20' : 'w-14')}>
                     {s.label}
                   </Badge>
                   <span className="truncate text-xs" title={s.upload?.filename}>
-                    {s.upload?.filename ?? '…'}
+                    {s.upload?.filename ?? (s.upload === null && s.role !== 'merged' ? pathName(report, s.role) : '…')}
                   </span>
                 </div>
                 <p className="tabular text-xs">
@@ -145,15 +172,35 @@ function SpotClipDialog({ spot, files, onClose }: { spot: Spot; files: SpotFiles
               ? t('This point matched nowhere: the Italian file is cut at the offset S.')
               : t('The Italian file is cut where this point matched, {deviation} from the offset S.', { deviation: deviation(spot.deviationMs) })}{' '}
             {t('The browser may ask once to allow downloading several files.')}</p>
+          {merged && (
+            <p className="text-xs text-muted-foreground">
+              {t('The merged file is cut at the same time as the better video: there the Italian audio plays over the better video.')}
+              {outsideItalian(report, spot) && (
+                <span className="text-warning"> {t('At this point the merged file has no Italian audio: the plan cuts it there.')}</span>
+              )}
+            </p>
+          )}
         </div>
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
             {t('Cancel')}</Button>
+          {merged?.local && (
+            <Button
+              variant="outline"
+              disabled={!mergedReady}
+              onClick={() => {
+                downloadAll([uploadsApi.clipUrl(merged.upload!.id, merged.clip!.start, mins)]);
+                onClose();
+              }}
+            >
+              <Download />
+              {t('Download the merged file')}</Button>
+          )}
           <Button
             disabled={!ready}
             onClick={() => {
-              downloadAll(sides.map((s) => uploadsApi.clipUrl(s.upload!.id, s.clip!.start, mins)));
+              downloadAll(inputs.map((s) => uploadsApi.clipUrl(s.upload!.id, s.clip!.start, mins)));
               onClose();
             }}
           >

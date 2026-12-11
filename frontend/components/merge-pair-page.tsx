@@ -130,13 +130,17 @@ function RawLinks({ id, merge }: { id: string; merge: boolean }) {
   );
 }
 
-/** The pair's two uploads, in the order of Dyadrr's inputs (A, B), read again when the page opens */
+/**
+ * The pair's two uploads, in the order of Dyadrr's inputs (A, B), then the merged file's once
+ * picked up (#149), read again when the page opens
+ */
 function usePairUploads(pair: MergePair | undefined) {
   // One selector per file: a new array at every read would render again and again
   const a = useAppStore((s) => s.uploads.find((u) => u.id === pair?.uploadAId));
   const b = useAppStore((s) => s.uploads.find((u) => u.id === pair?.uploadBId));
+  const merged = useAppStore((s) => (pair?.outputUploadId ? s.uploads.find((u) => u.id === pair.outputUploadId) : undefined));
   const [read, setRead] = useState(false);
-  const key = pair ? `${pair.uploadAId}|${pair.uploadBId}` : '';
+  const key = pair ? [pair.uploadAId, pair.uploadBId, pair.outputUploadId].filter(Boolean).join('|') : '';
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
@@ -147,14 +151,15 @@ function usePairUploads(pair: MergePair | undefined) {
     };
   }, [key]);
   // Not in the store once read: removed from the history
-  return [a, b].map((u) => u ?? (read ? null : undefined));
+  const found = (u: typeof a) => u ?? (read ? null : undefined);
+  return { inputs: [found(a), found(b)], merged: pair?.outputUploadId ? found(merged) : null };
 }
 
 /** The files by role, for the clips at the points of the report (#148) */
 const spotFiles = (report: DyadrrReport, uploads: ReturnType<typeof usePairUploads>): SpotFiles | null => {
   const roles = report.roles;
   if (!roles) return null;
-  return { reference: uploads[roles.reference], donor: uploads[roles.donor] };
+  return { reference: uploads.inputs[roles.reference], donor: uploads.inputs[roles.donor], merged: uploads.merged };
 };
 
 /** A report tab: read when opened, and again when the pair's job ends */

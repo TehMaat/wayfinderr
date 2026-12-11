@@ -530,9 +530,13 @@ async function main() {
           })
         )
       : null;
-    // Deleted: the two uploads are gone (removed from the history); their paths stay on the pair
+    // Deleted: the two uploads are gone (removed from the history); their paths stay on the pair.
+    // Its merged file is still in the watch folder, uploaded: the clips at the points of its
+    // report come from it alone (issue #149)
+    if (!kept) writeFileSync(watch(fileOf(f)), '');
     await prisma.mergePair.create({
       data: {
+        ...(kept ? {} : { id: 'demo-merged', report: JSON.stringify(videoOffsetReport(watch(uhdName(f)), watch(itaName(f)))) }),
         uploadAId: inputs?.[0].id ?? `demo-merged-${f.year}-a`,
         uploadBId: inputs?.[1].id ?? `demo-merged-${f.year}-b`,
         fileA: watch(uhdName(f)),
