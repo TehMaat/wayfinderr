@@ -133,6 +133,7 @@ model Upload {
   // Held for a merge (status HELD, see services/merge/hold.ts): never uploaded until released by hand
   holdKind             String?  // NO_ITALIAN | TWIN | POSSIBLE_TWIN | MANUAL (by hand, its rip, or "hold every new file") | PLANNED (a planned pair)
   holdMessage          String?  // why: the twin found, or what could not be searched
+  holdTwin             String?  // JSON RemoteTwin: the twin in a client of another machine (issue #85, merge/remoteTwin.ts)
 
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
@@ -175,6 +176,14 @@ model TorrentClient {
   releaseDir           String?  // Relative to the SSH home, or absolute
   releaseTag           String?  // "-TAG" at the end of the name (blank = none)
   trackerCommand       String?  // {path} {folder} {name} are replaced; blank = rename only
+
+  // Search only (issue #85): a client of another machine, only looked at for the twin of a
+  // held file, never changed (no cleanup, no pause, no local release). With an SSH login
+  // above, its twin can be copied into the watch folder; qbitDir is its downloads folder as
+  // qBittorrent sees it (e.g. /downloads in a container), sshDir the same folder over SSH
+  searchOnly           Boolean  @default(false)
+  qbitDir              String?
+  sshDir               String?
 
   uploads              Upload[]
 

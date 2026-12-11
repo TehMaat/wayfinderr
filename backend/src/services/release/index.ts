@@ -429,7 +429,7 @@ class ReleaseManager extends EventEmitter {
 
   /** The client to release a file on: the one its source torrent is in, else the first set up for it */
   private async localClientFor(upload: Upload): Promise<TorrentClient> {
-    const clients = (await db.getTorrentClients()).filter((c) => c.enabled && c.localRelease);
+    const clients = (await db.getActiveLocalClients()).filter((c) => c.localRelease);
     const client = clients.find((c) => c.id === upload.torrentClientId) ?? clients[0];
     if (!client) throw new ReleaseError('No download client is set up for local release (Clients page)');
     return client;

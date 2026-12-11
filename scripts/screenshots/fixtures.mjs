@@ -228,3 +228,45 @@ export const framesRoute = async (route, url) => {
   }
   return false;
 };
+
+// ---- The twin on another machine (issue #85) -------------------------------
+
+// The same as REMOTE_TWIN_DEMO in seed.ts
+const REMOTE_TWIN = {
+  torrent: 'Il.Mercante.di.Nuvole.2010.1080p.BluRay.REMUX.ITA-NOI',
+  file: 'Il.Mercante.di.Nuvole.2010.1080p.BluRay.REMUX.ITA-NOI.mkv',
+  size: Math.round(31.8 * 1024 ** 3),
+};
+
+/**
+ * The shot of "Fetch twin…": what fetching it would do, as the backend would answer after
+ * looking at the twin on Host B (the demo has no other machine). True when answered here.
+ */
+export const twinRoute = async (route, url) => {
+  if (route.request().method() !== 'GET' || !/^\/api\/uploads\/[^/]+\/twin$/.test(url.pathname)) return false;
+  const GB = 1024 ** 3;
+  await route.fulfill({
+    status: 200,
+    json: {
+      twin: {
+        clientId: 'demo-host-b',
+        clientName: 'Host B',
+        hash: '0'.repeat(40),
+        torrent: REMOTE_TWIN.torrent,
+        filename: `${REMOTE_TWIN.torrent}/${REMOTE_TWIN.file}`,
+        path: `/srv/torrents/films/${REMOTE_TWIN.torrent}/${REMOTE_TWIN.file}`,
+        size: String(REMOTE_TWIN.size),
+        hasItalianAudio: true,
+        fetchable: true,
+        reason: null,
+      },
+      target: `/makemkv-output/${REMOTE_TWIN.file}`,
+      exists: false,
+      partBytes: '0',
+      freeBytes: String(Math.round(412.6 * GB)),
+      needBytes: String(REMOTE_TWIN.size + 2 * GB),
+      state: null,
+    },
+  });
+  return true;
+};

@@ -1,11 +1,12 @@
-import { Rip, Upload } from '@prisma/client';
+import { Rip, TorrentClient, Upload } from '@prisma/client';
 import logger from '../../config/logger.js';
 import { db } from '../database.js';
 import { FilmTitles, filmById, filmByName } from '../filmLookup.js';
 import { isMeaningfulTitle, MatchName, parseName } from '../nameMatch.js';
-import { describeError, getQbitClient } from '../qbittorrent.js';
+import { describeError, getQbitClient, QbitTorrent } from '../qbittorrent.js';
 import { lookupUploadFile, releasedUploads, releaseOfTorrent, SeedingMiss } from '../seeding.js';
 import { mapLimit, mkvNames, scoreAgainst, SUGGEST_SCORE, topLevelName } from '../torrentCleanup.js';
+import { describeRemoteTwin, parseRemoteTwin, RemoteTwin, resolveRemoteTwin } from './remoteTwin.js';
 
 /**
  * Which new files are held for a merge instead of uploaded (Dyadrr's study 0.29, §15).
@@ -24,6 +25,11 @@ import { mapLimit, mkvNames, scoreAgainst, SUGGEST_SCORE, topLevelName } from '.
  * file: the message names it, with its Italian audio or not, and says whether it can be
  * paired where it seeds (released locally, with its release folder mounted).
  *
+ * The clients of other machines marked "search only" are searched too (issue #85): their
+ * torrent is a twin on another machine, looked at over SSH when it is the best one found
+ * (remoteTwin.ts) and kept on the held file (holdTwin), to be fetched into the watch
+ * folder (twinFetch.ts). The copy is then held as the twin of the file it was fetched for.
+ *
  * Before that search, what was decided by hand (issue #53): a file of a planned pair
  * (plans.ts) is held for that pair, a file whose rip was marked "Hold for merge" is held,
  * and so is every new file while "Hold every new file" is on (manual.ts).
@@ -38,6 +44,7 @@ export type HoldKind = 'NO_ITALIAN' | 'TWIN' | 'POSSIBLE_TWIN' | 'MANUAL' | 'PLA
 export interface HoldDecision {
   kind: HoldKind;
   message: string;
+  twin?: RemoteTwin; // the twin is in a client of another machine (issue #85)
 }
 
 // What a file, rip or torrent is known by
@@ -54,6 +61,14 @@ export interface TwinCandidate extends Identity {
   label: string; // file name, download name or torrent name
   where?: string; // the torrent's client, the rip's status
   release?: TwinRelease; // the torrent seeds the release of a file Wayfinderr sent
+  remote?: RemoteCandidate; // the torrent is in a client of another machine (search only, #85)
+}
+
+// A torrent of a search-only client, looked at on its machine once it is the best twin
+export interface RemoteCandidate {
+  client: TorrentClient;
+  torrent: QbitTorrent;
+  twin?: RemoteTwin;
 }
 
 // The file a torrent is the release of
@@ -128,6 +143,8 @@ const describe = ({ candidate }: TwinMatch): string => {
   if (candidate.source === 'upload') return `the held file "${candidate.label}"${film}`;
   if (candidate.source === 'rip') return `the rip of "${candidate.label}"${candidate.where ? `, ${candidate.where}` : ''}${film}`;
   if (candidate.release) return `${describeRelease(candidate.release, candidate.label, candidate.where)}${film}`;
+  if (candidate.remote?.twin) return `${describeRemoteTwin(candidate.remote.twin)}${film}`;
+  if (candidate.remote) return `the torrent "${candidate.label}" in ${candidate.where}, on another machine${film}`;
   return `the torrent "${candidate.label}"${candidate.where ? ` in ${candidate.where}` : ''}${film}`;
 };
 
@@ -137,10 +154,17 @@ const why = (match: TwinMatch) =>
 // A released file that can be paired where it seeds
 const pairableRelease = (match: TwinMatch) => Number(Boolean(match.candidate.release?.pairable));
 
-/** The best match first: certain ones, then by score, then a released file that can be paired now. */
+// A twin on this machine rather than on another one (#85)
+const here = (match: TwinMatch) => Number(!match.candidate.remote);
+
+/**
+ * The best match first: certain ones, then by score, then a released file that can be
+ * paired now, then one on this machine.
+ */
 export const rankTwins = (matches: TwinMatch[]): TwinMatch[] =>
   [...matches].sort(
-    (a, b) => Number(b.certain) - Number(a.certain) || b.score - a.score || pairableRelease(b) - pairableRelease(a)
+    (a, b) =>
+      Number(b.certain) - Number(a.certain) || b.score - a.score || pairableRelease(b) - pairableRelease(a) || here(b) - here(a)
   );
 
 /**
@@ -149,17 +173,20 @@ export const rankTwins = (matches: TwinMatch[]): TwinMatch[] =>
  */
 export const decideHold = (hasItalianAudio: boolean, matches: TwinMatch[], problems: string[] = []): HoldDecision | null => {
   const [best] = rankTwins(matches);
+  const twin = best?.candidate.remote?.twin ? { twin: best.candidate.remote.twin } : {};
   if (!hasItalianAudio) {
     return {
       kind: 'NO_ITALIAN',
       message: `No Italian audio: kept as the better video of a merge${best ? `. Its twin may be ${describe(best)}` : ''}`,
+      ...twin,
     };
   }
-  if (best?.certain) return { kind: 'TWIN', message: `Twin of ${describe(best)} (${why(best)})` };
+  if (best?.certain) return { kind: 'TWIN', message: `Twin of ${describe(best)} (${why(best)})`, ...twin };
   if (best) {
     return {
       kind: 'POSSIBLE_TWIN',
       message: `Possible twin: ${describe(best)} (${why(best)}). Upload it if they are not the same film`,
+      ...twin,
     };
   }
   if (problems.length > 0) {
@@ -229,6 +256,22 @@ const torrentCandidates = async (ownRip: Rip | null, problems: string[]): Promis
       const torrents = (await getQbitClient(client).getTorrents(client.category)).filter(
         (t) => !ownRip || topLevelName(t) !== ownRip.downloadName
       );
+      // Another machine: its torrents are only names here, looked at there if one is the twin
+      if (client.searchOnly) {
+        candidates.push(
+          ...(await mapLimit(torrents, TMDB_CONCURRENCY, async (torrent): Promise<TwinCandidate> => {
+            const names = rawNames(torrent.name, topLevelName(torrent));
+            return {
+              ...identity(names, await filmOfNames(names)),
+              source: 'torrent',
+              label: torrent.name,
+              where: client.name,
+              remote: { client, torrent },
+            };
+          }))
+        );
+        continue;
+      }
       candidates.push(
         ...(await mapLimit(torrents, TMDB_CONCURRENCY, async (torrent): Promise<TwinCandidate> => {
           const topLevel = topLevelName(torrent);
@@ -262,8 +305,25 @@ const torrentCandidates = async (ownRip: Rip | null, problems: string[]): Promis
   return candidates;
 };
 
+/** The held file a copy was fetched for (twinFetch.ts), with its twin; null for any other file */
+export const fetchedFor = async (filepath: string): Promise<{ upload: Upload; twin: RemoteTwin } | null> => {
+  for (const held of await db.getUploadsByStatus('HELD')) {
+    const twin = parseRemoteTwin(held.holdTwin);
+    if (twin?.fetchedPath === filepath) return { upload: held, twin };
+  }
+  return null;
+};
+
 /** Looks for the file's twins and decides whether it is held. */
 export const checkHold = async (upload: Upload): Promise<HoldDecision | null> => {
+  // A twin fetched from another machine (#85): held for the file it was fetched for
+  const fetched = await fetchedFor(upload.filepath);
+  if (fetched) {
+    return {
+      kind: 'TWIN',
+      message: `Twin of the held file "${fetched.upload.filename}", fetched from ${fetched.twin.clientName}: pair them`,
+    };
+  }
   const rip = await db.getRipByOutputFile(upload.filepath);
   const file = await fileIdentity(upload.filepath, rip);
   const problems: string[] = [];
@@ -273,6 +333,13 @@ export const checkHold = async (upload: Upload): Promise<HoldDecision | null> =>
     ...(await torrentCandidates(rip, problems)),
   ];
   const matches = candidates.map((c) => matchTwin(file, c)).filter((m): m is TwinMatch => m !== null);
+  // The best twin on another machine: looked at there, to say whether it can be fetched
+  const [best] = rankTwins(matches);
+  const remote = best?.candidate.remote;
+  if (remote) {
+    const qbit = getQbitClient(remote.client);
+    remote.twin = await resolveRemoteTwin(remote.client, remote.torrent, () => qbit.getFiles(remote.torrent.hash), upload.hasItalianAudio);
+  }
   const decision = decideHold(upload.hasItalianAudio, matches, problems);
   logger.info(
     {
@@ -288,6 +355,11 @@ export const checkHold = async (upload: Upload): Promise<HoldDecision | null> =>
           release: m.candidate.release
             ? { file: m.candidate.release.filename, pairable: m.candidate.release.pairable, missing: m.candidate.release.missing ?? null }
             : null,
+          remote: m.candidate.remote?.twin
+            ? { client: m.candidate.remote.twin.clientName, file: m.candidate.remote.twin.filename, fetchable: m.candidate.remote.twin.fetchable, reason: m.candidate.remote.twin.reason }
+            : m.candidate.remote
+              ? { client: m.candidate.remote.client.name }
+              : null,
         })),
       problems,
       held: decision?.kind ?? null,

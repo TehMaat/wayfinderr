@@ -24,6 +24,8 @@ import {
   startClip,
 } from '../services/fileDownload.js';
 import { FrameCache, FrameQueue, parseFrameQuery, readFrame } from '../services/frames.js';
+import { parseRemoteTwin } from '../services/merge/remoteTwin.js';
+import { FetchError, twinFetcher } from '../services/merge/twinFetch.js';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
 
@@ -34,10 +36,15 @@ const router = Router();
 const downloadRoots = () => [config.WATCH_DIR, path.join(config.RIP.SOURCE_DIR, '.wayfinderr', 'unpack')];
 const downloadExcluded = () => [config.MERGE.SEEDING_DIR];
 
-/** An upload as the API returns it: its version, and whether its file can be downloaded from here */
+/**
+ * An upload as the API returns it: its version, whether its file can be downloaded from here,
+ * and its twin on another machine with the copy of it, if any (issue #85)
+ */
 const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T) => ({
   ...(await withReleaseVersion(upload)),
   localFile: await canDownload(upload.filepath, downloadRoots(), downloadExcluded()),
+  holdTwin: parseRemoteTwin(upload.holdTwin),
+  twinFetch: twinFetcher.state(upload.id),
 });
 
 // GET all uploads with pagination
@@ -185,6 +192,46 @@ const frameQueue = new FrameQueue();
 const frameCache = new FrameCache();
 
 // GET one frame of the film as a JPEG (?at=<seconds>&width=<64-640>), read without touching the file
+// The twin of a held file on another machine (issue #85): GET what fetching it would do, looked
+// at again now; POST fetch starts the copy into the watch folder; DELETE fetch stops it
+const fetchFail = (res: Response, error: unknown, what: string) => {
+  if (error instanceof FetchError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  logger.error({ error }, `Failed to ${what}`);
+  res.status(500).json({ error: `Failed to ${what}` });
+};
+
+router.get('/:id/twin', async (req: Request, res: Response) => {
+  try {
+    res.json(await twinFetcher.plan(req.params.id));
+  } catch (error) {
+    fetchFail(res, error, 'look at the twin');
+  }
+});
+
+router.post('/:id/twin/fetch', async (req: Request, res: Response) => {
+  try {
+    res.status(202).json(await twinFetcher.start(req.params.id));
+  } catch (error) {
+    fetchFail(res, error, 'fetch the twin');
+  }
+});
+
+router.delete('/:id/twin/fetch', async (req: Request, res: Response) => {
+  try {
+    const state = await twinFetcher.cancel(req.params.id);
+    if (!state) {
+      res.status(404).json({ error: 'The twin is not being fetched' });
+      return;
+    }
+    res.json(state);
+  } catch (error) {
+    fetchFail(res, error, 'stop fetching the twin');
+  }
+});
+
 router.get('/:id/frame', async (req: Request, res: Response) => {
   const frame = parseFrameQuery(req.query);
   if (typeof frame === 'string') {
@@ -442,7 +489,9 @@ router.post('/:id/hold/upload', async (req: Request, res: Response) => {
       res.status(409).json({ error: 'Dyadrr is analyzing this file in a pair: stop it first' });
       return;
     }
-    await db.updateUpload(upload.id, { holdKind: null, holdMessage: null });
+    // Its twin on another machine is no longer needed: a copy running stops (issue #85)
+    await twinFetcher.cancel(upload.id);
+    await db.updateUpload(upload.id, { holdKind: null, holdMessage: null, holdTwin: null });
     await jobQueue.enqueueUpload({ uploadId: upload.id, filepath: upload.filepath });
     res.json(await db.getUploadById(upload.id));
   } catch (error) {
@@ -470,6 +519,8 @@ router.post('/:id/hold/delete', async (req: Request, res: Response) => {
     // Only a file of the watch folder: one unpacked next to the downloads is deleted
     // by the ripper once its record is gone
     const relative = path.relative(config.WATCH_DIR, upload.filepath);
+    // A copy of its twin running stops, what it wrote goes (issue #85)
+    await twinFetcher.cancel(upload.id);
     if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
       await rm(upload.filepath, { force: true });
     }

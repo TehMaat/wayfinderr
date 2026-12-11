@@ -40,7 +40,9 @@ frontend container: `server.js` starts `next start` and, with `HTTPS_DOMAIN`, HT
    the upload records whether there is Italian audio or subtitles.
 3. **Hold for a merge** (`services/merge/hold.ts`, only with `MERGE_ENABLED`): a file without
    Italian audio, or with a twin of the same film around (a held file, a rip not done, a torrent of
-   the clients, matched by every TMDB title), is held instead of queued.
+   the clients, matched by every TMDB title), is held instead of queued. A torrent of a client of
+   another machine (*search only*) is looked at there over SSH (`merge/remoteTwin.ts`) and can be
+   copied into the watch folder over SFTP (`merge/twinFetch.ts`), where it arrives as a new file.
 4. **Server choice** (`services/serverManager.ts`): the free space of every server (Ultra-API for
    Ultra.cc, else over SSH: the account quota or the disk; cached 60 seconds); the reachable server
    with the most free space that can hold the file and is not busy gets it. Its media policy can

@@ -137,7 +137,7 @@ osservata.
 | Dove | Cosa |
 |---|---|
 | **Server** | Server di destinazione: tipo, accesso SSH, cartella remota, regola sulle tracce (salta i file senza italiano, o carica sempre), token Ultra-API, impostazioni della pubblicazione sul tracker |
-| **Client** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale |
+| **Client** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale; un client di un'altra macchina ha il ruolo *solo ricerca*: solo cercato per i gemelli, con un accesso SSH e la sua cartella dei download per recuperarli ([Guida](usage.md#merge-con-dyadrr)) |
 | **Rip** → *Esclusioni* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
 | **Merge** → *Scelte* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge |
 | Menu dell'account | Cambio password, chiave API (`X-Api-Key`), uscita da tutti i dispositivi |

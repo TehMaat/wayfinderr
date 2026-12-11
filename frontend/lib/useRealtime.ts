@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { useAppStore, type RipStatus } from './store';
+import { useAppStore, type RipStatus, type TwinFetch } from './store';
 import { checkSession } from './api';
 import { useAuthStore } from './auth';
 import { getWsUrl } from './config';
@@ -160,6 +160,19 @@ export const useRealtime = () => {
             toast.warning(t('Skipped: no Italian audio or subtitles'), { description: nameOf(uploadId) });
             scheduleStats();
             break;
+
+          // The copy of a twin from another machine (issue #85): its progress in place, the end with a toast
+          case 'twin-fetch': {
+            const fetch = message as unknown as TwinFetch;
+            store.setTwinFetch(fetch);
+            if (fetch.status === 'DONE') {
+              await store.refreshUpload(uploadId);
+              toast.success(t('Twin fetched: it arrives in the watch folder'), { description: nameOf(uploadId) });
+            } else if (fetch.status === 'FAILED') {
+              toast.error(t('Fetching the twin failed'), { description: fetch.message ? tr(fetch.message) : nameOf(uploadId) });
+            }
+            break;
+          }
 
           case 'release-output':
             store.setReleaseLog(uploadId, message.log as string);

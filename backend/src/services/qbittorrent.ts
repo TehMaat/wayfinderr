@@ -16,6 +16,12 @@ export interface QbitTorrent {
   tracker: string; // the current working tracker's URL ('' when none works)
 }
 
+export interface QbitFile {
+  name: string; // relative to the torrent's save path, its folder included
+  size: number;
+  progress: number;
+}
+
 const form = (data: Record<string, string>) => new URLSearchParams(data).toString();
 
 /**
@@ -112,6 +118,15 @@ export class QbitClient {
       params: { hashes: hash },
     });
     return torrents.find((t) => t.hash === hash) ?? null;
+  }
+
+  /** The files of a torrent: their paths inside its save path, sizes and how much of each is downloaded (0-1) */
+  async getFiles(hash: string): Promise<QbitFile[]> {
+    return this.request<QbitFile[]>({
+      method: 'GET',
+      url: '/api/v2/torrents/files',
+      params: { hash },
+    });
   }
 
   /** The URLs of the torrent's trackers (qBittorrent's DHT, PeX and LSD entries included) */

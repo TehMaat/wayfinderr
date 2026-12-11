@@ -71,6 +71,11 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
                 )}
               />
               {t('qBittorrent ·')}{' '}{client.enabled ? t('Enabled') : t('Disabled')}
+              {client.searchOnly && (
+                <Badge variant="info" className="ml-1">
+                  {t('Search only')}
+                </Badge>
+              )}
             </p>
           </div>
         </div>
@@ -96,19 +101,38 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
       <div className="grid gap-2 border-t px-4 py-3">
         <Detail icon={Link2}>{client.url}</Detail>
         <Detail icon={KeyRound}>{auth}</Detail>
-        <Detail icon={Tag}>{client.category ? `Category "${client.category}"` : t('All finished torrents')}</Detail>
-        <Detail icon={ShieldCheck}>
-          {client.autoRemove ? t('Removes automatically when 100% certain') : t('Only suggests, you remove')}
+        <Detail icon={Tag}>
+          {client.category ? `Category "${client.category}"` : client.searchOnly ? t('All torrents') : t('All finished torrents')}
         </Detail>
-        <Detail icon={FolderOpen}>{client.deleteFiles ? t('Deletes the downloaded files too') : t('Keeps the downloaded files')}</Detail>
-        <Detail icon={HardDrive}>
-          {client.minFreeGB ? t('Pauses all torrents below {minFreeGB} GB free', { minFreeGB: client.minFreeGB }) : t('No disk space check')}
-        </Detail>
-        <Detail icon={HardDriveDownload}>
-          {client.localRelease
-            ? t('Local release into {releaseDir} ({sshUsername}@{sshHost})', { releaseDir: client.releaseDir, sshUsername: client.sshUsername, sshHost: client.sshHost })
-            : t('No local release')}
-        </Detail>
+        {client.searchOnly ? (
+          // Another machine (issue #85): only searched for twins, never changed
+          <>
+            <Detail icon={ShieldCheck}>{t('Only searched for twins: never changed')}</Detail>
+            <Detail icon={HardDriveDownload}>
+              {client.sshHost && client.sshUsername
+                ? t('Twins fetched over SSH ({sshUsername}@{sshHost})', { sshUsername: client.sshUsername, sshHost: client.sshHost })
+                : t('No SSH login: twins are found, not fetched')}
+            </Detail>
+            {client.qbitDir && client.sshDir && (
+              <Detail icon={FolderOpen}>{t('{qbitDir} in qBittorrent is {sshDir} over SSH', { qbitDir: client.qbitDir, sshDir: client.sshDir })}</Detail>
+            )}
+          </>
+        ) : (
+          <>
+            <Detail icon={ShieldCheck}>
+              {client.autoRemove ? t('Removes automatically when 100% certain') : t('Only suggests, you remove')}
+            </Detail>
+            <Detail icon={FolderOpen}>{client.deleteFiles ? t('Deletes the downloaded files too') : t('Keeps the downloaded files')}</Detail>
+            <Detail icon={HardDrive}>
+              {client.minFreeGB ? t('Pauses all torrents below {minFreeGB} GB free', { minFreeGB: client.minFreeGB }) : t('No disk space check')}
+            </Detail>
+            <Detail icon={HardDriveDownload}>
+              {client.localRelease
+                ? t('Local release into {releaseDir} ({sshUsername}@{sshHost})', { releaseDir: client.releaseDir, sshUsername: client.sshUsername, sshHost: client.sshHost })
+                : t('No local release')}
+            </Detail>
+          </>
+        )}
       </div>
 
       {client.spacePausedAt ? (
