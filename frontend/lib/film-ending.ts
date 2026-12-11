@@ -11,6 +11,8 @@ export const CREDITS_FRAME_OFFSETS_MS = [-60_000, -20_000, 0, 20_000, 60_000] as
 const BAR_MARGIN_MS = 60_000;
 /** The Italian that stops this close to the end of the film goes to the end */
 const AT_THE_END_MS = 1000;
+/** Two frames to look at closer than this are one (#161) */
+const LOOK_MIN_GAP_MS = 5000;
 
 const SIGNALS: readonly CreditsSignal[] = ['subtitles', 'chapters', 'audio', 'video'];
 
@@ -33,6 +35,17 @@ export interface FilmEnding {
   signals: { name: CreditsSignal; atMs: number; agreeing: boolean }[];
   /** The times of the frames around the start of the credits, inside the film */
   creditsFrames: { offsetMs: number; atMs: number }[];
+  /**
+   * With the credits not recognized (#161): the better video at each signal Dyadrr found and where it
+   * started reading the video, in film order, to see where the credits start. Empty when recognized.
+   */
+  lookFrames: LookFrame[];
+}
+
+/** A frame to look at: a signal, or the start of a stretch of video Dyadrr read */
+export interface LookFrame {
+  kind: CreditsSignal | 'read';
+  atMs: number;
 }
 
 /** The end of the film, or null when the report has no end credits measured (Dyadrr before 0.33.0) */
@@ -59,7 +72,21 @@ export function filmEnding(report: DyadrrReport): FilmEnding | null {
       : CREDITS_FRAME_OFFSETS_MS.map((offset) => ({ offsetMs: offset, atMs: creditsStartMs + offset })).filter(
           (f) => f.atMs >= credits.filmStartMs && f.atMs < credits.filmEndMs,
         );
-  return { credits, creditsStartMs, italianEndMs, italianToTheEnd, missingMs, ending, offsetMs, fromMs, toMs, signals, creditsFrames };
+  const lookFrames = creditsStartMs !== null ? [] : looks(credits, signals);
+  return { credits, creditsStartMs, italianEndMs, italianToTheEnd, missingMs, ending, offsetMs, fromMs, toMs, signals, creditsFrames, lookFrames };
+}
+
+/** The signals and the starts of the stretches of video read, inside the film, in order, without near repeats */
+function looks(credits: CreditsMeasure, signals: FilmEnding['signals']): LookFrame[] {
+  const all: LookFrame[] = [
+    ...signals.map((s) => ({ kind: s.name, atMs: s.atMs })),
+    ...(credits.video ?? []).filter((v) => v.kind === 'stretch').map((v) => ({ kind: 'read' as const, atMs: v.startMs })),
+  ]
+    .filter((f) => f.atMs >= credits.filmStartMs && f.atMs < credits.filmEndMs)
+    .sort((a, b) => a.atMs - b.atMs);
+  const kept: LookFrame[] = [];
+  for (const f of all) if (!kept.some((k) => Math.abs(k.atMs - f.atMs) < LOOK_MIN_GAP_MS)) kept.push(f);
+  return kept;
 }
 
 /** Where a time falls on the bar, 0–100 */

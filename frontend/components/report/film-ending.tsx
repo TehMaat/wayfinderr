@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Scissors } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatNumber, type CreditsSignal, type DyadrrReport } from '@/lib/dyadrr';
-import { barPercent, filmEnding, type FilmEnding } from '@/lib/film-ending';
+import { barPercent, filmEnding, type FilmEnding, type LookFrame } from '@/lib/film-ending';
 import { formatMs } from '@/lib/merge';
 import type { Spot } from '@/lib/report-spots';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,8 @@ const SIGNAL_LABELS: Record<CreditsSignal, string> = {
   audio: t('Audio'),
   video: t('Video'),
 };
+
+const LOOK_LABELS: Record<LookFrame['kind'], string> = { ...SIGNAL_LABELS, read: t('Video read from') };
 
 const minutes = (ms: number) => formatNumber(ms / 60_000, ms < 600_000 ? 1 : 0);
 const signed = (ms: number) => (ms === 0 ? '0' : `${ms > 0 ? '+' : '−'}${Math.abs(ms / 1000)} s`);
@@ -167,6 +169,20 @@ export function FilmEnding({ report, files }: { report: DyadrrReport; files: Spo
                   </>
                 }
               />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {e.lookFrames.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium">{t('At the signals Dyadrr found')}</p>
+          <p className="text-xs text-muted-foreground">
+            {t('Dyadrr did not recognize the end credits: the better video at each of its signals and where it started reading the video, to see where they start.')}
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {e.lookFrames.map((f) => (
+              <Frame key={`${f.kind}-${f.atMs}`} upload={video} atMs={f.atMs} caption={`${LOOK_LABELS[f.kind]} ${formatMs(f.atMs)}`} />
             ))}
           </div>
         </div>
