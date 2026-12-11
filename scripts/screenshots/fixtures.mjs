@@ -254,6 +254,46 @@ export const unrecognizedEndingRoute = async (route, url) => {
   return framesRoute(route, url);
 };
 
+/**
+ * The report of the ending as a Dyadrr that takes the start of the end credits marked by hand
+ * would write it (0.35.0, #164): `credits` changes its measurement.credits.
+ */
+const creditsReportRoute = (credits) => async (route, url) => {
+  if (route.request().method() === 'GET' && url.pathname === '/api/merge/pairs/demo-ending/report') {
+    const response = await route.fetch();
+    const report = await response.json();
+    report.dyadrr = '0.35.0';
+    report.measurement.credits = credits(report.measurement.credits);
+    await route.fulfill({ response, json: report });
+    return true;
+  }
+  return framesRoute(route, url);
+};
+
+/** The credits not recognized, with Dyadrr 0.35.0: the flags under the frames mark their start (#164) */
+export const markCreditsRoute = creditsReportRoute((credits) => ({
+  ...credits,
+  signals: { subtitles: null, chapters: 6_990_000, audio: 7_245_000, video: null },
+  video: [{ startMs: 7_125_000, endMs: 7_260_000, kind: 'stretch', frames: 135, darkFraction: 1, cuts: 0 }],
+  agreeing: [],
+  startMs: null,
+  origin: 'measured',
+  measuredStartMs: null,
+  reason: 'no video signal (dark frames with few cuts until the end)',
+  ending: { ...credits.ending, creditsStartMs: null, missingMs: null, result: 'not-recognized' },
+}));
+
+/** The same credits with their start marked by hand at 1:56:45: the ending is checked from there (#164) */
+export const creditsByHandRoute = creditsReportRoute((credits) => ({
+  ...credits,
+  signals: { subtitles: null, chapters: 6_990_000, audio: 7_245_000, video: null },
+  video: [{ startMs: 7_125_000, endMs: 7_260_000, kind: 'stretch', frames: 135, darkFraction: 1, cuts: 0 }],
+  agreeing: [],
+  origin: 'option',
+  measuredStartMs: null,
+  reason: 'no video signal (dark frames with few cuts until the end)',
+}));
+
 // ---- The twin on another machine (issue #85) -------------------------------
 
 // The same as REMOTE_TWIN_DEMO in seed.ts

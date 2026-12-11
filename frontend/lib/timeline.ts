@@ -80,3 +80,16 @@ export function timeline(report: DyadrrReport, stepMs: number = DEFAULT_TIMELINE
     frames,
   };
 }
+
+/** The frames to choose the start of the end credits from (#164): every 5 s, 30 s either side */
+export const REFINE_STEP_MS = 5000;
+const REFINE_SPAN_MS = 30_000;
+
+/** The times around a frame, every REFINE_STEP_MS, inside the film; the frame itself among them */
+export function refineFrames(atMs: number, filmStartMs: number, filmEndMs: number): number[] {
+  const times: number[] = [];
+  for (let ms = atMs - REFINE_SPAN_MS; ms <= atMs + REFINE_SPAN_MS; ms += REFINE_STEP_MS) {
+    if (ms > filmStartMs && ms < filmEndMs) times.push(ms);
+  }
+  return times;
+}

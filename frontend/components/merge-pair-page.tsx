@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ReportView } from '@/components/report/report-view';
 import type { SpotFiles } from '@/components/report/spot-clips';
 import { mergeApi } from '@/lib/api';
-import type { DyadrrReport } from '@/lib/dyadrr';
+import { CREDITS_START_SINCE, versionAtLeast, type DyadrrReport } from '@/lib/dyadrr';
 import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS } from '@/lib/merge';
 import { useAppStore, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
@@ -21,6 +21,9 @@ import { t } from '@/lib/i18n';
 export type PairTab = 'report' | 'merge-report' | 'logs';
 
 const hasMergeReport = (pair: MergePair) => Boolean(pair.mergeSummary);
+
+/** The pairs that can be analyzed again with the start of the end credits marked by hand (#164) */
+const MARKABLE: readonly MergePair['status'][] = ['ELIGIBLE', 'REFUSED', 'ERROR', 'CANCELLED'];
 
 /** The pair from the store, fetched when the page is opened directly */
 export function usePair(id: string) {
@@ -172,6 +175,16 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   // A new report comes with the end of a job: completedAt for an analysis, the merge's outcome otherwise
   const version = merge ? `${pair?.mergedAt}|${pair?.mergeReasonCode}|${pair?.status}` : `${pair?.completedAt}|${pair?.status}`;
 
+  // The start of the end credits marked by hand (#164): on the analysis, with a Dyadrr that takes
+  // it, while the pair is not being analyzed or merged; the pair is analyzed again with it
+  const creditsStart =
+    !merge && report && pair && MARKABLE.includes(pair.status) && versionAtLeast(report.dyadrr, CREDITS_START_SINCE)
+      ? async (ms: number | null) => {
+          await mergeApi.analyzePair(id, undefined, ms);
+          await useAppStore.getState().refreshMergePair(id);
+        }
+      : null;
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -201,7 +214,7 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
           <Skeleton className="h-64 w-full" />
         </div>
       ) : report ? (
-        <ReportView report={report} files={spotFiles(report, uploads)} />
+        <ReportView report={report} files={spotFiles(report, uploads)} onCreditsStart={creditsStart} />
       ) : (
         <Card>
           <EmptyState

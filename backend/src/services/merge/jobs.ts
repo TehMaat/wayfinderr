@@ -49,6 +49,7 @@ export interface DyadrrJob extends DyadrrChoices {
   tempDir?: string;
   originalLanguage?: string; // ISO 639-1 or 639-2, from TMDB
   videoCheck?: VideoCheck; // analyze only; left out when off
+  creditsStartMs?: number; // --credits-start (Dyadrr 0.35.0 or later), on the better video's timeline (#164)
 }
 
 // A folder shared with the Dyadrr container, mounted there as /data/<name>
@@ -218,6 +219,7 @@ export class DyadrrJobs {
       ['edge-mismatch', job.edgeMismatch],
       ['video-offset', job.videoOffset],
       ['video-check', job.videoCheck === 'off' ? undefined : job.videoCheck],
+      ['credits-start', job.creditsStartMs === undefined ? undefined : String(Math.round(job.creditsStartMs))],
     ];
     for (const [key, value] of values) {
       if (value !== undefined) lines.push(`${key}=${noLineBreak(key, value)}`);

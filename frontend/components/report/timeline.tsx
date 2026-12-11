@@ -11,6 +11,7 @@ import type { Spot } from '@/lib/report-spots';
 import type { Upload } from '@/lib/store';
 import { DEFAULT_TIMELINE_STEP, TIMELINE_STEPS_MS, timeline, type TimelineFrame, type TimelineMarkKind, type TimelineStep } from '@/lib/timeline';
 import { t, tn } from '@/lib/i18n';
+import { CreditsStartDialog, MarkCreditsButton, type CreditsStartSetter } from './credits-start';
 import { videoUpload } from './frame';
 import { SpotClipDialog, type SpotFiles } from './spot-clips';
 
@@ -115,26 +116,39 @@ function TimelineImage({ upload, atMs }: { upload: Upload; atMs: number }) {
   );
 }
 
-function TimelineCell({ frame, upload, onOpen }: { frame: TimelineFrame; upload: Upload; onOpen: (() => void) | null }) {
-  const content = (
-    <>
-      <TimelineImage upload={upload} atMs={frame.atMs} />
+function TimelineCell({
+  frame,
+  upload,
+  byHand,
+  onOpen,
+  onMark,
+}: {
+  frame: TimelineFrame;
+  upload: Upload;
+  byHand: boolean;
+  onOpen: (() => void) | null;
+  onMark: (() => void) | null;
+}) {
+  const label = (kind: TimelineMarkKind) => (kind === 'credits' && byHand ? t('End credits start (marked by hand)') : MARK_LABELS[kind]);
+  return (
+    <figure className="min-w-0 space-y-1 self-start">
+      {onOpen ? (
+        <button type="button" onClick={onOpen} className="block w-full rounded-md hover:opacity-90" title={t('See this point in both files and download it')}>
+          <TimelineImage upload={upload} atMs={frame.atMs} />
+        </button>
+      ) : (
+        <TimelineImage upload={upload} atMs={frame.atMs} />
+      )}
       <figcaption className="flex min-w-0 flex-wrap items-center gap-1 text-[11px] tabular text-muted-foreground">
         <span>{formatMs(frame.atMs)}</span>
+        {onMark && <MarkCreditsButton onClick={onMark} />}
         {frame.marks.map((m) => (
-          <Badge key={m.kind} variant={MARK_TONES[m.kind]} className="max-w-full whitespace-normal px-1 py-0 text-[10px] leading-tight" title={`${MARK_LABELS[m.kind]} ${formatMs(m.atMs)}`}>
-            {MARK_LABELS[m.kind]} {formatMs(m.atMs)}
+          <Badge key={m.kind} variant={MARK_TONES[m.kind]} className="max-w-full whitespace-normal px-1 py-0 text-[10px] leading-tight" title={`${label(m.kind)} ${formatMs(m.atMs)}`}>
+            {label(m.kind)} {formatMs(m.atMs)}
           </Badge>
         ))}
       </figcaption>
-    </>
-  );
-  return onOpen ? (
-    <button type="button" onClick={onOpen} className="min-w-0 self-start rounded-md text-left hover:bg-accent/50" title={t('See this point in both files and download it')}>
-      <figure className="space-y-1">{content}</figure>
-    </button>
-  ) : (
-    <figure className="min-w-0 space-y-1 self-start">{content}</figure>
+    </figure>
   );
 }
 
@@ -145,10 +159,11 @@ const frameSpot = (positionMs: number, offsetMs: number): Spot => ({ kind: 'fram
  * The timeline of the better video (issue #163): a frame at a regular step from the start to the
  * end of the film, with the points of the report on them. Nothing is read until it is opened.
  */
-export function Timeline({ report, files }: { report: DyadrrReport; files: SpotFiles }) {
+export function Timeline({ report, files, onCreditsStart = null }: { report: DyadrrReport; files: SpotFiles; onCreditsStart?: CreditsStartSetter | null }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<TimelineStep>(DEFAULT_TIMELINE_STEP);
   const [spot, setSpot] = useState<Spot | null>(null);
+  const [marking, setMarking] = useState<number | null>(null);
   const line = timeline(report, step);
   const video = videoUpload(files);
   if (!line) return null;
@@ -157,7 +172,8 @@ export function Timeline({ report, files }: { report: DyadrrReport; files: SpotF
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         {t('The better video from the start to the end of the film, a frame at each step, with the points of the report: to see where the end credits really start, or where something changes.')}{' '}
-        {line.offsetMs !== null && t('A click on a frame shows the same point in both files, with the clips to download.')}
+        {line.offsetMs !== null && t('A click on a frame shows the same point in both files, with the clips to download.')}{' '}
+        {onCreditsStart && t('The flag under a frame marks the start of the end credits near it.')}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {!open ? (
@@ -187,12 +203,17 @@ export function Timeline({ report, files }: { report: DyadrrReport; files: SpotF
               key={`${step}-${f.atMs}`}
               frame={f}
               upload={video!}
+              byHand={report.measurement?.credits?.origin === 'option'}
               onOpen={line.offsetMs === null ? null : () => setSpot(frameSpot(f.atMs, line.offsetMs!))}
+              onMark={onCreditsStart ? () => setMarking(f.atMs) : null}
             />
           ))}
         </div>
       )}
       {spot && <SpotClipDialog report={report} spot={spot} files={files} onClose={() => setSpot(null)} />}
+      {marking !== null && onCreditsStart && (
+        <CreditsStartDialog report={report} files={files} atMs={marking} onMark={onCreditsStart} onClose={() => setMarking(null)} />
+      )}
     </div>
   );
 }

@@ -132,6 +132,16 @@ Niente si legge finché la timeline non si apre; poi i fotogrammi si leggono poc
 
 ![La timeline del report di una coppia, un fotogramma ogni 5 minuti](../img/screenshot/it/report-timeline-dark.png)
 
+### Segnare l'inizio dei titoli di coda
+
+Quando Dyadrr non riconosce i titoli di coda, o li riconosce nel punto sbagliato, puoi segnare tu dove cominciano (con Dyadrr 0.35.0 o successivo, su una coppia che non si sta analizzando o unendo). La bandierina sotto un fotogramma, in **Finale del film** o nella timeline, apre i fotogrammi ogni 5 s da mezzo minuto prima a mezzo minuto dopo: scegli il primo fotogramma dei titoli e conferma. La coppia si analizza di nuovo con quell'inizio (`--credits-start` di Dyadrr): il controllo del finale (l'italiano non deve fermarsi prima dei titoli) e la copertura lo usano al posto dell'inizio misurato da Dyadrr, e lo usa anche il merge.
+
+**Finale del film** dice allora che l'inizio è segnato a mano, e dove lo mettono i segnali (se riconoscono i titoli); **Usa l'inizio misurato da Dyadrr** lo toglie e analizza di nuovo la coppia.
+
+![La scelta del primo fotogramma dei titoli di coda, ogni 5 s](../img/screenshot/it/report-credits-start-dark.png)
+
+![Il finale del film controllato dall'inizio segnato a mano](../img/screenshot/it/report-ending-by-hand-dark.png)
+
 ## Server
 
 ![Server](../img/screenshot/it/servers-dark.png)

@@ -1819,6 +1819,24 @@ const it: Record<string, string> = {
   'where the Italian stops': 'dove si ferma l\'italiano',
   'the start of the end credits': 'l\'inizio dei titoli di coda',
   'Film ending': 'Finale del film',
+  // The start of the end credits marked by hand (#164)
+  'Mark the start of the end credits near here': 'Segna qui vicino l\'inizio dei titoli di coda',
+  'Where the end credits start': 'Dove cominciano i titoli di coda',
+  'Choose the first frame of the end credits. Dyadrr analyzes the pair again from it: the ending check and the coverage use it instead of the start it measured.':
+    'Scegli il primo fotogramma dei titoli di coda. Dyadrr analizza di nuovo la coppia da lì: il controllo del finale e la copertura usano questo inizio al posto di quello misurato.',
+  'The end credits start at {time}, marked by hand.': 'I titoli di coda cominciano a {time}, segnato a mano.',
+  'Dyadrr does not recognize them.': 'Dyadrr non li riconosce.',
+  'The signals agree.': 'I segnali concordano.',
+  'The signals agree on {time}.': 'I segnali concordano su {time}.',
+  'Use the start Dyadrr measured': 'Usa l\'inizio misurato da Dyadrr',
+  'The pair is analyzed again without the start marked by hand.': 'La coppia si analizza di nuovo senza l\'inizio segnato a mano.',
+  'Not the right place? The flag under a frame, here or in the timeline, marks the start of the end credits by hand.':
+    'Non è il punto giusto? La bandierina sotto un fotogramma, qui o nella timeline, segna a mano l\'inizio dei titoli di coda.',
+  'End credits start (marked by hand)': 'Cominciano i titoli di coda (segnato a mano)',
+  'The flag under a frame marks the start of the end credits near it.': 'La bandierina sotto un fotogramma segna lì vicino l\'inizio dei titoli di coda.',
+  'creditsStartMs must be a time in ms on the better video, or null': 'creditsStartMs deve essere un istante in ms del video migliore, o null',
+  'Dyadrr {a} cannot be given the start of the end credits: it needs {b} or later':
+    'A Dyadrr {a} non si può dare l\'inizio dei titoli di coda: serve la {b} o successiva',
   // The timeline of the report (#163)
   'Timeline': 'Timeline',
   'Film in common starts': 'Comincia il film in comune',

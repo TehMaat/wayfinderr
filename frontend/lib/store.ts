@@ -562,6 +562,8 @@ export interface MergePair {
   fileA: string;
   fileB: string;
   originalLanguage: string | null;
+  // The start of the end credits marked by hand, passed to Dyadrr as --credits-start (#164)
+  creditsStartMs: number | null;
   status: MergePairStatus;
   jobId: string | null;
   phase: string | null;

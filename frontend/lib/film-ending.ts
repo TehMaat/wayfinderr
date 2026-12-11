@@ -20,6 +20,10 @@ export interface FilmEnding {
   credits: CreditsMeasure;
   /** null when the credits are not recognized: the reason is in credits.reason */
   creditsStartMs: number | null;
+  /** The start was marked by hand (--credits-start, #164), not recognized from the signals */
+  byHand: boolean;
+  /** With the start marked by hand: the one the signals agree on, null when they do not */
+  measuredStartMs: number | null;
   /** Where the Italian stops on the better video's timeline; null when not known (a pending choice) */
   italianEndMs: number | null;
   /** True when the Italian goes on to the end of the film */
@@ -63,7 +67,14 @@ export function filmEnding(report: DyadrrReport): FilmEnding | null {
     const atMs = credits.signals?.[name];
     return atMs === null || atMs === undefined ? [] : [{ name, atMs, agreeing: credits.agreeing.includes(name) }];
   });
-  const points = [credits.windowStartMs, ...signals.map((s) => s.atMs), ...(italianEndMs === null ? [] : [italianEndMs])];
+  const byHand = credits.origin === 'option';
+  const measuredStartMs = byHand ? (credits.measuredStartMs ?? null) : creditsStartMs;
+  const points = [
+    credits.windowStartMs,
+    ...signals.map((s) => s.atMs),
+    ...(italianEndMs === null ? [] : [italianEndMs]),
+    ...(creditsStartMs === null ? [] : [creditsStartMs]),
+  ];
   const fromMs = Math.max(credits.filmStartMs, Math.min(...points) - BAR_MARGIN_MS);
   const toMs = credits.filmEndMs;
   const creditsFrames =
@@ -73,7 +84,7 @@ export function filmEnding(report: DyadrrReport): FilmEnding | null {
           (f) => f.atMs >= credits.filmStartMs && f.atMs < credits.filmEndMs,
         );
   const lookFrames = creditsStartMs !== null ? [] : looks(credits, signals);
-  return { credits, creditsStartMs, italianEndMs, italianToTheEnd, missingMs, ending, offsetMs, fromMs, toMs, signals, creditsFrames, lookFrames };
+  return { credits, creditsStartMs, byHand, measuredStartMs, italianEndMs, italianToTheEnd, missingMs, ending, offsetMs, fromMs, toMs, signals, creditsFrames, lookFrames };
 }
 
 /** The signals and the starts of the stretches of video read, inside the film, in order, without near repeats */

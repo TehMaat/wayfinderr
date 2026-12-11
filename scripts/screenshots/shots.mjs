@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { framesRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
+import { creditsByHandRoute, framesRoute, markCreditsRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -267,6 +267,42 @@ export const shots = [
         return imgs.length >= 25 && imgs.every((img) => img.complete && img.naturalWidth > 0);
       }, null, { timeout: 120_000 });
       await section.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // The start of the end credits marked by hand: the frames every 5 s around a flag (#164)
+    name: 'report-credits-start',
+    path: '/merge/pairs/demo-ending/report#ending',
+    viewport: { width: 1440, height: 1200 },
+    route: markCreditsRoute,
+    prepare: async (page) => {
+      const ending = page.locator('#ending');
+      await ending.waitFor();
+      // The flag under the frame at the chapters (1:56:30)
+      await ending.locator('figcaption button').first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await page.waitForFunction(() => {
+        const imgs = [...document.querySelectorAll('[role=dialog] img')];
+        return imgs.length >= 12 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      }, null, { timeout: 120_000 });
+      // The first frame of the credits, at 1:56:45
+      await dialog.locator('button[aria-pressed]').nth(9).click();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // The ending checked from the start marked by hand (#164)
+    name: 'report-ending-by-hand',
+    path: '/merge/pairs/demo-ending/report#ending',
+    viewport: { width: 1440, height: 1200 },
+    route: creditsByHandRoute,
+    prepare: async (page) => {
+      const ending = page.locator('#ending');
+      await ending.waitFor();
+      await ending.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForFunction(() => [...document.querySelectorAll('#ending img')].every((img) => img.complete && img.naturalWidth > 0));
       await page.waitForTimeout(600);
     },
   },
