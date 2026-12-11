@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clapperboard,
   FileVideo,
+  Flag,
   Gauge,
   ListChecks,
   Merge,
@@ -21,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tooltip } from '@/components/ui/tooltip';
 import { CheckpointChart } from '@/components/report/checkpoint-chart';
 import { SpotClips, type SpotFiles } from '@/components/report/spot-clips';
+import { FilmEnding } from '@/components/report/film-ending';
 import {
   CODE_MEANINGS,
   formatClock,
@@ -833,6 +835,7 @@ export const reportSections = (report: DyadrrReport) =>
     ['merge', t('Merge'), report.mode === 'merge'],
     ['files', t('Files'), (report.inputs ?? []).length > 0 || (report.arguments?.files ?? []).length > 0],
     ['checks', t('Checks'), (report.checks ?? []).length > 0],
+    ['ending', t('Film ending'), Boolean(report.measurement?.credits)],
     ['checkpoints', t('Checkpoints'), Boolean(report.measurement)],
     ['measure', t('Measure'), Boolean(report.measurement)],
     ['plan', t('Plan'), Boolean(report.plan)],
@@ -871,6 +874,11 @@ export function ReportView({ report, files = null }: { report: DyadrrReport; fil
           {id === 'merge' && <MergeSection report={report} />}
           {id === 'files' && <Files report={report} />}
           {id === 'checks' && <Checks checks={report.checks ?? []} />}
+          {id === 'ending' && (
+            <Section id="ending" title={t('Film ending')} icon={Flag}>
+              <FilmEnding report={report} files={files} />
+            </Section>
+          )}
           {id === 'checkpoints' && (
             <Section id="checkpoints" title={t('Checkpoints')} icon={Clapperboard}>
               <p className="text-xs text-muted-foreground">

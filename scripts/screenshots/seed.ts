@@ -278,6 +278,98 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
   };
 };
 
+/** The made-up ending of "Codice Aurora" (issue #152): the fake frames of fixtures.mjs use the same times */
+const ENDING_DEMO = { offsetMs: 1834, italianEndMs: 6_700_000, creditsStartMs: 7_005_000, filmEndMs: 7_260_000 };
+
+/**
+ * Dyadrr's report (0.33.0) of a pair refused because the Italian stops before the end credits
+ * (TehMaat/dyadrr#69): the Italian disc is a shorter version, its credits start 5 minutes earlier.
+ */
+const endingReport = (fileA: string, fileB: string) => {
+  const { offsetMs: S, italianEndMs, creditsStartMs, filmEndMs } = ENDING_DEMO;
+  const base = videoOffsetReport(fileA, fileB);
+  const checkpoints = Array.from({ length: 30 }, (_, i) => {
+    const positionMs = Math.round(110_000 + i * 216_000);
+    const deviationMs = [0, 1, -1, 0, 2][i % 5];
+    return { ...base.measurement.checkpoints[0], requestedMs: positionMs, positionMs, energyDbfs: -24 - (i % 7), outcome: 'consistent', offsetMs: S + deviationMs, deviationMs, ncc: 0.84 + (i % 4) * 0.03, ratio: 2.6 + (i % 3) * 0.4 };
+  });
+  const missingMs = creditsStartMs - italianEndMs;
+  const reason = {
+    code: 'ENDING_WITHOUT_ITALIAN',
+    message: `the Italian audio stops at ${italianEndMs} ms, ${(missingMs / 60_000).toFixed(1)} min before the end credits start (${creditsStartMs} ms): the end of the film would have no Italian`,
+  };
+  return {
+    ...base,
+    dyadrr: '0.33.0',
+    arguments: { ...base.arguments, videoCheck: { value: 'off', origin: 'default' } },
+    calibration: { version: 9, values: { toleranceMs: 10, endingToleranceMs: 60_000 }, provisional: ['endingToleranceMs'] },
+    decision: 'refused',
+    reasons: [reason],
+    inputs: [
+      { ...base.inputs[0], durationMs: filmEndMs },
+      { ...base.inputs[1], durationMs: italianEndMs - S + 255_000 },
+    ],
+    roles: { ...base.roles },
+    measurement: {
+      ...base.measurement,
+      anchors: base.measurement.anchors.map((a) => ({ ...a, positionMs: Math.round(filmEndMs * (a.positionMs / 6_720_000)), outcome: a.outcome === 'shifted' ? 'agrees' : a.outcome, offsetMs: S })),
+      offset: { source: 'audio', anchorMs: S, medianMs: S + 0.2, offsetMs: S, dispersionMs: 1 },
+      checkpoints,
+      commonMaterial: {
+        startMs: 0,
+        endMs: italianEndMs,
+        continuesElsewhere: { start: false, end: true },
+        verifiedStartMs: 110_000,
+        verifiedEndMs: checkpoints[29].positionMs + 10_000,
+        coverage: 0.957,
+        creditsExcluded: true,
+      },
+      video: null,
+      credits: {
+        filmStartMs: 0,
+        filmEndMs,
+        windowStartMs: filmEndMs - 900_000,
+        signals: { subtitles: 6_995_000, chapters: 6_990_000, audio: creditsStartMs, video: 7_000_000 },
+        subtitles: [
+          { file: 'reference', trackId: 2, endMs: 6_995_000 },
+          { file: 'donor', trackId: 3, endMs: italianEndMs - 6_000 },
+        ],
+        lastChapterMs: 6_990_000,
+        audio: { trackId: 1, samples: [] },
+        video: [{ startMs: 6_870_000, endMs: 7_125_000, kind: 'stretch', frames: 255, darkFraction: 0.98, cuts: 1 }],
+        agreeing: ['subtitles', 'chapters', 'audio', 'video'],
+        startMs: creditsStartMs,
+        reason: null,
+        ending: { creditsStartMs, italianEndMs, missingMs, result: 'fail', refusedValues: [] },
+      },
+    },
+    checks: [
+      { name: 'checkpoints', result: 'pass', blocking: true, detail: '30 consistent' },
+      { name: 'coverage', result: 'pass', blocking: true, measured: 0.957, threshold: 0.9, detail: 'without the end credits' },
+      { name: 'transfer', result: 'pass', blocking: false },
+      { name: 'ending', result: 'fail', blocking: true, code: 'ENDING_WITHOUT_ITALIAN', measured: missingMs, threshold: 60_000 },
+    ],
+    choices: base.choices.map((c) => ({ name: c.name, needed: false, status: 'not-needed' })),
+    plan: {
+      ...base.plan,
+      offsetMs: S,
+      film: { startMs: 0, endMs: filmEndMs },
+      commonMaterial: { startMs: 0, endMs: italianEndMs },
+      end: { case: 'reference-longer', amountMs: filmEndMs - italianEndMs, mismatchMs: 0, cutMs: italianEndMs, gapMs: filmEndMs - italianEndMs },
+      italian: { startMs: 0, endMs: italianEndMs },
+      audio: [{ id: 1, name: 'Italiano', role: 'main', reason: 'the only Italian audio track', taken: true, startMs: 0, endMs: italianEndMs }],
+      pending: [],
+    },
+    warnings: [
+      {
+        code: 'EDGE_CONTINUES_ELSEWHERE',
+        message: 'beyond the end of the common material the film continues at another offset: the Italian is cut there',
+        source: 'analysis',
+      },
+    ],
+  };
+};
+
 async function main() {
   const alpha = await prisma.server.create({
     data: {
@@ -467,6 +559,8 @@ async function main() {
   const auroraUhdName = `${aurora.title.replace(/ /g, '.')}.${aurora.year}.2160p.UHD.BluRay.HEVC-EXAMPLE.mkv`;
   const auroraUhd = await prisma.upload.create({
     data: {
+      // A fixed id: the screenshot of its report's ending tells its frames from the Italian file's (#152)
+      id: 'demo-ending-video',
       filename: auroraUhdName,
       filepath: watch(auroraUhdName),
       size: BigInt(Math.round(64.8 * GB)),
@@ -484,10 +578,13 @@ async function main() {
       fileA: auroraUhd.filepath,
       fileB: auroraUpload.filepath,
       originalLanguage: 'en',
+      // Refused for its ending: the Italian disc is a shorter version (issue #152)
+      id: 'demo-ending',
       status: 'REFUSED',
-      reasonCode: 'CHECKPOINT_CONTRADICTION',
-      reasonMessage: 'Checkpoints contradict the offset: first at 3761412 ms',
-      dyadrrVersion: '0.21.1',
+      reasonCode: 'ENDING_WITHOUT_ITALIAN',
+      reasonMessage: endingReport(auroraUhd.filepath, auroraUpload.filepath).reasons[0].message,
+      report: JSON.stringify(endingReport(auroraUhd.filepath, auroraUpload.filepath)),
+      dyadrrVersion: '0.33.0',
       startedAt: ago(130),
       completedAt: ago(118),
     },

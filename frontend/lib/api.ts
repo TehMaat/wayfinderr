@@ -154,6 +154,9 @@ export const uploadsApi = {
   fileUrl: (id: string) => `/api/uploads/${id}/file`,
   clipUrl: (id: string, from: 'start' | 'end' | number, minutes: number) =>
     `/api/uploads/${id}/clip?${new URLSearchParams({ from: String(from), minutes: String(minutes) })}`,
+  // One frame of the film as a JPEG (#152), at a time in seconds
+  frameUrl: (id: string, at: number, width = 320) =>
+    `/api/uploads/${id}/frame?${new URLSearchParams({ at: String(Math.max(0, Math.round(at * 1000) / 1000)), width: String(width) })}`,
 };
 
 // local: a file not uploaded yet, released on the machine of its download client instead

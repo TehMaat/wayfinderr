@@ -180,6 +180,8 @@ const main = async () => {
       // Live data the demo cannot have: fixed answers, or the real answer adjusted
       await context.route('**/api/**', async (route) => {
         const url = new URL(route.request().url());
+        // A shot can answer some requests itself (the made-up frames of the film's ending, #152)
+        if (shot.route && (await shot.route(route, url))) return;
         const fixed = fixedResponse(url, route.request().method());
         if (fixed !== undefined) return route.fulfill({ json: fixed });
         const response = await route.fetch();
