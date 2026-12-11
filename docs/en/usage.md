@@ -124,6 +124,14 @@ Frames are read by Wayfinderr when the section is shown, from the files still on
 
 ![The end of the film with the credits not recognized: frames at Dyadrr's signals](../img/screenshot/en/report-ending-unrecognized-dark.png)
 
+### The timeline
+
+The report of a pair has a **Timeline** section: **Show the timeline** shows the better video from the start to the end of the film, a frame every minute (or every 30 s or 5 minutes), to see where the end credits really start, or where something changes, without opening the file. Under the frames are the points of the report: where the film in common and the Italian start and stop, and where the end credits start. A click on a frame shows the same point in both files, with the clips to download, as for the points of a warning.
+
+Nothing is read until the timeline is opened; then the frames are read a few at a time as they come into view, so a film of two hours (about 120 frames) fills in while you scroll. It needs the better video (or the merged file) still on this machine, like the other frames.
+
+![The timeline of a pair's report, a frame every 5 minutes](../img/screenshot/en/report-timeline-dark.png)
+
 ## Servers
 
 ![Servers](../img/screenshot/en/servers-dark.png)

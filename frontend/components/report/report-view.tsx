@@ -10,6 +10,7 @@ import {
   FileVideo,
   Flag,
   Gauge,
+  GalleryHorizontal,
   ListChecks,
   Merge,
   Route,
@@ -23,6 +24,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { CheckpointChart } from '@/components/report/checkpoint-chart';
 import { SpotClips, type SpotFiles } from '@/components/report/spot-clips';
 import { FilmEnding } from '@/components/report/film-ending';
+import { Timeline } from '@/components/report/timeline';
 import {
   CODE_MEANINGS,
   formatClock,
@@ -37,6 +39,7 @@ import {
   type VideoMeasure,
 } from '@/lib/dyadrr';
 import { choiceValueLabel, fileName, MERGE_CHOICES } from '@/lib/merge';
+import { timeline } from '@/lib/timeline';
 import type { MergeChoiceName } from '@/lib/store';
 import { cn, formatBitrate, formatBytes } from '@/lib/utils';
 import { locale, t } from '@/lib/i18n';
@@ -829,13 +832,15 @@ function MergeSection({ report }: { report: DyadrrReport }) {
 // ---------------------------------------------------------------- page body
 
 /** The sections there is something to show in, for the table of contents */
-export const reportSections = (report: DyadrrReport) =>
+export const reportSections = (report: DyadrrReport, withFiles = false) =>
   [
     ['outcome', t('Outcome'), true],
     ['merge', t('Merge'), report.mode === 'merge'],
     ['files', t('Files'), (report.inputs ?? []).length > 0 || (report.arguments?.files ?? []).length > 0],
     ['checks', t('Checks'), (report.checks ?? []).length > 0],
     ['ending', t('Film ending'), Boolean(report.measurement?.credits)],
+    // The frames need the pair's files (#163)
+    ['timeline', t('Timeline'), withFiles && timeline(report) !== null],
     ['checkpoints', t('Checkpoints'), Boolean(report.measurement)],
     ['measure', t('Measure'), Boolean(report.measurement)],
     ['plan', t('Plan'), Boolean(report.plan)],
@@ -848,7 +853,7 @@ export const reportSections = (report: DyadrrReport) =>
  * pair's files, the points behind a refusal or a warning can be downloaded from both (#148).
  */
 export function ReportView({ report, files = null }: { report: DyadrrReport; files?: SpotFiles | null }) {
-  const sections = reportSections(report);
+  const sections = reportSections(report, files !== null);
   const filmEnd =
     report.plan?.film?.endMs ??
     (report.roles && report.inputs?.[report.roles.reference]?.durationMs) ??
@@ -877,6 +882,11 @@ export function ReportView({ report, files = null }: { report: DyadrrReport; fil
           {id === 'ending' && (
             <Section id="ending" title={t('Film ending')} icon={Flag}>
               <FilmEnding report={report} files={files} />
+            </Section>
+          )}
+          {id === 'timeline' && files && (
+            <Section id="timeline" title={t('Timeline')} icon={GalleryHorizontal}>
+              <Timeline report={report} files={files} />
             </Section>
           )}
           {id === 'checkpoints' && (

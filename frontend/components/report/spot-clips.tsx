@@ -233,7 +233,7 @@ export function SpotClipDialog({ report, spot, files, onClose }: { report: Dyadr
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            {spot.kind === 'ending'
+            {spot.kind === 'ending' || spot.kind === 'frame'
               ? t('The Italian file is cut at the offset S.')
               : spot.deviationMs === null
               ? t('This point matched nowhere: the Italian file is cut at the offset S.')

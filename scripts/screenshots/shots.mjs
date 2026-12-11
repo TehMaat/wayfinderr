@@ -249,5 +249,26 @@ export const shots = [
       await page.waitForTimeout(600);
     },
   },
+  {
+    // The timeline of the better video, opened: a frame every 5 minutes, the whole film with the points of the report (#163)
+    name: 'report-timeline',
+    path: '/merge/pairs/demo-ending/report#timeline',
+    viewport: { width: 1440, height: 1200 },
+    route: framesRoute,
+    prepare: async (page) => {
+      const section = page.locator('#timeline');
+      await section.waitFor();
+      await section.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await section.locator('button').first().click();
+      // The third step: 5 minutes
+      await section.locator('button').nth(2).click();
+      await page.waitForFunction(() => {
+        const imgs = [...document.querySelectorAll('#timeline img')];
+        return imgs.length >= 25 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      }, null, { timeout: 120_000 });
+      await section.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForTimeout(600);
+    },
+  },
   { name: 'login', path: '/', signedOut: true },
 ];

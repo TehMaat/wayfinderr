@@ -1819,6 +1819,24 @@ const it: Record<string, string> = {
   'where the Italian stops': 'dove si ferma l\'italiano',
   'the start of the end credits': 'l\'inizio dei titoli di coda',
   'Film ending': 'Finale del film',
+  // The timeline of the report (#163)
+  'Timeline': 'Timeline',
+  'Film in common starts': 'Comincia il film in comune',
+  'Italian starts': 'Comincia l\'italiano',
+  'Film in common ends': 'Finisce il film in comune',
+  'End credits start': 'Cominciano i titoli di coda',
+  '30 s': '30 s',
+  '1 min': '1 min',
+  '5 min': '5 min',
+  'The better video from the start to the end of the film, a frame at each step, with the points of the report: to see where the end credits really start, or where something changes.':
+    'Il video migliore dall\'inizio alla fine del film, un fotogramma a ogni passo, con i punti del report: per vedere dove cominciano davvero i titoli di coda, o dove qualcosa cambia.',
+  'A click on a frame shows the same point in both files, with the clips to download.':
+    'Un clic su un fotogramma mostra lo stesso punto nei due file, con gli estratti da scaricare.',
+  'Show the timeline': 'Mostra la timeline',
+  'A frame every': 'Un fotogramma ogni',
+  'Hide': 'Nascondi',
+  '{n} frame': '{n} fotogramma',
+  '{n} frames': '{n} fotogrammi',
   // Frames with the end credits not recognized (#161)
   'Video read from': 'Video letto da',
   'At the signals Dyadrr found': 'Nei segnali trovati da Dyadrr',

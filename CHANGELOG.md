@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-11
+
+### New
+
+- **Timeline** in a pair's report: on request, a frame of the better video every 30 s, 1 minute or 5 minutes from the start to the end of the film, with where the film in common and the Italian start and stop and where the end credits start. A click on a frame shows the same point in both files, with the clips to download. Frames are read a few at a time as they come into view (#163).
+
 ## [0.56.0] - 2026-12-11
 
 ### New
