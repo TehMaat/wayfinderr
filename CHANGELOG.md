@@ -4,6 +4,11 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-11
+
+### New
+- **Clip of the merged file at the points of a report** (#149): in the report of a merged pair, the dialog of a point also downloads the same stretch of the merged file (**Download the merged file**), at the time of the better video, to hear the Italian over the better video where a warning such as `SUBFRAME_JUMPS` says it is off. Offered while the merged file is on this machine, also when the two files of the pair were deleted after the merge.
+
 ## [0.51.2] - 2026-12-11
 
 ### Fixed

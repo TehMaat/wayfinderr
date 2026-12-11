@@ -169,5 +169,20 @@ export const shots = [
       await page.waitForTimeout(600);
     },
   },
+  {
+    // A point of a merged pair downloaded from the merged file, its two files deleted (issue #149)
+    name: 'report-merged-clips',
+    path: '/merge/pairs/demo-merged/report#warnings',
+    prepare: async (page, tx) => {
+      const warnings = page.locator('#warnings');
+      await warnings.waitFor();
+      await warnings.scrollIntoViewIfNeeded();
+      await warnings.getByRole('button', { name: /^0:41:26/ }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: tx('Download the merged file') }).waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
   { name: 'login', path: '/', signedOut: true },
 ];
