@@ -124,6 +124,14 @@ I fotogrammi li legge Wayfinderr quando la sezione si vede, dai file ancora su q
 
 ![Il finale del film con i titoli non riconosciuti: i fotogrammi nei segnali di Dyadrr](../img/screenshot/it/report-ending-unrecognized-dark.png)
 
+### La timeline
+
+Il report di una coppia ha una sezione **Timeline**: **Mostra la timeline** mostra il video migliore dall'inizio alla fine del film, un fotogramma al minuto (o ogni 30 s o 5 minuti), per vedere dove cominciano davvero i titoli di coda, o dove qualcosa cambia, senza aprire il file. Sotto i fotogrammi ci sono i punti del report: dove cominciano e finiscono il film in comune e l'italiano, e dove cominciano i titoli di coda. Un clic su un fotogramma mostra lo stesso punto nei due file, con gli estratti da scaricare, come per i punti di un avviso.
+
+Niente si legge finché la timeline non si apre; poi i fotogrammi si leggono pochi alla volta, man mano che si vedono, così un film di due ore (circa 120 fotogrammi) si riempie mentre scorri. Serve il video migliore (o il file unito) ancora su questa macchina, come per gli altri fotogrammi.
+
+![La timeline del report di una coppia, un fotogramma ogni 5 minuti](../img/screenshot/it/report-timeline-dark.png)
+
 ## Server
 
 ![Server](../img/screenshot/it/servers-dark.png)

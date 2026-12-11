@@ -7,7 +7,8 @@
 import type { DyadrrReport, Match } from './dyadrr';
 
 // ending: where the Italian stops or the end credits start (#152)
-export type SpotKind = 'anchor' | 'checkpoint' | 'probe' | 'ending';
+// 'frame': a frame of the timeline (#163), seen at the offset S
+export type SpotKind = 'anchor' | 'checkpoint' | 'probe' | 'ending' | 'frame';
 
 /** A point of the film: a window of the better video, and where the same stretch is in the other file */
 export interface Spot {

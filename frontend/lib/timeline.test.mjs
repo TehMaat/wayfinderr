@@ -1,0 +1,56 @@
+// The timeline of a pair's report (issue #163): run by `npm test`, with Node's type stripping.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_TIMELINE_STEP, timeline, timelineMarks } from './timeline.ts';
+
+// A made-up film of 10:30, S = 1500 ms, the Italian from 0:20 to 9:40, the credits from 9:00
+const report = (overrides = {}) => ({
+  measurement: {
+    offset: { anchorMs: 1500, medianMs: 1500, offsetMs: 1500, dispersionMs: 0 },
+    commonMaterial: { startMs: 15_000, endMs: 590_000, verifiedStartMs: null, verifiedEndMs: null, coverage: 1 },
+    credits: { filmStartMs: 0, filmEndMs: 630_000, startMs: 540_000 },
+  },
+  plan: {
+    offsetMs: 1500,
+    film: { startMs: 0, endMs: 630_000 },
+    commonMaterial: { startMs: 18_000, endMs: 585_000 },
+    italian: { startMs: 20_000, endMs: 580_000 },
+  },
+  ...overrides,
+});
+
+test('timeline: a frame every minute by default, from the start of the film to before its end', () => {
+  const t = timeline(report());
+  assert.equal(DEFAULT_TIMELINE_STEP, 60_000);
+  assert.deepEqual([t.filmStartMs, t.filmEndMs, t.offsetMs], [0, 630_000, 1500]);
+  assert.deepEqual(t.frames.map((f) => f.atMs), [0, 60_000, 120_000, 180_000, 240_000, 300_000, 360_000, 420_000, 480_000, 540_000, 600_000]);
+  assert.equal(timeline(report(), 30_000).frames.length, 21);
+  assert.deepEqual(timeline(report(), 300_000).frames.map((f) => f.atMs), [0, 300_000, 600_000]);
+});
+
+test('timeline: the points of the report on the frame they fall after', () => {
+  const t = timeline(report());
+  const at = (ms) => t.frames.find((f) => f.atMs === ms).marks.map((m) => m.kind);
+  // The plan's common material, not the measurement's
+  assert.deepEqual(at(0), ['common-start', 'italian-start']);
+  assert.deepEqual(at(540_000), ['credits', 'italian-end', 'common-end']);
+  assert.deepEqual(at(60_000), []);
+  assert.deepEqual(
+    timelineMarks(report()).map((m) => [m.kind, m.atMs]),
+    [['common-start', 18_000], ['italian-start', 20_000], ['credits', 540_000], ['italian-end', 580_000], ['common-end', 585_000]],
+  );
+});
+
+test('timeline: without a plan or measured credits, from the better video; null without a length', () => {
+  const refused = {
+    roles: { reference: 1, donor: 0 },
+    inputs: [{ durationMs: 500_000 }, { durationMs: 150_000 }],
+    measurement: { offset: null, commonMaterial: { startMs: 5000, endMs: 140_000 }, credits: null },
+    plan: null,
+  };
+  const t = timeline(refused);
+  assert.deepEqual([t.filmEndMs, t.offsetMs, t.frames.length], [150_000, null, 3]);
+  assert.deepEqual(t.frames[0].marks.map((m) => m.kind), ['common-start']);
+  assert.deepEqual(t.frames[2].marks.map((m) => m.kind), ['common-end']);
+  assert.equal(timeline({ measurement: null, plan: null }), null);
+});
