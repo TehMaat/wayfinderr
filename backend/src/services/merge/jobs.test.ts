@@ -92,6 +92,15 @@ test('the start of the end credits marked by hand is passed in ms, only when the
   assert.deepEqual(merge.slice(4), ['credits-start=7110000', 'inputs=keep']);
 });
 
+test('the boundaries of the film in common marked by hand are passed in ms, only when there are some (#168)', () => {
+  const job = { command: 'analyze' as const, inputs: ['/makemkv-output/A.mkv', '/makemkv-output/B.mkv'] as [string, string] };
+  // Without them nothing new reaches Dyadrr: an image older than 0.36.0 still works
+  assert.ok(!fakeJobs().jobLines(job).some((l) => l.startsWith('common-')));
+  assert.deepEqual(fakeJobs().jobLines({ ...job, commonEndMs: 6_900_000 }).slice(3), ['common-end=6900000']);
+  const merge = fakeJobs().jobLines({ ...job, command: 'merge', output: '/makemkv-output/Film.mkv', commonStartMs: 0, commonEndMs: 6_900_000.4, creditsStartMs: 7_110_000 });
+  assert.deepEqual(merge.slice(4), ['credits-start=7110000', 'common-start=0', 'common-end=6900000', 'inputs=keep']);
+});
+
 test('a merge job always keeps the inputs: Wayfinderr deletes them itself', () => {
   const lines = fakeJobs().jobLines({
     command: 'merge',

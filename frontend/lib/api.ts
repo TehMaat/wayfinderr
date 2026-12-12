@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from './auth';
-import type { DyadrrReport } from './dyadrr';
+import type { DyadrrReport, HandMarks } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
 import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
 import { lang, tr } from '@/lib/i18n';
@@ -281,11 +281,12 @@ export const mergeApi = {
   // What pairing the two files renames (TMDB lookups for the film's name)
   inputNames: (uploadIds: [string, string]) =>
     apiClient.get<MergeInputNames>('/api/merge/input-names', { params: { uploadIds: uploadIds.join(',') }, timeout: 60000 }),
-  // creditsStartMs: the start of the end credits marked by hand (#164), null for the one measured
-  analyzePair: (id: string, originalLanguage?: string | null, creditsStartMs?: number | null) =>
+  // marks: the points marked by hand, the start of the end credits (#164) and the boundaries of
+  // the film in common (#168); null for the one measured, left out to keep the pair's
+  analyzePair: (id: string, originalLanguage?: string | null, marks: Partial<HandMarks> = {}) =>
     apiClient.post<MergePair>(`/api/merge/pairs/${id}/analyze`, {
       ...(originalLanguage === undefined ? {} : { originalLanguage }),
-      ...(creditsStartMs === undefined ? {} : { creditsStartMs }),
+      ...marks,
     }),
   cancelPair: (id: string) => apiClient.post<MergePair>(`/api/merge/pairs/${id}/cancel`),
   removePair: (id: string) => apiClient.delete(`/api/merge/pairs/${id}`),

@@ -19,15 +19,54 @@ import type { SpotFiles } from './spot-clips';
  */
 export type CreditsStartSetter = (ms: number | null) => Promise<void>;
 
-/** The small flag under a frame: mark the start of the end credits near here */
-export function MarkCreditsButton({ onClick }: { onClick: () => void }) {
+/**
+ * Marks the boundaries of the film in common by hand (#168), null to go back to the one measured,
+ * left out to keep the pair's: the pair is analyzed again with them (Dyadrr's --common-start and
+ * --common-end, 0.36.0 or later). Absent when it cannot be done now.
+ */
+export type CommonBoundsSetter = (bounds: { commonStartMs?: number | null; commonEndMs?: number | null }) => Promise<void>;
+
+/** The points of the film that can be marked by hand */
+export type MarkKind = 'credits' | 'common-start' | 'common-end';
+
+const KIND_LABELS: Record<MarkKind, string> = {
+  'common-start': t('Film in common starts'),
+  'common-end': t('Film in common ends'),
+  credits: t('End credits start'),
+};
+
+const KIND_TITLES: Record<MarkKind, string> = {
+  'common-start': t('Where the film in common starts'),
+  'common-end': t('Where the film in common ends'),
+  credits: t('Where the end credits start'),
+};
+
+const KIND_HELP: Record<MarkKind, string> = {
+  'common-start': t(
+    'Choose the first frame where the two files show the same film. Dyadrr analyzes the pair again: it looks for the film in common only from here, and the Italian starts here at the earliest. It only narrows the film in common: a point before the one it measures is not used.'
+  ),
+  'common-end': t(
+    'Choose the last frame where the two files show the same film. Dyadrr analyzes the pair again: it looks for the film in common only up to here, and the Italian stops here at the latest. It only narrows the film in common: a point after the one it measures is not used.'
+  ),
+  credits: t('Choose the first frame of the end credits. Dyadrr analyzes the pair again from it: the ending check and the coverage use it instead of the start it measured.'),
+};
+
+const kindAction = (kind: MarkKind, time: string) =>
+  kind === 'credits'
+    ? t('The end credits start at {time}', { time })
+    : kind === 'common-start'
+      ? t('The film in common starts at {time}', { time })
+      : t('The film in common ends at {time}', { time });
+
+/** The small flag under a frame: mark a point of the film near here */
+export function MarkCreditsButton({ onClick, title = t('Mark the start of the end credits near here') }: { onClick: () => void; title?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="inline-flex items-center rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-      title={t('Mark the start of the end credits near here')}
-      aria-label={t('Mark the start of the end credits near here')}
+      title={title}
+      aria-label={title}
     >
       <Flag className="h-3 w-3" />
     </button>
@@ -35,25 +74,31 @@ export function MarkCreditsButton({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * The frames around one, every 5 s: the first frame of the end credits is chosen among them, and
- * the pair is analyzed again with it (#164).
+ * The frames around one, every 5 s: the point chosen among the kinds offered (the start of the end
+ * credits, #164; where the film in common starts or ends, #168) is marked at one of them, and the
+ * pair is analyzed again with it.
  */
-export function CreditsStartDialog({
+export function MarkPointDialog({
   report,
   files,
   atMs,
+  kinds,
+  initialKind,
   onMark,
   onClose,
 }: {
   report: DyadrrReport;
   files: SpotFiles | null;
   atMs: number;
-  onMark: CreditsStartSetter;
+  kinds: MarkKind[];
+  initialKind?: MarkKind;
+  onMark: (kind: MarkKind, ms: number) => Promise<void>;
   onClose: () => void;
 }) {
   const line = timeline(report);
   const times = line ? refineFrames(atMs, line.filmStartMs, line.filmEndMs) : [atMs];
   const [chosen, setChosen] = useState(times.includes(atMs) ? atMs : times[0]!);
+  const [kind, setKind] = useState<MarkKind>(initialKind && kinds.includes(initialKind) ? initialKind : kinds[0]!);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const video = videoUpload(files);
@@ -62,7 +107,7 @@ export function CreditsStartDialog({
     setBusy(true);
     setError(null);
     try {
-      await onMark(chosen);
+      await onMark(kind, chosen);
       onClose();
     } catch (err) {
       setError(errorMessage(err, t('Could not analyze again')));
@@ -74,11 +119,18 @@ export function CreditsStartDialog({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('Where the end credits start')}</DialogTitle>
-          <DialogDescription>
-            {t('Choose the first frame of the end credits. Dyadrr analyzes the pair again from it: the ending check and the coverage use it instead of the start it measured.')}
-          </DialogDescription>
+          <DialogTitle>{KIND_TITLES[kind]}</DialogTitle>
+          <DialogDescription>{KIND_HELP[kind]}</DialogDescription>
         </DialogHeader>
+        {kinds.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('What to mark')}>
+            {kinds.map((k) => (
+              <Button key={k} size="sm" variant={k === kind ? 'default' : 'outline'} className="h-7 px-2 text-xs" aria-pressed={k === kind} onClick={() => setKind(k)}>
+                {KIND_LABELS[k]}
+              </Button>
+            ))}
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {times.map((ms) => (
             <button
@@ -99,10 +151,27 @@ export function CreditsStartDialog({
           </Button>
           <Button onClick={mark} disabled={busy}>
             <Flag />
-            {t('The end credits start at {time}', { time: formatMs(chosen) })}
+            {kindAction(kind, formatMs(chosen))}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The frames around one, every 5 s: the first frame of the end credits is chosen among them (#164) */
+export function CreditsStartDialog({
+  report,
+  files,
+  atMs,
+  onMark,
+  onClose,
+}: {
+  report: DyadrrReport;
+  files: SpotFiles | null;
+  atMs: number;
+  onMark: CreditsStartSetter;
+  onClose: () => void;
+}) {
+  return <MarkPointDialog report={report} files={files} atMs={atMs} kinds={['credits']} onMark={(_, ms) => onMark(ms)} onClose={onClose} />;
 }

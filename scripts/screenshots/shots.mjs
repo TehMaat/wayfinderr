@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { creditsByHandRoute, framesRoute, markCreditsRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
+import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -303,6 +303,32 @@ export const shots = [
       await ending.waitFor();
       await ending.evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await page.waitForFunction(() => [...document.querySelectorAll('#ending img')].every((img) => img.complete && img.naturalWidth > 0));
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // Where the film in common ends, marked by hand from a flag of the timeline: the frames every 5 s around it (#168)
+    name: 'report-common-bounds',
+    path: '/merge/pairs/demo-ending/report#timeline',
+    viewport: { width: 1440, height: 1200 },
+    route: commonBoundsRoute,
+    prepare: async (page) => {
+      const section = page.locator('#timeline');
+      await section.waitFor();
+      await section.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await section.locator('button').first().click();
+      // The third step: 5 minutes; the flag under the frame at 1:50:00
+      await section.locator('button').nth(2).click();
+      await section.locator('figcaption button').nth(22).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.locator('[role=group] button').nth(1).click();
+      await page.waitForFunction(() => {
+        const imgs = [...document.querySelectorAll('[role=dialog] img')];
+        return imgs.length >= 12 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      }, null, { timeout: 120_000 });
+      // The last frame where the two files show the same film, at 1:50:30
+      await dialog.locator('.grid button').nth(12).click();
       await page.waitForTimeout(600);
     },
   },

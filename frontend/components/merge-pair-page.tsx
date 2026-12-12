@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ReportView } from '@/components/report/report-view';
 import type { SpotFiles } from '@/components/report/spot-clips';
 import { mergeApi } from '@/lib/api';
-import { CREDITS_START_SINCE, versionAtLeast, type DyadrrReport } from '@/lib/dyadrr';
+import { COMMON_BOUNDS_SINCE, CREDITS_START_SINCE, versionAtLeast, type DyadrrReport, type HandMarks } from '@/lib/dyadrr';
 import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS } from '@/lib/merge';
 import { useAppStore, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
@@ -176,14 +176,15 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   const version = merge ? `${pair?.mergedAt}|${pair?.mergeReasonCode}|${pair?.status}` : `${pair?.completedAt}|${pair?.status}`;
 
   // The start of the end credits marked by hand (#164): on the analysis, with a Dyadrr that takes
-  // it, while the pair is not being analyzed or merged; the pair is analyzed again with it
-  const creditsStart =
-    !merge && report && pair && MARKABLE.includes(pair.status) && versionAtLeast(report.dyadrr, CREDITS_START_SINCE)
-      ? async (ms: number | null) => {
-          await mergeApi.analyzePair(id, undefined, ms);
-          await useAppStore.getState().refreshMergePair(id);
-        }
-      : null;
+  // it, while the pair is not being analyzed or merged; the pair is analyzed again with it.
+  // The same for the boundaries of the film in common (#168), from Dyadrr 0.36.0
+  const markable = !merge && report && pair && MARKABLE.includes(pair.status);
+  const analyzeWith = async (marks: Partial<HandMarks>) => {
+    await mergeApi.analyzePair(id, undefined, marks);
+    await useAppStore.getState().refreshMergePair(id);
+  };
+  const creditsStart = markable && versionAtLeast(report.dyadrr, CREDITS_START_SINCE) ? (ms: number | null) => analyzeWith({ creditsStartMs: ms }) : null;
+  const commonBounds = markable && versionAtLeast(report.dyadrr, COMMON_BOUNDS_SINCE) ? analyzeWith : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -214,7 +215,7 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
           <Skeleton className="h-64 w-full" />
         </div>
       ) : report ? (
-        <ReportView report={report} files={spotFiles(report, uploads)} onCreditsStart={creditsStart} />
+        <ReportView report={report} files={spotFiles(report, uploads)} onCreditsStart={creditsStart} onCommonBounds={commonBounds} />
       ) : (
         <Card>
           <EmptyState

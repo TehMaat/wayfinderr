@@ -294,6 +294,21 @@ export const creditsByHandRoute = creditsReportRoute((credits) => ({
   reason: 'no video signal (dark frames with few cuts until the end)',
 }));
 
+/**
+ * The report of the ending as Dyadrr 0.36.0 writes it: the flags under the frames of the timeline
+ * also mark where the film in common starts and ends (#168).
+ */
+export const commonBoundsRoute = async (route, url) => {
+  if (route.request().method() === 'GET' && url.pathname === '/api/merge/pairs/demo-ending/report') {
+    const response = await route.fetch();
+    const report = await response.json();
+    report.dyadrr = '0.36.0';
+    await route.fulfill({ response, json: report });
+    return true;
+  }
+  return framesRoute(route, url);
+};
+
 // ---- The twin on another machine (issue #85) -------------------------------
 
 // The same as REMOTE_TWIN_DEMO in seed.ts

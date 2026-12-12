@@ -50,6 +50,8 @@ export interface DyadrrJob extends DyadrrChoices {
   originalLanguage?: string; // ISO 639-1 or 639-2, from TMDB
   videoCheck?: VideoCheck; // analyze: the setting; merge: the confirmed analysis's (#167); left out when off
   creditsStartMs?: number; // --credits-start (Dyadrr 0.35.0 or later), on the better video's timeline (#164)
+  commonStartMs?: number; // --common-start (Dyadrr 0.36.0 or later): the film in common starts here (#168)
+  commonEndMs?: number; // --common-end (Dyadrr 0.36.0 or later): the film in common ends here (#168)
 }
 
 // A folder shared with the Dyadrr container, mounted there as /data/<name>
@@ -220,6 +222,8 @@ export class DyadrrJobs {
       ['video-offset', job.videoOffset],
       ['video-check', job.videoCheck === 'off' ? undefined : job.videoCheck],
       ['credits-start', job.creditsStartMs === undefined ? undefined : String(Math.round(job.creditsStartMs))],
+      ['common-start', job.commonStartMs === undefined ? undefined : String(Math.round(job.commonStartMs))],
+      ['common-end', job.commonEndMs === undefined ? undefined : String(Math.round(job.commonEndMs))],
     ];
     for (const [key, value] of values) {
       if (value !== undefined) lines.push(`${key}=${noLineBreak(key, value)}`);

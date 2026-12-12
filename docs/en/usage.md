@@ -142,6 +142,14 @@ When Dyadrr does not recognize the end credits, or recognizes them in the wrong 
 
 ![The end of the film checked from the start marked by hand](../img/screenshot/en/report-ending-by-hand-dark.png)
 
+### Marking where the film in common starts and ends
+
+When the two files are the same film only up to a point (another ending, an extra scene, a different intro) and Dyadrr does not find it by itself, you can tell it where the film in common starts or ends (with Dyadrr 0.36.0 or later, on a pair that is not being analyzed or merged). The flag under a frame of the timeline opens the frames every 5 s around it: choose **Film in common starts** or **Film in common ends**, then the frame, and confirm. The pair is analyzed again with that boundary (Dyadrr's `--common-start` and `--common-end`): Dyadrr looks for the film in common only between the boundaries, does not read beyond them, and cuts the Italian there without asking; the merge uses them too. The coverage and the ending check stay: an end marked long before the end of the film, or before the end credits, can make the pair refused.
+
+A boundary only narrows the film in common: one before the start or after the end Dyadrr measures is not used, and the report has the warning `COMMON_BOUNDARY_IGNORED`. Above the timeline the report says which boundaries were marked by hand, whether Dyadrr used them and what it measured; the boundaries used are on the timeline as *(marked by hand)*. **Use the boundaries Dyadrr measured** takes both away and analyzes the pair again.
+
+![Choosing where the film in common ends, every 5 s](../img/screenshot/en/report-common-bounds-dark.png)
+
 ## Servers
 
 ![Servers](../img/screenshot/en/servers-dark.png)

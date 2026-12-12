@@ -290,6 +290,26 @@ export const mergeSummary = (report: DyadrrReport | null) => {
 /** The first Dyadrr that takes --credits-start (TehMaat/dyadrr#83) */
 export const CREDITS_START_SINCE = '0.35.0';
 
+/** The first Dyadrr that takes --common-start and --common-end (TehMaat/dyadrr#85) */
+export const COMMON_BOUNDS_SINCE = '0.36.0';
+
+/**
+ * The points of the film marked by hand on the report (#164, #168), each passed to Dyadrr as an
+ * option: in ms on the better video, null for the one Dyadrr measures.
+ */
+export interface HandMarks {
+  creditsStartMs: number | null;
+  commonStartMs: number | null;
+  commonEndMs: number | null;
+}
+
+/** The marks of a pair as job options: only those there are, so an older Dyadrr still works */
+export const markOptions = (marks: HandMarks) => ({
+  ...(marks.creditsStartMs === null ? {} : { creditsStartMs: marks.creditsStartMs }),
+  ...(marks.commonStartMs === null ? {} : { commonStartMs: marks.commonStartMs }),
+  ...(marks.commonEndMs === null ? {} : { commonEndMs: marks.commonEndMs }),
+});
+
 /** True when a version (1.2.3, maybe with a suffix) is the same as or later than another */
 export const versionAtLeast = (version: string, least: string): boolean => {
   const parts = (v: string) => (/^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim()) ?? []).slice(1, 4).map(Number);
@@ -511,17 +531,17 @@ class MergePairs extends EventEmitter {
   }
 
   /**
-   * Runs (again) the analysis of a pair that is not analyzing. `creditsStartMs` is the start of
-   * the end credits marked by hand (#164): a time in ms, null to go back to the one measured,
-   * left out to keep the one the pair has.
+   * Runs (again) the analysis of a pair that is not analyzing. `marks` are the points marked by
+   * hand: the start of the end credits (#164) and the boundaries of the film in common (#168),
+   * each a time in ms, null to go back to the one measured, left out to keep the one the pair has.
    */
-  async analyze(id: string, originalLanguage?: unknown, creditsStartMs?: unknown): Promise<PublicPair> {
+  async analyze(id: string, originalLanguage?: unknown, marks: Partial<Record<keyof HandMarks, unknown>> = {}): Promise<PublicPair> {
     if (!mergeActive()) throw new MergeError('Merging is off (MERGE_ENABLED, RIP_LANGUAGE=it)');
     const pair = await this.find(id);
     if (ACTIVE.includes(pair.status)) throw new MergeError(`The pair is already ${pair.status === 'MERGING' ? 'being merged' : 'being analyzed'}`);
     if (pair.status === 'MERGED') throw new MergeError('The pair is already merged');
     const language = originalLanguage === undefined ? pair.originalLanguage : this.checkLanguage(originalLanguage);
-    const creditsStart = creditsStartMs === undefined ? pair.creditsStartMs : this.checkCreditsStart(creditsStartMs, pair);
+    const hand = this.checkMarks(marks, pair);
     // Where each file is now: a file released since the pair was made is read where it seeds
     const [a, b] = [await this.pairable(pair.uploadAId, pair.id), await this.pairable(pair.uploadBId, pair.id)];
 
@@ -531,7 +551,7 @@ class MergePairs extends EventEmitter {
       originalLanguage: language ?? undefined,
       ...fixedChoices(await this.getChoiceSettings()),
       videoCheck: await this.getVideoCheck(),
-      ...(creditsStart === null ? {} : { creditsStartMs: creditsStart }),
+      ...markOptions(hand),
     });
     this.lastProgress.delete(id);
     const updated = await db.updateMergePair(id, {
@@ -540,7 +560,7 @@ class MergePairs extends EventEmitter {
       fileA: a.file,
       fileB: b.file,
       originalLanguage: language,
-      creditsStartMs: creditsStart,
+      ...hand,
       phase: null,
       progress: null,
       reasonCode: null,
@@ -813,7 +833,7 @@ class MergePairs extends EventEmitter {
       expect,
       originalLanguage: pair.originalLanguage ?? undefined,
       // The same as the confirmed analysis: Dyadrr compares it with --expect
-      ...(pair.creditsStartMs === null ? {} : { creditsStartMs: pair.creditsStartMs }),
+      ...markOptions(pair),
       // The video check of the confirmed analysis, not the setting of now (#167)
       videoCheck: confirmedVideoCheck(parseJson<DyadrrReport>(pair.report)),
       ...choices,
@@ -925,18 +945,34 @@ class MergePairs extends EventEmitter {
   }
 
   /**
-   * The start of the end credits marked by hand (#164): a whole number of ms, or null. Dyadrr
-   * takes it from 0.35.0 (TehMaat/dyadrr#83): an older one would stop the analysis.
+   * The points marked by hand (#164, #168): each a whole number of ms, null, or left out to keep
+   * the pair's. Dyadrr takes the start of the end credits from 0.35.0 (TehMaat/dyadrr#83) and
+   * the boundaries of the film in common from 0.36.0 (TehMaat/dyadrr#85): an older one would stop
+   * the analysis.
    */
-  private checkCreditsStart(value: unknown, pair: MergePair): number | null {
-    if (value === null) return null;
-    if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
-      throw new MergeError('creditsStartMs must be a time in ms on the better video, or null', 400);
+  private checkMarks(marks: Partial<Record<keyof HandMarks, unknown>>, pair: MergePair): HandMarks {
+    const commonTooOld = (v: string) => `Dyadrr ${v} cannot be given the boundaries of the film in common: it needs ${COMMON_BOUNDS_SINCE} or later`;
+    const take = (name: keyof HandMarks, since: string, tooOld: (version: string) => string): number | null => {
+      const value = marks[name];
+      if (value === undefined) return pair[name];
+      if (value === null) return null;
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || (name === 'creditsStartMs' && value === 0)) {
+        throw new MergeError(`${name} must be a time in ms on the better video, or null`, 400);
+      }
+      if (pair.dyadrrVersion && !versionAtLeast(pair.dyadrrVersion, since)) {
+        throw new MergeError(tooOld(pair.dyadrrVersion), 400);
+      }
+      return value;
+    };
+    const hand: HandMarks = {
+      creditsStartMs: take('creditsStartMs', CREDITS_START_SINCE, (v) => `Dyadrr ${v} cannot be given the start of the end credits: it needs ${CREDITS_START_SINCE} or later`),
+      commonStartMs: take('commonStartMs', COMMON_BOUNDS_SINCE, commonTooOld),
+      commonEndMs: take('commonEndMs', COMMON_BOUNDS_SINCE, commonTooOld),
+    };
+    if (hand.commonStartMs !== null && hand.commonEndMs !== null && hand.commonStartMs >= hand.commonEndMs) {
+      throw new MergeError('The film in common must start before it ends', 400);
     }
-    if (pair.dyadrrVersion && !versionAtLeast(pair.dyadrrVersion, CREDITS_START_SINCE)) {
-      throw new MergeError(`Dyadrr ${pair.dyadrrVersion} cannot be given the start of the end credits: it needs ${CREDITS_START_SINCE} or later`, 400);
-    }
-    return value;
+    return hand;
   }
 
   /** The upload, and where its file is read: its own path, or where it seeds (released locally). */

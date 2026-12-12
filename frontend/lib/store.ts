@@ -564,6 +564,9 @@ export interface MergePair {
   originalLanguage: string | null;
   // The start of the end credits marked by hand, passed to Dyadrr as --credits-start (#164)
   creditsStartMs: number | null;
+  // The boundaries of the film in common marked by hand, passed as --common-start and --common-end (#168)
+  commonStartMs: number | null;
+  commonEndMs: number | null;
   status: MergePairStatus;
   jobId: string | null;
   phase: string | null;

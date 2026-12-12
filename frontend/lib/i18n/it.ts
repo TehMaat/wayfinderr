@@ -1834,9 +1834,40 @@ const it: Record<string, string> = {
     'Non è il punto giusto? La bandierina sotto un fotogramma, qui o nella timeline, segna a mano l\'inizio dei titoli di coda.',
   'End credits start (marked by hand)': 'Cominciano i titoli di coda (segnato a mano)',
   'The flag under a frame marks the start of the end credits near it.': 'La bandierina sotto un fotogramma segna lì vicino l\'inizio dei titoli di coda.',
-  'creditsStartMs must be a time in ms on the better video, or null': 'creditsStartMs deve essere un istante in ms del video migliore, o null',
+  '{a} must be a time in ms on the better video, or null': '{a} deve essere un istante in ms del video migliore, o null',
   'Dyadrr {a} cannot be given the start of the end credits: it needs {b} or later':
     'A Dyadrr {a} non si può dare l\'inizio dei titoli di coda: serve la {b} o successiva',
+  // The boundaries of the film in common marked by hand (#168)
+  'Where the film in common starts': 'Dove comincia il film in comune',
+  'Where the film in common ends': 'Dove finisce il film in comune',
+  'Choose the first frame where the two files show the same film. Dyadrr analyzes the pair again: it looks for the film in common only from here, and the Italian starts here at the earliest. It only narrows the film in common: a point before the one it measures is not used.':
+    'Scegli il primo fotogramma in cui i due file mostrano lo stesso film. Dyadrr analizza di nuovo la coppia: cerca il film in comune solo da qui, e l\'italiano comincia qui al più presto. Il film in comune si può solo restringere: un punto prima di quello misurato non si usa.',
+  'Choose the last frame where the two files show the same film. Dyadrr analyzes the pair again: it looks for the film in common only up to here, and the Italian stops here at the latest. It only narrows the film in common: a point after the one it measures is not used.':
+    'Scegli l\'ultimo fotogramma in cui i due file mostrano lo stesso film. Dyadrr analizza di nuovo la coppia: cerca il film in comune solo fino a qui, e l\'italiano si ferma qui al più tardi. Il film in comune si può solo restringere: un punto dopo quello misurato non si usa.',
+  'The film in common starts at {time}': 'Il film in comune comincia a {time}',
+  'The film in common ends at {time}': 'Il film in comune finisce a {time}',
+  'What to mark': 'Cosa segnare',
+  'Film in common starts (marked by hand)': 'Comincia il film in comune (segnato a mano)',
+  'Film in common ends (marked by hand)': 'Finisce il film in comune (segnato a mano)',
+  'The start of the film in common marked at {time} is before the one Dyadrr measured ({measured}): not used.':
+    'L\'inizio del film in comune segnato a {time} è prima di quello misurato da Dyadrr ({measured}): non si usa.',
+  'The end of the film in common marked at {time} is after the one Dyadrr measured ({measured}): not used.':
+    'La fine del film in comune segnata a {time} è dopo quella misurata da Dyadrr ({measured}): non si usa.',
+  'The film in common starts at {time}, marked by hand.': 'Il film in comune comincia a {time}, segnato a mano.',
+  'The film in common ends at {time}, marked by hand.': 'Il film in comune finisce a {time}, segnato a mano.',
+  'Dyadrr measured {time}.': 'Dyadrr aveva misurato {time}.',
+  'Use the boundaries Dyadrr measured': 'Usa i confini misurati da Dyadrr',
+  'The pair is analyzed again without the boundaries marked by hand.': 'La coppia si analizza di nuovo senza i confini segnati a mano.',
+  'Mark a point of the film near here': 'Segna qui vicino un punto del film',
+  'The flag under a frame marks near it where the film in common starts or ends, or the start of the end credits.':
+    'La bandierina sotto un fotogramma segna lì vicino dove comincia o finisce il film in comune, o l\'inizio dei titoli di coda.',
+  'The start of the end credits marked by hand is far from the one the signals agree on':
+    'L\'inizio dei titoli di coda segnato a mano è lontano da quello su cui concordano i segnali',
+  'A boundary of the film in common marked by hand is outside the one measured: not used':
+    'Un confine del film in comune segnato a mano è fuori da quello misurato: non si usa',
+  'Dyadrr {a} cannot be given the boundaries of the film in common: it needs {b} or later':
+    'A Dyadrr {a} non si possono dare i confini del film in comune: serve la {b} o successiva',
+  'The film in common must start before it ends': 'Il film in comune deve cominciare prima di finire',
   // The timeline of the report (#163)
   'Timeline': 'Timeline',
   'Film in common starts': 'Comincia il film in comune',

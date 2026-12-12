@@ -142,6 +142,14 @@ Quando Dyadrr non riconosce i titoli di coda, o li riconosce nel punto sbagliato
 
 ![Il finale del film controllato dall'inizio segnato a mano](../img/screenshot/it/report-ending-by-hand-dark.png)
 
+### Segnare dove comincia e dove finisce il film in comune
+
+Quando i due file sono lo stesso film solo fino a un certo punto (un altro finale, una scena in più, un'introduzione diversa) e Dyadrr non lo trova da solo, puoi dirgli tu dove comincia o dove finisce il film in comune (con Dyadrr 0.36.0 o successivo, su una coppia che non si sta analizzando o unendo). La bandierina sotto un fotogramma della timeline apre i fotogrammi ogni 5 s lì intorno: scegli **Comincia il film in comune** o **Finisce il film in comune**, poi il fotogramma, e conferma. La coppia si analizza di nuovo con quel confine (`--common-start` e `--common-end` di Dyadrr): Dyadrr cerca il film in comune solo fra i confini, non legge oltre e lì taglia l'italiano senza chiedere; li usa anche il merge. La copertura e il controllo del finale restano: una fine segnata molto prima della fine del film, o prima dei titoli di coda, può far rifiutare la coppia.
+
+Un confine può solo restringere il film in comune: uno prima dell'inizio o dopo la fine misurati da Dyadrr non si usa, e il report ha l'avviso `COMMON_BOUNDARY_IGNORED`. Sopra la timeline il report dice quali confini sono segnati a mano, se Dyadrr li ha usati e cosa aveva misurato; i confini usati stanno nella timeline come *(segnato a mano)*. **Usa i confini misurati da Dyadrr** li toglie tutti e due e analizza di nuovo la coppia.
+
+![La scelta di dove finisce il film in comune, ogni 5 s](../img/screenshot/it/report-common-bounds-dark.png)
+
 ## Server
 
 ![Server](../img/screenshot/it/servers-dark.png)

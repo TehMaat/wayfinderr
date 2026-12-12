@@ -163,6 +163,12 @@ export interface Measurement {
     coverage: number;
     // Since Dyadrr 0.33.0: the coverage is on the film without the end credits
     creditsExcluded?: boolean;
+    // Since Dyadrr 0.36.0 (TehMaat/dyadrr#85): the boundaries given with --common-start and
+    // --common-end, the sides where they apply, and the boundaries measured without them
+    given?: { startMs: number | null; endMs: number | null } | null;
+    manual?: { start: boolean; end: boolean };
+    measuredStartMs?: number;
+    measuredEndMs?: number;
   } | null;
   edgeProbes?: { side: 'start' | 'end'; positionMs: number; match: Match | null }[] | null;
   transfer: {
@@ -284,6 +290,9 @@ export interface DyadrrReport {
     videoCheck?: { value: string; origin: string };
     // --credits-start in ms (since Dyadrr 0.35.0, #164)
     creditsStartMs?: number | null;
+    // --common-start and --common-end in ms (since Dyadrr 0.36.0, #168)
+    commonStartMs?: number | null;
+    commonEndMs?: number | null;
     choices?: Record<string, { value: string; origin: string }>;
   } | null;
   calibration?: { version: number; values: Record<string, number>; provisional: string[] } | null;
@@ -326,6 +335,19 @@ export const withClock = (message: string) =>
 /** A plain number with spaces for thousands: 3 761 412 */
 /** The first Dyadrr that takes the start of the end credits marked by hand (--credits-start, TehMaat/dyadrr#83) */
 export const CREDITS_START_SINCE = '0.35.0';
+
+/** The first Dyadrr that takes the boundaries of the film in common marked by hand (--common-start, --common-end, TehMaat/dyadrr#85) */
+export const COMMON_BOUNDS_SINCE = '0.36.0';
+
+/**
+ * The points of the film marked by hand on the report, on the better video's timeline: each is
+ * passed to Dyadrr as an option (#164, #168); null for the one Dyadrr measures.
+ */
+export interface HandMarks {
+  creditsStartMs: number | null;
+  commonStartMs: number | null;
+  commonEndMs: number | null;
+}
 
 /** True when a Dyadrr version (1.2.3, maybe with a suffix) is the same as or later than another */
 export const versionAtLeast = (version: string | null | undefined, least: string): boolean => {
@@ -413,6 +435,8 @@ export const CODE_MEANINGS: Record<string, string> = {
   SUBFRAME_JUMPS: t('Jumps under a frame: the Italian is off by that much there'),
   EDGE_CONTINUES_ELSEWHERE: t('Past an edge near the end the film goes on at another offset: cut there'),
   VIDEO_OFFSET: t('The offset comes from the video: the checkpoints disagree, the scene cuts do not'),
+  CREDITS_START_DIFFERS: t('The start of the end credits marked by hand is far from the one the signals agree on'),
+  COMMON_BOUNDARY_IGNORED: t('A boundary of the film in common marked by hand is outside the one measured: not used'),
   MKVMERGE_WARNING: t('mkvmerge warning'),
   OUTPUT_TRANSFER_OFFSET: t('In the merged file the Italian is off the measuring language'),
   OUTPUT_TRANSFER_UNVERIFIED: t('In the merged file the Italian could not be checked again'),

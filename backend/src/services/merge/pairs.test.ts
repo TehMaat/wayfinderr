@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DyadrrReport } from './jobs.js';
-import { confirmedVideoCheck, CREDITS_START_SINCE, DEFAULT_CHOICES, fixedChoices, versionAtLeast, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
+import { COMMON_BOUNDS_SINCE, confirmedVideoCheck, CREDITS_START_SINCE, markOptions, DEFAULT_CHOICES, fixedChoices, versionAtLeast, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
 
 test('choice settings: "ask" by default, invalid stored values dropped', () => {
   assert.deepEqual(parseChoiceSettings(undefined), DEFAULT_CHOICES);
@@ -201,4 +201,16 @@ test('Dyadrr versions: --credits-start from 0.35.0 (#164)', () => {
   assert.ok(!versionAtLeast('0.9.0', CREDITS_START_SINCE));
   // One that cannot be read: Dyadrr says whether it takes the option
   assert.ok(versionAtLeast('unknown', CREDITS_START_SINCE));
+});
+
+test('Dyadrr versions: --common-start and --common-end from 0.36.0 (#168)', () => {
+  assert.equal(COMMON_BOUNDS_SINCE, '0.36.0');
+  assert.ok(versionAtLeast('0.36.0', COMMON_BOUNDS_SINCE));
+  assert.ok(!versionAtLeast('0.35.4', COMMON_BOUNDS_SINCE));
+});
+
+test('the points marked by hand go to Dyadrr only when there are some (#164, #168)', () => {
+  assert.deepEqual(markOptions({ creditsStartMs: null, commonStartMs: null, commonEndMs: null }), {});
+  assert.deepEqual(markOptions({ creditsStartMs: 7_110_000, commonStartMs: 0, commonEndMs: null }), { creditsStartMs: 7_110_000, commonStartMs: 0 });
+  assert.deepEqual(markOptions({ creditsStartMs: null, commonStartMs: null, commonEndMs: 6_900_000 }), { commonEndMs: 6_900_000 });
 });
