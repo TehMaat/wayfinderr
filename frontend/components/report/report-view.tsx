@@ -25,7 +25,7 @@ import { CheckpointChart } from '@/components/report/checkpoint-chart';
 import { SpotClips, type SpotFiles } from '@/components/report/spot-clips';
 import { FilmEnding } from '@/components/report/film-ending';
 import { Timeline } from '@/components/report/timeline';
-import type { CreditsStartSetter } from '@/components/report/credits-start';
+import type { CommonBoundsSetter, CreditsStartSetter } from '@/components/report/credits-start';
 import {
   CODE_MEANINGS,
   formatClock,
@@ -857,11 +857,14 @@ export function ReportView({
   report,
   files = null,
   onCreditsStart = null,
+  onCommonBounds = null,
 }: {
   report: DyadrrReport;
   files?: SpotFiles | null;
   /** Marks the start of the end credits by hand and analyzes the pair again (#164); null when it cannot be done now */
   onCreditsStart?: CreditsStartSetter | null;
+  /** Marks the boundaries of the film in common by hand and analyzes the pair again (#168); null when it cannot be done now */
+  onCommonBounds?: CommonBoundsSetter | null;
 }) {
   const sections = reportSections(report, files !== null);
   const filmEnd =
@@ -896,7 +899,7 @@ export function ReportView({
           )}
           {id === 'timeline' && files && (
             <Section id="timeline" title={t('Timeline')} icon={GalleryHorizontal}>
-              <Timeline report={report} files={files} onCreditsStart={onCreditsStart} />
+              <Timeline report={report} files={files} onCreditsStart={onCreditsStart} onCommonBounds={onCommonBounds} />
             </Section>
           )}
           {id === 'checkpoints' && (

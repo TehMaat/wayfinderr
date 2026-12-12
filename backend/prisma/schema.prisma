@@ -275,6 +275,8 @@ model MergePair {
   fileB            String
   originalLanguage String?   // passed as --original-language (from TMDB, or typed in)
   creditsStartMs   Int?      // passed as --credits-start: the start of the end credits marked by hand (#164)
+  commonStartMs    Int?      // passed as --common-start: where the film in common starts, marked by hand (#168)
+  commonEndMs      Int?      // passed as --common-end: where the film in common ends, marked by hand (#168)
 
   // ANALYZING (job queued or running) | ELIGIBLE | REFUSED | ERROR | CANCELLED, then
   // MERGING (job queued or running) | MERGED; a merge stopped or failed goes back to ELIGIBLE

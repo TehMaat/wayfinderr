@@ -4,6 +4,17 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-12
+
+### New
+
+- **Mark where the film in common starts and ends**: the flag under the frames of the timeline can now also mark where the two files stop being the same film, at the start or at the end, among the frames every 5 s around it. The boundary is passed to Dyadrr (`--common-start`, `--common-end`, Dyadrr 0.36.0 or later) and the pair is analyzed again: Dyadrr looks for the film in common only between the boundaries and cuts the Italian there; a boundary outside the film in common it measures is not used. Above the timeline the report says which boundaries were marked and whether they were used; **Use the boundaries Dyadrr measured** takes them away. `POST /api/merge/pairs/:id/analyze` takes `commonStartMs` and `commonEndMs` (#168).
+- The report explains the warnings `CREDITS_START_DIFFERS` and `COMMON_BOUNDARY_IGNORED` (#168).
+
+### Upgrade notes
+
+- A database migration adds the pair's `commonStartMs` and `commonEndMs`; it runs at start. Marking the boundaries needs Dyadrr 0.36.0 or later (#168).
+
 ## [0.58.1] - 2026-12-12
 
 ### Fixed

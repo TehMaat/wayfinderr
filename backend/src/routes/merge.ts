@@ -141,11 +141,12 @@ router.get('/pairs/:id/report', async (req: Request, res: Response) => {
   }
 });
 
-// POST analyze again: another original language with { originalLanguage }, the start of the end
-// credits marked by hand with { creditsStartMs } (#164; null goes back to the one measured)
+// POST analyze again: another original language with { originalLanguage }; the points marked by
+// hand with { creditsStartMs } (#164), { commonStartMs, commonEndMs } (#168), null for the measured one
 router.post('/pairs/:id/analyze', async (req: Request, res: Response) => {
   try {
-    res.json(await mergePairs.analyze(req.params.id, req.body?.originalLanguage, req.body?.creditsStartMs));
+    const { creditsStartMs, commonStartMs, commonEndMs } = req.body ?? {};
+    res.json(await mergePairs.analyze(req.params.id, req.body?.originalLanguage, { creditsStartMs, commonStartMs, commonEndMs }));
   } catch (error) {
     fail(res, error, 'analyze the pair');
   }

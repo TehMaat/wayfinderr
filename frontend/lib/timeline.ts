@@ -15,6 +15,8 @@ export type TimelineMarkKind = 'common-start' | 'italian-start' | 'italian-end' 
 export interface TimelineMark {
   kind: TimelineMarkKind;
   atMs: number;
+  /** Marked by hand (#164, #168): the start of the end credits or a boundary of the film in common Dyadrr took */
+  byHand: boolean;
 }
 
 export interface TimelineFrame {
@@ -47,16 +49,17 @@ function film(report: DyadrrReport): { startMs: number; endMs: number } | null {
 export function timelineMarks(report: DyadrrReport): TimelineMark[] {
   const common = report.plan?.commonMaterial ?? report.measurement?.commonMaterial ?? null;
   const italian = report.plan?.italian ?? null;
-  const points: [TimelineMarkKind, number | null | undefined][] = [
-    ['common-start', common?.startMs],
-    ['italian-start', italian?.startMs],
-    ['italian-end', italian?.endMs],
-    ['common-end', common?.endMs],
-    ['credits', report.measurement?.credits?.startMs],
+  const manual = report.measurement?.commonMaterial?.manual;
+  const points: [TimelineMarkKind, number | null | undefined, boolean][] = [
+    ['common-start', common?.startMs, manual?.start === true],
+    ['italian-start', italian?.startMs, false],
+    ['italian-end', italian?.endMs, false],
+    ['common-end', common?.endMs, manual?.end === true],
+    ['credits', report.measurement?.credits?.startMs, report.measurement?.credits?.origin === 'option'],
   ];
   return points
-    .filter((p): p is [TimelineMarkKind, number] => typeof p[1] === 'number' && Number.isFinite(p[1]))
-    .map(([kind, atMs]) => ({ kind, atMs }))
+    .filter((p): p is [TimelineMarkKind, number, boolean] => typeof p[1] === 'number' && Number.isFinite(p[1]))
+    .map(([kind, atMs, byHand]) => ({ kind, atMs, byHand }))
     .sort((a, b) => a.atMs - b.atMs || MARK_ORDER.indexOf(a.kind) - MARK_ORDER.indexOf(b.kind));
 }
 
@@ -92,4 +95,40 @@ export function refineFrames(atMs: number, filmStartMs: number, filmEndMs: numbe
     if (ms > filmStartMs && ms < filmEndMs) times.push(ms);
   }
   return times;
+}
+
+/** What became of a boundary of the film in common marked by hand (#168) */
+export type HandBoundState = 'applied' | 'ignored' | 'unknown';
+
+export interface HandBound {
+  /** The boundary marked by hand, on the better video's timeline */
+  atMs: number;
+  /** applied: Dyadrr took it; ignored: outside the film in common it measured; unknown: the analysis stopped before */
+  state: HandBoundState;
+  /** The boundary Dyadrr measured without it; null when not known */
+  measuredMs: number | null;
+}
+
+/**
+ * The boundaries of the film in common marked by hand, as the report gives them (Dyadrr 0.36.0,
+ * --common-start and --common-end): null when neither was given.
+ */
+export function handBounds(report: DyadrrReport): { start: HandBound | null; end: HandBound | null } | null {
+  const common = report.measurement?.commonMaterial ?? null;
+  const given = {
+    start: report.arguments?.commonStartMs ?? common?.given?.startMs ?? null,
+    end: report.arguments?.commonEndMs ?? common?.given?.endMs ?? null,
+  };
+  if (given.start === null && given.end === null) return null;
+  const bound = (side: 'start' | 'end'): HandBound | null => {
+    const atMs = given[side];
+    if (atMs === null) return null;
+    const measured = side === 'start' ? common?.measuredStartMs : common?.measuredEndMs;
+    return {
+      atMs,
+      state: !common || !common.manual ? 'unknown' : common.manual[side] ? 'applied' : 'ignored',
+      measuredMs: typeof measured === 'number' ? measured : null,
+    };
+  };
+  return { start: bound('start'), end: bound('end') };
 }

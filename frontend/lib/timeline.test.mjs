@@ -1,7 +1,7 @@
 // The timeline of a pair's report (issue #163): run by `npm test`, with Node's type stripping.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_TIMELINE_STEP, refineFrames, timeline, timelineMarks } from './timeline.ts';
+import { DEFAULT_TIMELINE_STEP, handBounds, refineFrames, timeline, timelineMarks } from './timeline.ts';
 
 // A made-up film of 10:30, S = 1500 ms, the Italian from 0:20 to 9:40, the credits from 9:00
 const report = (overrides = {}) => ({
@@ -59,4 +59,42 @@ test('frames to choose the start of the end credits from: every 5 s, 30 s either
   assert.deepEqual(refineFrames(540_000, 0, 630_000), [510_000, 515_000, 520_000, 525_000, 530_000, 535_000, 540_000, 545_000, 550_000, 555_000, 560_000, 565_000, 570_000]);
   assert.deepEqual(refineFrames(620_000, 0, 630_000), [590_000, 595_000, 600_000, 605_000, 610_000, 615_000, 620_000, 625_000]);
   assert.deepEqual(refineFrames(10_000, 0, 630_000), [5000, 10_000, 15_000, 20_000, 25_000, 30_000, 35_000, 40_000]);
+});
+
+test('the boundaries of the film in common marked by hand: taken, ignored or not known (#168)', () => {
+  // Measured from 0:15 to 9:50; the end marked at 9:00 is taken, the start at 0:05 is outside
+  const marked = report({
+    arguments: { commonStartMs: 5000, commonEndMs: 540_000 },
+    measurement: {
+      ...report().measurement,
+      commonMaterial: {
+        startMs: 15_000,
+        endMs: 540_000,
+        verifiedStartMs: null,
+        verifiedEndMs: null,
+        coverage: 0.9,
+        given: { startMs: 5000, endMs: 540_000 },
+        manual: { start: false, end: true },
+        measuredStartMs: 15_000,
+        measuredEndMs: 590_000,
+      },
+    },
+    plan: { ...report().plan, commonMaterial: { startMs: 18_000, endMs: 540_000 } },
+  });
+  assert.deepEqual(handBounds(marked), {
+    start: { atMs: 5000, state: 'ignored', measuredMs: 15_000 },
+    end: { atMs: 540_000, state: 'applied', measuredMs: 590_000 },
+  });
+  // On the timeline only the one taken says so
+  assert.deepEqual(
+    timelineMarks(marked).filter((m) => m.kind.startsWith('common')).map((m) => [m.kind, m.byHand]),
+    [['common-start', false], ['common-end', true]],
+  );
+  // None given, or a Dyadrr before 0.36.0
+  assert.equal(handBounds(report()), null);
+  // Given, but the analysis stopped before the film in common
+  assert.deepEqual(handBounds({ arguments: { commonStartMs: null, commonEndMs: 540_000 }, measurement: null }), {
+    start: null,
+    end: { atMs: 540_000, state: 'unknown', measuredMs: null },
+  });
 });

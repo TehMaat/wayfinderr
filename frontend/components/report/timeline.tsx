@@ -9,9 +9,9 @@ import type { DyadrrReport } from '@/lib/dyadrr';
 import { formatMs } from '@/lib/merge';
 import type { Spot } from '@/lib/report-spots';
 import type { Upload } from '@/lib/store';
-import { DEFAULT_TIMELINE_STEP, TIMELINE_STEPS_MS, timeline, type TimelineFrame, type TimelineMarkKind, type TimelineStep } from '@/lib/timeline';
+import { DEFAULT_TIMELINE_STEP, handBounds, TIMELINE_STEPS_MS, timeline, type HandBound, type TimelineFrame, type TimelineMarkKind, type TimelineStep } from '@/lib/timeline';
 import { t, tn } from '@/lib/i18n';
-import { CreditsStartDialog, MarkCreditsButton, type CreditsStartSetter } from './credits-start';
+import { MarkCreditsButton, MarkPointDialog, type CommonBoundsSetter, type CreditsStartSetter, type MarkKind } from './credits-start';
 import { videoUpload } from './frame';
 import { SpotClipDialog, type SpotFiles } from './spot-clips';
 
@@ -21,6 +21,13 @@ const MARK_LABELS: Record<TimelineMarkKind, string> = {
   'italian-end': t('Italian stops'),
   'common-end': t('Film in common ends'),
   credits: t('End credits start'),
+};
+
+/** The labels of the points marked by hand that Dyadrr took (#164, #168) */
+const BY_HAND_LABELS: Partial<Record<TimelineMarkKind, string>> = {
+  'common-start': t('Film in common starts (marked by hand)'),
+  'common-end': t('Film in common ends (marked by hand)'),
+  credits: t('End credits start (marked by hand)'),
 };
 
 const MARK_TONES: Record<TimelineMarkKind, 'success' | 'info' | 'warning'> = {
@@ -119,17 +126,16 @@ function TimelineImage({ upload, atMs }: { upload: Upload; atMs: number }) {
 function TimelineCell({
   frame,
   upload,
-  byHand,
+  markTitle,
   onOpen,
   onMark,
 }: {
   frame: TimelineFrame;
   upload: Upload;
-  byHand: boolean;
+  markTitle: string;
   onOpen: (() => void) | null;
   onMark: (() => void) | null;
 }) {
-  const label = (kind: TimelineMarkKind) => (kind === 'credits' && byHand ? t('End credits start (marked by hand)') : MARK_LABELS[kind]);
   return (
     <figure className="min-w-0 space-y-1 self-start">
       {onOpen ? (
@@ -141,12 +147,15 @@ function TimelineCell({
       )}
       <figcaption className="flex min-w-0 flex-wrap items-center gap-1 text-[11px] tabular text-muted-foreground">
         <span>{formatMs(frame.atMs)}</span>
-        {onMark && <MarkCreditsButton onClick={onMark} />}
-        {frame.marks.map((m) => (
-          <Badge key={m.kind} variant={MARK_TONES[m.kind]} className="max-w-full whitespace-normal px-1 py-0 text-[10px] leading-tight" title={`${label(m.kind)} ${formatMs(m.atMs)}`}>
-            {label(m.kind)} {formatMs(m.atMs)}
-          </Badge>
-        ))}
+        {onMark && <MarkCreditsButton onClick={onMark} title={markTitle} />}
+        {frame.marks.map((m) => {
+          const label = (m.byHand && BY_HAND_LABELS[m.kind]) || MARK_LABELS[m.kind];
+          return (
+            <Badge key={m.kind} variant={MARK_TONES[m.kind]} className="max-w-full whitespace-normal px-1 py-0 text-[10px] leading-tight" title={`${label} ${formatMs(m.atMs)}`}>
+              {label} {formatMs(m.atMs)}
+            </Badge>
+          );
+        })}
       </figcaption>
     </figure>
   );
@@ -155,11 +164,67 @@ function TimelineCell({
 /** A point of the timeline as a spot, for the frames and clips of both files (#148, #153) */
 const frameSpot = (positionMs: number, offsetMs: number): Spot => ({ kind: 'frame', positionMs, windowMs: 0, offsetMs, deviationMs: 0 });
 
+/** One boundary of the film in common marked by hand, as Dyadrr took it (#168) */
+function handBoundText(side: 'start' | 'end', b: HandBound): string {
+  const time = formatMs(b.atMs);
+  if (b.state === 'ignored') {
+    const measured = b.measuredMs === null ? '—' : formatMs(b.measuredMs);
+    return side === 'start'
+      ? t('The start of the film in common marked at {time} is before the one Dyadrr measured ({measured}): not used.', { time, measured })
+      : t('The end of the film in common marked at {time} is after the one Dyadrr measured ({measured}): not used.', { time, measured });
+  }
+  const said =
+    side === 'start' ? t('The film in common starts at {time}, marked by hand.', { time }) : t('The film in common ends at {time}, marked by hand.', { time });
+  return b.measuredMs !== null && b.measuredMs !== b.atMs ? `${said} ${t('Dyadrr measured {time}.', { time: formatMs(b.measuredMs) })}` : said;
+}
+
+/** The boundaries of the film in common marked by hand, with the way back to the measured ones (#168) */
+function HandBoundsNote({ report, onCommonBounds }: { report: DyadrrReport; onCommonBounds: CommonBoundsSetter | null }) {
+  const [resetting, setResetting] = useState(false);
+  const bounds = handBounds(report);
+  if (!bounds) return null;
+  return (
+    <div className="space-y-1 text-sm">
+      {bounds.start && <p className={bounds.start.state === 'ignored' ? 'text-warning' : undefined}>{handBoundText('start', bounds.start)}</p>}
+      {bounds.end && <p className={bounds.end.state === 'ignored' ? 'text-warning' : undefined}>{handBoundText('end', bounds.end)}</p>}
+      {onCommonBounds && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            disabled={resetting}
+            onClick={() => {
+              setResetting(true);
+              onCommonBounds({ commonStartMs: null, commonEndMs: null }).finally(() => setResetting(false));
+            }}
+          >
+            {t('Use the boundaries Dyadrr measured')}
+          </Button>
+          {t('The pair is analyzed again without the boundaries marked by hand.')}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * The timeline of the better video (issue #163): a frame at a regular step from the start to the
  * end of the film, with the points of the report on them. Nothing is read until it is opened.
+ * The flag under a frame marks the start of the end credits (#164) or a boundary of the film in
+ * common (#168) near it.
  */
-export function Timeline({ report, files, onCreditsStart = null }: { report: DyadrrReport; files: SpotFiles; onCreditsStart?: CreditsStartSetter | null }) {
+export function Timeline({
+  report,
+  files,
+  onCreditsStart = null,
+  onCommonBounds = null,
+}: {
+  report: DyadrrReport;
+  files: SpotFiles;
+  onCreditsStart?: CreditsStartSetter | null;
+  onCommonBounds?: CommonBoundsSetter | null;
+}) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<TimelineStep>(DEFAULT_TIMELINE_STEP);
   const [spot, setSpot] = useState<Spot | null>(null);
@@ -168,13 +233,25 @@ export function Timeline({ report, files, onCreditsStart = null }: { report: Dya
   const video = videoUpload(files);
   if (!line) return null;
   const local = Boolean(video?.localFile);
+  const kinds: MarkKind[] = [...(onCommonBounds ? (['common-start', 'common-end'] as const) : []), ...(onCreditsStart ? (['credits'] as const) : [])];
+  const markTitle = onCommonBounds ? t('Mark a point of the film near here') : t('Mark the start of the end credits near here');
+  // In the first half of the film the flag starts on where the film in common starts, then on the credits
+  const initialKind = (atMs: number): MarkKind =>
+    atMs < (line.filmStartMs + line.filmEndMs) / 2 && onCommonBounds ? 'common-start' : onCreditsStart ? 'credits' : 'common-end';
+  const mark = async (kind: MarkKind, ms: number) => {
+    if (kind === 'credits') await onCreditsStart!(ms);
+    else await onCommonBounds!(kind === 'common-start' ? { commonStartMs: ms } : { commonEndMs: ms });
+  };
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         {t('The better video from the start to the end of the film, a frame at each step, with the points of the report: to see where the end credits really start, or where something changes.')}{' '}
         {line.offsetMs !== null && t('A click on a frame shows the same point in both files, with the clips to download.')}{' '}
-        {onCreditsStart && t('The flag under a frame marks the start of the end credits near it.')}
+        {onCommonBounds
+          ? t('The flag under a frame marks near it where the film in common starts or ends, or the start of the end credits.')
+          : onCreditsStart && t('The flag under a frame marks the start of the end credits near it.')}
       </p>
+      <HandBoundsNote report={report} onCommonBounds={onCommonBounds} />
       <div className="flex flex-wrap items-center gap-2">
         {!open ? (
           <Button size="sm" variant="outline" disabled={!local} onClick={() => setOpen(true)}>
@@ -203,16 +280,24 @@ export function Timeline({ report, files, onCreditsStart = null }: { report: Dya
               key={`${step}-${f.atMs}`}
               frame={f}
               upload={video!}
-              byHand={report.measurement?.credits?.origin === 'option'}
+              markTitle={markTitle}
               onOpen={line.offsetMs === null ? null : () => setSpot(frameSpot(f.atMs, line.offsetMs!))}
-              onMark={onCreditsStart ? () => setMarking(f.atMs) : null}
+              onMark={kinds.length > 0 ? () => setMarking(f.atMs) : null}
             />
           ))}
         </div>
       )}
       {spot && <SpotClipDialog report={report} spot={spot} files={files} onClose={() => setSpot(null)} />}
-      {marking !== null && onCreditsStart && (
-        <CreditsStartDialog report={report} files={files} atMs={marking} onMark={onCreditsStart} onClose={() => setMarking(null)} />
+      {marking !== null && kinds.length > 0 && (
+        <MarkPointDialog
+          report={report}
+          files={files}
+          atMs={marking}
+          kinds={kinds}
+          initialKind={initialKind(marking)}
+          onMark={mark}
+          onClose={() => setMarking(null)}
+        />
       )}
     </div>
   );
