@@ -48,7 +48,7 @@ export interface DyadrrJob extends DyadrrChoices {
   expect?: string; // merge only: the confirmed analyze report
   tempDir?: string;
   originalLanguage?: string; // ISO 639-1 or 639-2, from TMDB
-  videoCheck?: VideoCheck; // analyze only; left out when off
+  videoCheck?: VideoCheck; // analyze: the setting; merge: the confirmed analysis's (#167); left out when off
   creditsStartMs?: number; // --credits-start (Dyadrr 0.35.0 or later), on the better video's timeline (#164)
 }
 

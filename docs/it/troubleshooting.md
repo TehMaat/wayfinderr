@@ -347,6 +347,13 @@ e analizza di nuovo la coppia: il rifiuto dice allora se il video è a uno spost
 che lo scegli in **Unisci…** (vedi [Controllo del video](usage.md#merge-con-dyadrr)). Decodifica il
 video: su una macchina con poche CPU l'analisi di quella coppia dura minuti in più.
 
+### Idonea allo spostamento del video, rifiutata al merge con `CHECKPOINT_CONTRADICTION`
+
+Prima della 0.58.1 il merge non passava il controllo del video a Dyadrr, che misura di nuovo prima di
+unire: senza il video, una coppia idonea solo allo spostamento del video veniva rifiutata (#167).
+Aggiorna Wayfinderr, poi sulla coppia (ora *Rifiutata*) usa **Analizza di nuovo**, con
+**Controllo del video** ancora su *Unisci allo spostamento del video*, e **Unisci…** quando è idonea.
+
 ### `BAD_ARGUMENTS` dopo aver acceso il controllo del video
 
 L'immagine di Dyadrr è più vecchia della 0.28.0 e non conosce `--video-check`: aggiornala

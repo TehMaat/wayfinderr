@@ -192,6 +192,17 @@ export const fixedChoices = (settings: ChoiceSettings): DyadrrChoices => {
 export const parseVideoCheck = (stored: string | undefined): VideoCheck =>
   stored && VIDEO_CHECKS.includes(stored as VideoCheck) ? (stored as VideoCheck) : config.MERGE.VIDEO_CHECK;
 
+/**
+ * The video check the confirmed analysis ran with (`arguments.videoCheck` of its report), for
+ * the merge: Dyadrr measures again, and without the video a pair eligible at the video's offset
+ * is refused (#167). Not the setting of now, which may have changed since; `off` for a report
+ * without it.
+ */
+export const confirmedVideoCheck = (report: DyadrrReport | null): VideoCheck => {
+  const value = (report?.arguments as { videoCheck?: { value?: unknown } } | undefined)?.videoCheck?.value;
+  return typeof value === 'string' && VIDEO_CHECKS.includes(value as VideoCheck) ? (value as VideoCheck) : 'off';
+};
+
 /** What the GUI shows of a report: the full one is large (every checkpoint, every track). */
 export const reportSummary = (report: DyadrrReport | null) => {
   if (!report) return null;
@@ -803,6 +814,8 @@ class MergePairs extends EventEmitter {
       originalLanguage: pair.originalLanguage ?? undefined,
       // The same as the confirmed analysis: Dyadrr compares it with --expect
       ...(pair.creditsStartMs === null ? {} : { creditsStartMs: pair.creditsStartMs }),
+      // The video check of the confirmed analysis, not the setting of now (#167)
+      videoCheck: confirmedVideoCheck(parseJson<DyadrrReport>(pair.report)),
       ...choices,
     });
     logger.info({ pairId: pair.id, jobId, outputPath: pair.outputPath, choices }, 'Merge queued');

@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-12
+
+### Fixed
+
+- A pair eligible at the video's offset (**Video check** set to *Merge at the video offset*) is no longer refused at the merge with `CHECKPOINT_CONTRADICTION`: the merge now gets the video check its confirmed analysis ran with, not the current setting, so Dyadrr reads the video again when it measures before merging (#167).
+
 ## [0.58.0] - 2026-12-11
 
 ### New

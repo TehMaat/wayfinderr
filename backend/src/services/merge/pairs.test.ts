@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DyadrrReport } from './jobs.js';
-import { CREDITS_START_SINCE, DEFAULT_CHOICES, fixedChoices, versionAtLeast, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
+import { confirmedVideoCheck, CREDITS_START_SINCE, DEFAULT_CHOICES, fixedChoices, versionAtLeast, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
 
 test('choice settings: "ask" by default, invalid stored values dropped', () => {
   assert.deepEqual(parseChoiceSettings(undefined), DEFAULT_CHOICES);
@@ -33,6 +33,18 @@ test('the video check: the saved value, else MERGE_VIDEO_CHECK (off when unset)'
   assert.equal(parseVideoCheck('diagnose'), 'diagnose');
   assert.equal(parseVideoCheck('always'), 'off');
   assert.equal(parseVideoCheck(undefined), 'off');
+});
+
+test('the merge reads the video as the confirmed analysis did, whatever the setting now (#167)', () => {
+  const report = (videoCheck?: unknown) => ({ format: 1, dyadrr: '0.35.0', mode: 'analyze', decision: 'eligible', reasons: [], arguments: { videoCheck } }) as DyadrrReport;
+  assert.equal(confirmedVideoCheck(report({ value: 'merge', origin: 'option' })), 'merge');
+  assert.equal(confirmedVideoCheck(report({ value: 'diagnose', origin: 'env' })), 'diagnose');
+  assert.equal(confirmedVideoCheck(report({ value: 'off', origin: 'default' })), 'off');
+  // An older report without it, or a value Wayfinderr does not know: nothing passed
+  assert.equal(confirmedVideoCheck(report()), 'off');
+  assert.equal(confirmedVideoCheck(report({ value: 'always' })), 'off');
+  assert.equal(confirmedVideoCheck({ format: 1, dyadrr: null, mode: 'analyze', decision: 'eligible', reasons: [] }), 'off');
+  assert.equal(confirmedVideoCheck(null), 'off');
 });
 
 test('progress within a phase: percent, done of total, or step of steps', () => {

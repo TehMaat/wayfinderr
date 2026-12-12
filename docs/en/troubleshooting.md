@@ -332,6 +332,13 @@ can be merged at the video's offset, after you choose it in **Merge…** (see
 [Video check](usage.md#merge-with-dyadrr)). It decodes the video: on a machine with few CPUs the
 analysis of that pair takes minutes more.
 
+### Eligible at the video's offset, refused at the merge with `CHECKPOINT_CONTRADICTION`
+
+Before 0.58.1 the merge did not pass the video check to Dyadrr, which measures again before merging:
+without the video, a pair that was eligible only at the video's offset was refused (#167). Update
+Wayfinderr, then on the pair (now *Refused*) use **Analyze again**, with **Video check** still on
+*Merge at the video offset*, and **Merge…** once it is eligible.
+
 ### `BAD_ARGUMENTS` after turning on the video check
 
 The Dyadrr image is older than 0.28.0 and does not know `--video-check`: update it (`DYADRR_TAG`,
