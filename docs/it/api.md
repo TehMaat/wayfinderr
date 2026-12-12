@@ -1105,7 +1105,7 @@ Le quattro scelte di Dyadrr (il suo `docs/en/cli.md`, *Choices*), ciascuna un va
 
 `inputs`: cosa succede ai due file dopo un merge verificato, `keep` (il predefinito) o `delete` (solo quelli nella cartella osservata).
 
-`videoCheck`: il controllo del video di Dyadrr (`--video-check`), `off`, `diagnose` o `merge`; `MERGE_VIDEO_CHECK` finché non si imposta qui. `off` non si passa mai a Dyadrr. Non c'è un'impostazione per `videoOffset` (unire allo spostamento del video): resta sempre in sospeso e si sceglie in `merge` (400 se data qui).
+`videoCheck`: il controllo del video di Dyadrr (`--video-check`), `off`, `diagnose` o `merge`; `MERGE_VIDEO_CHECK` finché non si imposta qui. `off` non si passa mai a Dyadrr. Vale per le analisi: il merge riceve il controllo del video dell'analisi confermata (`arguments.videoCheck` del suo report), non questo. Non c'è un'impostazione per `videoOffset` (unire allo spostamento del video): resta sempre in sospeso e si sceglie in `merge` (400 se data qui).
 
 `holdAll`: *Hold every new file*, di base `false`. Finché è `true`, ogni file che arriva viene tenuto per un merge (`holdKind: "MANUAL"`), qualunque sia il suo audio.
 

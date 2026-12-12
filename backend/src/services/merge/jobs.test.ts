@@ -78,6 +78,9 @@ test('the video check is passed only when not off; the video offset only when co
   assert.deepEqual(fakeJobs().jobLines({ ...job, videoCheck: 'diagnose' }).slice(3), ['video-check=diagnose']);
   const merge = fakeJobs().jobLines({ ...job, command: 'merge', output: '/makemkv-output/Film.mkv', videoOffset: 'accept' });
   assert.deepEqual(merge.slice(4), ['video-offset=accept', 'inputs=keep']);
+  // The merge of a pair confirmed at the video's offset reads the video as its analysis did (#167)
+  const atVideo = fakeJobs().jobLines({ ...job, command: 'merge', output: '/makemkv-output/Film.mkv', videoOffset: 'accept', videoCheck: 'merge' });
+  assert.deepEqual(atVideo.slice(4), ['video-offset=accept', 'video-check=merge', 'inputs=keep']);
 });
 
 test('the start of the end credits marked by hand is passed in ms, only when there is one (#164)', () => {

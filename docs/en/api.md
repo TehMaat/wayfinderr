@@ -1105,7 +1105,7 @@ Dyadrr's four choices (its `docs/en/cli.md`, *Choices*), each a fixed value pass
 
 `inputs`: what happens to the two files after a verified merge, `keep` (the default) or `delete` (the ones in the watch folder only).
 
-`videoCheck`: Dyadrr's video check (`--video-check`), `off`, `diagnose` or `merge`; `MERGE_VIDEO_CHECK` until set here. `off` is never passed to Dyadrr. There is no setting for `videoOffset` (merge at the video's offset): it is always pending and chosen in `merge` (400 if given here).
+`videoCheck`: Dyadrr's video check (`--video-check`), `off`, `diagnose` or `merge`; `MERGE_VIDEO_CHECK` until set here. `off` is never passed to Dyadrr. It is for the analyses: the merge gets the video check of the confirmed analysis (`arguments.videoCheck` of its report), not this one. There is no setting for `videoOffset` (merge at the video's offset): it is always pending and chosen in `merge` (400 if given here).
 
 `holdAll`: *Hold every new file*, `false` by default. While `true`, every file that arrives is held for a merge (`holdKind: "MANUAL"`), whatever its audio.
 
