@@ -101,6 +101,14 @@ test('the boundaries of the film in common marked by hand are passed in ms, only
   assert.deepEqual(merge.slice(4), ['credits-start=7110000', 'common-start=0', 'common-end=6900000', 'inputs=keep']);
 });
 
+test('the merge with marks not analyzed compares only the files with --expect-scope inputs (#175, TehMaat/dyadrr#89)', () => {
+  const job = { command: 'merge' as const, inputs: ['/makemkv-output/A.mkv', '/makemkv-output/B.mkv'] as [string, string], output: '/makemkv-output/Film.mkv', expect: '/makemkv-output/p.json' };
+  // Without it nothing new reaches Dyadrr: an image older than 0.38.0 still works
+  assert.ok(!fakeJobs().jobLines(job).some((l) => l.startsWith('expect-scope=')));
+  const lines = fakeJobs().jobLines({ ...job, expectScope: 'inputs', commonEndMs: 6_900_000 });
+  assert.deepEqual(lines.slice(3), ['output=watch/Film.mkv', 'expect=watch/p.json', 'expect-scope=inputs', 'common-end=6900000', 'inputs=keep']);
+});
+
 test('a merge job always keeps the inputs: Wayfinderr deletes them itself', () => {
   const lines = fakeJobs().jobLines({
     command: 'merge',

@@ -315,7 +315,8 @@ export interface DyadrrReport {
   checks?: Check[] | null;
   choices?: Choice[] | null;
   plan?: Plan | null;
-  expect?: { path: string; result: 'pass' | 'fail'; differences: string[] } | null;
+  // scope: Dyadrr 0.38.0 or later; inputs when only the files were compared (#175)
+  expect?: { path: string; scope?: 'all' | 'inputs'; result: 'pass' | 'fail'; differences: string[] } | null;
   output?: Output | null;
   warnings?: { code: string; message: string; value?: number; source?: string }[] | null;
 }

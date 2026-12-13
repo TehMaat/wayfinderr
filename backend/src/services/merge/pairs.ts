@@ -302,6 +302,16 @@ export const CREDITS_START_SINCE = '0.35.0';
 /** The first Dyadrr that takes --common-start and --common-end (TehMaat/dyadrr#85) */
 export const COMMON_BOUNDS_SINCE = '0.36.0';
 
+/** The first Dyadrr that takes --expect-scope inputs (TehMaat/dyadrr#89) */
+export const EXPECT_SCOPE_SINCE = '0.38.0';
+
+/**
+ * Whether the merge of a pair with marks not analyzed can still pass --expect, comparing only
+ * the files (`--expect-scope inputs`): the Dyadrr that analyzed the pair takes the option
+ */
+export const expectsInputsOnly = (pair: Pick<MergePair, 'dyadrrVersion'>): boolean =>
+  pair.dyadrrVersion !== null && versionAtLeast(pair.dyadrrVersion, EXPECT_SCOPE_SINCE);
+
 /** The marks of a pair as job options: only those there are, so an older Dyadrr still works */
 export const markOptions = (marks: HandMarks) => ({
   ...(marks.creditsStartMs === null ? {} : { creditsStartMs: marks.creditsStartMs }),
@@ -814,9 +824,9 @@ class MergePairs extends EventEmitter {
     const report = parseJson<DyadrrReport & Record<string, any>>(pair.report);
     if (!report) throw new MergeError('The analysis report is missing: analyze again');
     for (const uploadId of [pair.uploadAId, pair.uploadBId]) await this.pairable(uploadId, pair.id);
-    // Marks saved and not analyzed (#175): the merge runs without --expect, so the files are
-    // checked here to be those analyzed, as --expect would
-    if (marksPending(pair, analyzedMarks(report))) {
+    // Marks saved and not analyzed (#175): Dyadrr 0.38.0 or later checks the files itself
+    // (--expect-scope inputs); an older one merges without --expect, so they are checked here
+    if (marksPending(pair, analyzedMarks(report)) && !expectsInputsOnly(pair)) {
       const changed = await changedInputs(report, [pair.fileA, pair.fileB]);
       if (changed.length > 0) {
         throw new MergeError(`${changed.map((f) => path.basename(f)).join(', ')}: not the file analyzed, analyze again`, 409);
@@ -870,14 +880,17 @@ class MergePairs extends EventEmitter {
 
   /**
    * Writes the merge job of a pair that is MERGING: the confirmed analysis, then the job. With
-   * marks saved and not analyzed (#175) there is no confirmed analysis to match: the merge
-   * analyzes with the marks and decides, and merge() checked the files.
+   * marks saved and not analyzed (#175) the merge analyzes with the marks and decides: Dyadrr
+   * 0.38.0 or later compares only the files with the confirmed analysis (--expect-scope inputs);
+   * with an older one there is no --expect, and merge() checked the files.
    */
   private async submitMerge(pair: MergePair): Promise<MergePair> {
     const pending = marksPending(pair, analyzedMarks(parseJson<DyadrrReport & Record<string, any>>(pair.report)));
+    const scope = pending ? (expectsInputsOnly(pair) ? 'inputs' : 'none') : 'all';
     // The confirmed analysis: Dyadrr checks that inputs, roles, offset and plan are still the same
+    // (with --expect-scope inputs, only the inputs)
     const expect = path.join(dyadrr.jobsDir, '..', 'expect', `${pair.id}.json`);
-    if (pending) {
+    if (scope === 'none') {
       await rm(expect, { force: true });
     } else {
       await mkdir(path.dirname(expect), { recursive: true });
@@ -888,7 +901,8 @@ class MergePairs extends EventEmitter {
       command: 'merge',
       inputs: [pair.fileA, pair.fileB],
       output: pair.outputPath!,
-      ...(pending ? {} : { expect }),
+      ...(scope === 'none' ? {} : { expect }),
+      ...(scope === 'inputs' ? { expectScope: 'inputs' as const } : {}),
       originalLanguage: pair.originalLanguage ?? undefined,
       // The same as the confirmed analysis (Dyadrr compares it with --expect), or the marks saved since
       ...markOptions(pair),
@@ -896,7 +910,7 @@ class MergePairs extends EventEmitter {
       videoCheck: confirmedVideoCheck(parseJson<DyadrrReport>(pair.report)),
       ...choices,
     });
-    logger.info({ pairId: pair.id, jobId, outputPath: pair.outputPath, choices, marksPending: pending }, 'Merge queued');
+    logger.info({ pairId: pair.id, jobId, outputPath: pair.outputPath, choices, marksPending: pending, expect: scope }, 'Merge queued');
     return db.updateMergePair(pair.id, { jobId });
   }
 

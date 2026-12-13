@@ -156,7 +156,7 @@ I punti segnati a mano (l'inizio dei titoli di coda, dove comincia e dove finisc
 - Su una coppia **unita** con i file tenuti, il primo punto la riapre (come *Analizza e unisci di nuovo*, senza l'analisi): di nuovo pronta, i suoi file tenuti, poi come sopra.
 - Su una coppia **rifiutata**, fallita o fermata, un punto la analizza di nuovo con lui: si unisce solo una coppia pronta, e i punti possono essere proprio quello che la rende pronta.
 
-Con punti non analizzati il merge parte senza `--expect` di Dyadrr (i segni e il piano non sono più quelli confermati): Wayfinderr controlla prima che i due file siano ancora quelli analizzati (la stessa impronta che calcola Dyadrr: dimensione, data, il primo e l'ultimo MiB), altrimenti **Unisci…** dice di analizzare di nuovo.
+Con punti non analizzati i segni e il piano non sono più quelli confermati, quindi Dyadrr controlla solo che i due file siano ancora quelli analizzati (`--expect` con `--expect-scope inputs`, Dyadrr 0.38.0 o successivo): se non lo sono, il merge si ferma con `INPUT_CHANGED` e la coppia è da analizzare di nuovo. Con un Dyadrr più vecchio il merge parte senza `--expect`, e Wayfinderr controlla prima i file da sé (la stessa impronta che calcola Dyadrr: dimensione, data, il primo e l'ultimo MiB), altrimenti **Unisci…** dice di analizzare di nuovo.
 
 ![Punti segnati a mano, salvati e non ancora analizzati, sopra il report](../img/screenshot/it/report-saved-marks-dark.png)
 

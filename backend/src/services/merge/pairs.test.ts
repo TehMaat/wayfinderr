@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { DyadrrReport } from './jobs.js';
-import { COMMON_BOUNDS_SINCE, confirmedVideoCheck, CREDITS_START_SINCE, markOptions, DEFAULT_CHOICES, fixedChoices, versionAtLeast, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
+import { COMMON_BOUNDS_SINCE, confirmedVideoCheck, EXPECT_SCOPE_SINCE, expectsInputsOnly, CREDITS_START_SINCE, markOptions, DEFAULT_CHOICES, fixedChoices, versionAtLeast, pairOfUploads, pairToForget, parseChoiceSettings, parseVideoCheck, progressPercent, reportSummary, SETTING_CHOICE_NAMES } from './pairs.js';
 
 test('choice settings: "ask" by default, invalid stored values dropped', () => {
   assert.deepEqual(parseChoiceSettings(undefined), DEFAULT_CHOICES);
@@ -207,6 +207,14 @@ test('Dyadrr versions: --common-start and --common-end from 0.36.0 (#168)', () =
   assert.equal(COMMON_BOUNDS_SINCE, '0.36.0');
   assert.ok(versionAtLeast('0.36.0', COMMON_BOUNDS_SINCE));
   assert.ok(!versionAtLeast('0.35.4', COMMON_BOUNDS_SINCE));
+});
+
+test('Dyadrr versions: --expect-scope inputs from 0.38.0, never for a pair not analyzed (TehMaat/dyadrr#89)', () => {
+  assert.equal(EXPECT_SCOPE_SINCE, '0.38.0');
+  assert.ok(expectsInputsOnly({ dyadrrVersion: '0.38.0' }));
+  assert.ok(expectsInputsOnly({ dyadrrVersion: '1.0.0' }));
+  assert.ok(!expectsInputsOnly({ dyadrrVersion: '0.37.4' }));
+  assert.ok(!expectsInputsOnly({ dyadrrVersion: null }));
 });
 
 test('the points marked by hand go to Dyadrr only when there are some (#164, #168)', () => {

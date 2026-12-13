@@ -46,6 +46,7 @@ export interface DyadrrJob extends DyadrrChoices {
   inputs: [string, string]; // paths as this container sees them
   output?: string; // merge only: the final file
   expect?: string; // merge only: the confirmed analyze report
+  expectScope?: 'inputs'; // --expect-scope (Dyadrr 0.38.0 or later): with --expect, only the files are compared (#175)
   tempDir?: string;
   originalLanguage?: string; // ISO 639-1 or 639-2, from TMDB
   videoCheck?: VideoCheck; // analyze: the setting; merge: the confirmed analysis's (#167); left out when off
@@ -220,6 +221,7 @@ export class DyadrrJobs {
       ['reference-italian-subs', job.referenceItalianSubs],
       ['edge-mismatch', job.edgeMismatch],
       ['video-offset', job.videoOffset],
+      ['expect-scope', job.expectScope],
       ['video-check', job.videoCheck === 'off' ? undefined : job.videoCheck],
       ['credits-start', job.creditsStartMs === undefined ? undefined : String(Math.round(job.creditsStartMs))],
       ['common-start', job.commonStartMs === undefined ? undefined : String(Math.round(job.commonStartMs))],

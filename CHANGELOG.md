@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-13
+
+### New
+
+- **The merge with points marked by hand not analyzed is checked by Dyadrr again**: with a pair analyzed by Dyadrr 0.38.0 or later, the merge passes `--expect` with `--expect-scope inputs`, so Dyadrr checks that the two files are those analyzed and the points saved since are used as they are; a file changed stops the merge with `INPUT_CHANGED`. The merge report says when only the files were compared. With an older Dyadrr nothing changes: no `--expect`, and Wayfinderr checks the files itself (#175, TehMaat/dyadrr#89).
+
 ## [0.61.0] - 2026-12-13
 
 ### New

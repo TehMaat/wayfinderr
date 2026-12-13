@@ -228,7 +228,7 @@ test('the marks on a refused pair: analyzed again with them (#175)', async () =>
   }
 });
 
-test('a merge with marks not analyzed: without --expect, with the marks, once the files are checked (#175)', async () => {
+test('a merge with marks not analyzed, Dyadrr older than 0.38.0: without --expect, with the marks, once the files are checked (#175)', async () => {
   const t = setUp({ pair: { status: 'ELIGIBLE', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, commonEndMs: 7_157_000 }, uploads: heldUploads });
   try {
     (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
@@ -249,6 +249,33 @@ test('a merge with marks not analyzed: without --expect, with the marks, once th
     await assert.rejects(mergePairs.merge('p', { outputName: 'Il Faro sul Delta (1987)' }), /ITA\.mkv: not the file analyzed, analyze again/);
     assert.equal(u.jobs.length, 0);
     assert.equal(u.pair().status, 'ELIGIBLE');
+  } finally {
+    u.done();
+  }
+});
+
+test('a merge with marks not analyzed, Dyadrr 0.38.0 or later: --expect with --expect-scope inputs, Dyadrr checks the files (TehMaat/dyadrr#89)', async () => {
+  const t = setUp({ pair: { status: 'ELIGIBLE', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, commonEndMs: 7_157_000, dyadrrVersion: '0.38.0' }, uploads: heldUploads });
+  try {
+    (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
+    // The file is not read here: Dyadrr compares it with the confirmed analysis
+    writeFileSync(t.fileB, 'un altro file');
+    const merging = await mergePairs.merge('p', { outputName: 'Il Faro sul Delta (1987)' });
+    assert.equal(merging.status, 'MERGING');
+    assert.equal(t.jobs.length, 1);
+    assert.ok(t.jobs[0]!.expect?.endsWith('p.json'));
+    assert.equal(t.jobs[0]!.expectScope, 'inputs');
+    assert.equal(t.jobs[0]!.commonEndMs, 7_157_000);
+  } finally {
+    t.done();
+  }
+  // Marks as analyzed: the whole confirmed analysis, as before
+  const u = setUp({ pair: { status: 'ELIGIBLE', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, dyadrrVersion: '0.38.0' }, uploads: heldUploads });
+  try {
+    (u.pair() as { report: string }).report = await eligibleReport(u.fileA, u.fileB);
+    await mergePairs.merge('p', { outputName: 'Il Faro sul Delta (1987)' });
+    assert.ok(u.jobs[0]!.expect?.endsWith('p.json'));
+    assert.equal(u.jobs[0]!.expectScope, undefined);
   } finally {
     u.done();
   }

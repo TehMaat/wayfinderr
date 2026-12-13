@@ -782,6 +782,7 @@ const it: Record<string, string> = {
   'Verification': 'Verifica',
   'Inputs': 'Ingressi',
   'Same as the confirmed analysis (--expect):': 'Uguali all\'analisi confermata (--expect):',
+  'Same files as the confirmed analysis (--expect-scope inputs):': 'Gli stessi file dell\'analisi confermata (--expect-scope inputs):',
   'Delivered': 'Consegnato',
   'First cut': 'Primo taglio',
   'Last cut': 'Ultimo taglio',
