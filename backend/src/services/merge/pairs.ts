@@ -17,6 +17,9 @@ import { currentProgress, DyadrrChoices, DyadrrEvent, DyadrrReport, jobOutcome, 
 import { reportFileName, ReportStep } from './reportName.js';
 import { InputFile, InputNameTaken, orderMoves, pairLabels, planInputTargets, sideMedia, withoutLabel } from './inputNames.js';
 import { MediaInfo } from '../../types/index.js';
+import { analyzedMarks, changedInputs, HandMarks, marksPending } from './marks.js';
+
+export type { HandMarks } from './marks.js';
 
 /**
  * Pairs of files of the same film, merged with Dyadrr. The user pairs two files by
@@ -299,16 +302,6 @@ export const CREDITS_START_SINCE = '0.35.0';
 /** The first Dyadrr that takes --common-start and --common-end (TehMaat/dyadrr#85) */
 export const COMMON_BOUNDS_SINCE = '0.36.0';
 
-/**
- * The points of the film marked by hand on the report (#164, #168), each passed to Dyadrr as an
- * option: in ms on the better video, null for the one Dyadrr measures.
- */
-export interface HandMarks {
-  creditsStartMs: number | null;
-  commonStartMs: number | null;
-  commonEndMs: number | null;
-}
-
 /** The marks of a pair as job options: only those there are, so an older Dyadrr still works */
 export const markOptions = (marks: HandMarks) => ({
   ...(marks.creditsStartMs === null ? {} : { creditsStartMs: marks.creditsStartMs }),
@@ -327,6 +320,9 @@ export const versionAtLeast = (version: string, least: string): boolean => {
 
 const publicPair = (pair: MergePair) => {
   const { report, mergeReport, mergeChoices, ...rest } = pair;
+  const parsed = parseJson<DyadrrReport & Record<string, any>>(report);
+  // The marks the last analysis used, and whether those saved on the pair differ (#175)
+  const analyzed = analyzedMarks(parsed);
   return {
     ...rest,
     // The two files, and whether each is deleted: the GUI offers to delete the ones in the watch folder
@@ -335,8 +331,10 @@ const publicPair = (pair: MergePair) => {
       { uploadId: pair.uploadBId, file: pair.fileB, deletedAt: pair.fileBDeletedAt, where: fileWhere(pair.fileB) },
     ],
     mergeChoices: parseJson<Record<string, string>>(mergeChoices),
-    summary: reportSummary(parseJson<DyadrrReport>(report)),
+    summary: reportSummary(parsed),
     mergeSummary: mergeSummary(parseJson<DyadrrReport>(mergeReport)),
+    analyzedMarks: analyzed,
+    marksPending: marksPending(pair, analyzed),
   };
 };
 export type PublicPair = ReturnType<typeof publicPair>;
@@ -596,6 +594,27 @@ class MergePairs extends EventEmitter {
     return publicPair(updated);
   }
 
+  /**
+   * Saves the points marked by hand on a pair (#175), each a time in ms, null for the one
+   * measured, left out to keep the pair's. Without an analysis on an eligible pair: the merge
+   * checks them, since Dyadrr analyzes the pair again before it merges. A merged pair is opened
+   * again as it is (#173), eligible, its files held again. A pair refused, failed or stopped is
+   * analyzed again with them: only an eligible pair is merged.
+   */
+  async setMarks(id: string, marks: Partial<Record<keyof HandMarks, unknown>>): Promise<PublicPair> {
+    if (!mergeActive()) throw new MergeError('Merging is off (MERGE_ENABLED, RIP_LANGUAGE=it)');
+    const pair = await this.find(id);
+    if (ACTIVE.includes(pair.status)) throw new MergeError(`The pair is already ${pair.status === 'MERGING' ? 'being merged' : 'being analyzed'}`);
+    if (pair.status !== 'ELIGIBLE' && pair.status !== 'MERGED') return this.analyze(id, undefined, marks);
+    if (!pair.report) throw new MergeError('The analysis report is missing: analyze again');
+    const hand = this.checkMarks(marks, pair);
+    if (pair.status === 'MERGED') await this.reopen(pair);
+    const updated = await db.updateMergePair(id, { ...hand, status: 'ELIGIBLE' });
+    logger.info({ pairId: id, ...hand, reopened: pair.status === 'MERGED' }, 'Marks saved without an analysis');
+    this.emit('pair-updated', { pairId: id, status: updated.status });
+    return publicPair(updated);
+  }
+
   /** Stops an analysis or a merge: Dyadrr gets SIGTERM (or never starts it), and its report says cancelled. */
   async cancel(id: string): Promise<PublicPair> {
     const pair = await this.find(id);
@@ -795,6 +814,14 @@ class MergePairs extends EventEmitter {
     const report = parseJson<DyadrrReport & Record<string, any>>(pair.report);
     if (!report) throw new MergeError('The analysis report is missing: analyze again');
     for (const uploadId of [pair.uploadAId, pair.uploadBId]) await this.pairable(uploadId, pair.id);
+    // Marks saved and not analyzed (#175): the merge runs without --expect, so the files are
+    // checked here to be those analyzed, as --expect would
+    if (marksPending(pair, analyzedMarks(report))) {
+      const changed = await changedInputs(report, [pair.fileA, pair.fileB]);
+      if (changed.length > 0) {
+        throw new MergeError(`${changed.map((f) => path.basename(f)).join(', ')}: not the file analyzed, analyze again`, 409);
+      }
+    }
 
     const choices = this.mergeChoicesOf(report, body.choices);
     const outputPath = this.outputPath(pair, typeof body.outputName === 'string' && body.outputName.trim() ? body.outputName : await this.defaultOutputName(pair));
@@ -841,26 +868,35 @@ class MergePairs extends EventEmitter {
     return publicPair(updated);
   }
 
-  /** Writes the merge job of a pair that is MERGING: the confirmed analysis, then the job. */
+  /**
+   * Writes the merge job of a pair that is MERGING: the confirmed analysis, then the job. With
+   * marks saved and not analyzed (#175) there is no confirmed analysis to match: the merge
+   * analyzes with the marks and decides, and merge() checked the files.
+   */
   private async submitMerge(pair: MergePair): Promise<MergePair> {
+    const pending = marksPending(pair, analyzedMarks(parseJson<DyadrrReport & Record<string, any>>(pair.report)));
     // The confirmed analysis: Dyadrr checks that inputs, roles, offset and plan are still the same
     const expect = path.join(dyadrr.jobsDir, '..', 'expect', `${pair.id}.json`);
-    await mkdir(path.dirname(expect), { recursive: true });
-    await writeFile(expect, pair.report!, { mode: 0o666 });
+    if (pending) {
+      await rm(expect, { force: true });
+    } else {
+      await mkdir(path.dirname(expect), { recursive: true });
+      await writeFile(expect, pair.report!, { mode: 0o666 });
+    }
     const choices = parseJson<DyadrrChoices>(pair.mergeChoices) ?? {};
     const jobId = await dyadrr.submit({
       command: 'merge',
       inputs: [pair.fileA, pair.fileB],
       output: pair.outputPath!,
-      expect,
+      ...(pending ? {} : { expect }),
       originalLanguage: pair.originalLanguage ?? undefined,
-      // The same as the confirmed analysis: Dyadrr compares it with --expect
+      // The same as the confirmed analysis (Dyadrr compares it with --expect), or the marks saved since
       ...markOptions(pair),
       // The video check of the confirmed analysis, not the setting of now (#167)
       videoCheck: confirmedVideoCheck(parseJson<DyadrrReport>(pair.report)),
       ...choices,
     });
-    logger.info({ pairId: pair.id, jobId, outputPath: pair.outputPath, choices }, 'Merge queued');
+    logger.info({ pairId: pair.id, jobId, outputPath: pair.outputPath, choices, marksPending: pending }, 'Merge queued');
     return db.updateMergePair(pair.id, { jobId });
   }
 

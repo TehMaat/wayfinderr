@@ -1,7 +1,7 @@
 // The timeline of a pair's report (issue #163): run by `npm test`, with Node's type stripping.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_TIMELINE_STEP, handBounds, refineFrames, timeline, timelineMarks } from './timeline.ts';
+import { DEFAULT_TIMELINE_STEP, handBounds, refineFrames, savedMarks, timeline, timelineMarks } from './timeline.ts';
 
 // A made-up film of 10:30, S = 1500 ms, the Italian from 0:20 to 9:40, the credits from 9:00
 const report = (overrides = {}) => ({
@@ -108,4 +108,27 @@ test('the boundaries of the film in common marked by hand: taken, ignored or not
     start: null,
     end: { atMs: 540_000, state: 'unknown', measuredMs: null },
   });
+});
+
+test('the points saved and not analyzed yet (#175): on the timeline after those of the report', () => {
+  const none = { creditsStartMs: null, commonStartMs: null, commonEndMs: null };
+  assert.deepEqual(savedMarks(none, none), []);
+  assert.deepEqual(savedMarks({ ...none, commonEndMs: 600_000 }, null), []);
+  // The same as the analysis: nothing; one taken back (null): not on the timeline
+  assert.deepEqual(savedMarks({ ...none, creditsStartMs: 540_000 }, { ...none, creditsStartMs: 540_000 }), []);
+  assert.deepEqual(savedMarks(none, { ...none, creditsStartMs: 540_000 }), []);
+  const saved = savedMarks({ ...none, commonEndMs: 585_000, creditsStartMs: 560_000 }, none);
+  assert.deepEqual(saved, [
+    { kind: 'common-end', atMs: 585_000, byHand: true, saved: true },
+    { kind: 'credits', atMs: 560_000, byHand: true, saved: true },
+  ]);
+  const t = timeline(report(), DEFAULT_TIMELINE_STEP, saved);
+  const at = (ms) => t.frames.find((f) => f.atMs <= ms && ms < f.atMs + DEFAULT_TIMELINE_STEP).marks;
+  assert.deepEqual(at(560_000).map((m) => [m.kind, m.atMs, Boolean(m.saved)]), [
+    ['credits', 540_000, false],
+    ['credits', 560_000, true],
+    ['italian-end', 580_000, false],
+    ['common-end', 585_000, false],
+    ['common-end', 585_000, true],
+  ]);
 });

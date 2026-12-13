@@ -9,7 +9,7 @@ import type { DyadrrReport } from '@/lib/dyadrr';
 import { formatMs } from '@/lib/merge';
 import type { Spot } from '@/lib/report-spots';
 import type { Upload } from '@/lib/store';
-import { DEFAULT_TIMELINE_STEP, handBounds, TIMELINE_STEPS_MS, timeline, type HandBound, type TimelineFrame, type TimelineMarkKind, type TimelineStep } from '@/lib/timeline';
+import { DEFAULT_TIMELINE_STEP, handBounds, TIMELINE_STEPS_MS, timeline, type HandBound, type TimelineFrame, type TimelineMark, type TimelineMarkKind, type TimelineStep } from '@/lib/timeline';
 import { t, tn } from '@/lib/i18n';
 import { MarkCreditsButton, MarkPointDialog, type CommonBoundsSetter, type CreditsStartSetter, type MarkKind } from './credits-start';
 import { videoUpload } from './frame';
@@ -30,6 +30,13 @@ const BY_HAND_LABELS: Partial<Record<TimelineMarkKind, string>> = {
   credits: t('End credits start (marked by hand)'),
 };
 
+/** The labels of the points saved on the pair and not analyzed yet (#175) */
+const SAVED_LABELS: Partial<Record<TimelineMarkKind, string>> = {
+  'common-start': t('Film in common starts (saved, not analyzed)'),
+  'common-end': t('Film in common ends (saved, not analyzed)'),
+  credits: t('End credits start (saved, not analyzed)'),
+};
+
 const MARK_TONES: Record<TimelineMarkKind, 'success' | 'info' | 'warning'> = {
   'common-start': 'info',
   'italian-start': 'success',
@@ -48,10 +55,10 @@ const STEP_LABELS: Record<TimelineStep, string> = {
 const TIMELINE_FRAME_WIDTH = 160;
 
 /**
- * Frames read a few at a time: Wayfinderr reads two at once and keeps a short line, and a
+ * Frames read a few at a time: Wayfinderr reads three at once and keeps a short line, and a
  * timeline asks for a hundred (#163). A frame waits for a place when it comes into view.
  */
-const FRAMES_AT_ONCE = 3;
+const FRAMES_AT_ONCE = 4;
 let reading = 0;
 const waiting: (() => void)[] = [];
 const takePlace = (go: () => void) => {
@@ -88,7 +95,7 @@ function TimelineImage({ upload, atMs }: { upload: Upload; atMs: number }) {
             return;
           }
           held.current = true;
-          setSrc(uploadsApi.frameUrl(upload.id, atMs / 1000, TIMELINE_FRAME_WIDTH));
+          setSrc(uploadsApi.frameUrl(upload.id, atMs / 1000, TIMELINE_FRAME_WIDTH, true));
         });
       },
       { rootMargin: '200px' }
@@ -149,9 +156,9 @@ function TimelineCell({
         <span>{formatMs(frame.atMs)}</span>
         {onMark && <MarkCreditsButton onClick={onMark} title={markTitle} />}
         {frame.marks.map((m) => {
-          const label = (m.byHand && BY_HAND_LABELS[m.kind]) || MARK_LABELS[m.kind];
+          const label = (m.saved && SAVED_LABELS[m.kind]) || (m.byHand && BY_HAND_LABELS[m.kind]) || MARK_LABELS[m.kind];
           return (
-            <Badge key={m.kind} variant={MARK_TONES[m.kind]} className="max-w-full whitespace-normal px-1 py-0 text-[10px] leading-tight" title={`${label} ${formatMs(m.atMs)}`}>
+            <Badge key={`${m.kind}-${m.saved ? 'saved' : 'report'}`} variant={m.saved ? 'outline' : MARK_TONES[m.kind]} className="max-w-full whitespace-normal px-1 py-0 text-[10px] leading-tight" title={`${label} ${formatMs(m.atMs)}`}>
               {label} {formatMs(m.atMs)}
             </Badge>
           );
@@ -207,7 +214,7 @@ function HandBoundsNote({ report, onCommonBounds }: { report: DyadrrReport; onCo
           >
             {t('Use the boundaries Dyadrr measured')}
           </Button>
-          {t('The pair is analyzed again without the boundaries marked by hand.')}
+          {t('The boundaries marked by hand are taken back: the merge uses those Dyadrr measured.')}
         </p>
       )}
     </div>
@@ -225,17 +232,20 @@ export function Timeline({
   files,
   onCreditsStart = null,
   onCommonBounds = null,
+  saved = [],
 }: {
   report: DyadrrReport;
   files: SpotFiles;
   onCreditsStart?: CreditsStartSetter | null;
   onCommonBounds?: CommonBoundsSetter | null;
+  /** The points saved on the pair and not analyzed yet (#175) */
+  saved?: TimelineMark[];
 }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<TimelineStep>(DEFAULT_TIMELINE_STEP);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [marking, setMarking] = useState<number | null>(null);
-  const line = timeline(report, step);
+  const line = timeline(report, step, saved);
   const video = videoUpload(files);
   if (!line) return null;
   const local = Boolean(video?.localFile);

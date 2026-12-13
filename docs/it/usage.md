@@ -128,15 +128,15 @@ I fotogrammi li legge Wayfinderr quando la sezione si vede, dai file ancora su q
 
 Il report di una coppia ha una sezione **Timeline**: **Mostra la timeline** mostra il video migliore dall'inizio alla fine del film, un fotogramma al minuto (o ogni 30 s o 5 minuti), per vedere dove cominciano davvero i titoli di coda, o dove qualcosa cambia, senza aprire il file. Sotto i fotogrammi ci sono i punti del report: dove cominciano e finiscono il film in comune e l'italiano, e dove cominciano i titoli di coda. Un clic su un fotogramma mostra lo stesso punto nei due file, con gli estratti da scaricare, come per i punti di un avviso.
 
-Niente si legge finché la timeline non si apre; poi i fotogrammi si leggono pochi alla volta, man mano che si vedono, così un film di due ore (circa 120 fotogrammi) si riempie mentre scorri. Serve il video migliore (o il file unito) ancora su questa macchina, come per gli altri fotogrammi.
+Niente si legge finché la timeline non si apre; poi i fotogrammi si leggono pochi alla volta, man mano che si vedono, così un film di due ore (circa 120 fotogrammi) si riempie mentre scorri. Per fare in fretta, ogni fotogramma della timeline è il fotogramma chiave più vicino prima del suo istante (su un Blu-ray, di solito meno di un secondo prima); il clic e la scelta di un punto mostrano invece il fotogramma esatto. Serve il video migliore (o il file unito) ancora su questa macchina, come per gli altri fotogrammi.
 
 ![La timeline del report di una coppia, un fotogramma ogni 5 minuti](../img/screenshot/it/report-timeline-dark.png)
 
 ### Segnare l'inizio dei titoli di coda
 
-Quando Dyadrr non riconosce i titoli di coda, o li riconosce nel punto sbagliato, puoi segnare tu dove cominciano (con Dyadrr 0.35.0 o successivo, su una coppia che non si sta analizzando o unendo). La bandierina sotto un fotogramma, in **Finale del film** o nella timeline, apre i fotogrammi ogni 5 s da mezzo minuto prima a mezzo minuto dopo: scegli il primo fotogramma dei titoli e conferma. La coppia si analizza di nuovo con quell'inizio (`--credits-start` di Dyadrr): il controllo del finale (l'italiano non deve fermarsi prima dei titoli) e la copertura lo usano al posto dell'inizio misurato da Dyadrr, e lo usa anche il merge.
+Quando Dyadrr non riconosce i titoli di coda, o li riconosce nel punto sbagliato, puoi segnare tu dove cominciano (con Dyadrr 0.35.0 o successivo, su una coppia che non si sta analizzando o unendo). La bandierina sotto un fotogramma, in **Finale del film** o nella timeline, apre i fotogrammi ogni 5 s da mezzo minuto prima a mezzo minuto dopo: scegli il primo fotogramma dei titoli e conferma. L'inizio si salva sulla coppia ([vedi sotto](#punti-segnati-a-mano-salvati-poi-uniti)) e Dyadrr lo riceve come `--credits-start`: il controllo del finale (l'italiano non deve fermarsi prima dei titoli) e la copertura lo usano al posto dell'inizio misurato da Dyadrr, e lo usa anche il merge.
 
-**Finale del film** dice allora che l'inizio è segnato a mano, e dove lo mettono i segnali (se riconoscono i titoli); **Usa l'inizio misurato da Dyadrr** lo toglie e analizza di nuovo la coppia.
+**Finale del film** dice allora che l'inizio è segnato a mano, e dove lo mettono i segnali (se riconoscono i titoli); **Usa l'inizio misurato da Dyadrr** lo toglie.
 
 ![La scelta del primo fotogramma dei titoli di coda, ogni 5 s](../img/screenshot/it/report-credits-start-dark.png)
 
@@ -144,9 +144,21 @@ Quando Dyadrr non riconosce i titoli di coda, o li riconosce nel punto sbagliato
 
 ### Segnare dove comincia e dove finisce il film in comune
 
-Quando i due file sono lo stesso film solo fino a un certo punto (un altro finale, una scena in più, un'introduzione diversa) e Dyadrr non lo trova da solo, puoi dirgli tu dove comincia o dove finisce il film in comune (con Dyadrr 0.36.0 o successivo, su una coppia che non si sta analizzando o unendo). La bandierina sotto un fotogramma della timeline apre i fotogrammi ogni 5 s lì intorno: scegli **Comincia il film in comune** o **Finisce il film in comune**, poi il fotogramma, e conferma. La coppia si analizza di nuovo con quel confine (`--common-start` e `--common-end` di Dyadrr): Dyadrr cerca il film in comune solo fra i confini, non legge oltre e lì taglia l'italiano senza chiedere; li usa anche il merge. La copertura e il controllo del finale restano: una fine segnata molto prima della fine del film, o prima dei titoli di coda, può far rifiutare la coppia.
+Quando i due file sono lo stesso film solo fino a un certo punto (un altro finale, una scena in più, un'introduzione diversa) e Dyadrr non lo trova da solo, puoi dirgli tu dove comincia o dove finisce il film in comune (con Dyadrr 0.36.0 o successivo, su una coppia che non si sta analizzando o unendo). La bandierina sotto un fotogramma della timeline apre i fotogrammi ogni 5 s lì intorno: scegli **Comincia il film in comune** o **Finisce il film in comune**, poi il fotogramma, e conferma. Il confine si salva sulla coppia ([vedi sotto](#punti-segnati-a-mano-salvati-poi-uniti)) e Dyadrr lo riceve come `--common-start` o `--common-end`: Dyadrr cerca il film in comune solo fra i confini, non legge oltre e lì taglia l'italiano senza chiedere; li usa anche il merge. La copertura e il controllo del finale restano: una fine segnata molto prima della fine del film, o prima dei titoli di coda, può far rifiutare la coppia.
 
-Un confine può solo restringere il film in comune: uno prima dell'inizio o dopo la fine misurati da Dyadrr non si usa, e il report ha l'avviso `COMMON_BOUNDARY_IGNORED`. Sopra la timeline il report dice quali confini sono segnati a mano, se Dyadrr li ha usati e cosa aveva misurato; i confini usati stanno nella timeline come *(segnato a mano)*. **Usa i confini misurati da Dyadrr** li toglie tutti e due e analizza di nuovo la coppia.
+Un confine oltre quello misurato da Dyadrr allarga fino a lì il film in comune, da Dyadrr 0.37.0 (`COMMON_BOUNDARY_EXTENDED`), salvo che Dyadrr trovi in mezzo il film a un altro spostamento (`COMMON_BOUNDARY_IGNORED`); prima della 0.37.0 non si usava mai. Sopra la timeline il report dice quali confini sono segnati a mano, se Dyadrr li ha usati e cosa aveva misurato; i confini usati stanno nella timeline come *(segnato a mano)*. **Usa i confini misurati da Dyadrr** li toglie tutti e due.
+
+### Punti segnati a mano: salvati, poi uniti
+
+I punti segnati a mano (l'inizio dei titoli di coda, dove comincia e dove finisce il film in comune) si salvano sulla coppia, senza un'analisi ogni volta (#175): segna tutti quelli che servono, cambiali o toglili, poi unisci.
+
+- Su una coppia **pronta** ogni punto si salva soltanto. Sopra il report un riquadro elenca i punti *non ancora analizzati*, con quello che usava l'ultima analisi; nella timeline sono segnati *(salvato, non analizzato)*. **Unisci…** li usa: `dyadrr merge` analizza comunque di nuovo la coppia prima di costruire il file, quindi li verifica lì, una volta, e si ferma con il motivo se con loro la coppia non si può più unire (o serve una scelta nuova: allora analizza di nuovo). **Analizza con questi punti** mostra prima il report con loro, se lo vuoi vedere; **Toglili** torna ai punti dell'ultima analisi.
+- Su una coppia **unita** con i file tenuti, il primo punto la riapre (come *Analizza e unisci di nuovo*, senza l'analisi): di nuovo pronta, i suoi file tenuti, poi come sopra.
+- Su una coppia **rifiutata**, fallita o fermata, un punto la analizza di nuovo con lui: si unisce solo una coppia pronta, e i punti possono essere proprio quello che la rende pronta.
+
+Con punti non analizzati il merge parte senza `--expect` di Dyadrr (i segni e il piano non sono più quelli confermati): Wayfinderr controlla prima che i due file siano ancora quelli analizzati (la stessa impronta che calcola Dyadrr: dimensione, data, il primo e l'ultimo MiB), altrimenti **Unisci…** dice di analizzare di nuovo.
+
+![Punti segnati a mano, salvati e non ancora analizzati, sopra il report](../img/screenshot/it/report-saved-marks-dark.png)
 
 ![La scelta di dove finisce il film in comune, ogni 5 s](../img/screenshot/it/report-common-bounds-dark.png)
 
@@ -372,7 +384,7 @@ Decodifica il video in 12 finestre di un minuto, solo per le coppie con i punti 
 
 Una coppia passa da sola alla sua scheda quando cambia stato (*Analizza di nuovo* su una coppia rifiutata la riporta in Active).
 
-**Unire di nuovo.** Una coppia unita si può analizzare e unire di nuovo finché i suoi due file sono tenuti (non cancellati, ancora sul disco): *Analizza e unisci di nuovo* nella scheda **Unite**, o un punto segnato sulla linea del tempo del suo report (la fine del film in comune, l'inizio dei titoli di coda). I due file tornano tenuti e la coppia torna in Active; il file unito e il suo report restano finché un nuovo merge non li sostituisce: **Unisci…** chiede allora di sostituire il file con lo stesso nome (quello nella cartella osservata si cancella, il caricamento sostituisce quello sul server). Con un file cancellato l'azione non c'è.
+**Unire di nuovo.** Una coppia unita si può analizzare e unire di nuovo finché i suoi due file sono tenuti (non cancellati, ancora sul disco): *Analizza e unisci di nuovo* nella scheda **Unite**, o un punto segnato sulla linea del tempo del suo report (la fine del film in comune, l'inizio dei titoli di coda), che la riapre senza un'analisi ([Punti segnati a mano](#punti-segnati-a-mano-salvati-poi-uniti)). I due file tornano tenuti e la coppia torna in Active; il file unito e il suo report restano finché un nuovo merge non li sostituisce: **Unisci…** chiede allora di sostituire il file con lo stesso nome (quello nella cartella osservata si cancella, il caricamento sostituisce quello sul server). Con un file cancellato l'azione non c'è.
 
 ![Analizza e unisci di nuovo: la conferma](../img/screenshot/it/merge-again-dark.png) La scheda è nell'indirizzo (`/merge?tab=refused`, `/merge?tab=merged`), e **← Merge** nella pagina di una coppia torna alla scheda della coppia.
 

@@ -159,8 +159,13 @@ export const uploadsApi = {
   clipUrl: (id: string, from: 'start' | 'end' | number, minutes: number) =>
     `/api/uploads/${id}/clip?${new URLSearchParams({ from: String(from), minutes: String(minutes) })}`,
   // One frame of the film as a JPEG (#152), at a time in seconds
-  frameUrl: (id: string, at: number, width = 320) =>
-    `/api/uploads/${id}/frame?${new URLSearchParams({ at: String(Math.max(0, Math.round(at * 1000) / 1000)), width: String(width) })}`,
+  // keyframe: the key frame at or just before the time, much quicker to read (the timeline, #176)
+  frameUrl: (id: string, at: number, width = 320, keyframe = false) =>
+    `/api/uploads/${id}/frame?${new URLSearchParams({
+      at: String(Math.max(0, Math.round(at * 1000) / 1000)),
+      width: String(width),
+      ...(keyframe ? { key: '1' } : {}),
+    })}`,
 };
 
 // local: a file not uploaded yet, released on the machine of its download client instead
@@ -295,6 +300,8 @@ export const mergeApi = {
       ...(originalLanguage === undefined ? {} : { originalLanguage }),
       ...marks,
     }),
+  // The points marked by hand saved on the pair (#175): no analysis on an eligible or merged pair
+  setMarks: (id: string, marks: Partial<HandMarks>) => apiClient.put<MergePair>(`/api/merge/pairs/${id}/marks`, marks),
   cancelPair: (id: string) => apiClient.post<MergePair>(`/api/merge/pairs/${id}/cancel`),
   removePair: (id: string) => apiClient.delete(`/api/merge/pairs/${id}`),
   // The two files of a merged pair as they stand now, and deleting some of them (issue #144)

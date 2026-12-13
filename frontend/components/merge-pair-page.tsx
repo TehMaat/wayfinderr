@@ -10,10 +10,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip } from '@/components/ui/tooltip';
 import { EmptyState } from '@/components/empty-state';
 import { ReportView } from '@/components/report/report-view';
+import { SavedMarksNote } from '@/components/report/saved-marks';
 import type { SpotFiles } from '@/components/report/spot-clips';
 import { mergeApi } from '@/lib/api';
 import { COMMON_BOUNDS_SINCE, CREDITS_START_SINCE, versionAtLeast, type DyadrrReport, type HandMarks } from '@/lib/dyadrr';
 import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS, reopenable } from '@/lib/merge';
+import { savedMarks } from '@/lib/timeline';
 import { useAppStore, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
@@ -22,7 +24,7 @@ export type PairTab = 'report' | 'merge-report' | 'logs';
 
 const hasMergeReport = (pair: MergePair) => Boolean(pair.mergeSummary);
 
-/** The pairs that can be analyzed again with the start of the end credits marked by hand (#164) */
+/** The pairs that can be given points marked by hand (#164): saved on an eligible pair, analyzed again on the others (#175) */
 const MARKABLE: readonly MergePair['status'][] = ['ELIGIBLE', 'REFUSED', 'ERROR', 'CANCELLED'];
 
 /** The pair from the store, fetched when the page is opened directly */
@@ -176,16 +178,18 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   const version = merge ? `${pair?.mergedAt}|${pair?.mergeReasonCode}|${pair?.status}` : `${pair?.completedAt}|${pair?.status}`;
 
   // The start of the end credits marked by hand (#164): on the analysis, with a Dyadrr that takes
-  // it, while the pair is not being analyzed or merged; the pair is analyzed again with it.
-  // The same for the boundaries of the film in common (#168), from Dyadrr 0.36.0
-  // A merged pair too, while both its files are kept: it is analyzed and merged again (#173)
+  // it, while the pair is not being analyzed or merged. The same for the boundaries of the film
+  // in common (#168), from Dyadrr 0.36.0. A merged pair too, while both its files are kept (#173).
+  // Each point is saved on the pair (#175): an eligible or merged pair is not analyzed again (the
+  // merge checks the points), one refused, failed or stopped is
   const markable = !merge && report && pair && (MARKABLE.includes(pair.status) || reopenable(pair));
-  const analyzeWith = async (marks: Partial<HandMarks>) => {
-    await mergeApi.analyzePair(id, undefined, marks);
+  const saveMarks = async (marks: Partial<HandMarks>) => {
+    await mergeApi.setMarks(id, marks);
     await useAppStore.getState().refreshMergePair(id);
   };
-  const creditsStart = markable && versionAtLeast(report.dyadrr, CREDITS_START_SINCE) ? (ms: number | null) => analyzeWith({ creditsStartMs: ms }) : null;
-  const commonBounds = markable && versionAtLeast(report.dyadrr, COMMON_BOUNDS_SINCE) ? analyzeWith : null;
+  const creditsStart = markable && versionAtLeast(report.dyadrr, CREDITS_START_SINCE) ? (ms: number | null) => saveMarks({ creditsStartMs: ms }) : null;
+  const commonBounds = markable && versionAtLeast(report.dyadrr, COMMON_BOUNDS_SINCE) ? saveMarks : null;
+  const saved = !merge && pair?.marksPending ? savedMarks(pair, pair.analyzedMarks) : [];
 
   useEffect(() => {
     let cancelled = false;
@@ -216,7 +220,10 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
           <Skeleton className="h-64 w-full" />
         </div>
       ) : report ? (
-        <ReportView report={report} files={spotFiles(report, uploads)} onCreditsStart={creditsStart} onCommonBounds={commonBounds} />
+        <div className="space-y-4">
+          {!merge && pair && pair.status === 'ELIGIBLE' && <SavedMarksNote pair={pair} />}
+          <ReportView report={report} files={spotFiles(report, uploads)} onCreditsStart={creditsStart} onCommonBounds={commonBounds} savedMarks={saved} />
+        </div>
       ) : (
         <Card>
           <EmptyState

@@ -352,8 +352,9 @@ with no scene cut), Dyadrr could not check that stretch and cut the Italian befo
 when the music is not enough. When it still stops early, mark on the timeline of the report where
 the film in common ends (where the credits start): a mark beyond the end Dyadrr measured widens it
 there (`COMMON_BOUNDARY_EXTENDED`), unless Dyadrr finds the film going on at another offset in
-between. On a pair already merged the mark analyzes it again (see *Merge again* in the
-[User guide](usage.md#merge-with-dyadrr)); the merged file is held until you upload it, unless
+between. The mark is saved on the pair, without an analysis: **Merge…** uses it and checks it
+(see *Points marked by hand* in the [User guide](usage.md#points-marked-by-hand-saved-then-merged));
+on a pair already merged it opens it again. The merged file is held until you upload it, unless
 **Choices** say *Upload it at once*.
 
 ### A twin on another machine "cannot be fetched"

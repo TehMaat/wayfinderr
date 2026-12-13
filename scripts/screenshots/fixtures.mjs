@@ -309,6 +309,28 @@ export const commonBoundsRoute = async (route, url) => {
   return framesRoute(route, url);
 };
 
+// ---- Points marked by hand, saved and not analyzed (issue #175) ------------
+
+/** demo-video-offset with the end of the film in common and the start of the credits saved, not analyzed yet */
+const SAVED_MARKS = { commonEndMs: 6_617_000, creditsStartMs: 6_590_000 };
+const withSavedMarks = (pair) =>
+  pair?.id === 'demo-video-offset'
+    ? {
+        ...pair,
+        ...SAVED_MARKS,
+        analyzedMarks: { creditsStartMs: null, commonStartMs: null, commonEndMs: pair.analyzedMarks?.commonEndMs ?? null },
+        marksPending: true,
+      }
+    : pair;
+
+export const savedMarksRoute = async (route, url) => {
+  if (route.request().method() !== 'GET' || !/^\/api\/merge\/pairs(\/demo-video-offset)?$/.test(url.pathname)) return false;
+  const response = await route.fetch();
+  const json = patchResponse(url, await response.json());
+  await route.fulfill({ response, json: Array.isArray(json) ? json.map(withSavedMarks) : withSavedMarks(json) });
+  return true;
+};
+
 // ---- The twin on another machine (issue #85) -------------------------------
 
 // The same as REMOTE_TWIN_DEMO in seed.ts

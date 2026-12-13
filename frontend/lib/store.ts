@@ -569,6 +569,10 @@ export interface MergePair {
   // The boundaries of the film in common marked by hand, passed as --common-start and --common-end (#168)
   commonStartMs: number | null;
   commonEndMs: number | null;
+  // The marks the last analysis used (from its report), and whether those above differ: saved by
+  // hand and not analyzed yet, the merge checks them (#175)
+  analyzedMarks: { creditsStartMs: number | null; commonStartMs: number | null; commonEndMs: number | null } | null;
+  marksPending: boolean;
   status: MergePairStatus;
   jobId: string | null;
   phase: string | null;

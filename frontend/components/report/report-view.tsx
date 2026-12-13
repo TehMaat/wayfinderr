@@ -40,7 +40,7 @@ import {
   type VideoMeasure,
 } from '@/lib/dyadrr';
 import { choiceValueLabel, fileName, MERGE_CHOICES } from '@/lib/merge';
-import { timeline } from '@/lib/timeline';
+import { timeline, type TimelineMark } from '@/lib/timeline';
 import type { MergeChoiceName } from '@/lib/store';
 import { cn, formatBitrate, formatBytes } from '@/lib/utils';
 import { locale, t } from '@/lib/i18n';
@@ -858,13 +858,16 @@ export function ReportView({
   files = null,
   onCreditsStart = null,
   onCommonBounds = null,
+  savedMarks = [],
 }: {
   report: DyadrrReport;
   files?: SpotFiles | null;
-  /** Marks the start of the end credits by hand and analyzes the pair again (#164); null when it cannot be done now */
+  /** Marks the start of the end credits by hand and saves it on the pair (#164, #175); null when it cannot be done now */
   onCreditsStart?: CreditsStartSetter | null;
-  /** Marks the boundaries of the film in common by hand and analyzes the pair again (#168); null when it cannot be done now */
+  /** Marks the boundaries of the film in common by hand and saves them on the pair (#168, #175); null when it cannot be done now */
   onCommonBounds?: CommonBoundsSetter | null;
+  /** The points saved on the pair and not analyzed yet, for the timeline (#175) */
+  savedMarks?: TimelineMark[];
 }) {
   const sections = reportSections(report, files !== null);
   const filmEnd =
@@ -899,7 +902,7 @@ export function ReportView({
           )}
           {id === 'timeline' && files && (
             <Section id="timeline" title={t('Timeline')} icon={GalleryHorizontal}>
-              <Timeline report={report} files={files} onCreditsStart={onCreditsStart} onCommonBounds={onCommonBounds} />
+              <Timeline report={report} files={files} onCreditsStart={onCreditsStart} onCommonBounds={onCommonBounds} saved={savedMarks} />
             </Section>
           )}
           {id === 'checkpoints' && (

@@ -128,15 +128,15 @@ Frames are read by Wayfinderr when the section is shown, from the files still on
 
 The report of a pair has a **Timeline** section: **Show the timeline** shows the better video from the start to the end of the film, a frame every minute (or every 30 s or 5 minutes), to see where the end credits really start, or where something changes, without opening the file. Under the frames are the points of the report: where the film in common and the Italian start and stop, and where the end credits start. A click on a frame shows the same point in both files, with the clips to download, as for the points of a warning.
 
-Nothing is read until the timeline is opened; then the frames are read a few at a time as they come into view, so a film of two hours (about 120 frames) fills in while you scroll. It needs the better video (or the merged file) still on this machine, like the other frames.
+Nothing is read until the timeline is opened; then the frames are read a few at a time as they come into view, so a film of two hours (about 120 frames) fills in while you scroll. To be quick, each frame of the timeline is the nearest key frame before its time (on a Blu-ray, usually less than a second before); a click and the choice of a point show the exact frame instead. It needs the better video (or the merged file) still on this machine, like the other frames.
 
 ![The timeline of a pair's report, a frame every 5 minutes](../img/screenshot/en/report-timeline-dark.png)
 
 ### Marking the start of the end credits
 
-When Dyadrr does not recognize the end credits, or recognizes them in the wrong place, you can mark where they start (with Dyadrr 0.35.0 or later, on a pair that is not being analyzed or merged). The small flag under a frame, in **Film ending** or in the timeline, opens the frames every 5 s from half a minute before to half a minute after it: choose the first frame of the credits and confirm. The pair is analyzed again with that start (Dyadrr's `--credits-start`): the ending check (the Italian must not stop before the credits) and the coverage use it instead of the start Dyadrr measured, and the merge uses it too.
+When Dyadrr does not recognize the end credits, or recognizes them in the wrong place, you can mark where they start (with Dyadrr 0.35.0 or later, on a pair that is not being analyzed or merged). The small flag under a frame, in **Film ending** or in the timeline, opens the frames every 5 s from half a minute before to half a minute after it: choose the first frame of the credits and confirm. The start is saved on the pair ([see below](#points-marked-by-hand-saved-then-merged)) and Dyadrr gets it as `--credits-start`: the ending check (the Italian must not stop before the credits) and the coverage use it instead of the start Dyadrr measured, and the merge uses it too.
 
-**Film ending** then says that the start was marked by hand, and where the signals put it (if they recognize the credits); **Use the start Dyadrr measured** takes it away and analyzes the pair again.
+**Film ending** then says that the start was marked by hand, and where the signals put it (if they recognize the credits); **Use the start Dyadrr measured** takes it away.
 
 ![Choosing the first frame of the end credits, every 5 s](../img/screenshot/en/report-credits-start-dark.png)
 
@@ -144,9 +144,21 @@ When Dyadrr does not recognize the end credits, or recognizes them in the wrong 
 
 ### Marking where the film in common starts and ends
 
-When the two files are the same film only up to a point (another ending, an extra scene, a different intro) and Dyadrr does not find it by itself, you can tell it where the film in common starts or ends (with Dyadrr 0.36.0 or later, on a pair that is not being analyzed or merged). The flag under a frame of the timeline opens the frames every 5 s around it: choose **Film in common starts** or **Film in common ends**, then the frame, and confirm. The pair is analyzed again with that boundary (Dyadrr's `--common-start` and `--common-end`): Dyadrr looks for the film in common only between the boundaries, does not read beyond them, and cuts the Italian there without asking; the merge uses them too. The coverage and the ending check stay: an end marked long before the end of the film, or before the end credits, can make the pair refused.
+When the two files are the same film only up to a point (another ending, an extra scene, a different intro) and Dyadrr does not find it by itself, you can tell it where the film in common starts or ends (with Dyadrr 0.36.0 or later, on a pair that is not being analyzed or merged). The flag under a frame of the timeline opens the frames every 5 s around it: choose **Film in common starts** or **Film in common ends**, then the frame, and confirm. The boundary is saved on the pair ([see below](#points-marked-by-hand-saved-then-merged)) and Dyadrr gets it as `--common-start` or `--common-end`: Dyadrr looks for the film in common only between the boundaries, does not read beyond them, and cuts the Italian there without asking; the merge uses them too. The coverage and the ending check stay: an end marked long before the end of the film, or before the end credits, can make the pair refused.
 
-A boundary only narrows the film in common: one before the start or after the end Dyadrr measures is not used, and the report has the warning `COMMON_BOUNDARY_IGNORED`. Above the timeline the report says which boundaries were marked by hand, whether Dyadrr used them and what it measured; the boundaries used are on the timeline as *(marked by hand)*. **Use the boundaries Dyadrr measured** takes both away and analyzes the pair again.
+A boundary beyond the one Dyadrr measures widens the film in common up to it from Dyadrr 0.37.0 (`COMMON_BOUNDARY_EXTENDED`), unless Dyadrr finds the film going on at another offset in between (`COMMON_BOUNDARY_IGNORED`); before 0.37.0 it was never used. Above the timeline the report says which boundaries were marked by hand, whether Dyadrr used them and what it measured; the boundaries used are on the timeline as *(marked by hand)*. **Use the boundaries Dyadrr measured** takes both away.
+
+### Points marked by hand: saved, then merged
+
+The points marked by hand (the start of the end credits, where the film in common starts and ends) are saved on the pair, without an analysis each time (#175): mark all you need, change them or take them back, then merge.
+
+- On an **eligible** pair each point is only saved. Above the report a box lists the points *not analyzed yet*, with what the last analysis used; on the timeline they are marked *(saved, not analyzed)*. **Merge…** uses them: `dyadrr merge` analyzes the pair again anyway before it builds the file, so it checks them there, once, and stops with the reason if with them the pair can no longer be merged (or a new choice is needed: then analyze again). **Analyze with these points** shows the report with them first, if you want to see it; **Take them back** goes back to the points of the last analysis.
+- On a **merged** pair whose files are kept, the first point opens it again (as *Analyze and merge again*, without the analysis): eligible again, its files held, then the same as above.
+- On a pair **refused**, failed or stopped, a point analyzes it again with it: only an eligible pair is merged, and the points can be what makes it eligible.
+
+With points not analyzed, the merge runs without Dyadrr's `--expect` (the marks and the plan are no longer those confirmed): Wayfinderr first checks that the two files are still those analyzed (the same fingerprint Dyadrr computes: size, date, the first and last MiB), else **Merge…** says to analyze again.
+
+![Points marked by hand, saved and not analyzed yet, above the report](../img/screenshot/en/report-saved-marks-dark.png)
 
 ![Choosing where the film in common ends, every 5 s](../img/screenshot/en/report-common-bounds-dark.png)
 
@@ -371,7 +383,7 @@ It decodes the video in 12 windows of a minute, only for the pairs whose checkpo
 
 A pair moves to its tab by itself when its status changes (*Analyze again* on a refused pair brings it back to Active).
 
-**Merge again.** A merged pair can be analyzed and merged again while both its files are kept (not deleted, still on the disk): *Analyze and merge again* in the **Merged** tab, or a point marked on the timeline of its report (the end of the film in common, the start of the end credits). The two files are held again and the pair goes back to Active; the merged file and its report stay until a new merge replaces them: **Merge…** then asks to replace the file with the same name (the one in the watch folder is deleted, the upload replaces the one on the server). With a file deleted the action is not offered.
+**Merge again.** A merged pair can be analyzed and merged again while both its files are kept (not deleted, still on the disk): *Analyze and merge again* in the **Merged** tab, or a point marked on the timeline of its report (the end of the film in common, the start of the end credits), which opens it again without an analysis ([Points marked by hand](#points-marked-by-hand-saved-then-merged)). The two files are held again and the pair goes back to Active; the merged file and its report stay until a new merge replaces them: **Merge…** then asks to replace the file with the same name (the one in the watch folder is deleted, the upload replaces the one on the server). With a file deleted the action is not offered.
 
 ![Analyze and merge again: the confirmation](../img/screenshot/en/merge-again-dark.png) The tab is in the address (`/merge?tab=refused`, `/merge?tab=merged`), and **← Merge** on a pair's page goes back to the pair's tab.
 

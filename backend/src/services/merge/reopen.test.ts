@@ -7,9 +7,12 @@ import { MergePair, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import { db } from '../database.js';
 import { dyadrr } from './index.js';
+import { fingerprint } from './marks.js';
 import { MERGED_FILE_MESSAGE, mergePairs } from './pairs.js';
+import { ripper } from '../ripper/index.js';
 
-// The merged file uploaded by hand (#172), and a merged pair analyzed again (#173)
+// The merged file uploaded by hand (#172), a merged pair analyzed again (#173), and the marks
+// saved without an analysis (#175)
 
 const watch = config.WATCH_DIR;
 const merge = { ...config.MERGE };
@@ -69,7 +72,14 @@ const setUp = (over: { pair?: Partial<MergePair>; uploads?: (fileA: string, file
     return upload;
   });
   mock.method(db, 'getSettings', async () => over.settings ?? {});
-  mock.method(dyadrr, 'submit', async () => 'job-1');
+  const jobs: Record<string, unknown>[] = [];
+  mock.method(dyadrr, 'submit', async (job: Record<string, unknown>) => {
+    jobs.push(job);
+    return 'job-1';
+  });
+  mock.method(db, 'isUploadFileNameUsed', async () => false);
+  mock.method(db, 'getUploadByPath', async () => null);
+  mock.method(ripper, 'writing', async () => false);
   mock.method(dyadrr, 'toJobPath', (file: string) => file);
   const done = () => {
     mock.restoreAll();
@@ -79,7 +89,7 @@ const setUp = (over: { pair?: Partial<MergePair>; uploads?: (fileA: string, file
     (config.RIP as { LANGUAGE: string }).LANGUAGE = language;
     rmSync(dir, { recursive: true, force: true });
   };
-  return { fileA, fileB, outputPath, pair: () => pair, uploads, updates, held, done };
+  return { fileA, fileB, outputPath, pair: () => pair, uploads, updates, held, jobs, done };
 };
 
 test('the merged file: held until uploaded by hand by default, uploaded at once with "auto" (#172)', async () => {
@@ -145,6 +155,100 @@ test('a merged pair whose file is gone is not analyzed again (#173)', async () =
     rmSync(u.fileB);
     await assert.rejects(mergePairs.analyze('p'), /cannot be analyzed again: already gone from the watch folder/);
     assert.equal(u.pair().status, 'MERGED');
+  } finally {
+    u.done();
+  }
+});
+
+/** The report of an eligible analysis of the two files, with the marks it was run with */
+const eligibleReport = async (fileA: string, fileB: string, args: Record<string, number | null> = {}) =>
+  JSON.stringify({
+    decision: 'eligible',
+    arguments: { creditsStartMs: null, commonStartMs: null, commonEndMs: null, ...args },
+    inputs: [{ fingerprint: await fingerprint(fileA) }, { fingerprint: await fingerprint(fileB) }],
+    roles: { reference: 0, donor: 1 },
+    choices: [],
+  });
+
+const heldUploads = (fileA: string, fileB: string) => [
+  { id: 'a', status: 'HELD', filepath: fileA, filename: path.basename(fileA) },
+  { id: 'b', status: 'HELD', filepath: fileB, filename: path.basename(fileB) },
+] as Partial<Upload>[];
+
+test('the marks on an eligible pair: saved, no analysis; the pair says they are not analyzed yet (#175)', async () => {
+  const t = setUp({ pair: { status: 'ELIGIBLE', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null }, uploads: heldUploads });
+  try {
+    (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
+    const saved = await mergePairs.setMarks('p', { commonEndMs: 7_157_000 });
+    assert.equal(saved.status, 'ELIGIBLE');
+    assert.equal(t.pair().commonEndMs, 7_157_000);
+    assert.equal(t.jobs.length, 0);
+    assert.equal(saved.marksPending, true);
+    assert.deepEqual(saved.analyzedMarks, { creditsStartMs: null, commonStartMs: null, commonEndMs: null });
+    // Another one, and one taken back: still no analysis
+    await mergePairs.setMarks('p', { creditsStartMs: 7_157_000 });
+    const back = await mergePairs.setMarks('p', { commonEndMs: null });
+    assert.deepEqual([t.pair().creditsStartMs, t.pair().commonEndMs], [7_157_000, null]);
+    assert.equal(back.marksPending, true);
+    assert.equal(t.jobs.length, 0);
+    // The marks the analysis used: nothing pending
+    const none = await mergePairs.setMarks('p', { creditsStartMs: null });
+    assert.equal(none.marksPending, false);
+    await assert.rejects(mergePairs.setMarks('p', { commonStartMs: 9_000, commonEndMs: 8_000 }), /start before it ends/);
+  } finally {
+    t.done();
+  }
+});
+
+test('the marks on a merged pair: opened again, eligible, no analysis (#175, #173)', async () => {
+  const t = setUp();
+  try {
+    (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
+    const saved = await mergePairs.setMarks('p', { commonEndMs: 7_157_000 });
+    assert.equal(saved.status, 'ELIGIBLE');
+    assert.equal(t.jobs.length, 0);
+    assert.equal(t.uploads[0]!.status, 'HELD');
+    assert.deepEqual(t.held, ['a']);
+    assert.equal(t.pair().outputPath, t.outputPath);
+  } finally {
+    t.done();
+  }
+});
+
+test('the marks on a refused pair: analyzed again with them (#175)', async () => {
+  const t = setUp({ pair: { status: 'REFUSED', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null }, uploads: heldUploads });
+  try {
+    const result = await mergePairs.setMarks('p', { commonEndMs: 7_157_000 });
+    assert.equal(result.status, 'ANALYZING');
+    assert.equal(t.jobs.length, 1);
+    assert.equal(t.jobs[0]!.command, 'analyze');
+    assert.equal(t.jobs[0]!.commonEndMs, 7_157_000);
+  } finally {
+    t.done();
+  }
+});
+
+test('a merge with marks not analyzed: without --expect, with the marks, once the files are checked (#175)', async () => {
+  const t = setUp({ pair: { status: 'ELIGIBLE', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, commonEndMs: 7_157_000 }, uploads: heldUploads });
+  try {
+    (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
+    const merging = await mergePairs.merge('p', { outputName: 'Il Faro sul Delta (1987)' });
+    assert.equal(merging.status, 'MERGING');
+    assert.equal(t.jobs.length, 1);
+    assert.equal(t.jobs[0]!.command, 'merge');
+    assert.equal(t.jobs[0]!.expect, undefined);
+    assert.equal(t.jobs[0]!.commonEndMs, 7_157_000);
+  } finally {
+    t.done();
+  }
+  // A file changed since the analysis: no merge
+  const u = setUp({ pair: { status: 'ELIGIBLE', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, commonEndMs: 7_157_000 }, uploads: heldUploads });
+  try {
+    (u.pair() as { report: string }).report = await eligibleReport(u.fileA, u.fileB);
+    writeFileSync(u.fileB, 'un altro file');
+    await assert.rejects(mergePairs.merge('p', { outputName: 'Il Faro sul Delta (1987)' }), /ITA\.mkv: not the file analyzed, analyze again/);
+    assert.equal(u.jobs.length, 0);
+    assert.equal(u.pair().status, 'ELIGIBLE');
   } finally {
     u.done();
   }
