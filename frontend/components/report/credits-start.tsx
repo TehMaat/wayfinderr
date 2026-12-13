@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { DyadrrReport } from '@/lib/dyadrr';
 import { formatMs } from '@/lib/merge';
-import { refineFrames, timeline } from '@/lib/timeline';
+import { markMs, refineFrames, timeline } from '@/lib/timeline';
 import { cn, errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { Frame, videoUpload } from './frame';
@@ -107,7 +107,8 @@ export function MarkPointDialog({
     setBusy(true);
     setError(null);
     try {
-      await onMark(kind, chosen);
+      // The frames keep the report's decimals: the pair takes whole ms (#179)
+      await onMark(kind, markMs(chosen));
       onClose();
     } catch (err) {
       setError(errorMessage(err, t('Could not save the point')));

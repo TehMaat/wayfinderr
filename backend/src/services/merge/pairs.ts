@@ -1074,7 +1074,7 @@ class MergePairs extends EventEmitter {
       if (value === undefined) return pair[name];
       if (value === null) return null;
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || (name === 'creditsStartMs' && value === 0)) {
-        throw new MergeError(`${name} must be a time in ms on the better video, or null`, 400);
+        throw new MergeError(`${name} must be a whole number of ms on the better video, or null`, 400);
       }
       if (pair.dyadrrVersion && !versionAtLeast(pair.dyadrrVersion, since)) {
         throw new MergeError(tooOld(pair.dyadrrVersion), 400);

@@ -126,6 +126,13 @@ export function refineFrames(atMs: number, filmStartMs: number, filmEndMs: numbe
   return times;
 }
 
+/**
+ * The point marked by hand as it is saved on the pair (#179): a whole number of ms, as the API
+ * and Dyadrr's options take it. The report's times have three decimals (a video that starts at
+ * 41.708 ms), and the frames to choose from keep them.
+ */
+export const markMs = (ms: number): number => Math.round(ms);
+
 /** What became of a boundary of the film in common marked by hand (#168) */
 export type HandBoundState = 'applied' | 'extended' | 'ignored' | 'unknown';
 

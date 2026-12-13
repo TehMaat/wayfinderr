@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-12-13
+
+### Fixed
+
+- **A point marked by hand is saved from any frame**: on a film whose video does not start exactly at 0 (Dyadrr gives its start with decimals, such as 41.708 ms), choosing a frame in **Where the end credits start**, or where the film in common starts or ends, failed with `creditsStartMs must be a time in ms on the better video, or null`. The point is now saved rounded to the ms, and the message says a whole number of ms is expected (#179).
+
 ## [0.62.0] - 2026-12-13
 
 ### New
