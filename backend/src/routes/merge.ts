@@ -155,6 +155,18 @@ router.post('/pairs/:id/analyze', async (req: Request, res: Response) => {
   }
 });
 
+// PUT the points marked by hand (#175): { creditsStartMs, commonStartMs, commonEndMs }, each a
+// time in ms, null for the measured one, left out to keep the pair's. Saved without an analysis
+// on an eligible or merged pair (the merge checks them); a refused one is analyzed again
+router.put('/pairs/:id/marks', async (req: Request, res: Response) => {
+  try {
+    const { creditsStartMs, commonStartMs, commonEndMs } = req.body ?? {};
+    res.json(await mergePairs.setMarks(req.params.id, { creditsStartMs, commonStartMs, commonEndMs }));
+  } catch (error) {
+    fail(res, error, 'save the marks');
+  }
+});
+
 // GET the merged file's default name, and whether a file with that name is already there (?name= to check another)
 router.get('/pairs/:id/merge-preview', async (req: Request, res: Response) => {
   try {

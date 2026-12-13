@@ -14,14 +14,14 @@ import type { SpotFiles } from './spot-clips';
 
 /**
  * Marks the start of the end credits by hand (#164), or null to go back to the one measured:
- * the pair is analyzed again with it (Dyadrr's --credits-start). Absent when it cannot be done
+ * saved on the pair for the merge (#175; Dyadrr's --credits-start). Absent when it cannot be done
  * now (an older Dyadrr, a pair being analyzed or merged, the merge report).
  */
 export type CreditsStartSetter = (ms: number | null) => Promise<void>;
 
 /**
  * Marks the boundaries of the film in common by hand (#168), null to go back to the one measured,
- * left out to keep the pair's: the pair is analyzed again with them (Dyadrr's --common-start and
+ * left out to keep the pair's: saved on the pair for the merge (#175; Dyadrr's --common-start and
  * --common-end, 0.36.0 or later). Absent when it cannot be done now.
  */
 export type CommonBoundsSetter = (bounds: { commonStartMs?: number | null; commonEndMs?: number | null }) => Promise<void>;
@@ -43,12 +43,12 @@ const KIND_TITLES: Record<MarkKind, string> = {
 
 const KIND_HELP: Record<MarkKind, string> = {
   'common-start': t(
-    'Choose the first frame where the two files show the same film. Dyadrr analyzes the pair again: it looks for the film in common only from here, and the Italian starts here at the earliest. It only narrows the film in common: a point before the one it measures is not used.'
+    'Choose the first frame where the two files show the same film: Dyadrr looks for the film in common only from here, and the Italian starts here at the earliest. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.'
   ),
   'common-end': t(
-    'Choose the last frame where the two files show the same film. Dyadrr analyzes the pair again: it looks for the film in common only up to here, and the Italian stops here at the latest. It only narrows the film in common: a point after the one it measures is not used.'
+    'Choose the last frame where the two files show the same film: Dyadrr looks for the film in common only up to here, and the Italian stops here at the latest. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.'
   ),
-  credits: t('Choose the first frame of the end credits. Dyadrr analyzes the pair again from it: the ending check and the coverage use it instead of the start it measured.'),
+  credits: t('Choose the first frame of the end credits: the ending check and the coverage use it instead of the start Dyadrr measured. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.'),
 };
 
 const kindAction = (kind: MarkKind, time: string) =>
@@ -75,8 +75,8 @@ export function MarkCreditsButton({ onClick, title = t('Mark the start of the en
 
 /**
  * The frames around one, every 5 s: the point chosen among the kinds offered (the start of the end
- * credits, #164; where the film in common starts or ends, #168) is marked at one of them, and the
- * pair is analyzed again with it.
+ * credits, #164; where the film in common starts or ends, #168) is marked at one of them, and
+ * saved on the pair (#175).
  */
 export function MarkPointDialog({
   report,
@@ -110,7 +110,7 @@ export function MarkPointDialog({
       await onMark(kind, chosen);
       onClose();
     } catch (err) {
-      setError(errorMessage(err, t('Could not analyze again')));
+      setError(errorMessage(err, t('Could not save the point')));
       setBusy(false);
     }
   };

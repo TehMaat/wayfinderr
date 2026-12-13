@@ -17,6 +17,32 @@ export interface TimelineMark {
   atMs: number;
   /** Marked by hand (#164, #168): the start of the end credits or a boundary of the film in common Dyadrr took */
   byHand: boolean;
+  /** Marked by hand and saved on the pair, not analyzed yet (#175): the merge checks it */
+  saved?: boolean;
+}
+
+/** The points marked by hand saved on a pair (#175), as the pair gives them: in ms, null for none */
+export interface SavedMarks {
+  creditsStartMs: number | null;
+  commonStartMs: number | null;
+  commonEndMs: number | null;
+}
+
+/**
+ * The points saved on the pair that its last analysis did not use (#175), to show on the
+ * timeline: each one saved and different from the one analyzed. A point taken back (null) is
+ * not on the timeline.
+ */
+export function savedMarks(saved: SavedMarks, analyzed: SavedMarks | null): TimelineMark[] {
+  if (!analyzed) return [];
+  const points: [TimelineMarkKind, keyof SavedMarks][] = [
+    ['common-start', 'commonStartMs'],
+    ['common-end', 'commonEndMs'],
+    ['credits', 'creditsStartMs'],
+  ];
+  return points
+    .filter(([, name]) => saved[name] !== null && saved[name] !== analyzed[name])
+    .map(([kind, name]) => ({ kind, atMs: saved[name]!, byHand: true, saved: true }));
 }
 
 export interface TimelineFrame {
@@ -68,10 +94,13 @@ export function timelineMarks(report: DyadrrReport): TimelineMark[] {
  * end; each with the points of the report up to the next one. null when the report does not say
  * how long the film is.
  */
-export function timeline(report: DyadrrReport, stepMs: number = DEFAULT_TIMELINE_STEP): Timeline | null {
+export function timeline(report: DyadrrReport, stepMs: number = DEFAULT_TIMELINE_STEP, saved: TimelineMark[] = []): Timeline | null {
   const f = film(report);
   if (!f || !(f.endMs > f.startMs) || !(stepMs > 0)) return null;
-  const marks = timelineMarks(report).filter((m) => m.atMs >= f.startMs && m.atMs < f.endMs);
+  // The points saved and not analyzed (#175) after those of the report at the same time
+  const marks = [...timelineMarks(report), ...saved]
+    .filter((m) => m.atMs >= f.startMs && m.atMs < f.endMs)
+    .sort((a, b) => a.atMs - b.atMs || MARK_ORDER.indexOf(a.kind) - MARK_ORDER.indexOf(b.kind) || Number(Boolean(a.saved)) - Number(Boolean(b.saved)));
   const frames: TimelineFrame[] = [];
   for (let atMs = f.startMs; atMs < f.endMs; atMs += stepMs) {
     frames.push({ atMs, marks: marks.filter((m) => m.atMs >= atMs && m.atMs < atMs + stepMs) });

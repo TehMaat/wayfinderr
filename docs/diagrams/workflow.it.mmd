@@ -15,9 +15,10 @@ flowchart TB
     W["Cartella osservata<br/><i>un rip, o MakeMKV a mano</i>"]:::src
     T["Lettura delle tracce<br/><i>ffprobe: audio e sottotitoli italiani</i>"]
     H["Tenuto per un merge<br/><i>senza italiano, o con un gemello</i>"]:::opt
+    N["Analisi di Dyadrr<br/><i>lo spostamento, il film in comune</i>"]:::opt
     M["Merge con Dyadrr<br/><i>video migliore + audio italiano</i>"]:::opt
     W --> T
-    T -.-> H -. "in coppia" .-> M
+    T -.-> H -. "in coppia" .-> N -. "punti a mano<br/>(salvati, li verifica il merge)" .-> M
   end
   subgraph UP["3 · Caricamento"]
     direction LR

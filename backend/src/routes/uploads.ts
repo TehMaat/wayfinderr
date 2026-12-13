@@ -191,7 +191,7 @@ router.get('/:id/clip', async (req: Request, res: Response) => {
 const frameQueue = new FrameQueue();
 const frameCache = new FrameCache();
 
-// GET one frame of the film as a JPEG (?at=<seconds>&width=<64-640>), read without touching the file
+// GET one frame of the film as a JPEG (?at=<seconds>&width=<64-640>&key=1), read without touching the file
 // The twin of a held file on another machine (issue #85): GET what fetching it would do, looked
 // at again now; POST fetch starts the copy into the watch folder; DELETE fetch stops it
 const fetchFail = (res: Response, error: unknown, what: string) => {

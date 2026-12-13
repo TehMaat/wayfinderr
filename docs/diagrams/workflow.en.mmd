@@ -15,9 +15,10 @@ flowchart TB
     W["Watch folder<br/><i>a rip, or MakeMKV by hand</i>"]:::src
     T["Read the tracks<br/><i>ffprobe: Italian audio, subtitles</i>"]
     H["Held for a merge<br/><i>no Italian, or a twin around</i>"]:::opt
+    N["Analysis by Dyadrr<br/><i>the offset, the film in common</i>"]:::opt
     M["Merge with Dyadrr<br/><i>better video + Italian audio</i>"]:::opt
     W --> T
-    T -.-> H -. "paired" .-> M
+    T -.-> H -. "paired" .-> N -. "points by hand<br/>(saved, checked by the merge)" .-> M
   end
   subgraph UP["3 · Upload"]
     direction LR

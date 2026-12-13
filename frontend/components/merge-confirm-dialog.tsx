@@ -107,6 +107,11 @@ export function MergeConfirmDialog({
           <DialogDescription>
             {t('Dyadrr checks that nothing changed since the analysis, adds the Italian audio and subtitles to the better video without re-encoding, and verifies the result. The merged file is then held until you upload it, or goes to the upload queue, as Choices say.')}</DialogDescription>
         </DialogHeader>
+        {pair.marksPending && (
+          <p className="rounded-md border border-info/40 bg-info/10 p-2 text-xs">
+            {t('Points marked by hand are saved and not analyzed yet: Dyadrr analyzes the pair with them before it merges, and stops if they make it not eligible or need a choice not made here. The choices below are those of the last analysis.')}
+          </p>
+        )}
 
         {loading ? (
           <div className="flex justify-center py-6">

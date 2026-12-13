@@ -177,7 +177,7 @@ export function FilmEnding({
             >
               {t('Use the start Dyadrr measured')}
             </Button>
-            {t('The pair is analyzed again without the start marked by hand.')}
+            {t('The start marked by hand is taken back: the merge uses the one Dyadrr measured.')}
           </p>
         )}
         {onCreditsStart && !e.byHand && (

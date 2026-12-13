@@ -368,9 +368,10 @@ Dyadrr 0.37.0 il tratto fino alla fine si controlla con la musica dei titoli, e 
 quando la musica non basta. Se si ferma ancora prima, segna sulla linea del tempo del report dove
 finisce il film in comune (dove cominciano i titoli): un segno oltre la fine misurata da Dyadrr la
 allarga fin lì (`COMMON_BOUNDARY_EXTENDED`), a meno che Dyadrr trovi in mezzo il film a un altro
-spostamento. Su una coppia già unita il segno la analizza di nuovo (vedi *Unire di nuovo* nella
-[Guida](usage.md#merge-con-dyadrr)); il file unito resta tenuto finché non lo carichi tu, a meno
-che **Scelte** dica *Caricalo subito*.
+spostamento. Il segno si salva sulla coppia, senza un'analisi: **Unisci…** lo usa e lo verifica
+(vedi *Punti segnati a mano* nella [Guida](usage.md#punti-segnati-a-mano-salvati-poi-uniti)); su
+una coppia già unita la riapre. Il file unito resta tenuto finché non lo carichi tu, a meno che
+**Scelte** dica *Caricalo subito*.
 
 ### Un gemello su un'altra macchina "non si può recuperare"
 

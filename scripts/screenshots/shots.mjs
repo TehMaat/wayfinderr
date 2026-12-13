@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
+import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -340,6 +340,16 @@ export const shots = [
       // The last frame where the two files show the same film, at 1:50:30
       await dialog.locator('.grid button').nth(12).click();
       await page.waitForTimeout(600);
+    },
+  },
+  {
+    // Points marked by hand, saved on an eligible pair and not analyzed yet: the merge checks them (#175)
+    name: 'report-saved-marks',
+    path: '/merge/pairs/demo-video-offset/report',
+    route: savedMarksRoute,
+    prepare: async (page, tx) => {
+      await page.getByText(tx('Points marked by hand, not analyzed yet')).waitFor();
+      await page.waitForTimeout(400);
     },
   },
   { name: 'login', path: '/', signedOut: true },

@@ -4,6 +4,20 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-13
+
+### New
+
+- **Points marked by hand without an analysis each time**: the start of the end credits and where the film in common starts and ends are saved on the pair. Mark all you need, change them or take them back, then **Merge…**: Dyadrr analyzes the pair again anyway before it merges, so it checks them there, once. Above the report a box lists the points not analyzed yet, with **Analyze with these points** to see the report with them first, and **Take them back**; on the timeline they are marked *(saved, not analyzed)*. A merged pair is opened again by the first point, without an analysis; a refused pair is still analyzed again with it (#175).
+
+### Fixed
+
+- **The timeline of a report loads much faster**: each of its frames is the key frame at or just before its time (on a Blu-ray, usually less than a second before), so only that frame is decoded; the HDR to SDR conversion runs after the frame is scaled down instead of on the 4K frame; three frames are read at a time instead of two. About three times quicker on a 4K HDR test file; the frames of a point you click, and those to choose a point from, stay exact (#176).
+
+### Upgrade notes
+
+- With points marked by hand and not analyzed, the merge runs without Dyadrr's `--expect`: Wayfinderr checks first that the two files are still those analyzed (the same fingerprint Dyadrr computes), and Dyadrr checks the points in the analysis it makes before merging (#175).
+
 ## [0.60.0] - 2026-12-13
 
 ### New
