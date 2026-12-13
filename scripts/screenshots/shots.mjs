@@ -121,6 +121,16 @@ export const shots = [
     },
   },
   {
+    // A merged pair analyzed and merged again, its two files kept (issue #173)
+    name: 'merge-again',
+    path: '/merge?tab=merged',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Analyze and merge again') }).first().click();
+      await page.getByRole('dialog').getByText(tx('Analyze the merged pair again?')).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
     // Two rips of one film paired: the names they get, so that the merged file has the usual one (issue #112)
     name: 'merge-pair',
     path: '/merge',

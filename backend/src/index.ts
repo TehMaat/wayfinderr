@@ -274,6 +274,8 @@ mergePairs.on('pair-removed', ({ pairId }) => broadcast({ type: 'merge-pair-remo
 mergePairs.on('pair-progress', (event) => broadcast({ type: 'merge-pair-progress', ...event }));
 mergePairs.on('upload-merged', ({ uploadId }) => broadcast({ type: 'upload-merged', uploadId }));
 mergePairs.on('upload-renamed', ({ uploadId }) => broadcast({ type: 'upload-renamed', uploadId }));
+// Held by hand: a merged file until uploaded (#172), the files of a merged pair analyzed again (#173)
+mergePairs.on('upload-held', ({ uploadId }) => broadcast({ type: 'upload-held', uploadId, kind: 'MANUAL' }));
 // Held by hand (an upload, or a file of a planned pair already there)
 manualHolds.on('upload-held', ({ uploadId, kind }) => broadcast({ type: 'upload-held', uploadId, kind }));
 // Planned pairs: the Merge page refetches them
@@ -393,10 +395,12 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
       size: fileSize.toString(),
     });
 
-    // A merged file: uploaded as it is (it would look like the twin of its own inputs)
+    // A merged file: held until uploaded by hand, or uploaded as it is (it would look like
+    // the twin of its own inputs)
     const mergedFrom = await mergePairs.isMergeOutput(event.filepath);
     if (mergedFrom) {
       await mergePairs.setOutputUpload(mergedFrom.id, upload.id);
+      if (await mergePairs.holdMergedFile(upload.id)) return;
     } else if (await holdForMerge(upload.id)) {
       // Merging on: a file without Italian audio, or one with a twin around, waits for a merge
       return;
@@ -496,7 +500,9 @@ const startServer = async () => {
 
     // Files still being read when the backend stopped: checked for a merge before they resume
     for (const upload of await db.getUploadsByStatus('PENDING')) {
-      if (upload.mediaInfo) await holdForMerge(upload.id);
+      if (!upload.mediaInfo) continue;
+      if (await mergePairs.isMergeOutput(upload.filepath)) await mergePairs.holdMergedFile(upload.id);
+      else await holdForMerge(upload.id);
     }
 
     // Resume uploads left unfinished by a previous run

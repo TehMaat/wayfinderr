@@ -614,12 +614,28 @@ async function main() {
   });
 
   // Merged pairs, for the Merged tab, their two files named after what each brings: one on a server (the two files
-  // deleted after the merge), one the watch folder has not picked up yet, its two files kept (Delete files…, issue #144)
+  // deleted after the merge), one held until uploaded by hand (#172), its two files kept (Delete files…, issue #144;
+  // Analyze and merge again, #173)
+  writeFileSync(watch(fileOf(sabbia)), '');
+  const sabbiaMerged = await prisma.upload.create({
+    data: {
+      filename: fileOf(sabbia),
+      filepath: watch(fileOf(sabbia)),
+      size: BigInt(Math.round(sabbia.gb * 2.4 * GB)),
+      mediaInfo: media({ ...sabbia, uhd: true, hdr: true, original: sabbia.lang, title: sabbia.title }),
+      hasItalianAudio: true,
+      hasItalianSubtitles: true,
+      status: 'HELD',
+      holdKind: 'MANUAL',
+      holdMessage: 'Held by hand: a merged file is uploaded by hand (merge settings)',
+      createdAt: ago(1),
+    },
+  });
   const uhdName = (f: (typeof films)[number]) => `${f.title} (${f.year}) 2160p.mkv`;
   const itaName = (f: (typeof films)[number]) => `${f.title} (${f.year}) ITA.mkv`;
   for (const [f, upload, minutesAgo, inputsAfter] of [
     [lanterne, lanterneUpload, 230, 'delete'],
-    [sabbia, null, 2, 'keep'],
+    [sabbia, sabbiaMerged, 2, 'keep'],
   ] as const) {
     const kept = inputsAfter === 'keep';
     // Kept: the two files are still there, one merged, the other already on a server before the merge

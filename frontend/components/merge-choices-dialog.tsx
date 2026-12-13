@@ -14,8 +14,8 @@ import {
 } from '@/components/ui/dialog';
 import { InfoHint } from '@/components/ui/info-hint';
 import { mergeApi } from '@/lib/api';
-import { ASK_EACH_TIME, INPUTS_AFTER, MERGE_CHOICES, MERGE_SETTING_CHOICE_NAMES, VIDEO_CHECKS } from '@/lib/merge';
-import type { MergeChoiceSettings, MergeInputsAfter, MergeVideoCheck } from '@/lib/store';
+import { ASK_EACH_TIME, INPUTS_AFTER, MERGE_CHOICES, MERGED_UPLOAD, MERGE_SETTING_CHOICE_NAMES, VIDEO_CHECKS } from '@/lib/merge';
+import type { MergeChoiceSettings, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
@@ -62,11 +62,13 @@ function ChoiceButtons({
 /**
  * Dyadrr's four choices: a fixed value passed to every analysis and merge, or asked
  * each time (left pending by the analysis, chosen before the merge). Also what happens
- * to the two files after a merge, and Dyadrr's video check (#138).
+ * to the two files after a merge, how the merged file is uploaded (#172) and Dyadrr's video
+ * check (#138).
  */
 export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [choices, setChoices] = useState<MergeChoiceSettings | null>(null);
   const [inputs, setInputs] = useState<MergeInputsAfter>('keep');
+  const [mergedUpload, setMergedUpload] = useState<MergeMergedUpload>('manual');
   const [videoCheck, setVideoCheck] = useState<MergeVideoCheck>('off');
   const [saving, setSaving] = useState(false);
 
@@ -78,6 +80,7 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
       .then(({ data }) => {
         setChoices(data.choices);
         setInputs(data.inputs);
+        setMergedUpload(data.mergedUpload ?? 'manual');
         setVideoCheck(data.videoCheck ?? 'off');
       })
       .catch((err) => {
@@ -92,7 +95,7 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
     if (!choices) return;
     setSaving(true);
     try {
-      await mergeApi.saveSettings({ choices, inputs, videoCheck });
+      await mergeApi.saveSettings({ choices, inputs, mergedUpload, videoCheck });
       toast.success(t('Choices saved'), {
         description: t('Used by the next analyses'),
       });
@@ -146,6 +149,20 @@ export function MergeChoicesDialog({ open, onOpenChange }: { open: boolean; onOp
                 options={INPUTS_AFTER}
                 value={inputs}
                 onChange={(value) => setInputs(value as MergeInputsAfter)}
+              />
+            </div>
+            <div className="space-y-1.5 border-t pt-4">
+              <div>
+                <p className="text-sm font-medium">{t('The merged file')}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('Once it is verified and the watch folder picks it up.')}</p>
+              </div>
+              <ChoiceButtons
+                ask={false}
+                label={t('The merged file')}
+                options={MERGED_UPLOAD}
+                value={mergedUpload}
+                onChange={(value) => setMergedUpload(value as MergeMergedUpload)}
               />
             </div>
             <div className="space-y-1.5 border-t pt-4">

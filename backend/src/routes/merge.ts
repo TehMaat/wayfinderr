@@ -42,11 +42,13 @@ router.get('/', async (req: Request, res: Response) => {
 const settings = async () => ({
   choices: await mergePairs.getChoiceSettings(),
   inputs: await mergePairs.getInputsAfter(),
+  mergedUpload: await mergePairs.getMergedUpload(),
   videoCheck: await mergePairs.getVideoCheck(),
   holdAll: await manualHolds.getHoldAll(),
 });
 
 // GET the settings: the choices (a fixed value, or "ask" each time), the inputs after a merge,
+// the merged file's upload (by hand or at once, #172),
 // Dyadrr's video check (off, diagnose, merge) and "Hold every new file"
 router.get('/settings', async (req: Request, res: Response) => {
   try {
@@ -58,12 +60,13 @@ router.get('/settings', async (req: Request, res: Response) => {
 
 router.put('/settings', async (req: Request, res: Response) => {
   try {
-    const { choices, inputs, videoCheck, holdAll } = req.body ?? {};
+    const { choices, inputs, mergedUpload, videoCheck, holdAll } = req.body ?? {};
     if (choices !== undefined && (!choices || typeof choices !== 'object' || Array.isArray(choices))) {
       res.status(400).json({ error: 'choices must be an object' });
       return;
     }
     if (inputs !== undefined) await mergePairs.setInputsAfter(inputs);
+    if (mergedUpload !== undefined) await mergePairs.setMergedUpload(mergedUpload);
     if (videoCheck !== undefined) await mergePairs.setVideoCheck(videoCheck);
     if (holdAll !== undefined) await manualHolds.setHoldAll(holdAll);
     if (choices !== undefined) await mergePairs.setChoiceSettings(choices);

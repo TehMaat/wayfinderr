@@ -3,17 +3,21 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FileText, FileVideo, FileX2, ScrollText, Trash2 } from 'lucide-react';
+import { FileText, FileVideo, FileX2, RotateCcw, ScrollText, Trash2, Upload as UploadIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ColGroup, ColumnHeader } from '@/components/column-layout';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { RemovePairDialog } from '@/components/merge-pair-card';
 import { DeleteInputsDialog, hasFilesToDelete } from '@/components/merge-delete-inputs-dialog';
 import { StatusBadge } from '@/components/status-badge';
 import { useColumnLayout, type Column } from '@/lib/columns';
-import { fileName } from '@/lib/merge';
+import { fileName, reopenable } from '@/lib/merge';
+import { mergeApi } from '@/lib/api';
+import { uploadHeld } from '@/lib/actions';
 import { useAppStore, type MergePair } from '@/lib/store';
-import { timeAgo } from '@/lib/utils';
+import { errorMessage, timeAgo } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
 /** The page a row opens: the merge report, else the analysis report (both with the logs) */
@@ -22,7 +26,7 @@ const pairHref = (pair: MergePair) => `/merge/pairs/${pair.id}/${pair.mergeSumma
 /** The merged file's name: the file written, else the Italian side's */
 const filmName = (pair: MergePair) => fileName(pair.outputPath ?? pair.fileB);
 
-/** The merged file's upload, or that the watch folder has not picked it up yet */
+/** The merged file's upload (held until uploaded by hand, #172), or that the watch folder has not picked it up yet */
 function UploadCell({ pair }: { pair: MergePair }) {
   const upload = useAppStore((s) => (pair.outputUploadId ? s.uploads.find((u) => u.id === pair.outputUploadId) : undefined));
   if (!upload) return <span className="text-xs text-muted-foreground">{t('Waiting for the watch folder')}</span>;
@@ -49,9 +53,33 @@ function Sources({ pair }: { pair: MergePair }) {
 function Actions({ pair }: { pair: MergePair }) {
   const [removeOpen, setRemoveOpen] = useState(false);
   const [deleteFilesOpen, setDeleteFilesOpen] = useState(false);
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The merged file held until uploaded by hand (#172)
+  const output = useAppStore((s) => (pair.outputUploadId ? s.uploads.find((u) => u.id === pair.outputUploadId) : undefined));
+  const upload = async () => {
+    setBusy(true);
+    await uploadHeld(output!.id);
+    setBusy(false);
+  };
   return (
     // The row opens the pair: the buttons do their own thing
     <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+      {output?.status === 'HELD' && (
+        <Tooltip content={t('Upload the merged file')}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Upload the merged file')} disabled={busy} onClick={upload}>
+            <UploadIcon />
+          </Button>
+        </Tooltip>
+      )}
+      {/* Analyzed and merged again while its two files are kept (#173) */}
+      {reopenable(pair) && (
+        <Tooltip content={t('Analyze and merge again')}>
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Analyze and merge again')} onClick={() => setReopenOpen(true)}>
+            <RotateCcw />
+          </Button>
+        </Tooltip>
+      )}
       {pair.mergeSummary && (
         <Tooltip content="Dyadrr's merge report">
           <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
@@ -91,6 +119,22 @@ function Actions({ pair }: { pair: MergePair }) {
       </Tooltip>
       <RemovePairDialog pair={pair} open={removeOpen} onOpenChange={setRemoveOpen} />
       {deleteFilesOpen && <DeleteInputsDialog pair={pair} open={deleteFilesOpen} onOpenChange={setDeleteFilesOpen} />}
+      <ConfirmDialog
+        open={reopenOpen}
+        onOpenChange={setReopenOpen}
+        title={t('Analyze the merged pair again?')}
+        description={t('The two files are held again and analyzed with the choices and the points marked now; then the pair can be merged again. The merged file and its report stay until a new merge replaces them.')}
+        confirmLabel={t('Analyze again')}
+        destructive={false}
+        onConfirm={async () => {
+          try {
+            await mergeApi.analyzePair(pair.id);
+            await useAppStore.getState().refreshMergePair(pair.id);
+          } catch (err) {
+            toast.error(t('Could not analyze again'), { description: errorMessage(err) });
+          }
+        }}
+      />
     </div>
   );
 }
@@ -101,7 +145,7 @@ const COLUMNS: Column[] = [
   { id: 'upload', width: 160, minWidth: 96 },
   { id: 'files', width: 112, minWidth: 80 },
   { id: 'merged', width: 96, minWidth: 64 },
-  { id: 'actions', width: 164, fixed: true },
+  { id: 'actions', width: 228, fixed: true },
 ];
 
 /** The merged pairs, newest first, one row each: a row opens the pair's page */

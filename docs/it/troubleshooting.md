@@ -360,6 +360,18 @@ L'immagine di Dyadrr è più vecchia della 0.28.0 e non conosce `--video-check`:
 (`DYADRR_TAG`, `docker compose --profile merge pull`), o rimetti **Controllo del video** su
 *Spento*.
 
+### L'italiano finisce poco prima dei titoli di coda
+
+Dove i due dischi sono diversi appena prima dei titoli (un altro mix del dialogo, titoli su nero
+senza tagli di scena), Dyadrr non poteva controllare quel tratto e tagliava l'italiano prima. Da
+Dyadrr 0.37.0 il tratto fino alla fine si controlla con la musica dei titoli, e con le immagini
+quando la musica non basta. Se si ferma ancora prima, segna sulla linea del tempo del report dove
+finisce il film in comune (dove cominciano i titoli): un segno oltre la fine misurata da Dyadrr la
+allarga fin lì (`COMMON_BOUNDARY_EXTENDED`), a meno che Dyadrr trovi in mezzo il film a un altro
+spostamento. Su una coppia già unita il segno la analizza di nuovo (vedi *Unire di nuovo* nella
+[Guida](usage.md#merge-con-dyadrr)); il file unito resta tenuto finché non lo carichi tu, a meno
+che **Scelte** dica *Caricalo subito*.
+
 ### Un gemello su un'altra macchina "non si può recuperare"
 
 Il file tenuto dice perché, dopo *it cannot be fetched:*; **Recupera gemello…** lo controlla di nuovo.

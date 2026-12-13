@@ -344,6 +344,18 @@ Wayfinderr, then on the pair (now *Refused*) use **Analyze again**, with **Video
 The Dyadrr image is older than 0.28.0 and does not know `--video-check`: update it (`DYADRR_TAG`,
 `docker compose --profile merge pull`), or set **Video check** back to *Off*.
 
+### The Italian ends a little before the end credits
+
+Where the two discs differ just before the credits (another mix of the dialogue, credits on black
+with no scene cut), Dyadrr could not check that stretch and cut the Italian before it. From Dyadrr
+0.37.0 the stretch up to the end is checked with the music of the credits, and with the pictures
+when the music is not enough. When it still stops early, mark on the timeline of the report where
+the film in common ends (where the credits start): a mark beyond the end Dyadrr measured widens it
+there (`COMMON_BOUNDARY_EXTENDED`), unless Dyadrr finds the film going on at another offset in
+between. On a pair already merged the mark analyzes it again (see *Merge again* in the
+[User guide](usage.md#merge-with-dyadrr)); the merged file is held until you upload it, unless
+**Choices** say *Upload it at once*.
+
 ### A twin on another machine "cannot be fetched"
 
 The held file says why, after *it cannot be fetched:*; **Fetch twin…** looks at it again.

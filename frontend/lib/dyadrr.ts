@@ -169,6 +169,10 @@ export interface Measurement {
     manual?: { start: boolean; end: boolean };
     measuredStartMs?: number;
     measuredEndMs?: number;
+    // Since Dyadrr 0.37.0 (TehMaat/dyadrr#87): the sides where a boundary given beyond the measured
+    // one widens it, and whether the end credits were checked to the end of the film
+    extendedByHand?: { start: boolean; end: boolean };
+    creditsVerified?: boolean;
   } | null;
   edgeProbes?: { side: 'start' | 'end'; positionMs: number; match: Match | null }[] | null;
   transfer: {
@@ -437,6 +441,7 @@ export const CODE_MEANINGS: Record<string, string> = {
   VIDEO_OFFSET: t('The offset comes from the video: the checkpoints disagree, the scene cuts do not'),
   CREDITS_START_DIFFERS: t('The start of the end credits marked by hand is far from the one the signals agree on'),
   COMMON_BOUNDARY_IGNORED: t('A boundary of the film in common marked by hand is outside the one measured: not used'),
+  COMMON_BOUNDARY_EXTENDED: t('A boundary of the film in common marked by hand is beyond the one measured: the stretch in between is taken without a check'),
   MKVMERGE_WARNING: t('mkvmerge warning'),
   OUTPUT_TRANSFER_OFFSET: t('In the merged file the Italian is off the measuring language'),
   OUTPUT_TRANSFER_UNVERIFIED: t('In the merged file the Italian could not be checked again'),
