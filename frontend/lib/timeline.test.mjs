@@ -1,7 +1,7 @@
 // The timeline of a pair's report (issue #163): run by `npm test`, with Node's type stripping.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_TIMELINE_STEP, handBounds, refineFrames, savedMarks, timeline, timelineMarks } from './timeline.ts';
+import { DEFAULT_TIMELINE_STEP, handBounds, markMs, refineFrames, savedMarks, timeline, timelineMarks } from './timeline.ts';
 
 // A made-up film of 10:30, S = 1500 ms, the Italian from 0:20 to 9:40, the credits from 9:00
 const report = (overrides = {}) => ({
@@ -59,6 +59,16 @@ test('frames to choose the start of the end credits from: every 5 s, 30 s either
   assert.deepEqual(refineFrames(540_000, 0, 630_000), [510_000, 515_000, 520_000, 525_000, 530_000, 535_000, 540_000, 545_000, 550_000, 555_000, 560_000, 565_000, 570_000]);
   assert.deepEqual(refineFrames(620_000, 0, 630_000), [590_000, 595_000, 600_000, 605_000, 610_000, 615_000, 620_000, 625_000]);
   assert.deepEqual(refineFrames(10_000, 0, 630_000), [5000, 10_000, 15_000, 20_000, 25_000, 30_000, 35_000, 40_000]);
+});
+
+test('a film that starts with decimals: its frames keep them, the point marked is saved in whole ms (#179)', () => {
+  const r = report({ measurement: { ...report().measurement, credits: { filmStartMs: 41.708, filmEndMs: 630_041.708, startMs: 540_041.708 } } });
+  const t = timeline(r);
+  assert.equal(t.frames[9].atMs, 540_041.708);
+  const times = refineFrames(t.frames[9].atMs, t.filmStartMs, t.filmEndMs);
+  assert.ok(times.every((ms) => !Number.isInteger(ms)));
+  assert.ok(times.map(markMs).every((ms) => Number.isInteger(ms)));
+  assert.deepEqual([markMs(540_041.708), markMs(7_157_041.5), markMs(540_000)], [540_042, 7_157_042, 540_000]);
 });
 
 test('the boundaries of the film in common marked by hand: taken, ignored or not known (#168)', () => {

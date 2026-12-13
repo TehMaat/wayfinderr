@@ -1832,7 +1832,7 @@ const it: Record<string, string> = {
     'Non è il punto giusto? La bandierina sotto un fotogramma, qui o nella timeline, segna a mano l\'inizio dei titoli di coda.',
   'End credits start (marked by hand)': 'Cominciano i titoli di coda (segnato a mano)',
   'The flag under a frame marks the start of the end credits near it.': 'La bandierina sotto un fotogramma segna lì vicino l\'inizio dei titoli di coda.',
-  '{a} must be a time in ms on the better video, or null': '{a} deve essere un istante in ms del video migliore, o null',
+  '{a} must be a whole number of ms on the better video, or null': '{a} deve essere un numero intero di ms del video migliore, o null',
   'Dyadrr {a} cannot be given the start of the end credits: it needs {b} or later':
     'A Dyadrr {a} non si può dare l\'inizio dei titoli di coda: serve la {b} o successiva',
   // The boundaries of the film in common marked by hand (#168)
