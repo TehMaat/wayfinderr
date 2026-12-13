@@ -487,6 +487,8 @@ export interface MergePlanCandidates {
 
 export type MergePairStatus = 'ANALYZING' | 'ELIGIBLE' | 'REFUSED' | 'ERROR' | 'CANCELLED' | 'MERGING' | 'MERGED';
 export type MergeInputsAfter = 'keep' | 'delete';
+// The merged file: held until uploaded by hand, or uploaded at once (#172)
+export type MergeMergedUpload = 'manual' | 'auto';
 
 // What the page shows of the merge's report
 export interface MergeResult {

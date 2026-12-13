@@ -90,6 +90,17 @@ test('the boundaries of the film in common marked by hand: taken, ignored or not
     timelineMarks(marked).filter((m) => m.kind.startsWith('common')).map((m) => [m.kind, m.byHand]),
     [['common-start', false], ['common-end', true]],
   );
+  // Since Dyadrr 0.37.0 a boundary beyond the measured one widens it (TehMaat/dyadrr#87)
+  const widened = structuredClone(marked);
+  Object.assign(widened.measurement.commonMaterial, {
+    startMs: 5000,
+    manual: { start: true, end: true },
+    extendedByHand: { start: true, end: false },
+  });
+  assert.deepEqual(handBounds(widened), {
+    start: { atMs: 5000, state: 'extended', measuredMs: 15_000 },
+    end: { atMs: 540_000, state: 'applied', measuredMs: 590_000 },
+  });
   // None given, or a Dyadrr before 0.36.0
   assert.equal(handBounds(report()), null);
   // Given, but the analysis stopped before the film in common

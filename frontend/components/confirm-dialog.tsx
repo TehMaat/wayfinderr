@@ -20,6 +20,7 @@ export function ConfirmDialog({
   description,
   confirmLabel = t('Delete'),
   onConfirm,
+  destructive = true,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,6 +28,8 @@ export function ConfirmDialog({
   description: React.ReactNode;
   confirmLabel?: string;
   onConfirm: () => Promise<unknown>;
+  // A confirmation that deletes nothing: the usual button
+  destructive?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
 
@@ -50,7 +53,7 @@ export function ConfirmDialog({
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('Cancel')}</Button>
-          <Button variant="destructive" onClick={confirm} disabled={busy}>
+          <Button variant={destructive ? 'destructive' : 'default'} onClick={confirm} disabled={busy}>
             {busy && <Loader2 className="animate-spin" />}
             {confirmLabel}
           </Button>

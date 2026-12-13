@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useAuthStore } from './auth';
 import type { DyadrrReport, HandMarks } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
-import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
+import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
 import { lang, tr } from '@/lib/i18n';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
@@ -252,6 +252,7 @@ export const ripsApi = {
 export interface MergeSettings {
   choices: MergeChoiceSettings;
   inputs: MergeInputsAfter;
+  mergedUpload: MergeMergedUpload;
   videoCheck: MergeVideoCheck;
   holdAll: boolean;
 }
@@ -260,7 +261,13 @@ export interface MergeSettings {
 export const mergeApi = {
   getStatus: () => apiClient.get<{ status: MergeStatus }>('/api/merge'),
   getSettings: () => apiClient.get<MergeSettings>('/api/merge/settings'),
-  saveSettings: (settings: { choices?: Partial<MergeChoiceSettings>; inputs?: MergeInputsAfter; videoCheck?: MergeVideoCheck; holdAll?: boolean }) =>
+  saveSettings: (settings: {
+    choices?: Partial<MergeChoiceSettings>;
+    inputs?: MergeInputsAfter;
+    mergedUpload?: MergeMergedUpload;
+    videoCheck?: MergeVideoCheck;
+    holdAll?: boolean;
+  }) =>
     apiClient.put<MergeSettings>('/api/merge/settings', settings),
   // Pairs planned before their files arrive (also bookrr's, through the API)
   listPlans: () => apiClient.get<MergePlan[]>('/api/merge/plans'),

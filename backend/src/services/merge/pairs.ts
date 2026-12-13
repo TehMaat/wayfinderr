@@ -76,6 +76,10 @@ const VIDEO_CHECK_KEY = 'merge.videoCheck';
 // After a merge: keep the two files (deletable from the GUI) or delete them
 const INPUTS_KEY = 'merge.inputs';
 export type InputsAfter = 'keep' | 'delete';
+// The merged file: held until uploaded by hand (the default), or uploaded at once (#172)
+const MERGED_UPLOAD_KEY = 'merge.mergedUpload';
+export type MergedUpload = 'manual' | 'auto';
+export const MERGED_FILE_MESSAGE = 'Held by hand: a merged file is uploaded by hand (merge settings)';
 // Asked each time until set otherwise
 export const DEFAULT_CHOICES: ChoiceSettings = { tail: 'ask', italian: 'ask', referenceItalianSubs: 'ask', edgeMismatch: 'ask' };
 
@@ -106,6 +110,8 @@ const inWatchDir = (file: string): boolean => {
  */
 export type InputFileState = 'present' | 'deleted' | 'missing' | 'seeding' | 'downloads' | 'removed' | 'moved';
 export const DELETABLE_STATES: InputFileState[] = ['present', 'missing'];
+// A merged pair is analyzed again only while both files can still be read (#173)
+export const REOPENABLE_STATES: InputFileState[] = ['present', 'seeding', 'downloads'];
 // Why a file cannot be deleted (the API's error; the GUI says it in its own words)
 export const INPUT_STATE_TEXT: Record<InputFileState, string> = {
   present: 'it can be deleted',
@@ -396,6 +402,16 @@ class MergePairs extends EventEmitter {
     return value;
   }
 
+  async getMergedUpload(): Promise<MergedUpload> {
+    return (await db.getSettings([MERGED_UPLOAD_KEY]))[MERGED_UPLOAD_KEY] === 'auto' ? 'auto' : 'manual';
+  }
+
+  async setMergedUpload(value: unknown): Promise<MergedUpload> {
+    if (value !== 'manual' && value !== 'auto') throw new MergeError('mergedUpload must be manual or auto', 400);
+    await db.setSettings({ [MERGED_UPLOAD_KEY]: value });
+    return value;
+  }
+
   async getVideoCheck(): Promise<VideoCheck> {
     return parseVideoCheck((await db.getSettings([VIDEO_CHECK_KEY]))[VIDEO_CHECK_KEY]);
   }
@@ -432,9 +448,11 @@ class MergePairs extends EventEmitter {
     const busy = new Set(
       (await db.getMergePairsByStatus(ACTIVE)).flatMap((p) => [p.uploadAId, p.uploadBId])
     );
+    // A merged file held until it is uploaded by hand is not paired again (#172)
+    const merged = new Set((await db.getMergePairs()).map((p) => p.outputUploadId).filter(Boolean));
     const uploads = (await Promise.all(PAIRABLE.map((status) => db.getUploadsByStatus(status)))).flat();
     return uploads
-      .filter((u) => !busy.has(u.id))
+      .filter((u) => !busy.has(u.id) && !merged.has(u.id))
       .map((u) => {
         const { file, miss } = lookupUploadFile(u);
         // A film released locally that should be here: why not, once until it changes
@@ -539,9 +557,10 @@ class MergePairs extends EventEmitter {
     if (!mergeActive()) throw new MergeError('Merging is off (MERGE_ENABLED, RIP_LANGUAGE=it)');
     const pair = await this.find(id);
     if (ACTIVE.includes(pair.status)) throw new MergeError(`The pair is already ${pair.status === 'MERGING' ? 'being merged' : 'being analyzed'}`);
-    if (pair.status === 'MERGED') throw new MergeError('The pair is already merged');
     const language = originalLanguage === undefined ? pair.originalLanguage : this.checkLanguage(originalLanguage);
     const hand = this.checkMarks(marks, pair);
+    // Merged already: analyzed again while both files are there, held again by hand (#173)
+    if (pair.status === 'MERGED') await this.reopen(pair);
     // Where each file is now: a file released since the pair was made is read where it seeds
     const [a, b] = [await this.pairable(pair.uploadAId, pair.id), await this.pairable(pair.uploadBId, pair.id)];
 
@@ -790,7 +809,10 @@ class MergePairs extends EventEmitter {
       }
       // Dyadrr never overwrites (OUTPUT_EXISTS): the file already there goes, as confirmed
       await rm(outputPath, { force: true });
-      logger.info({ pairId: id, outputPath }, 'Existing file deleted before the merge');
+      // A merged file held until uploaded by hand (#172, merged again #173): its record goes with
+      // it, the new merged file gets its own when the watch folder picks it up
+      if (upload?.status === 'HELD') await db.deleteUpload(upload.id);
+      logger.info({ pairId: id, outputPath, heldUpload: upload?.status === 'HELD' ? upload.id : undefined }, 'Existing file deleted before the merge');
     }
 
     this.lastProgress.delete(id);
@@ -862,12 +884,57 @@ class MergePairs extends EventEmitter {
     return choices as DyadrrChoices;
   }
 
-  /** The merged file of a pair being merged or merged: uploaded as it is, never held. */
+  /**
+   * The merged file of a pair (being merged, merged, or analyzed again since, #173): never a twin
+   * of its own files; uploaded at once or held until uploaded by hand (getMergedUpload, #172).
+   */
   async isMergeOutput(filepath: string): Promise<MergePair | null> {
     const resolved = path.resolve(filepath);
-    return (
-      (await db.getMergePairsByStatus(['MERGING', 'MERGED'])).find((p) => p.outputPath && path.resolve(p.outputPath) === resolved) ?? null
-    );
+    const pairs = (await db.getMergePairs()).filter((p) => p.outputPath && path.resolve(p.outputPath) === resolved);
+    // The pair merging or merged into it first, then the one merged into it last
+    return pairs.find((p) => ['MERGING', 'MERGED'].includes(p.status)) ?? pairs.find((p) => p.mergedAt) ?? null;
+  }
+
+  /**
+   * A merged file just picked up (#172): held until it is uploaded by hand, unless the setting
+   * says to upload it at once. Never a twin search: it would look like the twin of its own files.
+   * True when held.
+   */
+  async holdMergedFile(uploadId: string): Promise<boolean> {
+    if ((await this.getMergedUpload()) === 'auto') return false;
+    const upload = await db.getUploadById(uploadId);
+    if (!upload) return false;
+    if (upload.status === 'HELD') return true;
+    await db.updateUpload(uploadId, { status: 'HELD', holdKind: 'MANUAL', holdMessage: MERGED_FILE_MESSAGE, holdTwin: null });
+    logger.info({ uploadId, filepath: upload.filepath }, 'Merged file held until uploaded by hand');
+    this.emit('upload-held', { uploadId });
+    return true;
+  }
+
+  /**
+   * A merged pair analyzed again (#173): only while both files can still be read. Their uploads,
+   * MERGED, are held again by hand, so they can be analyzed and merged once more; one already on a
+   * server stays as it is. The merged file and the merge report stay until a new merge replaces them.
+   */
+  private async reopen(pair: MergePair): Promise<void> {
+    const inputs = await this.inputs(pair.id);
+    const gone = inputs.find((input) => !REOPENABLE_STATES.includes(input.state) || !existsSync(input.file));
+    if (gone) {
+      const why = REOPENABLE_STATES.includes(gone.state) ? 'no longer on the disk' : INPUT_STATE_TEXT[gone.state];
+      throw new MergeError(`${gone.filename} cannot be analyzed again: ${why}`, 409);
+    }
+    const name = pair.outputPath ? path.basename(pair.outputPath) : 'the merged file';
+    for (const input of inputs) {
+      if (input.uploadStatus !== 'MERGED') continue;
+      await db.updateUpload(input.uploadId, {
+        status: 'HELD',
+        holdKind: 'MANUAL',
+        holdMessage: `Held by hand: analyzed again after the merge into ${name}`,
+        holdTwin: null,
+      });
+      this.emit('upload-held', { uploadId: input.uploadId });
+    }
+    logger.info({ pairId: pair.id, outputPath: pair.outputPath }, 'Merged pair analyzed again');
   }
 
   /** The merged file was picked up: its upload. */

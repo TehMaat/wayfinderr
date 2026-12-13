@@ -4,6 +4,18 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-13
+
+### New
+
+- **The merged file is uploaded by hand**: a merged file is now held until you upload it, so you can look at it first and a merge gone wrong never reaches a server. The **Merged** tab shows it held, with **Upload the merged file**. **Choices** on the **Merge** page has *The merged file*: *Upload it by hand* (the default) or *Upload it at once*, as before. A merged file is never searched for a twin, nor offered for a pair (#172).
+- **Merge a merged pair again**: *Analyze and merge again* in the **Merged** tab, on a merged pair whose two files are both kept, or a point marked on the timeline of its report, analyzes it again. The two files are held again; the merged file and its report stay until the new merge replaces them (#173).
+- **The end of the film in common beyond the one measured**: with Dyadrr 0.37.0, a mark on the timeline after the end Dyadrr measured (or before its start) widens the film in common there, and the report says so. Dyadrr 0.37.0 also checks the end credits with their music and pictures, so the Italian no longer stops a few seconds before them. The report explains the new warning `COMMON_BOUNDARY_EXTENDED` (#172, #173; TehMaat/dyadrr#87).
+
+### Upgrade notes
+
+- Merged files are no longer uploaded at once: set *Upload it at once* in **Choices** on the **Merge** page to keep the old behavior (#172).
+
 ## [0.59.0] - 2026-12-12
 
 ### New

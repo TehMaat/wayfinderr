@@ -1,4 +1,4 @@
-import type { MergeChoiceName, MergeInputsAfter, MergePair, MergePairStatus, MergeSettingChoiceName, MergeVideoCheck, Upload } from './store';
+import type { MergeChoiceName, MergeInputsAfter, MergeMergedUpload, MergePair, MergePairStatus, MergeSettingChoiceName, MergeVideoCheck, Upload } from './store';
 import { t } from '@/lib/i18n';
 
 // Dyadrr's choices (its docs/en/cli.md, "Choices"): what each one decides and what each value does
@@ -101,6 +101,19 @@ export const INPUTS_AFTER: { value: MergeInputsAfter; label: string; hint: strin
     value: 'delete',
     label: t('Delete them'),
     hint: t('Once the merged file is verified, the two files in the watch folder are deleted. The downloads are never deleted.'),
+  },
+];
+
+export const MERGED_UPLOAD: { value: MergeMergedUpload; label: string; hint: string }[] = [
+  {
+    value: 'manual',
+    label: t('Upload it by hand'),
+    hint: t('The merged file is held: look at it, then upload it from its pair or from the uploads. A merge gone wrong never reaches a server.'),
+  },
+  {
+    value: 'auto',
+    label: t('Upload it at once'),
+    hint: t('The merged file goes to the upload queue as soon as the watch folder picks it up.'),
   },
 ];
 
@@ -214,10 +227,14 @@ export const pairIdle = (pair: MergePair) => pair.status !== 'ANALYZING' && pair
 export const pairedUploadIds = (pairs: MergePair[]): Set<string> =>
   new Set(pairs.filter((p) => OPEN_PAIR.includes(p.status)).flatMap((p) => [p.uploadAId, p.uploadBId]));
 
-/** The held files not in a pair: the ones listed in "Held for a merge" (and counted in the sidebar) */
+/**
+ * The held files not in a pair: the ones listed in "Held for a merge" (and counted in the sidebar).
+ * A merged file held until uploaded by hand is in the Merged tab, with its pair (#172).
+ */
 export const unpairedHeld = (uploads: Upload[], pairs: MergePair[]): Upload[] => {
   const paired = pairedUploadIds(pairs);
-  return uploads.filter((u) => u.status === 'HELD' && !paired.has(u.id));
+  const merged = new Set(pairs.map((p) => p.outputUploadId).filter(Boolean));
+  return uploads.filter((u) => u.status === 'HELD' && !paired.has(u.id) && !merged.has(u.id));
 };
 
 /** The file's partner in a pair, or null when the file is not in it */
@@ -233,3 +250,10 @@ export const pairedPartners = (pairs: MergePair[], uploadId: string): Map<string
   }
   return partners;
 };
+
+/**
+ * A merged pair is analyzed (and merged) again while both its files are kept (#173): the files
+ * are held again, the merged file stays until a new merge replaces it. The server checks they are
+ * still on the disk.
+ */
+export const reopenable = (pair: MergePair) => pair.status === 'MERGED' && pair.inputFiles.every((f) => !f.deletedAt);

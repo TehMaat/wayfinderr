@@ -133,7 +133,7 @@ const GROUPS: { key: string; title: string; hint: string; statuses: MergePairSta
   { key: 'active', title: t('In progress'), hint: t('Dyadrr is analyzing or merging them, or they wait their turn'), statuses: ['ANALYZING', 'MERGING'] },
   { key: 'ready', title: t('Ready to merge'), hint: t('The analysis passed: merge them, after the choices left to make'), statuses: ['ELIGIBLE'] },
   { key: 'stuck', title: t('Refused, errors and stopped'), hint: t('Open the report to see why; analyze again once sorted out'), statuses: ['REFUSED', 'ERROR', 'CANCELLED'] },
-  { key: 'merged', title: t('Merged'), hint: t('The merged file goes to the upload queue'), statuses: ['MERGED'] },
+  { key: 'merged', title: t('Merged'), hint: t('The merged file is uploaded by hand or at once, as Choices say'), statuses: ['MERGED'] },
 ];
 
 function GroupTitle({ title, count, hint, action }: { title: string; count: number; hint: string; action?: React.ReactNode }) {
@@ -234,7 +234,7 @@ function TabContent({
     return (
       <section className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">
-          {t('Newest first; a row opens the pair, with its reports and logs. The merged file goes to the upload queue.')}</p>
+          {t('Newest first; a row opens the pair, with its reports and logs. The merged file is held until you upload it, unless Choices say to upload it at once.')}</p>
         <Card className="overflow-hidden">
           <MergedTable pairs={list} />
         </Card>

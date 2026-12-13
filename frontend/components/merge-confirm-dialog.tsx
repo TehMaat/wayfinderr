@@ -105,7 +105,7 @@ export function MergeConfirmDialog({
         <DialogHeader>
           <DialogTitle>{t('Merge')}</DialogTitle>
           <DialogDescription>
-            {t('Dyadrr checks that nothing changed since the analysis, adds the Italian audio and subtitles to the better video without re-encoding, and verifies the result. The merged file then goes to the upload queue.')}</DialogDescription>
+            {t('Dyadrr checks that nothing changed since the analysis, adds the Italian audio and subtitles to the better video without re-encoding, and verifies the result. The merged file is then held until you upload it, or goes to the upload queue, as Choices say.')}</DialogDescription>
         </DialogHeader>
 
         {loading ? (

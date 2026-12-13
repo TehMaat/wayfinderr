@@ -13,7 +13,7 @@ import { ReportView } from '@/components/report/report-view';
 import type { SpotFiles } from '@/components/report/spot-clips';
 import { mergeApi } from '@/lib/api';
 import { COMMON_BOUNDS_SINCE, CREDITS_START_SINCE, versionAtLeast, type DyadrrReport, type HandMarks } from '@/lib/dyadrr';
-import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS } from '@/lib/merge';
+import { fileName, mergeTabHref, mergeTabOf, PAIR_STATUS, reopenable } from '@/lib/merge';
 import { useAppStore, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
@@ -178,7 +178,8 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   // The start of the end credits marked by hand (#164): on the analysis, with a Dyadrr that takes
   // it, while the pair is not being analyzed or merged; the pair is analyzed again with it.
   // The same for the boundaries of the film in common (#168), from Dyadrr 0.36.0
-  const markable = !merge && report && pair && MARKABLE.includes(pair.status);
+  // A merged pair too, while both its files are kept: it is analyzed and merged again (#173)
+  const markable = !merge && report && pair && (MARKABLE.includes(pair.status) || reopenable(pair));
   const analyzeWith = async (marks: Partial<HandMarks>) => {
     await mergeApi.analyzePair(id, undefined, marks);
     await useAppStore.getState().refreshMergePair(id);

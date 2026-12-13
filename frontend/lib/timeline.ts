@@ -98,12 +98,15 @@ export function refineFrames(atMs: number, filmStartMs: number, filmEndMs: numbe
 }
 
 /** What became of a boundary of the film in common marked by hand (#168) */
-export type HandBoundState = 'applied' | 'ignored' | 'unknown';
+export type HandBoundState = 'applied' | 'extended' | 'ignored' | 'unknown';
 
 export interface HandBound {
   /** The boundary marked by hand, on the better video's timeline */
   atMs: number;
-  /** applied: Dyadrr took it; ignored: outside the film in common it measured; unknown: the analysis stopped before */
+  /**
+   * applied: Dyadrr took it; extended: beyond the film in common it measured, taken without a check
+   * (Dyadrr 0.37.0); ignored: outside it, and not taken; unknown: the analysis stopped before
+   */
   state: HandBoundState;
   /** The boundary Dyadrr measured without it; null when not known */
   measuredMs: number | null;
@@ -126,7 +129,7 @@ export function handBounds(report: DyadrrReport): { start: HandBound | null; end
     const measured = side === 'start' ? common?.measuredStartMs : common?.measuredEndMs;
     return {
       atMs,
-      state: !common || !common.manual ? 'unknown' : common.manual[side] ? 'applied' : 'ignored',
+      state: !common || !common.manual ? 'unknown' : common.extendedByHand?.[side] ? 'extended' : common.manual[side] ? 'applied' : 'ignored',
       measuredMs: typeof measured === 'number' ? measured : null,
     };
   };

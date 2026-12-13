@@ -173,6 +173,12 @@ function handBoundText(side: 'start' | 'end', b: HandBound): string {
       ? t('The start of the film in common marked at {time} is before the one Dyadrr measured ({measured}): not used.', { time, measured })
       : t('The end of the film in common marked at {time} is after the one Dyadrr measured ({measured}): not used.', { time, measured });
   }
+  if (b.state === 'extended') {
+    const measured = b.measuredMs === null ? '—' : formatMs(b.measuredMs);
+    return side === 'start'
+      ? t('The film in common starts at {time}, marked by hand before the one Dyadrr measured ({measured}): the stretch in between is taken without a check.', { time, measured })
+      : t('The film in common ends at {time}, marked by hand after the one Dyadrr measured ({measured}): the stretch in between is taken without a check.', { time, measured });
+  }
   const said =
     side === 'start' ? t('The film in common starts at {time}, marked by hand.', { time }) : t('The film in common ends at {time}, marked by hand.', { time });
   return b.measuredMs !== null && b.measuredMs !== b.atMs ? `${said} ${t('Dyadrr measured {time}.', { time: formatMs(b.measuredMs) })}` : said;
