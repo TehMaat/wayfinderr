@@ -694,7 +694,10 @@ function MergeSection({ report }: { report: DyadrrReport }) {
       {report.expect && (
         <div className="space-y-1 text-xs">
           <p>
-            {t('Same as the confirmed analysis (--expect):')}{' '}<Result result={report.expect.result} />
+            {report.expect.scope === 'inputs'
+              ? t('Same files as the confirmed analysis (--expect-scope inputs):')
+              : t('Same as the confirmed analysis (--expect):')}{' '}
+            <Result result={report.expect.result} />
           </p>
           {report.expect.differences.length > 0 && (
             <ul className="list-inside list-disc text-warning">
