@@ -10,6 +10,7 @@ import {
   parseSevenZipListing,
   pickTracks,
   Track,
+  withPlaylistLanguages,
 } from './remux.js';
 
 const ITA_ENG = [['ita'], ['eng']];
@@ -101,6 +102,79 @@ test('mkvmerge options: chosen tracks in order, explicit default flags', () => {
     '--default-track-flag', '4:0',
     '--default-track-flag', '7:0',
   ]);
+});
+
+test('CLIPINF missing: the languages come from the playlist, by PID, and are written', () => {
+  // mkvmerge -J on a playlist whose .clpi is missing: every track "und"
+  const info = {
+    tracks: [
+      { id: 0, type: 'video', codec: 'AVC/H.264/MPEG-4p10', properties: { language: 'und', number: 4113 } },
+      { id: 1, type: 'audio', codec: 'AC-3', properties: { language: 'und', number: 4352 } },
+      { id: 2, type: 'audio', codec: 'AC-3', properties: { language: 'und', number: 4353 } },
+      { id: 3, type: 'audio', codec: 'PCM', properties: { language: 'und', number: 4354 } },
+      { id: 4, type: 'audio', codec: 'AC-3', properties: { language: 'und', number: 4355 } },
+      { id: 5, type: 'subtitles', codec: 'HDMV PGS', properties: { language: 'und', number: 4608 } },
+      { id: 6, type: 'subtitles', codec: 'HDMV PGS', properties: { language: 'und', number: 4609 } },
+      { id: 7, type: 'subtitles', codec: 'HDMV PGS', properties: { language: 'und', number: 4610 } },
+    ],
+  };
+  // The playlist's STN table: a stream mkvmerge doesn't list, one without a language
+  const stream = (type: Track['type'], pid: number, lang?: string) => ({ type, pid, forced: false, commentary: false, ...(lang ? { lang } : {}) });
+  const streams = [
+    stream('video', 4113),
+    stream('audio', 4352, 'eng'),
+    stream('audio', 4353, 'ita'),
+    stream('audio', 4354, 'ita'),
+    stream('audio', 4355, 'spa'),
+    stream('subtitle', 4608, 'eng'),
+    stream('subtitle', 4609, 'ita'),
+    stream('subtitle', 4610),
+    stream('subtitle', 4611, 'por'),
+  ];
+
+  const found = withPlaylistLanguages(mkvmergeTracks(info), info, streams);
+  assert.deepEqual(found, [
+    { id: 0, type: 'video' },
+    { id: 1, type: 'audio', lang: 'eng', writeLang: true },
+    { id: 2, type: 'audio', lang: 'ita', writeLang: true },
+    { id: 3, type: 'audio', lang: 'ita', writeLang: true },
+    { id: 4, type: 'audio', lang: 'spa', writeLang: true },
+    { id: 5, type: 'subtitle', lang: 'eng', writeLang: true },
+    { id: 6, type: 'subtitle', lang: 'ita', writeLang: true },
+    { id: 7, type: 'subtitle' },
+  ]);
+
+  // Italian first and default, Spanish dropped, as with CLIPINF
+  const choice = pickTracks(found, ITA_ENG, false);
+  assert.deepEqual(ids(choice.audio), [2, 3, 1]);
+  assert.deepEqual(ids(choice.subtitles), [6, 5, 7]);
+  const args = mkvmergeTrackArgs(choice);
+  assert.deepEqual(args.slice(args.indexOf('--language')), [
+    '--language', '2:ita',
+    '--language', '3:ita',
+    '--language', '1:eng',
+    '--language', '6:ita',
+    '--language', '5:eng',
+  ]);
+});
+
+test("the playlist doesn't override mkvmerge's languages, nor guess a track without a PID", () => {
+  const info = {
+    tracks: [
+      { id: 1, type: 'audio', codec: 'AC-3', properties: { language: 'eng', number: 4352 } },
+      { id: 2, type: 'audio', codec: 'AC-3', properties: { language: 'und' } },
+    ],
+  };
+  const streams = [
+    { type: 'audio' as const, pid: 4352, lang: 'ita', forced: false, commentary: false },
+    { type: 'audio' as const, pid: 4353, lang: 'ita', forced: false, commentary: false },
+  ];
+  const found = withPlaylistLanguages(mkvmergeTracks(info), info, streams);
+  assert.deepEqual(found, [
+    { id: 1, type: 'audio', lang: 'eng' },
+    { id: 2, type: 'audio' },
+  ]);
+  assert.ok(!mkvmergeTrackArgs(pickTracks(found, ITA_ENG, false)).includes('--language'));
 });
 
 test('mkvmerge options without subtitles', () => {

@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.62.2] - 2026-12-14
+
+### Fixed
+
+- **A Blu-ray ripped without MakeMKV keeps its languages when `CLIPINF` is missing**: mkvmerge reads the track languages only from the disc's `BDMV/CLIPINF/*.clpi` files, so a disc missing them came out with every track `und`: no Italian track was found, every language was kept and the merge refused the file with `NO_ITALIAN_AUDIO`. The languages mkvmerge doesn't find now come from the film's playlist, matched by PID, and are written in the file; the rip's log says how many. A file already ripped this way needs ripping again (#181).
+
 ## [0.62.1] - 2026-12-13
 
 ### Fixed

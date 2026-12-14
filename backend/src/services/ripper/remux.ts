@@ -12,7 +12,8 @@ import { parseMpls, Playlist, playlistNumber } from './mpls.js';
  * anything, so only unencrypted discs work.
  *
  *   Blu-ray folder   mkvmerge on the film's playlist (.mpls): it joins the clips,
- *                    takes the languages from CLIPINF and the chapters from the playlist
+ *                    takes the languages from CLIPINF (from the playlist when a
+ *                    .clpi is missing) and the chapters from the playlist
  *   Blu-ray ISO      the playlist's files extracted with 7-Zip, then the same
  *                    (mkvmerge can't read an ISO): twice the film's size on disk
  *   DVD (folder/ISO) ffmpeg's dvdvideo input (libdvdnav): languages, VobSub and
@@ -414,6 +415,7 @@ export interface Track {
   type: DiscStream['type'];
   lang?: string; // ISO 639-2, undefined when unknown
   core?: boolean; // the AC-3 core of a TrueHD track
+  writeLang?: boolean; // lang found elsewhere than by the tool: written in the file
 }
 
 export interface TrackChoice {
@@ -465,7 +467,7 @@ export interface MkvmergeTrack {
   id: number;
   type: 'video' | 'audio' | 'subtitles' | string;
   codec?: string;
-  properties?: { language?: string; multiplexed_tracks?: number[] };
+  properties?: { language?: string; multiplexed_tracks?: number[]; number?: number }; // number: the PID in a transport stream
 }
 
 export interface MkvmergeIdentification {
@@ -501,6 +503,22 @@ export const mkvmergeTracks = (info: MkvmergeIdentification): Track[] => {
   });
 };
 
+/**
+ * The languages mkvmerge didn't find, from the playlist: mkvmerge reads them only
+ * from CLIPINF (a missing or unreadable .clpi leaves every track "und"), but the
+ * playlist's STN table has them too. Matched by PID; those tracks get --language.
+ */
+export const withPlaylistLanguages = (tracks: Track[], info: MkvmergeIdentification, streams: Playlist['streams']): Track[] => {
+  const pids = new Map((info.tracks ?? []).map((t) => [t.id, t.properties?.number]));
+  const languages = new Map(streams.flatMap((s) => (s.lang && /^[a-z]{3}$/.test(s.lang) && s.lang !== 'und' ? [[s.pid, s.lang] as const] : [])));
+  return tracks.map((track) => {
+    if (track.lang !== undefined || track.type === 'video') return track;
+    const pid = pids.get(track.id);
+    const lang = pid === undefined ? undefined : languages.get(pid);
+    return lang ? { ...track, lang, writeLang: true } : track;
+  });
+};
+
 /** mkvmerge's options for the chosen tracks of file 0 (the playlist). */
 export const mkvmergeTrackArgs = (choice: TrackChoice): string[] => {
   const list = (tracks: Track[]) => tracks.map((track) => track.id).join(',');
@@ -517,6 +535,7 @@ export const mkvmergeTrackArgs = (choice: TrackChoice): string[] => {
   // A transport stream has no default flags: without these every track would be a default
   for (const track of choice.audio) args.push('--default-track-flag', `${track.id}:${track.id === choice.defaultAudio ? 1 : 0}`);
   for (const track of choice.subtitles) args.push('--default-track-flag', `${track.id}:${track.id === choice.defaultSubtitle ? 1 : 0}`);
+  for (const track of [...choice.audio, ...choice.subtitles]) if (track.writeLang && track.lang) args.push('--language', `${track.id}:${track.lang}`);
   return args;
 };
 
@@ -586,8 +605,10 @@ const remuxBluray = async (job: RemuxJob): Promise<{ file: string; warnings: str
       if (info.size === 0 || info.size % M2TS_PACKET !== 0) throw new RemuxError(`The clip ${clip}.m2ts is incomplete: is the download damaged?`);
     }
 
-    const tracks = mkvmergeTracks(await identify(playlistPath, signal));
+    const info = await identify(playlistPath, signal);
+    const tracks = withPlaylistLanguages(mkvmergeTracks(info), info, playlist.streams);
     const choice = pickTracks(tracks, job.languages, job.keepAll);
+    const fromPlaylist = [...choice.audio, ...choice.subtitles].filter((track) => track.writeLang).length;
     if (choice.video.length === 0) throw new RemuxError('mkvmerge found no video in the playlist');
 
     const output = path.join(dir, `${job.name}.mkv`);
@@ -615,7 +636,9 @@ const remuxBluray = async (job: RemuxJob): Promise<{ file: string; warnings: str
     const kinds = new Set((ripped.tracks ?? []).map((t) => t.type));
     if (!kinds.has('video') || !kinds.has('audio')) throw new RemuxError('The ripped file has no video or no audio');
     checkLength((ripped.container?.properties?.duration ?? 0) / 1e9, playlist.durationSec);
-    return { file: output, warnings: messages('warning') };
+    const warnings = messages('warning');
+    if (fromPlaylist > 0) warnings.push(`Languages of ${fromPlaylist} tracks taken from the playlist: CLIPINF missing or unreadable`);
+    return { file: output, warnings };
   } finally {
     await rm(extracted, { recursive: true, force: true });
   }
