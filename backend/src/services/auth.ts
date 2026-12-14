@@ -1,36 +1,39 @@
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'crypto';
 import { EventEmitter } from 'events';
 import { IncomingHttpHeaders } from 'http';
+import { User } from '@prisma/client';
 import { db } from './database.js';
+import { ACCESS_SETTING_KEYS, getSessionPolicy, SessionPolicy } from './accessSettings.js';
 import logger from '../config/logger.js';
 
 /**
- * One admin account (username + password hash) stored in the Setting table.
- * Login is mandatory: until the account exists everything is closed except
- * /api/auth/*, and creating it takes the one-time setup code printed in the log.
+ * Local users (issue #183), in the User table. Login is mandatory: until the first user
+ * exists everything is closed except /api/auth/*, and creating it (an ADMIN) takes the
+ * one-time setup code printed in the log. Everyone sees everything; an ADMIN also manages
+ * the users and the access settings.
  *
- * Sessions are HMAC-signed tokens in an HttpOnly cookie. The token carries the
- * account's token version: changing the password or "sign out everywhere" bumps
- * it, so every token issued before stops working at once.
+ * Sessions are HMAC-signed tokens in an HttpOnly cookie. The token carries the user's id
+ * and token version: changing the password, "sign out everywhere", disabling the user bump
+ * it, so every token of that user issued before stops working at once. Each user also has
+ * an API key of their own (X-Api-Key), for other services and scripts.
  */
 
 const KEYS = {
-  username: 'auth_username',
-  passwordHash: 'auth_password_hash',
-  tokenVersion: 'auth_token_version',
   sessionSecret: 'auth_session_secret',
-  apiKey: 'api_key',
 };
+
+export const ROLES = ['ADMIN', 'USER'] as const;
+export type Role = (typeof ROLES)[number];
 
 // Header other services (bookrr, scripts) send the API key in
 export const API_KEY_HEADER = 'x-api-key';
 
 export const SESSION_COOKIE = 'wayfinderr_session';
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const MIN_PASSWORD_LENGTH = 8;
 const MAX_FIELD_LENGTH = 256;
 
-// Emitted when every session is revoked: open WebSockets must be closed too
+// Emitted with the user's id when their sessions are revoked, without one when every
+// user's are (reset): their open WebSockets must be closed too
 export const authEvents = new EventEmitter();
 
 // --- Passwords (scrypt) ---
@@ -70,27 +73,41 @@ export const safeEqual = (a: string, b: string): boolean =>
 let dummyHash: Promise<string> | null = null;
 const getDummyHash = () => (dummyHash ??= hashPassword('wayfinderr-no-account'));
 
-// --- Account ---
+// --- Users ---
 
-interface Account {
+/** What the API shows of a user: never the password hash or the API key. */
+export interface PublicUser {
+  id: string;
   username: string;
-  passwordHash: string;
-  tokenVersion: string;
+  role: Role;
+  disabled: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: Date | null;
+  createdAt: Date;
 }
 
-export const getAccount = async (): Promise<Account | null> => {
-  const settings = await db.getSettings([KEYS.username, KEYS.passwordHash, KEYS.tokenVersion]);
-  if (!settings[KEYS.username] || !settings[KEYS.passwordHash]) return null;
-  return {
-    username: settings[KEYS.username],
-    passwordHash: settings[KEYS.passwordHash],
-    tokenVersion: settings[KEYS.tokenVersion] ?? '1',
-  };
-};
+export const publicUser = (user: User): PublicUser => ({
+  id: user.id,
+  username: user.username,
+  role: user.role === 'ADMIN' ? 'ADMIN' : 'USER',
+  disabled: user.disabled,
+  mustChangePassword: user.mustChangePassword,
+  lastLoginAt: user.lastLoginAt,
+  createdAt: user.createdAt,
+});
 
-export const validateCredentials = (username: unknown, password: unknown): string | null => {
+export const isAdmin = (user: Pick<User, 'role'>): boolean => user.role === 'ADMIN';
+
+/** True once the first user exists. */
+export const isConfigured = async (): Promise<boolean> => (await db.countUsers()) > 0;
+
+export const validateUsername = (username: unknown): string | null => {
   if (typeof username !== 'string' || !username.trim()) return 'Username is required';
   if (username.trim().length > MAX_FIELD_LENGTH) return 'Username is too long';
+  return null;
+};
+
+export const validatePassword = (password: unknown): string | null => {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
     return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
   }
@@ -98,61 +115,106 @@ export const validateCredentials = (username: unknown, password: unknown): strin
   return null;
 };
 
-export const createAccount = async (username: string, password: string): Promise<Account> => {
-  if (await getAccount()) throw new Error('Account already exists');
-  const passwordHash = await hashPassword(password);
-  // A new token version: the tokens of a reset account stay invalid
-  const tokenVersion = await db.incrementSetting(KEYS.tokenVersion, {
-    [KEYS.username]: username,
-    [KEYS.passwordHash]: passwordHash,
-  });
-  setupCode = null;
-  return { username, passwordHash, tokenVersion };
-};
+export const validateCredentials = (username: unknown, password: unknown): string | null =>
+  validateUsername(username) ?? validatePassword(password);
 
-/** The account if the credentials are right, otherwise null. */
-export const verifyLogin = async (username: string, password: string): Promise<Account | null> => {
-  const account = await getAccount();
-  // Always check a password, even for a wrong username: same timing either way
-  const passwordOk = await verifyPassword(password, account?.passwordHash ?? (await getDummyHash()));
-  const usernameOk = account !== null && safeEqual(username, account.username);
-  return account && usernameOk && passwordOk ? account : null;
-};
-
-/** Every session issued so far stops working; returns the new token version. */
-export const revokeAllSessions = async (values: Record<string, string> = {}): Promise<string> => {
-  const tokenVersion = await db.incrementSetting(KEYS.tokenVersion, values);
-  authEvents.emit('revoked');
-  return tokenVersion;
-};
-
-/** Sets the new password and revokes every session, in one transaction. */
-export const changePassword = async (newPassword: string): Promise<string> =>
-  revokeAllSessions({ [KEYS.passwordHash]: await hashPassword(newPassword) });
-
-/** Deletes the account (CLI recovery): the setup screen opens again. */
-export const resetAccount = async (): Promise<void> => {
-  await revokeAllSessions();
-  await db.deleteSettings([KEYS.username, KEYS.passwordHash, KEYS.apiKey]);
-};
-
-// --- API key ---
+export class UserExistsError extends Error {
+  constructor() {
+    super('A user with this name already exists');
+  }
+}
 
 const newApiKey = () => randomBytes(24).toString('hex');
 
-/**
- * The API key, created on first use: sent in the X-Api-Key header it works like a
- * login on every /api route and on the WebSocket. Read from the database each time
- * (never cached), so a key regenerated or deleted by `reset-auth` stops at once.
- */
-export const getApiKey = (): Promise<string> => db.getOrCreateSetting(KEYS.apiKey, newApiKey);
-
-/** A new API key: the old one stops working at once. */
-export const regenerateApiKey = async (): Promise<string> => {
-  const key = newApiKey();
-  await db.setSettings({ [KEYS.apiKey]: key });
-  return key;
+/** A new user; `mustChangePassword` for one created by an admin. */
+export const createUser = async (
+  username: string,
+  password: string,
+  options: { role?: Role; mustChangePassword?: boolean } = {}
+): Promise<User> => {
+  if (await db.getUserByName(username)) throw new UserExistsError();
+  return db.createUser({
+    username,
+    passwordHash: await hashPassword(password),
+    role: options.role ?? 'USER',
+    mustChangePassword: options.mustChangePassword ?? true,
+    apiKey: newApiKey(),
+  });
 };
+
+/** The first user, an ADMIN, created with the setup code; null when one exists already. */
+export const createFirstAdmin = async (username: string, password: string): Promise<User | null> => {
+  const user = await db.createFirstUser({
+    username,
+    passwordHash: await hashPassword(password),
+    role: 'ADMIN',
+    apiKey: newApiKey(),
+  });
+  if (user) setupCode = null;
+  return user;
+};
+
+/** The user if the credentials are right (disabled or not: the caller decides), otherwise null. */
+export const verifyLogin = async (username: string, password: string): Promise<User | null> => {
+  const user = await db.getUserByName(username);
+  // Always check a password, even for a wrong username: same timing either way
+  const passwordOk = await verifyPassword(password, user?.passwordHash ?? (await getDummyHash()));
+  return user && passwordOk ? user : null;
+};
+
+export const recordLogin = (user: User): Promise<User> => db.updateUser(user.id, { lastLoginAt: new Date() });
+
+/** Every session of the user issued so far stops working; returns the updated user. */
+export const revokeSessions = async (userId: string): Promise<User> => {
+  const user = await db.updateUser(userId, { tokenVersion: { increment: 1 } });
+  authEvents.emit('revoked', userId);
+  return user;
+};
+
+/** Sets the user's new password and ends their other sessions. */
+export const changePassword = async (userId: string, newPassword: string): Promise<User> => {
+  const user = await db.updateUser(userId, {
+    passwordHash: await hashPassword(newPassword),
+    mustChangePassword: false,
+    tokenVersion: { increment: 1 },
+  });
+  authEvents.emit('revoked', userId);
+  return user;
+};
+
+/** An admin sets a new password: the user must change it at their next login. */
+export const resetPassword = async (userId: string, newPassword: string): Promise<User> => {
+  const user = await db.updateUser(userId, {
+    passwordHash: await hashPassword(newPassword),
+    mustChangePassword: true,
+    tokenVersion: { increment: 1 },
+  });
+  authEvents.emit('revoked', userId);
+  return user;
+};
+
+/** A password to give to a user (CLI reset): to be changed at the first login. */
+export const randomPassword = (): string => randomBytes(12).toString('base64url');
+
+/**
+ * Deletes every user (with their API keys) and the access settings saved from the GUI
+ * (CLI recovery): the setup screen opens again.
+ */
+export const resetAccount = async (): Promise<void> => {
+  await db.deleteAllUsers();
+  await db.deleteSettings(ACCESS_SETTING_KEYS);
+  authEvents.emit('revoked');
+};
+
+// --- API keys ---
+
+/**
+ * A user's API key: sent in the X-Api-Key header it works like a login of that user on
+ * every /api route and on the WebSocket. Read from the database each time (never cached),
+ * so a key regenerated, or a user disabled or deleted, stops at once.
+ */
+export const regenerateApiKey = async (userId: string): Promise<string> =>
+  (await db.updateUser(userId, { apiKey: newApiKey() })).apiKey;
 
 /** The X-Api-Key header, when sent (the first one if repeated). */
 export const apiKeyOf = (headers: IncomingHttpHeaders): string | null => {
@@ -177,11 +239,22 @@ const getSessionSecret = () => {
 
 const sign = (payload: string, secret: string) => createHmac('sha256', secret).update(payload).digest('base64url');
 
-export const issueSessionToken = async (account: Pick<Account, 'username' | 'tokenVersion'>): Promise<string> => {
-  const payload = Buffer.from(
-    JSON.stringify({ sub: account.username, ver: account.tokenVersion, exp: Date.now() + SESSION_TTL_MS })
-  ).toString('base64url');
-  return `${payload}.${sign(payload, await getSessionSecret())}`;
+export interface IssuedSession {
+  token: string;
+  maxAgeMs: number;
+}
+
+/** A session token for the user, valid for the session duration of the access settings. */
+export const issueSessionToken = async (
+  user: Pick<User, 'id' | 'tokenVersion'>,
+  policy?: SessionPolicy,
+  now = Date.now()
+): Promise<IssuedSession> => {
+  const { ttlMs } = policy ?? (await getSessionPolicy());
+  const payload = Buffer.from(JSON.stringify({ uid: user.id, ver: user.tokenVersion, iat: now, exp: now + ttlMs })).toString(
+    'base64url'
+  );
+  return { token: `${payload}.${sign(payload, await getSessionSecret())}`, maxAgeMs: ttlMs };
 };
 
 const readCookie = (cookieHeader: string | undefined, name: string): string | undefined => {
@@ -194,34 +267,60 @@ const readCookie = (cookieHeader: string | undefined, name: string): string | un
   return undefined;
 };
 
-/** The username of a valid session cookie or API key, otherwise null. */
-export const authenticate = async (headers: IncomingHttpHeaders, account?: Account | null): Promise<string | null> => {
-  // An API key, when sent, decides alone: a wrong one is refused even with a cookie
-  const key = apiKeyOf(headers);
-  if (key !== null) {
-    const current = account === undefined ? await getAccount() : account;
-    if (!current) return null;
-    const stored = (await db.getSettings([KEYS.apiKey]))[KEYS.apiKey];
-    return stored && safeEqual(key, stored) ? current.username : null;
-  }
+/** Who sent a request, and how. */
+export interface Auth {
+  user: User;
+  via: 'session' | 'apiKey';
+  issuedAt?: number; // of the session token
+}
 
-  const token = readCookie(headers.cookie, SESSION_COOKIE);
-  if (!token) return null;
+/**
+ * The session's user, or null. A token is valid until its expiry, and never longer than
+ * the session duration set now (a shorter duration applies at once). Tokens of earlier
+ * versions name the user (`sub`) instead of the id and have no issue time.
+ */
+const sessionUser = async (token: string, policy: SessionPolicy, now: number): Promise<Auth | null> => {
   const [payload, signature] = token.split('.');
   if (!payload || !signature) return null;
   if (!safeEqual(signature, sign(payload, await getSessionSecret()))) return null;
-
-  const current = account === undefined ? await getAccount() : account;
-  if (!current) return null;
+  let claims: { uid?: unknown; sub?: unknown; ver?: unknown; iat?: unknown; exp?: unknown };
   try {
-    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (typeof claims.exp !== 'number' || claims.exp < Date.now()) return null;
-    if (claims.sub !== current.username || String(claims.ver) !== current.tokenVersion) return null;
-    return current.username;
+    claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   } catch {
     return null;
   }
+  if (typeof claims.exp !== 'number' || claims.exp < now) return null;
+  const issuedAt = typeof claims.iat === 'number' ? claims.iat : claims.exp - 30 * 24 * 60 * 60 * 1000;
+  if (issuedAt + policy.ttlMs < now) return null;
+  const user =
+    typeof claims.uid === 'string'
+      ? await db.getUserById(claims.uid)
+      : typeof claims.sub === 'string'
+        ? await db.getUserByName(claims.sub)
+        : null;
+  if (!user || user.disabled || String(claims.ver) !== String(user.tokenVersion)) return null;
+  return { user, via: 'session', issuedAt };
 };
+
+/** The user of a valid session cookie or API key, otherwise null. */
+export const authenticate = async (headers: IncomingHttpHeaders, now = Date.now()): Promise<Auth | null> => {
+  // An API key, when sent, decides alone: a wrong one is refused even with a cookie
+  const key = apiKeyOf(headers);
+  if (key !== null) {
+    const user = await db.getUserByApiKey(key);
+    return user && !user.disabled && safeEqual(key, user.apiKey) ? { user, via: 'apiKey' } : null;
+  }
+  const token = readCookie(headers.cookie, SESSION_COOKIE);
+  if (!token) return null;
+  return sessionUser(token, await getSessionPolicy(), now);
+};
+
+/**
+ * With sliding sessions, a session used after a tenth of its duration gets a new token: it
+ * then ends only after a whole duration without use.
+ */
+export const shouldRenew = (auth: Auth, policy: SessionPolicy, now = Date.now()): boolean =>
+  policy.sliding && auth.via === 'session' && auth.issuedAt !== undefined && now - auth.issuedAt > policy.ttlMs / 10;
 
 // --- Setup code ---
 

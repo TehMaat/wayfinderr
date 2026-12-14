@@ -122,7 +122,7 @@ ffmpeg 7+ to rip without MakeMKV, or point `UNRAR_PATH`, `MKVMERGE_PATH`, `SEVEN
 
 ## Create the account
 
-Wayfinderr stays closed until its single account exists.
+Wayfinderr stays closed until its first user, the administrator, exists.
 
 1. Open the app: the first visit shows the setup screen.
 2. Copy the one-time **setup code** from the backend log:
@@ -132,8 +132,9 @@ Wayfinderr stays closed until its single account exists.
    (for a local run, the backend terminal). To choose it yourself, set `WAYFINDERR_SETUP_CODE`.
 3. Choose a username and a password (at least 8 characters).
 
-Anyone with the setup code can create the account: create it **before** exposing the app outside the
-LAN. Forgotten password and the account menu: see the [User guide](usage.md#create-the-account).
+Anyone with the setup code can create the administrator: create it **before** exposing the app
+outside the LAN. Then add the other users on the **Users** page; forgotten password and the account
+menu: see the [User guide](usage.md#users).
 
 ## Add the servers
 

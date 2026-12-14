@@ -43,7 +43,16 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 | `MAX_CONCURRENT_UPLOADS` | `2` | Caricamenti in corso insieme (mai più di uno per server) |
 | `DELETE_AFTER_UPLOAD` | `false` | Cancella il `.mkv` locale quando è arrivato sul server |
 | `SSH_PRIVATE_KEY_PATH` | – | Chiave privata SSH per i server e i client di download salvati senza password. Con Docker, aggiungila all'`environment` del backend e monta il file della chiave in sola lettura |
-| `WAYFINDERR_SETUP_CODE` | casuale | Codice di configurazione fisso per creare l'account, invece di quello scritto nel log |
+| `WAYFINDERR_SETUP_CODE` | casuale | Codice di configurazione fisso per creare il primo utente (l'amministratore), invece di quello scritto nel log |
+
+### Accesso
+
+Le stesse impostazioni sono nella pagina **Accesso** dell'interfaccia web (solo per gli amministratori). Una variabile impostata qui vince sempre: la pagina mostra il campo come *Impostato nel compose* e in sola lettura. Se manca (o è vuota), vale il valore salvato nella pagina, altrimenti il predefinito. Una variabile con un valore non valido si ignora, con un avviso nel log.
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `SESSION_TTL` | `7d` | Quanto dura un accesso: un numero e `m`, `h` o `d` (`30m`, `12h`, `7d`), da `5m` a `365d`. Una durata più breve chiude anche le sessioni già aperte da più tempo. Le chiavi API non scadono mai |
+| `SESSION_SLIDING` | `true` | `true`: la durata conta dall'ultimo uso, così un dispositivo in uso resta collegato; `false`: dall'accesso |
 
 ### Log
 
@@ -140,5 +149,7 @@ osservata.
 | **Client** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale; un client di un'altra macchina ha il ruolo *solo ricerca*: solo cercato per i gemelli, con un accesso SSH e la sua cartella dei download per recuperarli ([Guida](usage.md#merge-con-dyadrr)) |
 | **Rip** → *Esclusioni* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
 | **Merge** → *Scelte* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
-| Menu dell'account | Cambio password, chiave API (`X-Api-Key`), uscita da tutti i dispositivi |
+| **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
+| **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso (`SESSION_TTL`, `SESSION_SLIDING`: vince il compose) |
+| Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), uscita da tutti i dispositivi (i tuoi) |
 | Barra laterale | Tema e colore d'accento (tenuti nel browser) |

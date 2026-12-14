@@ -16,14 +16,18 @@ The frontend address: it proxies `/api`, `/health` and `/ws` to the backend, whi
 
 ## Authentication
 
-One account, created on first access with the setup code from the backend log. Setup and login set the session cookie `wayfinderr_session`: HttpOnly, SameSite=Lax, `Secure` on HTTPS, valid 30 days. Every `/api` route except `/api/auth/*` needs it:
+Local users (issue #183). The first one, an administrator, is created on first access with the setup code from the backend log; administrators then add the others ([Users API](#users-api)). Everyone sees and does everything; an administrator (`role: "ADMIN"`) also manages the users and the [access settings](#access-api).
+
+Setup and login set the session cookie `wayfinderr_session`: HttpOnly, SameSite=Lax, `Secure` on HTTPS. It lasts the session duration of the access settings (`SESSION_TTL`, 7 days by default); with sliding sessions (`SESSION_SLIDING`, on by default) it is renewed while in use, so it ends only after a whole duration without use. A shorter duration applies at once to the sessions already open. Every `/api` route except `/api/auth/*` needs a session or an API key:
 
 | Status | `code` | When |
 |--------|--------|------|
-| 401 | `auth_setup_required` | The account does not exist yet (or was deleted with `reset-auth`) |
-| 401 | `auth_required` | No cookie, or a session that expired or was revoked (password changed, sign out everywhere); a wrong API key |
+| 401 | `auth_setup_required` | No user exists yet (or every one was deleted with `reset-auth`) |
+| 401 | `auth_required` | No cookie, or a session that expired or was revoked (password changed, sign out everywhere, user disabled or deleted); a wrong API key |
+| 403 | `auth_password_change_required` | The user must choose a new password first (created or reset by an administrator): only `/api/auth/*` works until then |
+| 403 | `auth_admin_required` | A route for administrators only (`/api/users`, `/api/access`) |
 
-**API key.** Other services (bookrr) and scripts send the API key in the `X-Api-Key` header instead of the cookie: it works like a login on every `/api` route and on the WebSocket. A key is created on first use, shown in the account menu (**API key**) and regenerated there; the old one stops working at once. When the header is sent it alone decides: a wrong key is refused even with a valid cookie. `reset-auth` deletes it.
+**API key.** Each user has an API key of their own. Other services (bookrr) and scripts send it in the `X-Api-Key` header instead of the cookie: it works like a login of that user on every `/api` route and on the WebSocket, and never expires. The user sees it in the account menu (**API key**) and regenerates it there; an administrator can regenerate it from the Users page without seeing it. The old key stops working at once, and so does the key of a disabled or deleted user. When the header is sent it alone decides: a wrong key is refused even with a valid cookie. `reset-auth` deletes every key.
 
 ```bash
 curl -H "X-Api-Key: $WAYFINDERR_API_KEY" http://localhost:3001/api/source-torrents
@@ -37,20 +41,34 @@ Auth errors carry a `code` next to the message:
 { "error": "Wrong username or password", "code": "auth_invalid_credentials" }
 ```
 
+The backend's log names the user of each request in the `user` field (also for requests with an API key).
+
 ### Status
 
 ```
 GET /api/auth/status
 ```
 
-**Response:** 200 OK (`username` is `null` without a valid session)
+**Response:** 200 OK (`username` and `user` are `null` without a valid session)
 ```json
-{ "configured": true, "username": "admin" }
+{
+  "configured": true,
+  "username": "admin",
+  "user": {
+    "id": "cuid123",
+    "username": "admin",
+    "role": "ADMIN",
+    "disabled": false,
+    "mustChangePassword": false,
+    "lastLoginAt": "2026-12-14T09:12:00.000Z",
+    "createdAt": "2026-10-04T10:00:00.000Z"
+  }
+}
 ```
 
-While there is no account, this also prints the setup code in the backend log if it is not there yet (e.g. after `reset-auth`).
+While there is no user, this also prints the setup code in the backend log if it is not there yet (e.g. after `reset-auth`). A sliding session gets a new cookie here as on every other route.
 
-### Create the Account
+### Create the Administrator
 
 ```
 POST /api/auth/setup
@@ -59,16 +77,13 @@ Content-Type: application/json
 { "setupCode": "code-from-the-log", "username": "admin", "password": "at-least-8-chars" }
 ```
 
-**Response:** 201 Created, with the session cookie
-```json
-{ "username": "admin" }
-```
+Only while no user exists. **Response:** 201 Created, with the session cookie: `{ "username": "admin", "user": { … } }` (the user as in Status, `role: "ADMIN"`).
 
 | Status | `code` | When |
 |--------|--------|------|
 | 400 | `auth_invalid_input` | Username missing or over 256 characters; password under 8 or over 256 characters |
 | 403 | `auth_setup_code_invalid` | Wrong setup code |
-| 409 | `auth_already_configured` | The account already exists |
+| 409 | `auth_already_configured` | A user already exists |
 | 429 | `auth_too_many_attempts` | See [Rate Limiting](#rate-limiting) |
 
 ### Login
@@ -80,12 +95,9 @@ Content-Type: application/json
 { "username": "admin", "password": "your-password" }
 ```
 
-**Response:** 200 OK, with the session cookie
-```json
-{ "username": "admin" }
-```
+The username is matched whatever its letter case. **Response:** 200 OK, with the session cookie: `{ "username": "admin", "user": { … } }`. With `user.mustChangePassword` the page asks for a new password before anything else.
 
-Errors: 401 `auth_invalid_credentials`, 401 `auth_setup_required` (no account: deleted with `reset-auth`), 429 `auth_too_many_attempts`.
+Errors: 401 `auth_invalid_credentials`, 403 `auth_user_disabled` (right password, user disabled), 401 `auth_setup_required` (no user: deleted with `reset-auth`), 429 `auth_too_many_attempts`.
 
 ### Logout
 
@@ -104,7 +116,7 @@ Content-Type: application/json
 { "currentPassword": "your-password", "newPassword": "at-least-8-chars" }
 ```
 
-Needs a session. **Response:** 204 No Content, with a new cookie: this session continues, every other one is signed out.
+Needs a session. Changes the password of the signed-in user and clears `mustChangePassword`. **Response:** 204 No Content, with a new cookie: this session continues, every other session of the user is signed out.
 
 Errors: 400 `auth_wrong_current_password`, 400 `auth_invalid_input`, 401, 429 `auth_too_many_attempts`.
 
@@ -114,7 +126,7 @@ Errors: 400 `auth_wrong_current_password`, 400 `auth_invalid_input`, 401, 429 `a
 POST /api/auth/logout-everywhere
 ```
 
-Needs a session. **Response:** 204 No Content. Every session ends, this one included, and the cookie is cleared.
+Needs a session. **Response:** 204 No Content. Every session of the signed-in user ends, this one included, and the cookie is cleared; other users stay signed in.
 
 ### API Key
 
@@ -123,7 +135,54 @@ GET /api/auth/api-key
 POST /api/auth/api-key
 ```
 
-Needs a session (or the key). `GET` returns `{ "apiKey": "…" }`, creating it on first use; `POST` makes a new one and returns it, and the old one stops working at once.
+Needs a session (or the key). The signed-in user's own key: `GET` returns `{ "apiKey": "…" }`; `POST` makes a new one and returns it, and the old one stops working at once.
+
+## Users API
+
+For administrators only (403 `auth_admin_required` otherwise). A user is shown as in [Status](#status): never the password or the API key.
+
+```
+GET    /api/users                 every user, oldest first
+POST   /api/users                 { "username": "…", "password": "at-least-8-chars", "role": "USER" | "ADMIN" }
+PATCH  /api/users/:id             { "role": "ADMIN" | "USER", "disabled": true | false }
+DELETE /api/users/:id
+POST   /api/users/:id/password    { "password": "at-least-8-chars" }
+POST   /api/users/:id/sign-out
+POST   /api/users/:id/api-key
+```
+
+- `POST /api/users` creates the user with `mustChangePassword: true` (they choose their own password at the first login) and an API key of their own; `role` defaults to `USER`. **201** with the user.
+- `PATCH` changes the role or enables/disables the user. Disabling ends their sessions at once and stops their API key until they are enabled again.
+- `DELETE` deletes the user: their sessions end and their API key stops working. What they did stays. **204**.
+- `…/password` sets a new password, to be changed at the next login; their sessions end, their API key keeps working. **200** with the user.
+- `…/sign-out` ends every session of the user (**204**); `…/api-key` gives them a new API key, not returned (**204**): they see it in their account menu.
+
+| Status | `code` | When |
+|--------|--------|------|
+| 400 | `user_invalid_input` | Username missing or too long, password too short or too long, unknown role or state |
+| 404 | `user_not_found` | No user with that id |
+| 409 | `user_exists` | Another user has that name (whatever the letter case) |
+| 409 | `user_last_admin` | The change would leave no active administrator |
+| 409 | `user_self` | An administrator disabling or deleting themselves |
+
+## Access API
+
+For administrators only. The access settings, each with its value and where it comes from: `env` (set in compose, read only here), `gui` (saved here) or `default`. A variable set in compose always wins.
+
+```
+GET /api/access
+PUT /api/access
+```
+
+**Response** (both):
+```json
+{
+  "sessionTtl": { "value": "7d", "source": "default", "env": "SESSION_TTL" },
+  "sessionSliding": { "value": "true", "source": "env", "env": "SESSION_SLIDING" }
+}
+```
+
+`PUT` takes the fields to change: `sessionTtl` (a number and `m`, `h` or `d`, from `5m` to `365d`) and `sessionSliding` (`true`/`false`); an empty string goes back to the default. Nothing is saved when one value is wrong: 400 `access_invalid_value`, or 409 `access_set_in_compose` for a field set in compose; `field` names it.
 
 ## Servers API
 
@@ -1306,7 +1365,7 @@ The log history (see [Deployment](deployment.md#log-history-the-logs-page)): the
 const ws = new WebSocket('ws://localhost:3000/ws'); // wss://<domain>/ws behind HTTPS
 ```
 
-Only on `/ws`, from a page of the same site with a valid session cookie. The upgrade is refused with 404 on another path, 403 for a cross-site page and 401 without a valid session. The server pings every 30 seconds and drops clients that stop answering. When the password changes or every session is signed out, open connections are closed with code `4401`; the same happens within 30 seconds when the session expires or the account is deleted with `reset-auth`.
+Only on `/ws`, from a page of the same site with a valid session cookie. The upgrade is refused with 404 on another path, 403 for a cross-site page and 401 without a valid session. The server pings every 30 seconds and drops clients that stop answering. With an API key in `X-Api-Key` it works the same for its user. When a user's password changes, they sign out everywhere, or they are disabled or deleted, their open connections are closed with code `4401`; the same happens within 30 seconds when the session expires or every user is deleted with `reset-auth`. A user who must choose a new password first gets 401.
 
 ### Events
 

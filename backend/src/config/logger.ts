@@ -2,6 +2,7 @@ import pino from 'pino';
 import pretty from 'pino-pretty';
 import { config } from './index.js';
 import { pinoFileStream } from '../services/logs/store.js';
+import { currentUser } from './requestContext.js';
 
 // Never in a log, on stdout or in the files: passwords and keys, and the headers and
 // body of a failed HTTP request (an axios error carries the qBittorrent cookie)
@@ -37,6 +38,11 @@ export const logger = pino(
   {
     level: config.LOG_LEVEL,
     redact: { paths: REDACT, censor: '[redacted]' },
+    // The user whose request is being handled (issue #183)
+    mixin: () => {
+      const user = currentUser();
+      return user ? { user } : {};
+    },
   },
   pino.multistream([
     {

@@ -17,14 +17,18 @@ L'indirizzo del frontend: inoltra `/api`, `/health` e `/ws` al backend, che non 
 
 ## Autenticazione
 
-Un account, creato al primo accesso con il codice di configurazione del log del backend. Configurazione e accesso impostano il cookie di sessione `wayfinderr_session`: HttpOnly, SameSite=Lax, `Secure` in HTTPS, valido 30 giorni. Ogni rotta `/api` tranne `/api/auth/*` lo vuole:
+Utenti locali (issue #183). Il primo, un amministratore, si crea al primo accesso con il codice di configurazione del log del backend; poi gli amministratori aggiungono gli altri ([Users API](#users-api)). Tutti vedono e fanno tutto; un amministratore (`role: "ADMIN"`) gestisce anche gli utenti e le [impostazioni di accesso](#access-api).
+
+Configurazione e accesso impostano il cookie di sessione `wayfinderr_session`: HttpOnly, SameSite=Lax, `Secure` in HTTPS. Dura quanto la durata della sessione delle impostazioni di accesso (`SESSION_TTL`, 7 giorni se non impostata); con il rinnovo a scorrimento (`SESSION_SLIDING`, acceso se non impostato) si rinnova durante l'uso, quindi finisce solo dopo una durata intera senza usarlo. Una durata più breve vale subito anche per le sessioni già aperte. Ogni rotta `/api` tranne `/api/auth/*` vuole una sessione o una chiave API:
 
 | Stato | `code` | Quando |
 |--------|--------|------|
-| 401 | `auth_setup_required` | L'account non esiste ancora (o è stato cancellato con `reset-auth`) |
-| 401 | `auth_required` | Nessun cookie, o una sessione scaduta o revocata (password cambiata, uscita da tutti i dispositivi); una chiave API sbagliata |
+| 401 | `auth_setup_required` | Non esiste ancora nessun utente (o sono stati cancellati tutti con `reset-auth`) |
+| 401 | `auth_required` | Nessun cookie, o una sessione scaduta o revocata (password cambiata, uscita da tutti i dispositivi, utente disattivato o eliminato); una chiave API sbagliata |
+| 403 | `auth_password_change_required` | L'utente deve prima scegliere una password nuova (creato o reimpostato da un amministratore): fino ad allora funziona solo `/api/auth/*` |
+| 403 | `auth_admin_required` | Una rotta solo per gli amministratori (`/api/users`, `/api/access`) |
 
-**Chiave API.** Gli altri servizi (bookrr) e gli script mandano la chiave API nell'header `X-Api-Key` invece del cookie: vale come un accesso su ogni rotta `/api` e sul WebSocket. La chiave si crea al primo uso, si vede nel menu dell'account (**API key**) e lì si rigenera; quella vecchia smette subito di funzionare. Quando l'header c'è decide solo lui: una chiave sbagliata viene rifiutata anche con un cookie valido. `reset-auth` la cancella.
+**Chiave API.** Ogni utente ha la sua chiave API. Gli altri servizi (bookrr) e gli script la mandano nell'header `X-Api-Key` invece del cookie: vale come un accesso di quell'utente su ogni rotta `/api` e sul WebSocket, e non scade mai. L'utente la vede nel menu dell'account (**API key**) e lì la rigenera; un amministratore può rigenerarla dalla pagina Utenti senza vederla. La chiave vecchia smette subito di funzionare, e così quella di un utente disattivato o eliminato. Quando l'header c'è decide solo lui: una chiave sbagliata viene rifiutata anche con un cookie valido. `reset-auth` cancella tutte le chiavi.
 
 ```bash
 curl -H "X-Api-Key: $WAYFINDERR_API_KEY" http://localhost:3001/api/source-torrents
@@ -38,20 +42,34 @@ Gli errori di autenticazione hanno un `code` accanto al messaggio:
 { "error": "Wrong username or password", "code": "auth_invalid_credentials" }
 ```
 
+Il log del backend scrive l'utente di ogni richiesta nel campo `user` (anche per le richieste con una chiave API).
+
 ### Stato
 
 ```
 GET /api/auth/status
 ```
 
-**Risposta:** 200 OK (`username` è `null` senza una sessione valida)
+**Risposta:** 200 OK (`username` e `user` sono `null` senza una sessione valida)
 ```json
-{ "configured": true, "username": "admin" }
+{
+  "configured": true,
+  "username": "admin",
+  "user": {
+    "id": "cuid123",
+    "username": "admin",
+    "role": "ADMIN",
+    "disabled": false,
+    "mustChangePassword": false,
+    "lastLoginAt": "2026-12-14T09:12:00.000Z",
+    "createdAt": "2026-10-04T10:00:00.000Z"
+  }
+}
 ```
 
-Finché non c'è un account, scrive anche il codice di configurazione nel log del backend se non c'è già (per esempio dopo `reset-auth`).
+Finché non c'è un utente, scrive anche il codice di configurazione nel log del backend se non c'è già (per esempio dopo `reset-auth`). Una sessione a scorrimento riceve qui un cookie nuovo come su ogni altra rotta.
 
-### Creare l'account
+### Creare l'amministratore
 
 ```
 POST /api/auth/setup
@@ -60,16 +78,13 @@ Content-Type: application/json
 { "setupCode": "code-from-the-log", "username": "admin", "password": "at-least-8-chars" }
 ```
 
-**Risposta:** 201 Created, con il cookie di sessione
-```json
-{ "username": "admin" }
-```
+Solo finché non esiste nessun utente. **Risposta:** 201 Created, con il cookie di sessione: `{ "username": "admin", "user": { … } }` (l'utente come in Stato, `role: "ADMIN"`).
 
 | Stato | `code` | Quando |
 |--------|--------|------|
 | 400 | `auth_invalid_input` | Nome utente mancante o più lungo di 256 caratteri; password più corta di 8 o più lunga di 256 caratteri |
 | 403 | `auth_setup_code_invalid` | Codice di configurazione sbagliato |
-| 409 | `auth_already_configured` | L'account esiste già |
+| 409 | `auth_already_configured` | Esiste già un utente |
 | 429 | `auth_too_many_attempts` | Vedi [Limite dei tentativi](#limite-dei-tentativi) |
 
 ### Accesso
@@ -81,12 +96,9 @@ Content-Type: application/json
 { "username": "admin", "password": "your-password" }
 ```
 
-**Risposta:** 200 OK, con il cookie di sessione
-```json
-{ "username": "admin" }
-```
+Il nome utente vale con le maiuscole e le minuscole come capita. **Risposta:** 200 OK, con il cookie di sessione: `{ "username": "admin", "user": { … } }`. Con `user.mustChangePassword` la pagina chiede una password nuova prima di tutto il resto.
 
-Errori: 401 `auth_invalid_credentials`, 401 `auth_setup_required` (nessun account: cancellato con `reset-auth`), 429 `auth_too_many_attempts`.
+Errori: 401 `auth_invalid_credentials`, 403 `auth_user_disabled` (password giusta, utente disattivato), 401 `auth_setup_required` (nessun utente: cancellati con `reset-auth`), 429 `auth_too_many_attempts`.
 
 ### Uscita
 
@@ -105,7 +117,7 @@ Content-Type: application/json
 { "currentPassword": "your-password", "newPassword": "at-least-8-chars" }
 ```
 
-Vuole una sessione. **Risposta:** 204 No Content, con un cookie nuovo: questa sessione continua, tutte le altre escono.
+Vuole una sessione. Cambia la password dell'utente collegato e toglie `mustChangePassword`. **Risposta:** 204 No Content, con un cookie nuovo: questa sessione continua, tutte le altre sessioni dell'utente escono.
 
 Errori: 400 `auth_wrong_current_password`, 400 `auth_invalid_input`, 401, 429 `auth_too_many_attempts`.
 
@@ -115,7 +127,7 @@ Errori: 400 `auth_wrong_current_password`, 400 `auth_invalid_input`, 401, 429 `a
 POST /api/auth/logout-everywhere
 ```
 
-Vuole una sessione. **Risposta:** 204 No Content. Finiscono tutte le sessioni, compresa questa, e il cookie si toglie.
+Vuole una sessione. **Risposta:** 204 No Content. Finiscono tutte le sessioni dell'utente collegato, compresa questa, e il cookie si toglie; gli altri utenti restano collegati.
 
 ### Chiave API
 
@@ -124,7 +136,54 @@ GET /api/auth/api-key
 POST /api/auth/api-key
 ```
 
-Vuole una sessione (o la chiave). `GET` restituisce `{ "apiKey": "…" }`, creandola al primo uso; `POST` ne fa una nuova e la restituisce, e quella vecchia smette subito di funzionare.
+Vuole una sessione (o la chiave). La chiave dell'utente collegato: `GET` restituisce `{ "apiKey": "…" }`; `POST` ne fa una nuova e la restituisce, e quella vecchia smette subito di funzionare.
+
+## Users API
+
+Solo per gli amministratori (altrimenti 403 `auth_admin_required`). Un utente si mostra come in [Stato](#stato): mai la password o la chiave API.
+
+```
+GET    /api/users                 tutti gli utenti, dal più vecchio
+POST   /api/users                 { "username": "…", "password": "at-least-8-chars", "role": "USER" | "ADMIN" }
+PATCH  /api/users/:id             { "role": "ADMIN" | "USER", "disabled": true | false }
+DELETE /api/users/:id
+POST   /api/users/:id/password    { "password": "at-least-8-chars" }
+POST   /api/users/:id/sign-out
+POST   /api/users/:id/api-key
+```
+
+- `POST /api/users` crea l'utente con `mustChangePassword: true` (al primo accesso sceglie una password sua) e una chiave API sua; `role` è `USER` se non indicato. **201** con l'utente.
+- `PATCH` cambia il ruolo o attiva/disattiva l'utente. Disattivarlo chiude subito le sue sessioni e ferma la sua chiave API finché non viene riattivato.
+- `DELETE` elimina l'utente: le sue sessioni finiscono e la sua chiave API smette di funzionare. Quello che ha fatto resta. **204**.
+- `…/password` imposta una password nuova, da cambiare al prossimo accesso; le sue sessioni finiscono, la sua chiave API continua a funzionare. **200** con l'utente.
+- `…/sign-out` chiude tutte le sessioni dell'utente (**204**); `…/api-key` gli dà una chiave API nuova, non restituita (**204**): la vede nel suo menu dell'account.
+
+| Stato | `code` | Quando |
+|--------|--------|------|
+| 400 | `user_invalid_input` | Nome utente mancante o troppo lungo, password troppo corta o troppo lunga, ruolo o stato sconosciuti |
+| 404 | `user_not_found` | Nessun utente con quell'id |
+| 409 | `user_exists` | Un altro utente ha quel nome (maiuscole o minuscole non contano) |
+| 409 | `user_last_admin` | La modifica lascerebbe senza amministratori attivi |
+| 409 | `user_self` | Un amministratore che disattiva o elimina se stesso |
+
+## Access API
+
+Solo per gli amministratori. Le impostazioni di accesso, ognuna con il suo valore e da dove arriva: `env` (impostata nel compose, qui in sola lettura), `gui` (salvata qui) o `default`. Una variabile impostata nel compose vince sempre.
+
+```
+GET /api/access
+PUT /api/access
+```
+
+**Risposta** (tutte e due):
+```json
+{
+  "sessionTtl": { "value": "7d", "source": "default", "env": "SESSION_TTL" },
+  "sessionSliding": { "value": "true", "source": "env", "env": "SESSION_SLIDING" }
+}
+```
+
+`PUT` prende i campi da cambiare: `sessionTtl` (un numero e `m`, `h` o `d`, da `5m` a `365d`) e `sessionSliding` (`true`/`false`); una stringa vuota torna al predefinito. Non si salva niente quando un valore è sbagliato: 400 `access_invalid_value`, o 409 `access_set_in_compose` per un campo impostato nel compose; `field` dice quale.
 
 ## Servers API
 
@@ -1306,7 +1365,7 @@ Lo storico dei log (vedi [Messa in servizio](deployment.md#storico-dei-log-la-pa
 const ws = new WebSocket('ws://localhost:3000/ws'); // wss://<domain>/ws behind HTTPS
 ```
 
-Solo su `/ws`, da una pagina dello stesso sito con un cookie di sessione valido. L'upgrade si rifiuta con 404 su un altro percorso, 403 per una pagina di un altro sito e 401 senza una sessione valida. Il server manda un ping ogni 30 secondi e scollega i client che smettono di rispondere. Quando cambia la password o si esce da tutte le sessioni, le connessioni aperte si chiudono con il codice `4401`; lo stesso succede entro 30 secondi quando la sessione scade o l'account si cancella con `reset-auth`.
+Solo su `/ws`, da una pagina dello stesso sito con un cookie di sessione valido. L'upgrade si rifiuta con 404 su un altro percorso, 403 per una pagina di un altro sito e 401 senza una sessione valida. Il server manda un ping ogni 30 secondi e scollega i client che smettono di rispondere. Con una chiave API in `X-Api-Key` funziona allo stesso modo per il suo utente. Quando un utente cambia la password, esce da tutti i dispositivi, o viene disattivato o eliminato, le sue connessioni aperte si chiudono con il codice `4401`; lo stesso succede entro 30 secondi quando la sessione scade o tutti gli utenti si cancellano con `reset-auth`. Un utente che deve prima scegliere una password nuova riceve 401.
 
 ### Eventi
 

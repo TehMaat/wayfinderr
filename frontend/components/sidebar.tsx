@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpFromLine, Disc3, LayoutDashboard, Magnet, Merge, Plus, ScrollText, Server as ServerIcon, UploadCloud } from 'lucide-react';
+import { ArrowUpFromLine, Disc3, LayoutDashboard, Magnet, Merge, Plus, ScrollText, Server as ServerIcon, ShieldCheck, UploadCloud, Users } from 'lucide-react';
+import { useIsAdmin } from '@/lib/auth';
 import { unpairedHeld } from '@/lib/merge';
 import { useAppStore } from '@/lib/store';
 import { SERVER_STATES, serverState } from '@/lib/server-status';
@@ -25,6 +26,12 @@ const NAV = [
   { href: '/logs', label: t('Logs'), icon: ScrollText },
 ];
 
+// Only for administrators (issue #183)
+const ADMIN_NAV = [
+  { href: '/users', label: t('Users'), icon: Users },
+  { href: '/access', label: t('Access'), icon: ShieldCheck },
+];
+
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
 const APP_COMMIT = process.env.NEXT_PUBLIC_APP_COMMIT;
 
@@ -38,6 +45,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const ripsToChoose = useAppStore((s) => s.rips.filter((r) => r.status === 'NEEDS_ATTENTION').length);
   // The held files not in a pair, as on the Merge page
   const heldForMerge = useAppStore((s) => unpairedHeld(s.uploads, s.mergePairs).length);
+  const admin = useIsAdmin();
 
   const activeServerIds = new Set(uploads.filter((u) => u.status === 'UPLOADING').map((u) => u.serverId));
 
@@ -55,7 +63,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav className="space-y-0.5 px-3 pt-2">
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {(admin ? [...NAV, ...ADMIN_NAV] : NAV).map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
           return (
             <Link

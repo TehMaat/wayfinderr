@@ -11,12 +11,14 @@ import { FileDetectedEvent, fileWatcher } from './services/fileWatcher.js';
 import { mediaInfoParser } from './services/mediaInfo.js';
 import { jobQueue } from './services/jobQueue.js';
 import { uploadManager } from './services/uploadManager.js';
-import { authEvents, authenticate, ensureSetupCode, getAccount } from './services/auth.js';
+import { authEvents, authenticate, ensureSetupCode, isConfigured } from './services/auth.js';
 import { isCrossSite, requireAuth, securityMiddleware } from './middleware/security.js';
 import { torrentCleanup } from './services/torrentCleanup.js';
 import { spaceGuard } from './services/spaceGuard.js';
 import { serverManager } from './services/serverManager.js';
 import authRoutes from './routes/auth.js';
+import userRoutes from './routes/users.js';
+import accessRoutes from './routes/access.js';
 import serverRoutes from './routes/servers.js';
 import uploadRoutes from './routes/uploads.js';
 import spaceRoutes from './routes/space.js';
@@ -67,6 +69,8 @@ app.use(express.json());
 // Routes: everything under /api needs a login, except /api/auth itself
 app.use('/api/auth', authRoutes);
 app.use('/api', requireAuth);
+app.use('/api/users', userRoutes);
+app.use('/api/access', accessRoutes);
 app.use('/api/servers', serverRoutes);
 app.use('/api/uploads/:id/release', releaseRoutes);
 app.use('/api/uploads', uploadRoutes);
@@ -116,21 +120,30 @@ httpServer.on('upgrade', async (req, socket, head) => {
       rejectUpgrade(socket, '403 Forbidden');
       return;
     }
-    if (!(await authenticate(req.headers))) {
+    const auth = await authenticate(req.headers);
+    if (!auth || (auth.via === 'session' && auth.user.mustChangePassword)) {
       rejectUpgrade(socket, '401 Unauthorized');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      socketUsers.set(ws, auth.user.id);
+      wss.emit('connection', ws, req);
+    });
   } catch (error) {
     logger.error(error, 'WebSocket upgrade failed');
     rejectUpgrade(socket, '500 Internal Server Error');
   }
 });
 
-// Password changed or "sign out everywhere": open sockets end too (the page
-// then checks its session and shows the login)
-authEvents.on('revoked', () => {
-  wss.clients.forEach((client) => client.close(4401, 'Session revoked'));
+// The user of each open socket
+const socketUsers = new WeakMap<object, string>();
+
+// Password changed, "sign out everywhere", a user disabled or deleted: their open sockets end
+// too (the page then checks its session and shows the login); every socket after a reset
+authEvents.on('revoked', (userId?: string) => {
+  wss.clients.forEach((client) => {
+    if (userId === undefined || socketUsers.get(client) === userId) client.close(4401, 'Session revoked');
+  });
 });
 
 wss.on('connection', (ws, req: IncomingMessage) => {
@@ -149,8 +162,8 @@ wss.on('connection', (ws, req: IncomingMessage) => {
     alive = false;
     ws.ping();
     authenticate(req.headers)
-      .then((username) => {
-        if (!username) ws.close(4401, 'Session ended');
+      .then((auth) => {
+        if (!auth) ws.close(4401, 'Session ended');
       })
       .catch(() => undefined);
   }, 30_000);
@@ -496,7 +509,7 @@ const startServer = async () => {
     logs.start();
 
     // Without an account everything is closed until it is created with this code
-    if (!(await getAccount())) ensureSetupCode();
+    if (!(await isConfigured())) ensureSetupCode();
 
     // Files still being read when the backend stopped: checked for a merge before they resume
     for (const upload of await db.getUploadsByStatus('PENDING')) {

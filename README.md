@@ -42,7 +42,7 @@ film.
 - 🏷️ **Tracker release**: rename on the server and run your tracker upload command in `tmux`, following its output; or release locally from the qBittorrent machine. The version (Extended, Director's Cut…) can be chosen beforehand, on the rip or from bookrr
 - 🔀 **Merge** (in progress): two rips of a film, better video and Italian audio, merged by [Dyadrr](https://github.com/TehMaat/dyadrr) without re-encoding; the twin can also seed in the qBittorrent of another machine, searched only, and be fetched from there over SSH
 - ⬇️ **Download from the browser**: a rip still on the disk, whole or a clip of a few minutes (the first, the last, or from a time) cut without re-encoding, to look at it before a merge when Wayfinderr runs in the cloud; in a pair's report, the points Dyadrr flags (`SUBFRAME_JUMPS`, `MANY_INCONCLUSIVE`…) from both files with a click, and from the merged file after the merge; the end of the film, with frames where the Italian stops and where the end credits start
-- 🔐 **Login**: one account, sessions, API key for scripts; one reverse proxy entry is enough
+- 🔐 **Login**: local users created by an administrator (everyone sees everything), sessions of a duration you choose, an API key per user for scripts; one reverse proxy entry is enough
 - 🔒 **Built-in HTTPS**: with a certificate you copy in, the app's own port speaks HTTPS, no other container or port; a new certificate is taken up without a restart
 - 🌗 **Dark and light theme**, five accent colors
 - 🌍 **English and Italian**: the browser's language, or the one chosen at the bottom of the sidebar
@@ -66,7 +66,7 @@ More in the [User guide](docs/en/usage.md).
    cp .env.example .env        # set MAKEMKV_OUTPUT_DIR (and WATCH_USE_POLLING=true on Windows/macOS)
    ```
 2. Start it: `docker compose up -d`, then open http://localhost:3000.
-3. Create the account with the setup code from `docker compose logs wayfinderr-backend | grep "setup code"`, then **Servers** → **Add server** → **Test**.
+3. Create the administrator account with the setup code from `docker compose logs wayfinderr-backend | grep "setup code"`, then **Servers** → **Add server** → **Test**.
 
 Every new `.mkv` in the watch folder is then uploaded. Other ways to install it (built from
 source, local run on Windows without Docker), MakeMKV and Dyadrr in Docker, updates:

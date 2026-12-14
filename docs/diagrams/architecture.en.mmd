@@ -4,7 +4,7 @@ flowchart LR
   subgraph HOST["Docker host (or this PC, without Docker)"]
     F["Frontend<br/><i>Next.js · port 3000, HTTP or HTTPS</i><br/>pages + proxy /api, /ws"]
     K["Backend<br/><i>Express · port 3001</i><br/>watcher, queue, ripper"]
-    DB[("SQLite<br/><i>Prisma · data volume</i><br/>uploads, rips, servers, login")]
+    DB[("SQLite<br/><i>Prisma · data volume</i><br/>uploads, rips, servers, users")]
     W["Watch folder<br/><i>the .mkv files</i><br/>+ .wayfinderr/ job files"]
     MK["MakeMKV container<br/><i>optional · rips the discs</i><br/>GUI on port 5800"]:::opt
     DY["Dyadrr container<br/><i>optional · merges</i><br/>two rips of a film"]:::opt

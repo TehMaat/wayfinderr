@@ -112,6 +112,8 @@ const main = async () => {
     TMDB_API_KEY: '',
     TMDB_API_URL: 'http://127.0.0.1:9/3',
     WAYFINDERR_SETUP_CODE: setupCode,
+    // A setting from compose, read only in the Access page (issue #183)
+    SESSION_SLIDING: 'true',
   };
 
   console.log('Database: migrate and seed');
@@ -142,6 +144,33 @@ const main = async () => {
   if (!cookie) throw new Error('No session cookie after the setup');
   const [cookieName, cookieValue] = cookie.split('=');
 
+  // More users (issue #183): one who already signed in, one who still has to choose a
+  // password (its session for the shot of that screen), one disabled
+  const post = async (apiPath, body, headers = { cookie }) => {
+    const res = await fetch(`${base}${apiPath}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: base, ...headers },
+      body: JSON.stringify(body ?? {}),
+    });
+    if (!res.ok) throw new Error(`${apiPath}: ${res.status} ${await res.text()}`);
+    return res;
+  };
+  const sessions = { demo: cookieValue };
+  for (const [username, role] of [['sala-regia', 'USER'], ['ospite', 'USER'], ['archivio', 'USER'], ['laboratorio', 'ADMIN']]) {
+    await post('/api/users', { username, password: 'first-password', role });
+    const login = await post('/api/auth/login', { username, password: 'first-password' }, {});
+    sessions[username] = login.headers.get('set-cookie').split(';')[0].split('=')[1];
+  }
+  for (const username of ['sala-regia', 'laboratorio']) {
+    await post('/api/auth/change-password', { currentPassword: 'first-password', newPassword: 'own-password' }, { cookie: `${cookieName}=${sessions[username]}` });
+  }
+  const archived = (await (await fetch(`${base}/api/users`, { headers: { cookie } })).json()).find((u) => u.username === 'archivio');
+  await fetch(`${base}/api/users/${archived.id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({ disabled: true }),
+  });
+
   // The API as the demo account, for the shots that need an id
   const api = async (apiPath) => {
     const res = await fetch(`${base}${apiPath}`, { headers: { cookie } });
@@ -168,7 +197,7 @@ const main = async () => {
         colorScheme: shot.theme ?? 'dark',
         reducedMotion: 'reduce',
       });
-      await context.addCookies([{ name: cookieName, value: cookieValue, url: base }]);
+      await context.addCookies([{ name: cookieName, value: sessions[shot.user ?? 'demo'], url: base }]);
       await context.addInitScript(
         ({ theme, accent, lang }) => {
           localStorage.setItem('theme', theme);

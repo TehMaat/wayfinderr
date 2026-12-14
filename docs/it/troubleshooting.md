@@ -60,25 +60,45 @@ Di solito il volume dei dati non è scrivibile, la cartella osservata non è mon
 
 ### Dov'è il codice di configurazione?
 
-È scritto nel log del backend finché non esiste un account:
+È scritto nel log del backend finché non esiste un utente:
 
 ```bash
 docker compose logs wayfinderr-backend | grep "setup code"
 ```
 
-Viene registrato come avviso (non si vede con `LOG_LEVEL=error`). Ogni avvio senza account scrive un
+Viene registrato come avviso (non si vede con `LOG_LEVEL=error`). Ogni avvio senza utenti scrive un
 codice casuale nuovo: usa l'ultimo, o fissalo con `WAYFINDERR_SETUP_CODE`. Chi lo ha può creare
-l'account.
+l'amministratore.
 
 ### Password dimenticata
 
+Un amministratore dà all'utente una password nuova: **Utenti** → **⋯** → **Nuova password…**. Se
+nessun amministratore riesce a entrare, dalla riga di comando:
+
 ```bash
-docker compose exec wayfinderr-backend node dist/cli.js reset-auth
+docker compose exec wayfinderr-backend node dist/cli.js user-password <username>
 ```
 
-Cancella l'account e chiude ogni sessione (server e cronologia restano). Riapri la pagina: torna la
-schermata di configurazione, e il log ha un codice nuovo. In locale:
-`cd backend && npm run build && npm run reset-auth`.
+Scrive una password nuova a caso, da cambiare al prossimo accesso, e fa uscire quell'utente da tutti
+i dispositivi. `user-list` elenca gli utenti; `user-enable` e `user-admin` riattivano un utente
+disattivato o lo rendono amministratore. Come ultima risorsa `reset-auth` cancella tutti gli utenti
+e le impostazioni della pagina **Accesso** (server e cronologia restano): riapri la pagina, torna la
+schermata di configurazione con un codice nuovo nel log. In locale:
+`cd backend && npm run build && node dist/cli.js <comando>`. Vedi
+[Nessuno riesce a entrare](usage.md#nessuno-riesce-a-entrare).
+
+### "This user is disabled: ask an administrator"
+
+La password è giusta, ma un amministratore ha disattivato l'utente: riattivalo (**Utenti** → **⋯** →
+**Riattiva**, o `node dist/cli.js user-enable <username>`).
+
+### Esce prima (o dopo) del previsto
+
+Un accesso dura la **Durata della sessione** della pagina **Accesso** (7 giorni se non cambiata),
+rinnovata durante l'uso se **Rinnova durante l'uso** è acceso. Una durata più breve chiude subito
+anche le sessioni più vecchie. `SESSION_TTL` e `SESSION_SLIDING` nel `.env` vincono sulla pagina; un
+valore non valido si ignora con `Invalid value in compose: ignored` nel log.
+`node dist/cli.js auth-status` dice cosa vale e da dove arriva.
 
 ### "Too many attempts: try again in N min"
 

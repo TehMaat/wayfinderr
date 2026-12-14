@@ -191,7 +191,25 @@ model TorrentClient {
   updatedAt            DateTime @updatedAt
 }
 
-// Key/value app settings: the login account and the session signing secret
+// Login accounts (issue #183). Everyone sees everything: an ADMIN also manages the users
+// and the access settings. Each user has their own sessions (tokenVersion) and API key
+model User {
+  id                 String    @id @default(cuid())
+  username           String    @unique
+  passwordHash       String    // scrypt, see services/auth.ts
+  role               String    @default("USER") // ADMIN | USER
+  // Bumped to end every session of the user (password changed, sign out everywhere, disabled)
+  tokenVersion       Int       @default(1)
+  apiKey             String    @unique // sent as X-Api-Key by other services and scripts
+  disabled           Boolean   @default(false)
+  // Set by an admin (new user, password reset): the user picks a password of their own at login
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+// Key/value app settings: the session signing secret and the access settings set in the GUI
 model Setting {
   key       String   @id
   value     String
