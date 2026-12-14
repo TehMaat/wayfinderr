@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { useAuthStore, type AuthUser, type Role } from './auth';
+import { useAuthStore, type AuthUser, type OidcProvider, type Role } from './auth';
 import type { DyadrrReport, HandMarks } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
 import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
@@ -31,6 +31,7 @@ export const checkSession = (): Promise<void> => {
     await sessionChange;
     try {
       const { data } = await authApi.status();
+      useAuthStore.getState().setOidc(data.oidc ?? null);
       if (!data.user) useAuthStore.getState().signedOut(!data.configured, true);
       else useAuthStore.getState().signedIn(data.user);
     } catch {
@@ -95,7 +96,8 @@ apiClient.interceptors.response.use(undefined, (error) => {
 
 // Auth API
 export const authApi = {
-  status: () => apiClient.get<{ configured: boolean; username: string | null; user: AuthUser | null }>('/api/auth/status'),
+  status: () =>
+    apiClient.get<{ configured: boolean; username: string | null; user: AuthUser | null; oidc: OidcProvider | null }>('/api/auth/status'),
   setup: (data: { setupCode: string; username: string; password: string }) =>
     apiClient.post<{ username: string; user: AuthUser }>('/api/auth/setup', data),
   login: (data: { username: string; password: string }) =>
@@ -107,6 +109,10 @@ export const authApi = {
   // The user's own API key, for other services (bookrr, scripts) as X-Api-Key
   getApiKey: () => apiClient.get<{ apiKey: string }>('/api/auth/api-key'),
   regenerateApiKey: () => apiClient.post<{ apiKey: string }>('/api/auth/api-key'),
+  // OIDC (issue #185): the browser opens these pages, the backend answers with redirects
+  oidcStartUrl: '/api/auth/oidc/start',
+  oidcLinkUrl: '/api/auth/oidc/link',
+  unlinkOidc: () => apiClient.delete('/api/auth/oidc/link'),
 };
 
 // Users API (issue #183), admins only
@@ -118,6 +124,7 @@ export const usersApi = {
   resetPassword: (id: string, password: string) => apiClient.post<AuthUser>(`/api/users/${id}/password`, { password }),
   signOut: (id: string) => apiClient.post(`/api/users/${id}/sign-out`),
   regenerateApiKey: (id: string) => apiClient.post(`/api/users/${id}/api-key`),
+  unlinkOidc: (id: string) => apiClient.delete<AuthUser>(`/api/users/${id}/oidc`),
 };
 
 // Access settings (issue #183), admins only: each value with where it comes from
@@ -126,14 +133,27 @@ export interface AccessSetting {
   value: string;
   source: SettingSource;
   env: string;
+  isSet?: boolean; // a secret, never sent: whether one is set
 }
 export interface AccessSettings {
   sessionTtl: AccessSetting;
   sessionSliding: AccessSetting;
+  oidcEnabled: AccessSetting;
+  oidcProviderName: AccessSetting;
+  oidcIssuer: AccessSetting;
+  oidcClientId: AccessSetting;
+  oidcClientSecret: AccessSetting;
+  oidcScopes: AccessSetting;
+  publicUrl: AccessSetting;
 }
 export const accessApi = {
   get: () => apiClient.get<AccessSettings>('/api/access'),
-  save: (data: Partial<Record<keyof AccessSettings, string | boolean>>) => apiClient.put<AccessSettings>('/api/access', data),
+  // A secret: empty keeps the one saved, null deletes it
+  save: (data: Partial<Record<keyof AccessSettings, string | boolean | null>>) => apiClient.put<AccessSettings>('/api/access', data),
+  testOidc: () =>
+    apiClient.post<{ issuer: string; authorizationEndpoint: string; redirectUri: string }>('/api/access/oidc/test', undefined, {
+      timeout: 30_000,
+    }),
 };
 
 // Servers API

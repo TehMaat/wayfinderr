@@ -205,8 +205,16 @@ model User {
   // Set by an admin (new user, password reset): the user picks a password of their own at login
   mustChangePassword Boolean   @default(false)
   lastLoginAt        DateTime?
+  // The OIDC identity linked by the user (issue #185): the provider (iss) and its id for the user
+  // (sub), which never changes; oidcName only to show (preferred_username)
+  oidcIssuer         String?
+  oidcSubject        String?
+  oidcName           String?
+  oidcLinkedAt       DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
+
+  @@unique([oidcIssuer, oidcSubject])
 }
 
 // Key/value app settings: the session signing secret and the access settings set in the GUI

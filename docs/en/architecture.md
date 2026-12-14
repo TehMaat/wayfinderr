@@ -16,7 +16,7 @@ For the HTTP API see [API.md](api.md).
 |---|---|---|
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | The web UI, and a same-origin proxy: `/api`, `/health` and the `/ws` WebSocket go to the backend (`next.config.js` rewrites, `BACKEND_URL` compiled in). The only container with published ports |
 | **Built-in HTTPS** (optional) | Node.js `https`, in the frontend container (`server.js`, `https/`) | With `HTTPS_DOMAIN`: the app's port (3000) speaks HTTPS only, with the certificate copied by hand into the `wayfinderr-certs` volume (reloaded when it changes); requests and the WebSocket go to Next.js on 3100 (`127.0.0.1`) with `X-Forwarded-*` set from the connection ([Deployment](deployment.md#built-in-https)) |
-| **Backend** | Node.js 20+, Express, `ws`, Prisma | Watches the watch folder, reads the tracks (ffprobe), queues and runs the uploads (SFTP), rips, merges, torrent cleanup, releases; REST API and live events |
+| **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Watches the watch folder, reads the tracks (ffprobe), queues and runs the uploads (SFTP), rips, merges, torrent cleanup, releases; REST API and live events |
 | **Database** | SQLite (Prisma, migrations in `backend/prisma/migrations`) | Servers, uploads, rips, clients, merge pairs, settings, the users. In the `wayfinderr-data` volume |
 | **MakeMKV container** (optional) | jlesage/makemkv + a shell runner | Rips the discs. Shares the watch folder with the backend: the backend writes a job file in `<watch folder>/.wayfinderr`, the runner claims it, runs `makemkvcon` and writes back its progress and result |
 | **Dyadrr container** (optional) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analyzes and merges two rips of a film. Same file-job protocol, in `<watch folder>/.wayfinderr/dyadrr/jobs` ([Dyadrr's CONTAINER.md](https://github.com/TehMaat/dyadrr/blob/main/docs/en/container.md)) |
@@ -73,10 +73,10 @@ backend/
 ├── prisma/                   schema.prisma + migrations (applied at start in Docker)
 └── src/
     ├── index.ts              Express app, WebSocket (/ws), start-up and shutdown
-    ├── cli.ts                reset-auth, user-list, user-password… (locked out)
+    ├── cli.ts                reset-auth, user-list, user-password, oidc-off… (locked out)
     ├── config/               environment variables, pino logger
     ├── middleware/           cross-site guard, session / API key check, administrators only
-    ├── routes/               REST API: auth, users, access, servers, space, uploads, release, clients,
+    ├── routes/               REST API: auth (and its oidc), users, access, servers, space, uploads, release, clients,
     │                         source-torrents, rips, merge, system, logs
     └── services/
         ├── fileWatcher.ts    the watch folder
@@ -92,6 +92,7 @@ backend/
         ├── filmLookup.ts     a film's TMDB titles in every language
         ├── auth.ts           users, sessions, setup code, API keys (loginLimiter.ts)
         ├── accessSettings.ts the access settings: compose, else the Access page, else the default
+        ├── oidc.ts           sign-in and link with OIDC (openid-client): discovery, PKCE, the ID token
         ├── database.ts       Prisma queries
         ├── ripper/           downloads scan, RAR, TMDB, title choice, MakeMKV jobs, remux, joins
         ├── merge/            holding, pairs, planned pairs, names of the paired files, Dyadrr jobs
@@ -121,7 +122,7 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `TorrentClient` | A qBittorrent client: WebUI login, category, removal rules, low-space pause, local release (SSH login and host key) |
 | `SourceTorrent` | A .torrent sent before its upload exists, kept for good |
 | `MergePair` / `MergePlan` | Two files merged with Dyadrr (analysis, report, merge), and pairs planned before their files arrive |
-| `User` | A local user: username, scrypt hash, role (`ADMIN`, `USER`), token version (its sessions), API key, disabled, must change password |
+| `User` | A local user: username, scrypt hash, role (`ADMIN`, `USER`), token version (its sessions), API key, disabled, must change password, the OIDC account linked (issuer + subject, unique, and its name) |
 | `Setting` | Key/value: the session key, the access settings saved on the Access page, rip exclusions, merge choices |
 
 Full schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).
@@ -139,6 +140,10 @@ Full schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma
   `SESSION_TTL` (7 days) and, with `SESSION_SLIDING`, is renewed while in use; compose wins over the
   Access page. A user's password change, "sign out everywhere", disabling or deletion invalidates
   their older sessions and closes their WebSockets.
+- **Sign-in with OIDC** (optional): authorization code with PKCE, `state` and `nonce` in a signed
+  cookie for 10 minutes; the ID token is checked by `openid-client`. It only signs in a user who linked
+  that account (issuer + `sub`) from their own session; the provider never creates users, and the
+  password always works. Its session is the same token, marked `oidc`.
 - **API keys** (`X-Api-Key`), one per user, for scripts and bookrr, regenerated from the account menu
   or by an administrator; they never expire and stop with a disabled user.
 - **Who did what**: every log line written while handling a request has the user in `user`.

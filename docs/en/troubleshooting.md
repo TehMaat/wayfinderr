@@ -99,6 +99,33 @@ in use unless **Renew while in use** is off. A shorter duration also ends older 
 `Invalid value in compose: ignored` in the log. `node dist/cli.js auth-status` shows what applies
 and where it comes from.
 
+### Sign-in with OIDC
+
+**No "Sign in with …" button.** It shows once **Enabled** is on and the issuer, the client ID and
+the public address are set (Access page, or `OIDC_*` and `PUBLIC_URL` in `.env`). `node dist/cli.js
+auth-status` shows what applies.
+
+**The provider says the redirect URI is not allowed** (`redirect_uri mismatch`, `Invalid
+redirect URI`…). The provider must have exactly the **Redirect URI** of the Access page: the
+**Public address** followed by `/api/auth/oidc/callback`. The public address is the one in the
+browser's address bar (scheme, host and port), behind a reverse proxy too.
+
+**"This … account is not linked to any user".** Sign in with your password and link it from the
+account menu (**Link to …**). Each user links their own; an administrator cannot link it for them.
+
+**"This … account is already linked to another user".** One provider account goes with one user:
+unlink it there first (account menu, **Users** → **⋯** → **Unlink from …**, or
+`node dist/cli.js oidc-unlink <username>`).
+
+**"The sign-in took too long or was started in another browser".** The sign-in must come back
+within 10 minutes, in the same browser that started it. Try again.
+
+**"… did not confirm who you are"**, or **Test** fails. The provider is unreachable from the
+backend, the issuer is not exactly the one in its discovery document (a trailing `/` counts), or
+the client ID or secret are wrong: the backend log has `OIDC provider unreachable` or `OIDC sign-in
+refused` with the reason. The password always works meanwhile; `node dist/cli.js oidc-off` turns
+OIDC off when it was set on the Access page.
+
 ### "Too many attempts: try again in N min"
 
 5 failed logins (or setup codes, or current passwords) in 15 minutes from the same client block it

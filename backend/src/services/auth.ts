@@ -84,6 +84,8 @@ export interface PublicUser {
   mustChangePassword: boolean;
   lastLoginAt: Date | null;
   createdAt: Date;
+  // The OIDC identity linked (issue #185): its name at the provider, when it was linked
+  oidc: { name: string; linkedAt: Date | null } | null;
 }
 
 export const publicUser = (user: User): PublicUser => ({
@@ -94,7 +96,21 @@ export const publicUser = (user: User): PublicUser => ({
   mustChangePassword: user.mustChangePassword,
   lastLoginAt: user.lastLoginAt,
   createdAt: user.createdAt,
+  oidc: user.oidcSubject ? { name: user.oidcName ?? user.oidcSubject, linkedAt: user.oidcLinkedAt } : null,
 });
+
+/**
+ * The user as the signed-in page sees them: signed in with OIDC they are never asked for the
+ * password an admin set (they do not know it); it is asked at their next password sign-in.
+ */
+export const sessionUser = (auth: Auth): PublicUser => ({
+  ...publicUser(auth.user),
+  mustChangePassword: passwordChangeRequired(auth),
+});
+
+/** A session signed in with the password while the user must choose a new one. */
+export const passwordChangeRequired = (auth: Auth): boolean =>
+  auth.via === 'session' && auth.method !== 'oidc' && auth.user.mustChangePassword;
 
 export const isAdmin = (user: Pick<User, 'role'>): boolean => user.role === 'ADMIN';
 
@@ -206,6 +222,35 @@ export const resetAccount = async (): Promise<void> => {
   authEvents.emit('revoked');
 };
 
+// --- OIDC identities (issue #185) ---
+
+export interface OidcIdentity {
+  issuer: string;
+  subject: string;
+  name: string;
+}
+
+export class OidcLinkedElsewhereError extends Error {
+  constructor() {
+    super('This identity is already linked to another user');
+  }
+}
+
+/** Links the identity to the user, replacing theirs; refused when another user has it. */
+export const linkOidc = async (userId: string, identity: OidcIdentity): Promise<User> => {
+  const owner = await db.getUserByOidc(identity.issuer, identity.subject);
+  if (owner && owner.id !== userId) throw new OidcLinkedElsewhereError();
+  return db.updateUser(userId, {
+    oidcIssuer: identity.issuer,
+    oidcSubject: identity.subject,
+    oidcName: identity.name,
+    oidcLinkedAt: new Date(),
+  });
+};
+
+export const unlinkOidc = (userId: string): Promise<User> =>
+  db.updateUser(userId, { oidcIssuer: null, oidcSubject: null, oidcName: null, oidcLinkedAt: null });
+
 // --- API keys ---
 
 /**
@@ -245,19 +290,40 @@ export interface IssuedSession {
 }
 
 /** A session token for the user, valid for the session duration of the access settings. */
+// How the session was opened: with the password, or with the OIDC provider (issue #185)
+export type SignInMethod = 'password' | 'oidc';
+
 export const issueSessionToken = async (
   user: Pick<User, 'id' | 'tokenVersion'>,
   policy?: SessionPolicy,
-  now = Date.now()
+  now = Date.now(),
+  method: SignInMethod = 'password'
 ): Promise<IssuedSession> => {
   const { ttlMs } = policy ?? (await getSessionPolicy());
-  const payload = Buffer.from(JSON.stringify({ uid: user.id, ver: user.tokenVersion, iat: now, exp: now + ttlMs })).toString(
-    'base64url'
-  );
+  const payload = Buffer.from(
+    JSON.stringify({ uid: user.id, ver: user.tokenVersion, iat: now, exp: now + ttlMs, ...(method === 'oidc' ? { amr: 'oidc' } : {}) })
+  ).toString('base64url');
   return { token: `${payload}.${sign(payload, await getSessionSecret())}`, maxAgeMs: ttlMs };
 };
 
-const readCookie = (cookieHeader: string | undefined, name: string): string | undefined => {
+/** A value signed with the session secret, readable by the browser but not changeable (OIDC sign-in in progress). */
+export const sealValue = async (value: unknown): Promise<string> => {
+  const payload = Buffer.from(JSON.stringify(value)).toString('base64url');
+  return `${payload}.${sign(payload, await getSessionSecret())}`;
+};
+
+/** The value of sealValue, or null when missing, changed or not JSON. */
+export const openValue = async <T>(sealed: string | undefined): Promise<T | null> => {
+  const [payload, signature] = (sealed ?? '').split('.');
+  if (!payload || !signature || !safeEqual(signature, sign(payload, await getSessionSecret()))) return null;
+  try {
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as T;
+  } catch {
+    return null;
+  }
+};
+
+export const readCookie = (cookieHeader: string | undefined, name: string): string | undefined => {
   for (const part of cookieHeader?.split(';') ?? []) {
     const index = part.indexOf('=');
     if (index > 0 && part.slice(0, index).trim() === name) {
@@ -272,6 +338,7 @@ export interface Auth {
   user: User;
   via: 'session' | 'apiKey';
   issuedAt?: number; // of the session token
+  method?: SignInMethod; // of the session
 }
 
 /**
@@ -279,11 +346,11 @@ export interface Auth {
  * the session duration set now (a shorter duration applies at once). Tokens of earlier
  * versions name the user (`sub`) instead of the id and have no issue time.
  */
-const sessionUser = async (token: string, policy: SessionPolicy, now: number): Promise<Auth | null> => {
+const userOfToken = async (token: string, policy: SessionPolicy, now: number): Promise<Auth | null> => {
   const [payload, signature] = token.split('.');
   if (!payload || !signature) return null;
   if (!safeEqual(signature, sign(payload, await getSessionSecret()))) return null;
-  let claims: { uid?: unknown; sub?: unknown; ver?: unknown; iat?: unknown; exp?: unknown };
+  let claims: { uid?: unknown; sub?: unknown; ver?: unknown; iat?: unknown; exp?: unknown; amr?: unknown };
   try {
     claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
   } catch {
@@ -299,7 +366,7 @@ const sessionUser = async (token: string, policy: SessionPolicy, now: number): P
         ? await db.getUserByName(claims.sub)
         : null;
   if (!user || user.disabled || String(claims.ver) !== String(user.tokenVersion)) return null;
-  return { user, via: 'session', issuedAt };
+  return { user, via: 'session', issuedAt, method: claims.amr === 'oidc' ? 'oidc' : 'password' };
 };
 
 /** The user of a valid session cookie or API key, otherwise null. */
@@ -312,7 +379,7 @@ export const authenticate = async (headers: IncomingHttpHeaders, now = Date.now(
   }
   const token = readCookie(headers.cookie, SESSION_COOKIE);
   if (!token) return null;
-  return sessionUser(token, await getSessionPolicy(), now);
+  return userOfToken(token, await getSessionPolicy(), now);
 };
 
 /**

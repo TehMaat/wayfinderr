@@ -53,6 +53,13 @@ Le stesse impostazioni sono nella pagina **Accesso** dell'interfaccia web (solo 
 |---|---|---|
 | `SESSION_TTL` | `7d` | Quanto dura un accesso: un numero e `m`, `h` o `d` (`30m`, `12h`, `7d`), da `5m` a `365d`. Una durata più breve chiude anche le sessioni già aperte da più tempo. Le chiavi API non scadono mai |
 | `SESSION_SLIDING` | `true` | `true`: la durata conta dall'ultimo uso, così un dispositivo in uso resta collegato; `false`: dall'accesso |
+| `OIDC_ENABLED` | `false` | `true`: accesso con OIDC per gli utenti che collegano il loro account ([Guida](usage.md#accesso-con-oidc)). Funziona quando `OIDC_ISSUER`, `OIDC_CLIENT_ID` e `PUBLIC_URL` sono impostati; la password funziona sempre |
+| `OIDC_PROVIDER_NAME` | `OIDC` | Il nome sui pulsanti: *Accedi con …*, *Collega a …* |
+| `OIDC_ISSUER` | – | L'issuer del provider, come nel suo documento di discovery (`…/.well-known/openid-configuration`), per esempio `https://auth.example.org/application/o/wayfinderr/` |
+| `OIDC_CLIENT_ID` | – | Il client ID dato dal provider |
+| `OIDC_CLIENT_SECRET` | – | Il client secret; vuoto per un client pubblico (solo PKCE). Mai mostrato nella pagina Accesso |
+| `OIDC_SCOPES` | `openid profile` | Separati da spazi, con `openid` |
+| `PUBLIC_URL` | – | L'indirizzo a cui gli utenti aprono Wayfinderr, senza percorso, per esempio `https://wayfinderr.example.org`. Il redirect URI da dare al provider è questo seguito da `/api/auth/oidc/callback` |
 
 ### Log
 
@@ -150,6 +157,6 @@ osservata.
 | **Rip** → *Esclusioni* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
 | **Merge** → *Scelte* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
-| **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso (`SESSION_TTL`, `SESSION_SLIDING`: vince il compose) |
-| Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), uscita da tutti i dispositivi (i tuoi) |
+| **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |
+| Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), collega o scollega il tuo account OIDC, uscita da tutti i dispositivi (i tuoi) |
 | Barra laterale | Tema e colore d'accento (tenuti nel browser) |

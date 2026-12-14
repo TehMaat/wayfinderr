@@ -53,6 +53,13 @@ The same settings are on the **Access** page of the web UI (administrators only)
 |---|---|---|
 | `SESSION_TTL` | `7d` | How long a sign-in lasts: a number and `m`, `h` or `d` (`30m`, `12h`, `7d`), from `5m` to `365d`. A shorter one also ends the sessions already open that are older. API keys never expire |
 | `SESSION_SLIDING` | `true` | `true`: the duration counts from the last use, so a device in use stays signed in; `false`: from the sign-in |
+| `OIDC_ENABLED` | `false` | `true`: sign-in with OIDC for the users who link their account ([User guide](usage.md#sign-in-with-oidc)). Works once `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `PUBLIC_URL` are set; the password always works |
+| `OIDC_PROVIDER_NAME` | `OIDC` | The name on the buttons: *Sign in with …*, *Link to …* |
+| `OIDC_ISSUER` | – | The provider's issuer, as in its discovery document (`…/.well-known/openid-configuration`), e.g. `https://auth.example.org/application/o/wayfinderr/` |
+| `OIDC_CLIENT_ID` | – | The client ID given by the provider |
+| `OIDC_CLIENT_SECRET` | – | The client secret; empty for a public client (PKCE only). Never shown on the Access page |
+| `OIDC_SCOPES` | `openid profile` | Separated by spaces, with `openid` |
+| `PUBLIC_URL` | – | The address users open Wayfinderr at, without a path, e.g. `https://wayfinderr.example.org`. The redirect URI to give the provider is this followed by `/api/auth/oidc/callback` |
 
 ### Logs
 
@@ -149,6 +156,6 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Rips** → *Exclusions* | Paths never ripped, folders never searched, "downloads arrive complete" |
 | **Merge** → *Choices* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
-| **Access** (administrators) | Session duration and renewal while in use (`SESSION_TTL`, `SESSION_SLIDING`: compose wins) |
-| Account menu | Change password, your API key (`X-Api-Key`), sign out everywhere (your devices) |
+| **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
+| Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |
 | Sidebar | Theme and accent color (kept in the browser) |

@@ -1,6 +1,17 @@
 import { IncomingHttpHeaders } from 'http';
 import { CookieOptions, NextFunction, Request, Response } from 'express';
-import { Auth, authenticate, ensureSetupCode, isAdmin, isConfigured, issueSessionToken, SESSION_COOKIE, shouldRenew } from '../services/auth.js';
+import {
+  Auth,
+  authenticate,
+  ensureSetupCode,
+  isAdmin,
+  isConfigured,
+  issueSessionToken,
+  passwordChangeRequired,
+  SESSION_COOKIE,
+  shouldRenew,
+  SignInMethod,
+} from '../services/auth.js';
 import { getSessionPolicy } from '../services/accessSettings.js';
 import { runAsUser } from '../config/requestContext.js';
 
@@ -47,8 +58,8 @@ export const cookieOptions = (req: Request): CookieOptions => ({
 });
 
 /** Sets a new session cookie for the user. */
-export const startSession = async (req: Request, res: Response, user: Auth['user']) => {
-  const { token, maxAgeMs } = await issueSessionToken(user);
+export const startSession = async (req: Request, res: Response, user: Auth['user'], method: SignInMethod = 'password') => {
+  const { token, maxAgeMs } = await issueSessionToken(user, undefined, Date.now(), method);
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions(req), maxAge: maxAgeMs });
 };
 
@@ -56,7 +67,7 @@ export const startSession = async (req: Request, res: Response, user: Auth['user
 export const renewSession = async (req: Request, res: Response, auth: Auth) => {
   const policy = await getSessionPolicy();
   if (!shouldRenew(auth, policy)) return;
-  const { token, maxAgeMs } = await issueSessionToken(auth.user, policy);
+  const { token, maxAgeMs } = await issueSessionToken(auth.user, policy, Date.now(), auth.method);
   res.cookie(SESSION_COOKIE, token, { ...cookieOptions(req), maxAge: maxAgeMs });
 };
 
@@ -79,7 +90,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       res.status(401).json({ error: 'Login required', code: 'auth_required' });
       return;
     }
-    if (auth.via === 'session' && auth.user.mustChangePassword && !req.originalUrl.startsWith('/api/auth/')) {
+    if (passwordChangeRequired(auth) && !req.originalUrl.startsWith('/api/auth/')) {
       res.status(403).json({ error: 'Choose a new password first', code: 'auth_password_change_required' });
       return;
     }

@@ -2108,6 +2108,76 @@ const it: Record<string, string> = {
   'Invalid value': 'Valore non valido',
   'Invalid role': 'Ruolo non valido',
   'A user with this name already exists': 'Esiste già un utente con questo nome',
+
+  // Sign-in with OIDC (#185)
+  'Sign in with {providerName}': 'Accedi con {providerName}',
+  'or': 'oppure',
+  'Link to {providerName}': 'Collega a {providerName}',
+  'Unlink from {providerName}': 'Scollega da {providerName}',
+  'Unlink from {providerName}?': 'Scollegare da {providerName}?',
+  'Unlink from {providerName}…': 'Scollega da {providerName}…',
+  'Unlink': 'Scollega',
+  'Unlinked from {providerName}': 'Scollegato da {providerName}',
+  'Could not unlink': 'Impossibile scollegare',
+  'You will sign in only with your password until you link it again. Sessions already open stay open.':
+    'Accederai solo con la password finché non lo colleghi di nuovo. Le sessioni già aperte restano aperte.',
+  'Linked {date}': 'Collegato il {date}',
+  'Linked account': 'Account collegato',
+  'Unlink {username} from {providerName}?': 'Scollegare {username} da {providerName}?',
+  '{username} signs in only with the password until they link the account again. Sessions already open stay open.':
+    '{username} accede solo con la password finché non collega di nuovo l\'account. Le sessioni già aperte restano aperte.',
+  '{username} unlinked from {providerName}': '{username} scollegato da {providerName}',
+  'Linked to {providerName}: from now on you can also sign in with it': 'Collegato a {providerName}: da ora puoi accedere anche con questo',
+  'This {providerName} account is not linked to any user: sign in with your password, then link it from your account menu':
+    'Questo account {providerName} non è collegato a nessun utente: accedi con la password, poi collegalo dal menu del tuo account',
+  'This {providerName} account is already linked to another user': 'Questo account {providerName} è già collegato a un altro utente',
+  'Your session has ended: sign in again, then link the account': 'La sessione è finita: accedi di nuovo, poi collega l\'account',
+  'Sign-in with {providerName} is not set up: ask an administrator': 'L\'accesso con {providerName} non è configurato: chiedi a un amministratore',
+  'The sign-in took too long or was started in another browser: try again': 'L\'accesso ha richiesto troppo tempo o è partito da un altro browser: riprova',
+  'The link was opened from another site: start it from Wayfinderr': 'Il collegamento è stato aperto da un altro sito: avvialo da Wayfinderr',
+  '{providerName} did not confirm who you are: try again or sign in with your password':
+    '{providerName} non ha confermato chi sei: riprova o accedi con la password',
+  'Sign-in with OIDC is not set up: ask an administrator': 'L\'accesso con OIDC non è configurato: chiedi a un amministratore',
+  'The OIDC provider is not reachable: sign in with your password': 'Il provider OIDC non è raggiungibile: accedi con la password',
+  'The OIDC provider did not confirm who you are: try again': 'Il provider OIDC non ha confermato chi sei: riprova',
+  'Set the issuer, the client ID and the public address first': 'Imposta prima l\'issuer, il client ID e l\'indirizzo pubblico',
+  'The provider did not answer as an OIDC provider: {a}': 'Il provider non ha risposto come un provider OIDC: {a}',
+  'This identity is already linked to another user': 'Questa identità è già collegata a un altro utente',
+  'Invalid issuer: the http(s) address of the provider': 'Issuer non valido: l\'indirizzo http(s) del provider',
+  'Invalid address: the http(s) address of Wayfinderr in the browser': 'Indirizzo non valido: l\'indirizzo http(s) di Wayfinderr nel browser',
+  'Invalid scopes: separated by spaces, openid among them': 'Scope non validi: separati da spazi, tra cui openid',
+  'Sign-in with OIDC': 'Accesso con OIDC',
+  'Users still sign in with their password; once they link their account from the account menu, they can also sign in with the provider. Nobody gets in without a Wayfinderr user.':
+    'Gli utenti accedono sempre con la password; dopo aver collegato il loro account dal menu dell\'account possono accedere anche con il provider. Nessuno entra senza un utente di Wayfinderr.',
+  'Test': 'Prova',
+  'The provider answers': 'Il provider risponde',
+  'Test failed': 'Prova non riuscita',
+  'Save first: the test uses the settings saved': 'Salva prima: la prova usa le impostazioni salvate',
+  'Shows the sign-in button and lets users link their account. Off: only the password works; links are kept.':
+    'Mostra il pulsante di accesso e permette agli utenti di collegare il loro account. Spento: funziona solo la password; i collegamenti restano.',
+  'Provider name': 'Nome del provider',
+  'Shown on the buttons: “Sign in with …”, “Link to …”.': 'Compare sui pulsanti: «Accedi con …», «Collega a …».',
+  'Issuer': 'Issuer',
+  'The address of the provider, as in its discovery document (…/.well-known/openid-configuration).':
+    'L\'indirizzo del provider, come nel suo documento di discovery (…/.well-known/openid-configuration).',
+  'Client ID': 'Client ID',
+  'Given by the provider when you add Wayfinderr to it.': 'Lo dà il provider quando aggiungi Wayfinderr.',
+  'Client secret': 'Client secret',
+  'Never shown again once saved: type a new one to replace it. Empty for a public client (PKCE only).':
+    'Una volta salvato non si vede più: scrivine uno nuovo per sostituirlo. Vuoto per un client pubblico (solo PKCE).',
+  'Saved: type to replace': 'Salvato: scrivi per sostituirlo',
+  'Not set': 'Non impostato',
+  'Remove the client secret': 'Rimuovi il client secret',
+  'Scopes': 'Scope',
+  'Separated by spaces, with openid. The name shown for a linked account comes from preferred_username, name or email.':
+    'Separati da spazi, con openid. Il nome mostrato per un account collegato viene da preferred_username, name o email.',
+  'Public address': 'Indirizzo pubblico',
+  'The address users open Wayfinderr at, without a path: the provider sends them back there.':
+    'L\'indirizzo a cui gli utenti aprono Wayfinderr, senza percorso: il provider li rimanda lì.',
+  'Redirect URI': 'Redirect URI',
+  'Give this address to the provider, as the only redirect URI allowed.': 'Dai questo indirizzo al provider, come unico redirect URI ammesso.',
+  'Copy the redirect URI': 'Copia il redirect URI',
+  'Could not copy: select the address and copy it by hand': 'Impossibile copiare: seleziona l\'indirizzo e copialo a mano',
 };
 
 export default it;

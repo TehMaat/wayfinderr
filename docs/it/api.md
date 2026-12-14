@@ -50,7 +50,7 @@ Il log del backend scrive l'utente di ogni richiesta nel campo `user` (anche per
 GET /api/auth/status
 ```
 
-**Risposta:** 200 OK (`username` e `user` sono `null` senza una sessione valida)
+**Risposta:** 200 OK (`username` e `user` sono `null` senza una sessione valida; `user.oidc` è l'account [OIDC](#accesso-con-oidc) collegato, o `null`; `oidc` è `null` finché l'accesso con OIDC è spento o incompleto)
 ```json
 {
   "configured": true,
@@ -62,8 +62,10 @@ GET /api/auth/status
     "disabled": false,
     "mustChangePassword": false,
     "lastLoginAt": "2026-12-14T09:12:00.000Z",
-    "createdAt": "2026-10-04T10:00:00.000Z"
-  }
+    "createdAt": "2026-10-04T10:00:00.000Z",
+    "oidc": { "name": "admin@example.org", "linkedAt": "2026-12-14T09:15:00.000Z" }
+  },
+  "oidc": { "providerName": "Authentik" }
 }
 ```
 
@@ -138,6 +140,34 @@ POST /api/auth/api-key
 
 Vuole una sessione (o la chiave). La chiave dell'utente collegato: `GET` restituisce `{ "apiKey": "…" }`; `POST` ne fa una nuova e la restituisce, e quella vecchia smette subito di funzionare.
 
+### Accesso con OIDC
+
+Issue #185. Ogni utente può collegare un account di un provider OIDC al suo utente di Wayfinderr, e poi accedere con l'uno o con l'altro. Un account non collegato a nessun utente non entra mai. Le impostazioni sono nella [Access API](#access-api); queste rotte sono pagine che apre il browser, quindi ogni risposta è un redirect.
+
+```
+GET    /api/auth/oidc/start      accesso: al provider, poi di nuovo su /?oidc=<esito>
+GET    /api/auth/oidc/link       collega l'utente collegato (una sessione, non una chiave API): al provider e ritorno
+GET    /api/auth/oidc/callback   il redirect URI: PUBLIC_URL + /api/auth/oidc/callback
+DELETE /api/auth/oidc/link       scollega l'account dell'utente collegato (204)
+```
+
+Il flusso usa l'authorization code con PKCE (S256), `state` e `nonce`, tenuti per 10 minuti nel cookie firmato `wayfinderr_oidc` (percorso `/api/auth/oidc`). Con un client secret il client si autentica con `client_secret_basic`; senza, come client pubblico. L'account è la coppia issuer + `sub` dell'ID token; il nome mostrato viene da `preferred_username`, `name` o `email`. Una sessione aperta con OIDC dura come una aperta con la password e non chiede mai una password nuova; uscire chiude solo la sessione di Wayfinderr, non quella del provider.
+
+L'esito arriva alla pagina in `?oidc=`:
+
+| `oidc` | Quando |
+|--------|------|
+| `signed-in` | Accesso fatto: il cookie di sessione è impostato |
+| `linked` | L'account è collegato all'utente collegato |
+| `auth_oidc_not_linked` | Accesso con un account non collegato a nessun utente |
+| `auth_oidc_already_linked` | Collegamento di un account già collegato a un altro utente |
+| `auth_user_disabled` | Accesso di un utente disattivato |
+| `auth_required` | Collegamento senza una sessione, o con un altro utente collegato al ritorno |
+| `auth_oidc_not_configured` | Accesso con OIDC spento o incompleto |
+| `auth_oidc_state` | Il cookie del flusso manca, è scaduto o non corrisponde (un altro browser, oltre 10 minuti) |
+| `auth_oidc_failed` | Il provider non è raggiungibile, ha rifiutato, o ha mandato un token che non torna |
+| `cross_site_request` | `/link` aperto da un altro sito |
+
 ## Users API
 
 Solo per gli amministratori (altrimenti 403 `auth_admin_required`). Un utente si mostra come in [Stato](#stato): mai la password o la chiave API.
@@ -150,6 +180,7 @@ DELETE /api/users/:id
 POST   /api/users/:id/password    { "password": "at-least-8-chars" }
 POST   /api/users/:id/sign-out
 POST   /api/users/:id/api-key
+DELETE /api/users/:id/oidc
 ```
 
 - `POST /api/users` crea l'utente con `mustChangePassword: true` (al primo accesso sceglie una password sua) e una chiave API sua; `role` è `USER` se non indicato. **201** con l'utente.
@@ -157,6 +188,7 @@ POST   /api/users/:id/api-key
 - `DELETE` elimina l'utente: le sue sessioni finiscono e la sua chiave API smette di funzionare. Quello che ha fatto resta. **204**.
 - `…/password` imposta una password nuova, da cambiare al prossimo accesso; le sue sessioni finiscono, la sua chiave API continua a funzionare. **200** con l'utente.
 - `…/sign-out` chiude tutte le sessioni dell'utente (**204**); `…/api-key` gli dà una chiave API nuova, non restituita (**204**): la vede nel suo menu dell'account.
+- `…/oidc` scollega l'account OIDC dell'utente: accede solo con la password finché non ne collega di nuovo uno. **200** con l'utente.
 
 | Stato | `code` | Quando |
 |--------|--------|------|
@@ -179,11 +211,24 @@ PUT /api/access
 ```json
 {
   "sessionTtl": { "value": "7d", "source": "default", "env": "SESSION_TTL" },
-  "sessionSliding": { "value": "true", "source": "env", "env": "SESSION_SLIDING" }
+  "sessionSliding": { "value": "true", "source": "env", "env": "SESSION_SLIDING" },
+  "oidcEnabled": { "value": "true", "source": "gui", "env": "OIDC_ENABLED" },
+  "oidcProviderName": { "value": "Authentik", "source": "gui", "env": "OIDC_PROVIDER_NAME" },
+  "oidcIssuer": { "value": "https://auth.example.org/application/o/wayfinderr/", "source": "gui", "env": "OIDC_ISSUER" },
+  "oidcClientId": { "value": "wayfinderr", "source": "gui", "env": "OIDC_CLIENT_ID" },
+  "oidcClientSecret": { "value": "", "isSet": true, "source": "gui", "env": "OIDC_CLIENT_SECRET" },
+  "oidcScopes": { "value": "openid profile", "source": "default", "env": "OIDC_SCOPES" },
+  "publicUrl": { "value": "https://wayfinderr.example.org", "source": "env", "env": "PUBLIC_URL" }
 }
 ```
 
-`PUT` prende i campi da cambiare: `sessionTtl` (un numero e `m`, `h` o `d`, da `5m` a `365d`) e `sessionSliding` (`true`/`false`); una stringa vuota torna al predefinito. Non si salva niente quando un valore è sbagliato: 400 `access_invalid_value`, o 409 `access_set_in_compose` per un campo impostato nel compose; `field` dice quale.
+`PUT` prende i campi da cambiare: `sessionTtl` (un numero e `m`, `h` o `d`, da `5m` a `365d`), `sessionSliding` e `oidcEnabled` (`true`/`false`), `oidcProviderName`, `oidcIssuer` (http(s), tenuto come lo scrive il provider), `oidcClientId`, `oidcClientSecret`, `oidcScopes` (separati da spazi, con `openid`) e `publicUrl` (http(s), senza percorso); una stringa vuota torna al predefinito. Il client secret non viene mai restituito (`isSet` dice se c'è): una stringa vuota lo tiene, `null` lo cancella. L'accesso con OIDC funziona quando `oidcEnabled` è `true` e issuer, client ID e indirizzo pubblico sono impostati. Non si salva niente quando un valore è sbagliato: 400 `access_invalid_value`, o 409 `access_set_in_compose` per un campo impostato nel compose; `field` dice quale.
+
+```
+POST /api/access/oidc/test
+```
+
+Legge il documento di discovery del provider con le impostazioni salvate (come se OIDC fosse acceso). **Risposta:** 200 OK `{ "issuer": "…", "authorizationEndpoint": "…", "redirectUri": "…" }`; 400 `auth_oidc_not_configured` senza issuer, client ID o indirizzo pubblico; 502 `auth_oidc_failed` quando il provider non risponde come un provider OIDC.
 
 ## Servers API
 

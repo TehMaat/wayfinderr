@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, LogIn } from 'lucide-react';
+import { toast } from 'sonner';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { authApi, checkSession } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, useAuthStore } from '@/lib/auth';
+import { isOidcSuccess, oidcOutcomeMessage, takeOidcOutcome } from '@/lib/oidc';
 import { errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
@@ -60,12 +62,39 @@ function FormError({ error }: { error: string | null }) {
   );
 }
 
+/** "Sign in with <provider>" (issue #185): the backend takes the browser to the provider and back. */
+function OidcSignIn({ providerName }: { providerName: string }) {
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <>
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-wide text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        {t('or')}
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <Button asChild variant="outline" className="w-full">
+        <a href={authApi.oidcStartUrl} onClick={() => setLeaving(true)}>
+          {leaving ? <Loader2 className="animate-spin" /> : <LogIn />}
+          {t('Sign in with {providerName}', { providerName })}
+        </a>
+      </Button>
+    </>
+  );
+}
+
 function LoginScreen() {
   const sessionEnded = useAuthStore((s) => s.sessionEnded);
+  const oidc = useAuthStore((s) => s.oidc);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    // Back from the provider without a session: why
+    const { oidcOutcome, setOidcOutcome } = useAuthStore.getState();
+    if (!oidcOutcome) return null;
+    setOidcOutcome(null);
+    return oidcOutcomeMessage(oidcOutcome, oidc?.providerName ?? 'OIDC');
+  });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,6 +138,7 @@ function LoginScreen() {
         <Button type="submit" className="w-full" disabled={busy || !username || !password}>
           {busy && <Loader2 className="animate-spin" />}
           {t('Sign in')}</Button>
+        {oidc && <OidcSignIn providerName={oidc.providerName} />}
       </form>
     </AuthCard>
   );
@@ -287,6 +317,20 @@ function NewPasswordScreen() {
 
 function ReadyGate({ children }: { children: React.ReactNode }) {
   const mustChangePassword = useAuthStore((s) => s.user?.mustChangePassword);
+  const oidcOutcome = useAuthStore((s) => s.oidcOutcome);
+
+  // Back from the provider signed in (a link, or a sign-in): a toast
+  useEffect(() => {
+    // From the store, not the render: shown once even if the effect runs twice
+    const { oidc, oidcOutcome: outcome, setOidcOutcome } = useAuthStore.getState();
+    if (!outcome) return;
+    setOidcOutcome(null);
+    const message = oidcOutcomeMessage(outcome, oidc?.providerName ?? 'OIDC');
+    if (!message) return;
+    if (isOidcSuccess(outcome)) toast.success(message);
+    else toast.error(message);
+  }, [oidcOutcome]);
+
   if (mustChangePassword) return <NewPasswordScreen />;
   return <>{children}</>;
 }
@@ -298,8 +342,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const check = useCallback(async () => {
     const store = useAuthStore.getState();
     store.setStatus('loading');
+    const outcome = takeOidcOutcome();
+    if (outcome) store.setOidcOutcome(outcome);
     try {
       const { data } = await authApi.status();
+      store.setOidc(data.oidc ?? null);
       if (data.user) store.signedIn(data.user);
       else store.signedOut(!data.configured);
     } catch {

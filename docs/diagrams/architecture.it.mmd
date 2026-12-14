@@ -14,6 +14,7 @@ flowchart LR
     Q["qBittorrent<br/><i>API della WebUI · download</i><br/>pulizia dei torrent, pubblicazione locale"]
     T["TMDB<br/><i>titoli dei film in ogni lingua</i><br/>nomi dei file, confronto dei nomi"]
     Q2["qBittorrent di un'altra macchina<br/><i>facoltativo · solo ricerca, mai modificato</i><br/>gemelli per un merge, copiati via SSH"]:::opt
+    O["Provider OIDC<br/><i>facoltativo · Authentik, Keycloak…</i><br/>accesso degli utenti che l'hanno collegato"]:::opt
   end
   B -- "pagine, /api, /ws (HTTP o HTTPS)" --> F
   F -- "proxy" --> K
@@ -25,4 +26,6 @@ flowchart LR
   K -- "API HTTP" --> Q
   K -- "API HTTP" --> T
   K -- "API HTTP, lettura SFTP" --> Q2
+  B -. "accesso" .-> O
+  K -- "discovery, ID token" --> O
   classDef opt stroke-dasharray:5 4

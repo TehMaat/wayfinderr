@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-14
+
+### New
+
+- **Sign-in with OIDC** (Authentik, Authelia, Keycloak…): an administrator sets up the provider on the **Access** page (provider name, issuer, client ID and secret, scopes, public address, with a **Test** button and the redirect URI to copy) or in compose (`OIDC_ENABLED`, `OIDC_PROVIDER_NAME`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_SCOPES`, `PUBLIC_URL`; compose wins). Each user, administrators too, links their own provider account from the account menu (**Link to …**) and can then use **Sign in with …** on the sign-in screen as well as their password. The provider never creates users: an account linked to no user never gets in. Signing out ends the Wayfinderr session only. Administrators see who is linked on the **Users** page and can unlink anyone; `oidc-unlink <username>` and `oidc-off` do the same from the command line (#185).
+
+### Upgrade notes
+
+- Running without Docker now needs Node.js 20.19 or later (the OIDC library); the Docker images are unchanged (#185).
+
 ## [0.63.0] - 2026-12-14
 
 ### New
