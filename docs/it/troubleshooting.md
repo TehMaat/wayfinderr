@@ -288,6 +288,13 @@ fa invece il rip di un disco non cifrato con mkvmerge o ffmpeg (vedi
 [Rip senza MakeMKV](usage.md#rip-senza-makemkv)). L'interfaccia di MakeMKV sulla porta 5800 mostra
 il suo log.
 
+### Un Blu-ray rippato senza MakeMKV ha tutte le tracce `und`
+
+Prima della 0.62.2, un Blu-ray a cui mancano i file `BDMV/CLIPINF/*.clpi` usciva dal rip senza
+MakeMKV senza la lingua di nessuna traccia (mkvmerge la legge solo da lì): nessuna traccia italiana
+trovata, e l'unione lo rifiutava. Ora le lingue vengono dalla playlist: rifai il rip del disco. Il log
+dice `Languages of N tracks taken from the playlist`.
+
 ### Il container di MakeMKV non riesce a scrivere la cartella osservata
 
 Imposta i suoi `USER_ID`/`GROUP_ID` sul proprietario della cartella osservata: all'avvio prende la

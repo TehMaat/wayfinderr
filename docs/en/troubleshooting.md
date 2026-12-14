@@ -277,6 +277,13 @@ An expired `BETA` key, a crash, a damaged download. The rip's menu → *Rip with
 unencrypted disc with mkvmerge or ffmpeg instead (see [Rip without MakeMKV](usage.md#rip-without-makemkv)).
 The MakeMKV GUI on port 5800 shows its own log.
 
+### A Blu-ray ripped without MakeMKV has every track `und`
+
+Before 0.62.2, a Blu-ray missing its `BDMV/CLIPINF/*.clpi` files ripped without MakeMKV came out
+with no language on any track (mkvmerge reads them only from there), so no Italian track was found
+and the merge refused it. Now the languages come from the playlist: rip the disc again. The log
+says `Languages of N tracks taken from the playlist`.
+
 ### The MakeMKV container cannot write the watch folder
 
 Set its `USER_ID`/`GROUP_ID` to the owner of the watch folder: at start it takes ownership of

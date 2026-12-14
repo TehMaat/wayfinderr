@@ -239,7 +239,7 @@ When MakeMKV can't rip a disc (makemkvcon crashes, the `BETA` key expired, the r
 
 | Disc | Tool | Notes |
 |---|---|---|
-| Blu-ray folder (`BDMV`) | `mkvmerge` on the film's playlist (`.mpls`) | joins its clips; languages from `CLIPINF`, chapters from the playlist |
+| Blu-ray folder (`BDMV`) | `mkvmerge` on the film's playlist (`.mpls`) | joins its clips; languages from `CLIPINF` (from the playlist when a `.clpi` is missing or unreadable), chapters from the playlist |
 | Blu-ray `.iso` | the playlist's files extracted with 7-Zip (`7zz`), then `mkvmerge` | needs twice the film's size free on the watch folder disk |
 | DVD (`VIDEO_TS` or `.iso`) | `ffmpeg` (`dvdvideo` input, ffmpeg 7+ built with libdvdnav) | languages, subtitles (VobSub) and chapters from the IFO files |
 

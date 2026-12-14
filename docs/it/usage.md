@@ -239,7 +239,7 @@ Quando MakeMKV non riesce a fare il rip di un disco (makemkvcon si blocca, la ch
 
 | Disco | Strumento | Note |
 |---|---|---|
-| Cartella Blu-ray (`BDMV`) | `mkvmerge` sulla playlist del film (`.mpls`) | unisce le sue clip; lingue da `CLIPINF`, capitoli dalla playlist |
+| Cartella Blu-ray (`BDMV`) | `mkvmerge` sulla playlist del film (`.mpls`) | unisce le sue clip; lingue da `CLIPINF` (dalla playlist quando un `.clpi` manca o non si legge), capitoli dalla playlist |
 | `.iso` Blu-ray | i file della playlist estratti con 7-Zip (`7zz`), poi `mkvmerge` | serve il doppio della dimensione del film libero sul disco della cartella osservata |
 | DVD (`VIDEO_TS` o `.iso`) | `ffmpeg` (ingresso `dvdvideo`, ffmpeg 7+ compilato con libdvdnav) | lingue, sottotitoli (VobSub) e capitoli dai file IFO |
 
