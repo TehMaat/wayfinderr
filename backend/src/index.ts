@@ -305,7 +305,11 @@ ripper.on('rip-progress', ({ ripId, progress, status }) => broadcast({ type: 'ri
 ripper.on('upload-ripped-again', ({ uploadId }) => broadcast({ type: 'upload-ripped-again', uploadId }));
 ripper.setHeldRipAgain({
   blocked: (upload) => mergePairs.ripAgainBlocked(upload.id),
-  start: (upload) => mergePairs.ripAgain(upload),
+  start: async (upload, filmChanged) => {
+    await mergePairs.ripAgain(upload, filmChanged);
+    // Another film (issue #189): its side of a planned pair waits for a file again
+    if (filmChanged) await mergePlans.forgetUpload(upload.id);
+  },
 });
 
 /**
