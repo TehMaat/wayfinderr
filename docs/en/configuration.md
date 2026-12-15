@@ -43,7 +43,16 @@ its [HTTPS settings](#frontend-https) are read at start.
 | `MAX_CONCURRENT_UPLOADS` | `2` | Uploads running at the same time (never more than one per server) |
 | `DELETE_AFTER_UPLOAD` | `false` | Delete the local `.mkv` once it is on the server |
 | `SSH_PRIVATE_KEY_PATH` | – | SSH private key for the servers and download clients saved without a password. With Docker, add it to the backend's `environment` and mount the key file read-only |
-| `WAYFINDERR_SETUP_CODE` | random | Fixed setup code for creating the account, instead of the one printed in the log |
+| `WAYFINDERR_SETUP_CODE` | random | Fixed setup code for creating the first user (the administrator), instead of the one printed in the log |
+
+### Access
+
+The same settings are on the **Access** page of the web UI (administrators only). A variable set here always wins: the page shows the field as *Set in compose* and read only. Left out (or empty), the value saved on the page applies, else the default. A variable with an invalid value is ignored, with a warning in the log.
+
+| Variable | Default | Description |
+|---|---|---|
+| `SESSION_TTL` | `7d` | How long a sign-in lasts: a number and `m`, `h` or `d` (`30m`, `12h`, `7d`), from `5m` to `365d`. A shorter one also ends the sessions already open that are older. API keys never expire |
+| `SESSION_SLIDING` | `true` | `true`: the duration counts from the last use, so a device in use stays signed in; `false`: from the sign-in |
 
 ### Logs
 
@@ -139,5 +148,7 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Clients** | qBittorrent clients: WebUI login, category, removal rules, low-space pause, local release; a client of another machine has the role *search only*: only searched for twins, with an SSH login and its downloads folder to fetch them ([User guide](usage.md#merge-with-dyadrr)) |
 | **Rips** → *Exclusions* | Paths never ripped, folders never searched, "downloads arrive complete" |
 | **Merge** → *Choices* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
-| Account menu | Change password, API key (`X-Api-Key`), sign out everywhere |
+| **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
+| **Access** (administrators) | Session duration and renewal while in use (`SESSION_TTL`, `SESSION_SLIDING`: compose wins) |
+| Account menu | Change password, your API key (`X-Api-Key`), sign out everywhere (your devices) |
 | Sidebar | Theme and accent color (kept in the browser) |

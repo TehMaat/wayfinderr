@@ -73,7 +73,7 @@ function LoginScreen() {
     setError(null);
     try {
       const { data } = await authApi.login({ username, password });
-      useAuthStore.getState().signedIn(data.username);
+      useAuthStore.getState().signedIn(data.user);
     } catch (err) {
       setError(errorMessage(err, t('Login failed')));
       setPassword('');
@@ -128,7 +128,7 @@ function SetupScreen() {
     setError(null);
     try {
       const { data } = await authApi.setup({ setupCode: form.setupCode, username: form.username, password: form.password });
-      useAuthStore.getState().signedIn(data.username);
+      useAuthStore.getState().signedIn(data.user);
     } catch (err) {
       setError(errorMessage(err, t('Could not create the account')));
       // Created meanwhile (another tab): the login screen
@@ -140,7 +140,7 @@ function SetupScreen() {
   };
 
   return (
-    <AuthCard description={t('Create the account that protects this Wayfinderr.')}>
+    <AuthCard description={t('Create the administrator account that protects this Wayfinderr: you add the other users later.')}>
       <form onSubmit={submit} className="space-y-4">
         <FormError error={error} />
         <Field
@@ -204,6 +204,93 @@ function SetupScreen() {
   );
 }
 
+/** A user created or reset by an admin chooses a password of their own before anything else. */
+function NewPasswordScreen() {
+  const user = useAuthStore((s) => s.user);
+  const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirm: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const update = (e: React.ChangeEvent<HTMLInputElement>) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const mismatch = form.confirm !== '' && form.confirm !== form.newPassword;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await authApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+      const { data } = await authApi.status();
+      if (data.user) useAuthStore.getState().signedIn(data.user);
+      else useAuthStore.getState().signedOut(!data.configured);
+    } catch (err) {
+      setError(errorMessage(err, t('Could not change the password')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signOut = async () => {
+    await authApi.logout().catch(() => undefined);
+    useAuthStore.getState().signedOut();
+  };
+
+  return (
+    <AuthCard
+      description={t('Hello {username}: choose a password of your own to continue. The one you signed in with was given by an administrator.', {
+        username: user?.username ?? '',
+      })}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <FormError error={error} />
+        <input type="text" name="username" value={user?.username ?? ''} autoComplete="username" readOnly hidden />
+        <Field id="new-current" label={t('Current password')}>
+          <Input
+            id="new-current"
+            name="currentPassword"
+            type="password"
+            value={form.currentPassword}
+            onChange={update}
+            autoComplete="current-password"
+            autoFocus
+            required
+          />
+        </Field>
+        <Field id="new-password" label={t('New password')} hint={t('At least {MIN_PASSWORD_LENGTH} characters', { MIN_PASSWORD_LENGTH })}>
+          <Input
+            id="new-password"
+            name="newPassword"
+            type="password"
+            value={form.newPassword}
+            onChange={update}
+            autoComplete="new-password"
+            minLength={MIN_PASSWORD_LENGTH}
+            required
+          />
+        </Field>
+        <Field id="new-confirm" label={t('Confirm new password')} error={mismatch ? t('The passwords do not match') : undefined}>
+          <Input id="new-confirm" name="confirm" type="password" value={form.confirm} onChange={update} autoComplete="new-password" required />
+        </Field>
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={busy || !form.currentPassword || form.newPassword.length < MIN_PASSWORD_LENGTH || form.confirm !== form.newPassword}
+        >
+          {busy && <Loader2 className="animate-spin" />}
+          {t('Change password')}</Button>
+        <Button type="button" variant="ghost" className="w-full" onClick={signOut}>
+          {t('Sign out')}</Button>
+      </form>
+    </AuthCard>
+  );
+}
+
+function ReadyGate({ children }: { children: React.ReactNode }) {
+  const mustChangePassword = useAuthStore((s) => s.user?.mustChangePassword);
+  if (mustChangePassword) return <NewPasswordScreen />;
+  return <>{children}</>;
+}
+
 /** Shows the setup or login screen until there is a valid session, then the app. */
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const status = useAuthStore((s) => s.status);
@@ -213,7 +300,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     store.setStatus('loading');
     try {
       const { data } = await authApi.status();
-      if (data.username) store.signedIn(data.username);
+      if (data.user) store.signedIn(data.user);
       else store.signedOut(!data.configured);
     } catch {
       store.setStatus('unreachable');
@@ -241,5 +328,5 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }
   if (status === 'setup') return <SetupScreen />;
   if (status === 'login') return <LoginScreen />;
-  return <>{children}</>;
+  return <ReadyGate>{children}</ReadyGate>;
 }

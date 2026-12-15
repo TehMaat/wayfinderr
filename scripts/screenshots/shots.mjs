@@ -4,7 +4,7 @@
  * path: the page (or a function of the API that returns it); prepare: what to click
  * before the shot (a dialog open...), with tx() giving a text of the interface in the language
  * of the shot. theme: dark (default) or light. route: answers some of the page's requests itself
- * (see fixtures.mjs).
+ * (see fixtures.mjs). user: whose session (default demo, the administrator; the others in run.mjs).
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
@@ -353,4 +353,21 @@ export const shots = [
     },
   },
   { name: 'login', path: '/', signedOut: true },
+  // Users and access (issue #183)
+  { name: 'users', path: '/users' },
+  {
+    name: 'user-add',
+    path: '/users',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Add user') }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByLabel(tx('Username')).fill('cucina');
+      await dialog.getByLabel(tx('First password')).fill('primo-accesso-42');
+      await page.waitForTimeout(400);
+    },
+  },
+  { name: 'access', path: '/access' },
+  // A user created by an admin, at their first login (user: the session of that user)
+  { name: 'new-password', path: '/', user: 'ospite' },
 ];

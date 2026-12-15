@@ -60,25 +60,44 @@ log says which). In a local run, `npm run db:deploy` creates or updates the data
 
 ### Where is the setup code?
 
-It is printed in the backend log while no account exists:
+It is printed in the backend log while no user exists:
 
 ```bash
 docker compose logs wayfinderr-backend | grep "setup code"
 ```
 
-It is logged as a warning (hidden with `LOG_LEVEL=error`). Every start without an account prints a
+It is logged as a warning (hidden with `LOG_LEVEL=error`). Every start without a user prints a
 new random code: use the latest one, or fix it with `WAYFINDERR_SETUP_CODE`. Whoever has it can
-create the account.
+create the administrator.
 
 ### Forgotten password
 
+An administrator gives the user a new password: **Users** → **⋯** → **New password…**. If no
+administrator can sign in, from the command line:
+
 ```bash
-docker compose exec wayfinderr-backend node dist/cli.js reset-auth
+docker compose exec wayfinderr-backend node dist/cli.js user-password <username>
 ```
 
-This deletes the account and signs out every session (servers and history are kept). Reopen the
-page: the setup screen is back, and the log has a new setup code. Local run:
-`cd backend && npm run build && npm run reset-auth`.
+It prints a new random password, to be changed at the next sign-in, and signs that user out
+everywhere. `user-list` lists the users; `user-enable` and `user-admin` enable a disabled user or
+make them an administrator. As a last resort `reset-auth` deletes every user and the settings of
+the **Access** page (servers and history are kept): reopen the page, the setup screen is back with a
+new setup code in the log. Local run: `cd backend && npm run build && node dist/cli.js <command>`.
+See [Locked out](usage.md#locked-out).
+
+### "This user is disabled: ask an administrator"
+
+The password is right, but an administrator disabled the user: enable it again (**Users** → **⋯** →
+**Enable**, or `node dist/cli.js user-enable <username>`).
+
+### Signed out sooner (or later) than expected
+
+A sign-in lasts the **Session duration** of the **Access** page (7 days by default), renewed while
+in use unless **Renew while in use** is off. A shorter duration also ends older sessions at once.
+`SESSION_TTL` and `SESSION_SLIDING` in `.env` win over the page; an invalid value is ignored with
+`Invalid value in compose: ignored` in the log. `node dist/cli.js auth-status` shows what applies
+and where it comes from.
 
 ### "Too many attempts: try again in N min"
 

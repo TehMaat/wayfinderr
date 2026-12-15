@@ -4,6 +4,19 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-14
+
+### New
+
+- **Local users**: an administrator adds a user for each person on the new **Users** page, with a first password they change at their first sign-in. Everyone sees and does everything; administrators also manage the users (new password, disable, make or remove administrator, sign out everywhere, new API key, delete) and the access settings. The last active administrator is always kept, and the log says who did what (`user` field) (#183).
+- **An API key per user**: each user sees and regenerates their own in the account menu; it stops working when the user is disabled or deleted. **Sign out everywhere** now signs out only your own devices (#183).
+- **Session duration you choose**: the new **Access** page (administrators) sets how long a sign-in lasts (7 days by default, from 5 minutes to a year) and whether it is renewed while in use (on by default). `SESSION_TTL` and `SESSION_SLIDING` set them in compose instead: compose always wins, and the page shows those fields read only (#183).
+- **Back in from the command line**: `user-list`, `user-password <username>` (a new random password), `user-enable`, `user-admin` and `auth-status` next to `reset-auth`, which now also deletes every user and the settings of the Access page (#183).
+
+### Upgrade notes
+
+- The account you sign in with becomes the first administrator, with its password and its API key: bookrr and your scripts keep working, and so do the sessions already open. Sessions now last 7 days, renewed while in use, instead of 30 fixed days: set `SESSION_TTL=30d` and `SESSION_SLIDING=false` to keep the old behavior (#183).
+
 ## [0.62.2] - 2026-12-14
 
 ### Fixed

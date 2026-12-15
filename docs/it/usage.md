@@ -10,6 +10,7 @@ Cosa fa ogni pagina di Wayfinderr, e come si imposta ogni funzione. Per installa
 
 - [Come funziona](#come-funziona)
 - [Creare l'account](#creare-laccount)
+- [Utenti](#utenti)
 - [Dashboard](#dashboard)
 - [Caricamenti](#caricamenti)
 - [Server](#server)
@@ -35,24 +36,53 @@ Cosa fa ogni pagina di Wayfinderr, e come si imposta ogni funzione. Per installa
 
 ## Creare l'account
 
-Wayfinderr resta chiuso finché non esiste il suo unico account.
+Wayfinderr resta chiuso finché non esiste il suo primo utente, l'amministratore.
 
 1. Apri http://localhost:3000: alla prima visita compare la schermata di configurazione.
 2. Copia il **codice di configurazione** (valido una volta) dal log del backend: `docker compose logs wayfinderr-backend | grep "setup code"` (`docker logs wayfinderr-backend` se il container ha quel nome; in locale, il terminale del backend). Per scegliere tu il codice, imposta `WAYFINDERR_SETUP_CODE` nel backend.
 3. Scegli un nome utente e una password (almeno 8 caratteri).
 
-Chiunque abbia il codice può creare l'account: tratta quella riga del log come un segreto, e crea l'account prima di rendere l'app raggiungibile da fuori della LAN.
+Chiunque abbia il codice può creare l'amministratore: tratta quella riga del log come un segreto, e crealo prima di rendere l'app raggiungibile da fuori della LAN. Poi aggiungi gli altri utenti nella pagina **Utenti** ([Utenti](#utenti)).
 
-Le sessioni durano 30 giorni (cookie HttpOnly). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce da tutti gli altri dispositivi), **Chiave API** (per bookrr e gli script, mandata come `X-Api-Key`), **Esci** e **Esci da tutti i dispositivi**. Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
-
-**Password dimenticata**: cancella l'account, poi riapri la pagina e ricrealo con il codice nuovo del log (server e cronologia restano):
-
-```bash
-docker compose exec wayfinderr-backend node dist/cli.js reset-auth   # or: docker exec wayfinderr-backend node dist/cli.js reset-auth
-# in locale: cd backend && npm run build && npm run reset-auth
-```
+Un accesso dura 7 giorni, rinnovati mentre usi Wayfinderr (cookie HttpOnly; la pagina **Accesso** cambia l'uno e l'altro). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce dai tuoi altri dispositivi), **Chiave API** (la tua, per bookrr e gli script, mandata come `X-Api-Key`), **Esci** e **Esci da tutti i dispositivi** (solo i tuoi). Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
 
 ![Schermata di accesso](../img/screenshot/it/login-dark.png)
+
+## Utenti
+
+Ogni persona ha un suo utente, creato da un amministratore. Tutti vedono e fanno tutto (caricamenti, rip, merge, server, client); un **amministratore** ha in più le pagine **Utenti** e **Accesso** nella barra laterale. Ogni utente ha la sua password, le sue sessioni e la sua chiave API, e il log dice chi ha fatto cosa (campo `user` nella pagina **Log**).
+
+![Utenti](../img/screenshot/it/users-dark.png)
+
+**Aggiungere un utente**: **Utenti** → **Aggiungi utente**, con un nome utente, una password iniziale e, se deve gestire anche gli utenti, **Amministratore**. Dagli la password: al primo accesso ne sceglie una sua prima di tutto il resto.
+
+![Aggiungi utente](../img/screenshot/it/user-add-dark.png)
+
+![Primo accesso: una password sua](../img/screenshot/it/new-password-dark.png)
+
+Il menu **⋯** di un utente ha **Nuova password…** (per una dimenticata: le sue sessioni finiscono, al prossimo accesso ne sceglie una nuova), **Esci da tutti i dispositivi…**, **Nuova chiave API…** (la vecchia smette; la nuova la vede nel suo menu dell'account), **Rendi amministratore** / **Togli amministratore**, **Disattiva…** (esce subito, niente accesso né chiave API finché non viene riattivato) ed **Elimina…**. Resta sempre almeno un amministratore attivo, e nessuno può disattivare o eliminare se stesso.
+
+### Accesso
+
+La pagina **Accesso** (amministratori) decide quanto dura un accesso (**Durata della sessione**: `30m`, `12h`, `7d`…, 7 giorni se non cambiata) e se si rinnova durante l'uso (**Rinnova durante l'uso**, acceso se non cambiato: un dispositivo in uso resta collegato; spento, conta dall'accesso). Una durata più breve chiude anche le sessioni già aperte da più tempo. Si possono dare invece nel compose (`SESSION_TTL`, `SESSION_SLIDING`, vedi [Configurazione](configuration.md#accesso)): il compose vince sempre, e la pagina mostra il campo come *Impostato nel compose*, in sola lettura.
+
+![Accesso](../img/screenshot/it/access-dark.png)
+
+### Nessuno riesce a entrare
+
+Dalla riga di comando del backend (server e cronologia restano sempre):
+
+```bash
+docker compose exec wayfinderr-backend node dist/cli.js user-list                # gli utenti, il loro ruolo e stato
+docker compose exec wayfinderr-backend node dist/cli.js user-password <username> # una password nuova a caso, da cambiare al prossimo accesso
+docker compose exec wayfinderr-backend node dist/cli.js user-enable <username>   # riattiva un utente disattivato
+docker compose exec wayfinderr-backend node dist/cli.js user-admin <username>    # lo rende amministratore (e lo riattiva)
+docker compose exec wayfinderr-backend node dist/cli.js auth-status              # le impostazioni di accesso e da dove arriva ognuna
+docker compose exec wayfinderr-backend node dist/cli.js reset-auth               # cancella tutti gli utenti e le impostazioni della pagina Accesso
+# in locale: cd backend && npm run build && node dist/cli.js <comando>
+```
+
+Dopo `reset-auth` riapri la pagina e ricrea l'amministratore con il codice nuovo del log. Questi comandi non cambiano mai un'impostazione del compose: cambiala nel `.env`.
 
 ## Dashboard
 

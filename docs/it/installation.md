@@ -125,7 +125,7 @@ Gli strumenti facoltativi qui non sono inclusi: installa `unrar` per gli archivi
 
 ## Creare l'account
 
-Wayfinderr resta chiuso finché non esiste il suo unico account.
+Wayfinderr resta chiuso finché non esiste il suo primo utente, l'amministratore.
 
 1. Apri l'app: alla prima visita compare la schermata di configurazione.
 2. Copia il **codice di configurazione** (valido una volta) dal log del backend:
@@ -135,8 +135,9 @@ Wayfinderr resta chiuso finché non esiste il suo unico account.
    (in locale, dal terminale del backend). Per sceglierlo tu, imposta `WAYFINDERR_SETUP_CODE`.
 3. Scegli un nome utente e una password (almeno 8 caratteri).
 
-Chiunque abbia il codice può creare l'account: crealo **prima** di rendere l'app raggiungibile da
-fuori della LAN. Password dimenticata e menu dell'account: vedi la [Guida all'uso](usage.md#creare-laccount).
+Chiunque abbia il codice può creare l'amministratore: crealo **prima** di rendere l'app raggiungibile
+da fuori della LAN. Poi aggiungi gli altri utenti nella pagina **Utenti**; password dimenticata e menu
+dell'account: vedi la [Guida all'uso](usage.md#utenti).
 
 ## Aggiungere i server
 

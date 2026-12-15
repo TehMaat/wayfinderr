@@ -178,7 +178,7 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           <DialogHeader>
             <DialogTitle>{t('API key')}</DialogTitle>
             <DialogDescription>
-              {t('For other services, such as bookrr, and scripts: sent in the')}{' '}<code className="font-mono">X-Api-Key</code> {' '}{t('header it works like a login on every API. Keep it secret.')}</DialogDescription>
+              {t('For other services, such as bookrr, and scripts: sent in the')}{' '}<code className="font-mono">X-Api-Key</code> {' '}{t('header it works like your login on every API. Each user has their own. Keep it secret.')}</DialogDescription>
           </DialogHeader>
           {error ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>
@@ -267,7 +267,7 @@ export function AccountMenu() {
         open={confirmEverywhere}
         onOpenChange={setConfirmEverywhere}
         title={t('Sign out everywhere?')}
-        description={t('Every device signed in to Wayfinderr, this one included, will have to sign in again.')}
+        description={t('Every device signed in as you, this one included, will have to sign in again. Other users stay signed in.')}
         confirmLabel={t('Sign out everywhere')}
         onConfirm={logoutEverywhere}
       />

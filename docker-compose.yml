@@ -19,8 +19,12 @@ services:
       # the most space it takes in MB (0: no limit); the oldest days go first
       - LOG_RETENTION_DAYS=${LOG_RETENTION_DAYS:-30}
       - LOG_MAX_SIZE_MB=${LOG_MAX_SIZE_MB:-500}
-      # Optional: fixed code for creating the account (otherwise printed in the log)
+      # Optional: fixed code for creating the administrator (otherwise printed in the log)
       - WAYFINDERR_SETUP_CODE=${WAYFINDERR_SETUP_CODE:-}
+      # Optional: how long a sign-in lasts (30m, 12h, 7d) and whether it is renewed while in use.
+      # Set here they win over the Access page, where they are then read only; empty: set there
+      - SESSION_TTL=${SESSION_TTL:-}
+      - SESSION_SLIDING=${SESSION_SLIDING:-}
       - DELETE_AFTER_UPLOAD=${DELETE_AFTER_UPLOAD:-false}
       # Automatic ripping of film discs from the downloads folder (needs the makemkv service)
       - RIP_ENABLED=${RIP_ENABLED:-false}

@@ -10,6 +10,7 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 
 - [How it works](#how-it-works)
 - [Create the account](#create-the-account)
+- [Users](#users)
 - [Dashboard](#dashboard)
 - [Uploads](#uploads)
 - [Servers](#servers)
@@ -35,24 +36,53 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 
 ## Create the account
 
-Wayfinderr stays closed until its single account exists.
+Wayfinderr stays closed until its first user, the administrator, exists.
 
 1. Open http://localhost:3000: the first visit shows the setup screen.
 2. Copy the one-time **setup code** from the backend log: `docker compose logs wayfinderr-backend | grep "setup code"` (`docker logs wayfinderr-backend` if the container has that name; the backend terminal for a local run). To choose the code yourself, set `WAYFINDERR_SETUP_CODE` for the backend.
 3. Choose a username and a password (at least 8 characters).
 
-Anyone with the setup code can create the account: treat that log line as a secret, and create the account before exposing the app outside the LAN.
+Anyone with the setup code can create the administrator: treat that log line as a secret, and create it before exposing the app outside the LAN. Then add the other users on the **Users** page ([Users](#users)).
 
-Sessions last 30 days (HttpOnly cookie). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out every other device), **API key** (for bookrr and scripts, sent as `X-Api-Key`), **Sign out** and **Sign out everywhere**. After 5 failed attempts in 15 minutes, a client has to wait before trying again.
-
-**Forgotten password**: delete the account, then reopen the page and create it again with the new setup code from the log (servers and history are kept):
-
-```bash
-docker compose exec wayfinderr-backend node dist/cli.js reset-auth   # or: docker exec wayfinderr-backend node dist/cli.js reset-auth
-# local run: cd backend && npm run build && npm run reset-auth
-```
+A sign-in lasts 7 days, renewed while you use Wayfinderr (HttpOnly cookie; the **Access** page changes both). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out your other devices), **API key** (yours, for bookrr and scripts, sent as `X-Api-Key`), **Sign out** and **Sign out everywhere** (your devices only). After 5 failed attempts in 15 minutes, a client has to wait before trying again.
 
 ![Sign-in screen](../img/screenshot/en/login-dark.png)
+
+## Users
+
+Each person has a user of their own, created by an administrator. Everyone sees and does everything (uploads, rips, merges, servers, clients); an **administrator** also has the **Users** and **Access** pages in the sidebar. Each user has their own password, sessions and API key, and the log says who did what (`user` field on the **Logs** page).
+
+![Users](../img/screenshot/en/users-dark.png)
+
+**Add a user**: **Users** → **Add user**, with a username, a first password and, if they should manage users too, **Administrator**. Give them the password: at their first sign-in they choose one of their own before anything else.
+
+![Add user](../img/screenshot/en/user-add-dark.png)
+
+![First sign-in: a password of their own](../img/screenshot/en/new-password-dark.png)
+
+The **⋯** menu of a user has **New password…** (for a forgotten one: their sessions end, they choose a new one at the next sign-in), **Sign out everywhere…**, **New API key…** (the old one stops; they see the new one in their account menu), **Make administrator** / **Remove administrator**, **Disable…** (signed out at once, no sign-in or API key until enabled again) and **Delete…**. At least one active administrator always remains, and nobody can disable or delete themselves.
+
+### Access
+
+The **Access** page (administrators) sets how long a sign-in lasts (**Session duration**: `30m`, `12h`, `7d`…, 7 days by default) and whether it is renewed while in use (**Renew while in use**, on by default: a device in use stays signed in; off, it counts from the sign-in). A shorter duration also ends the sessions already open that are older. Both can be set in compose instead (`SESSION_TTL`, `SESSION_SLIDING`, see [Configuration](configuration.md#access)): compose always wins, and the page shows the field as *Set in compose*, read only.
+
+![Access](../img/screenshot/en/access-dark.png)
+
+### Locked out
+
+From the backend's command line (servers and history are always kept):
+
+```bash
+docker compose exec wayfinderr-backend node dist/cli.js user-list                # the users, their role and state
+docker compose exec wayfinderr-backend node dist/cli.js user-password <username> # a new random password, to change at the next sign-in
+docker compose exec wayfinderr-backend node dist/cli.js user-enable <username>   # enable a disabled user
+docker compose exec wayfinderr-backend node dist/cli.js user-admin <username>    # make them an administrator (and enable them)
+docker compose exec wayfinderr-backend node dist/cli.js auth-status              # the access settings and where each comes from
+docker compose exec wayfinderr-backend node dist/cli.js reset-auth               # delete every user and the settings of the Access page
+# local run: cd backend && npm run build && node dist/cli.js <command>
+```
+
+After `reset-auth` reopen the page and create the administrator again with the new setup code from the log. A setting from compose is never changed by these commands: change it in `.env`.
 
 ## Dashboard
 

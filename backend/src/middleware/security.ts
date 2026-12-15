@@ -1,6 +1,8 @@
 import { IncomingHttpHeaders } from 'http';
-import { NextFunction, Request, Response } from 'express';
-import { authenticate, ensureSetupCode, getAccount } from '../services/auth.js';
+import { CookieOptions, NextFunction, Request, Response } from 'express';
+import { Auth, authenticate, ensureSetupCode, isAdmin, isConfigured, issueSessionToken, SESSION_COOKIE, shouldRenew } from '../services/auth.js';
+import { getSessionPolicy } from '../services/accessSettings.js';
+import { runAsUser } from '../config/requestContext.js';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -36,21 +38,64 @@ export const securityMiddleware = (req: Request, res: Response, next: NextFuncti
   next();
 };
 
-/** Applied to every /api route except /api/auth. */
+/** The session cookie's options: Secure when the page is on HTTPS (X-Forwarded-Proto from the reverse proxy). */
+export const cookieOptions = (req: Request): CookieOptions => ({
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: req.secure,
+  path: '/',
+});
+
+/** Sets a new session cookie for the user. */
+export const startSession = async (req: Request, res: Response, user: Auth['user']) => {
+  const { token, maxAgeMs } = await issueSessionToken(user);
+  res.cookie(SESSION_COOKIE, token, { ...cookieOptions(req), maxAge: maxAgeMs });
+};
+
+/** A sliding session used again: a new cookie, so it lasts a whole duration from now. */
+export const renewSession = async (req: Request, res: Response, auth: Auth) => {
+  const policy = await getSessionPolicy();
+  if (!shouldRenew(auth, policy)) return;
+  const { token, maxAgeMs } = await issueSessionToken(auth.user, policy);
+  res.cookie(SESSION_COOKIE, token, { ...cookieOptions(req), maxAge: maxAgeMs });
+};
+
+/** The request's login, set by requireAuth. */
+export const authOf = (res: Response): Auth => res.locals.auth as Auth;
+
+/**
+ * Applied to every /api route except /api/auth. A user who must pick a new password (set by
+ * an admin) gets only /api/auth until they do; their API key works as usual.
+ */
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const account = await getAccount();
-    if (!account) {
+    if (!(await isConfigured())) {
       ensureSetupCode();
       res.status(401).json({ error: 'No account yet: create it first', code: 'auth_setup_required' });
       return;
     }
-    if (!(await authenticate(req.headers, account))) {
+    const auth = await authenticate(req.headers);
+    if (!auth) {
       res.status(401).json({ error: 'Login required', code: 'auth_required' });
       return;
     }
-    next();
+    if (auth.via === 'session' && auth.user.mustChangePassword && !req.originalUrl.startsWith('/api/auth/')) {
+      res.status(403).json({ error: 'Choose a new password first', code: 'auth_password_change_required' });
+      return;
+    }
+    res.locals.auth = auth;
+    await renewSession(req, res, auth);
+    runAsUser(auth.user.username, next);
   } catch (error) {
     next(error);
   }
+};
+
+/** After requireAuth: only an ADMIN (the users and the access settings). */
+export const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
+  if (!isAdmin(authOf(res).user)) {
+    res.status(403).json({ error: 'Only an administrator can do this', code: 'auth_admin_required' });
+    return;
+  }
+  next();
 };

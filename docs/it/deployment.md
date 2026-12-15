@@ -262,8 +262,8 @@ Prova il rinnovo una volta: `sudo certbot renew --dry-run`.
 ## Backup
 
 Il database (`wayfinderr.db` nel volume `wayfinderr-data`) contiene tutto ciò che si imposta
-nell'interfaccia e la cronologia dei caricamenti, più l'account (hash della password) e la chiave
-che firma le sessioni: tieni privati i backup. Ripristinarne uno ripristina anche quell'account.
+nell'interfaccia e la cronologia dei caricamenti, più gli utenti (hash delle password, chiavi API) e
+la chiave che firma le sessioni: tieni privati i backup. Ripristinarne uno ripristina anche quegli utenti.
 
 Per una copia coerente ferma il backend (pochi secondi; i caricamenti in corso ripartono all'avvio):
 
@@ -346,11 +346,13 @@ Per restare su una versione usa `WAYFINDERR_TAG`.
 
 ## Sicurezza
 
-- Crea l'account prima che l'app sia raggiungibile; chiunque abbia il codice di configurazione del
-  log può crearlo. Password dimenticata: `docker compose exec wayfinderr-backend node dist/cli.js
-  reset-auth`, poi riapri la pagina e usa il codice nuovo del log.
-- Non committare mai `.env`; tieni segreta la chiave API e rigenerala se finisce in giro (menu
-  dell'account).
+- Crea l'amministratore prima che l'app sia raggiungibile; chiunque abbia il codice di
+  configurazione del log può crearlo. Dai a ogni persona un suo utente (**Utenti**), e disattiva
+  quelli che non devono più entrare. Nessuno riesce a entrare: `docker compose exec
+  wayfinderr-backend node dist/cli.js user-password <username>` (vedi
+  [Nessuno riesce a entrare](usage.md#nessuno-riesce-a-entrare)).
+- Non committare mai `.env`; tieni segrete le chiavi API e rigenerane una se finisce in giro (menu
+  dell'account, o **Utenti** per un amministratore).
 - Non pubblicare altre porte oltre a quella del frontend; dietro un reverse proxy legala a
   `127.0.0.1` o non pubblicarne nessuna (le porte pubblicate da Docker scavalcano `ufw`). Con
   l'[HTTPS integrato](#https-integrato) la porta del frontend è solo HTTPS.

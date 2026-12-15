@@ -1,5 +1,8 @@
-import { MergePair, MergePlan, PrismaClient, Prisma, Rip, SourceTorrent, Upload, Server, TorrentClient } from '@prisma/client';
+import { MergePair, MergePlan, PrismaClient, Prisma, Rip, SourceTorrent, Upload, Server, TorrentClient, User } from '@prisma/client';
 import logger from '../config/logger.js';
+
+// Rolls back a change that would leave no active admin
+class LastAdminError extends Error {}
 
 export class DatabaseService {
   private prisma = new PrismaClient({
@@ -379,6 +382,74 @@ export class DatabaseService {
 
   async deleteSettings(keys: string[]): Promise<void> {
     await this.prisma.setting.deleteMany({ where: { key: { in: keys } } });
+  }
+
+  // Users (services/auth.ts, issue #183)
+  async getUsers(): Promise<User[]> {
+    return this.prisma.user.findMany({ orderBy: { createdAt: 'asc' } });
+  }
+
+  async countUsers(where: Prisma.UserWhereInput = {}): Promise<number> {
+    return this.prisma.user.count({ where });
+  }
+
+  async getUserById(id: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { id } });
+  }
+
+  async getUserByApiKey(apiKey: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { apiKey } });
+  }
+
+  /** The user with this name, whatever its letter case (two names differing only in case are refused). */
+  async getUserByName(username: string): Promise<User | null> {
+    const wanted = username.toLowerCase();
+    return (await this.prisma.user.findMany()).find((user) => user.username.toLowerCase() === wanted) ?? null;
+  }
+
+  async createUser(data: Prisma.UserCreateInput): Promise<User> {
+    return this.prisma.user.create({ data });
+  }
+
+  /** The first user, only while there is none: two setups at once cannot both create one. */
+  async createFirstUser(data: Prisma.UserCreateInput): Promise<User | null> {
+    return this.prisma.$transaction(async (tx) => ((await tx.user.count()) > 0 ? null : tx.user.create({ data })));
+  }
+
+  async updateUser(id: string, data: Prisma.UserUpdateInput): Promise<User> {
+    return this.prisma.user.update({ where: { id }, data });
+  }
+
+  /**
+   * Changes a user only if at least one other active admin is left afterwards; returns null
+   * (and changes nothing) when it would remove the last one.
+   */
+  async updateUserKeepingAdmin(id: string, data: Prisma.UserUpdateInput): Promise<User | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({ where: { id }, data });
+      const admins = await tx.user.count({ where: { role: 'ADMIN', disabled: false } });
+      if (admins === 0) throw new LastAdminError();
+      return user;
+    }).catch((error) => {
+      if (error instanceof LastAdminError) return null;
+      throw error;
+    });
+  }
+
+  /** Deletes a user unless it is the last active admin; false when refused. */
+  async deleteUserKeepingAdmin(id: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.user.delete({ where: { id } });
+      if ((await tx.user.count({ where: { role: 'ADMIN', disabled: false } })) === 0) throw new LastAdminError();
+      return true;
+    }).catch((error) => {
+      if (error instanceof LastAdminError) return false;
+      throw error;
+    });
+  }
+
+  async deleteAllUsers(): Promise<void> {
+    await this.prisma.user.deleteMany();
   }
 
   // Merge pairs (services/merge/pairs.ts)

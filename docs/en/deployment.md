@@ -261,8 +261,8 @@ Check the renewal once: `sudo certbot renew --dry-run`.
 ## Backups
 
 The database (`wayfinderr.db` in the `wayfinderr-data` volume) holds everything set in the UI and the
-upload history, plus the login account (password hash) and the key that signs sessions: keep backups
-private. Restoring one restores that account too.
+upload history, plus the users (password hashes, API keys) and the key that signs sessions: keep
+backups private. Restoring one restores those users too.
 
 Stop the backend for a consistent copy (a few seconds; running uploads resume at the start):
 
@@ -343,10 +343,12 @@ Migrations run by themselves when the backend starts. Pin a release with `WAYFIN
 
 ## Security
 
-- Create the account before the app is reachable; anyone with the setup code in the log can create
-  it. Forgotten password: `docker compose exec wayfinderr-backend node dist/cli.js reset-auth`, then
-  reopen the page and use the new code from the log.
-- Never commit `.env`; keep the API key secret and regenerate it if it leaks (account menu).
+- Create the administrator before the app is reachable; anyone with the setup code in the log can
+  create it. Give each person a user of their own (**Users**), and disable the ones who no longer
+  need access. Locked out: `docker compose exec wayfinderr-backend node dist/cli.js user-password
+  <username>` (see [Locked out](usage.md#locked-out)).
+- Never commit `.env`; keep the API keys secret and regenerate one if it leaks (account menu, or
+  **Users** for an administrator).
 - Publish no port but the frontend's; behind a reverse proxy bind it to `127.0.0.1` or publish none
   (ports published by Docker bypass `ufw`). With the [built-in HTTPS](#built-in-https) the
   frontend's port is HTTPS only.

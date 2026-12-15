@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { useAuthStore } from './auth';
+import { useAuthStore, type AuthUser, type Role } from './auth';
 import type { DyadrrReport, HandMarks } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
 import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
@@ -31,7 +31,8 @@ export const checkSession = (): Promise<void> => {
     await sessionChange;
     try {
       const { data } = await authApi.status();
-      if (!data.username) useAuthStore.getState().signedOut(!data.configured, true);
+      if (!data.user) useAuthStore.getState().signedOut(!data.configured, true);
+      else useAuthStore.getState().signedIn(data.user);
     } catch {
       // Backend unreachable: keep the page, the next request will tell
     }
@@ -85,22 +86,54 @@ apiClient.interceptors.response.use(undefined, (error) => {
   if (error?.response?.status === 401 && (code === 'auth_required' || code === 'auth_setup_required')) {
     checkSession();
   }
+  // A new password to choose, or no longer an admin: the page follows the user's state
+  if (error?.response?.status === 403 && (code === 'auth_password_change_required' || code === 'auth_admin_required')) {
+    checkSession();
+  }
   return Promise.reject(error);
 });
 
 // Auth API
 export const authApi = {
-  status: () => apiClient.get<{ configured: boolean; username: string | null }>('/api/auth/status'),
+  status: () => apiClient.get<{ configured: boolean; username: string | null; user: AuthUser | null }>('/api/auth/status'),
   setup: (data: { setupCode: string; username: string; password: string }) =>
-    apiClient.post<{ username: string }>('/api/auth/setup', data),
-  login: (data: { username: string; password: string }) => apiClient.post<{ username: string }>('/api/auth/login', data),
+    apiClient.post<{ username: string; user: AuthUser }>('/api/auth/setup', data),
+  login: (data: { username: string; password: string }) =>
+    apiClient.post<{ username: string; user: AuthUser }>('/api/auth/login', data),
   logout: () => apiClient.post('/api/auth/logout'),
   logoutEverywhere: () => trackSessionChange(apiClient.post('/api/auth/logout-everywhere')),
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
     trackSessionChange(apiClient.post('/api/auth/change-password', data)),
-  // The API key other services (bookrr, scripts) send as X-Api-Key
+  // The user's own API key, for other services (bookrr, scripts) as X-Api-Key
   getApiKey: () => apiClient.get<{ apiKey: string }>('/api/auth/api-key'),
   regenerateApiKey: () => apiClient.post<{ apiKey: string }>('/api/auth/api-key'),
+};
+
+// Users API (issue #183), admins only
+export const usersApi = {
+  list: () => apiClient.get<AuthUser[]>('/api/users'),
+  create: (data: { username: string; password: string; role: Role }) => apiClient.post<AuthUser>('/api/users', data),
+  update: (id: string, data: { role?: Role; disabled?: boolean }) => apiClient.patch<AuthUser>(`/api/users/${id}`, data),
+  remove: (id: string) => apiClient.delete(`/api/users/${id}`),
+  resetPassword: (id: string, password: string) => apiClient.post<AuthUser>(`/api/users/${id}/password`, { password }),
+  signOut: (id: string) => apiClient.post(`/api/users/${id}/sign-out`),
+  regenerateApiKey: (id: string) => apiClient.post(`/api/users/${id}/api-key`),
+};
+
+// Access settings (issue #183), admins only: each value with where it comes from
+export type SettingSource = 'env' | 'gui' | 'default';
+export interface AccessSetting {
+  value: string;
+  source: SettingSource;
+  env: string;
+}
+export interface AccessSettings {
+  sessionTtl: AccessSetting;
+  sessionSliding: AccessSetting;
+}
+export const accessApi = {
+  get: () => apiClient.get<AccessSettings>('/api/access'),
+  save: (data: Partial<Record<keyof AccessSettings, string | boolean>>) => apiClient.put<AccessSettings>('/api/access', data),
 };
 
 // Servers API
