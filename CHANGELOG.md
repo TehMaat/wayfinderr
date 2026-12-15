@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-15
+
+### New
+
+- **Rip again with another title, film or version**: *Rip again…* now opens a dialog like *Choose…*, with the last rip's title, film and version already picked, so a wrong version of the film can be fixed: pick another title of the disc, another TMDB film (and second language) or another version. With another film the new file is named after it; a held file is renamed at once, its pairs are removed (they were of the film before) and it stays held by hand. **Read the disc again** reads the disc anew and then waits in Rips for you to choose the title. A film joined from several discs is ripped again as before, without a choice (#189).
+
 ## [0.65.0] - 2026-12-15
 
 ### New

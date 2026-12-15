@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useAuthStore, type AuthUser, type OidcProvider, type Role } from './auth';
 import type { DyadrrReport, HandMarks } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
-import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
+import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipAgainChoice, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
 import { lang, tr } from '@/lib/i18n';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
@@ -283,7 +283,8 @@ export const ripsApi = {
     apiClient.post<Rip>(`/api/rips/${id}/choose`, choice),
   retryRip: (id: string) => apiClient.post<Rip>(`/api/rips/${id}/retry`),
   remuxRip: (id: string) => apiClient.post<Rip>(`/api/rips/${id}/remux`),
-  ripAgain: (id: string) => apiClient.post<Rip>(`/api/rips/${id}/rip-again`),
+  // With a choice (issue #189): another title, film, second language or version, or the disc read again
+  ripAgain: (id: string, choice: RipAgainChoice = {}) => apiClient.post<Rip>(`/api/rips/${id}/rip-again`, choice),
   skipRip: (id: string) => apiClient.post<Rip>(`/api/rips/${id}/skip`),
   // Hold for merge: its file is held as it arrives
   setHold: (id: string, hold: boolean) => apiClient.put<Rip>(`/api/rips/${id}/hold`, { hold }),

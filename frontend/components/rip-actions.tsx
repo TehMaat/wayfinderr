@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { RipJoinDialog } from '@/components/rip-join-dialog';
 import { remuxRip, removeRip, retryRip, ripAgain, setRipHold, setRipVersion, skipRip } from '@/lib/actions';
 import { VersionDialog } from '@/components/version-dialog';
+import { RipChooseDialog } from '@/components/rip-choose-dialog';
 import { canJoin, isArchivedMkv, ripName, tmdbUrl } from '@/lib/rips';
 import { useAppStore, type Rip, type RipperStatus } from '@/lib/store';
 import { t, tr } from '@/lib/i18n';
@@ -230,8 +231,10 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
         confirmLabel={t('Skip')}
         onConfirm={() => skipRip(rip.id)}
       />
+      {/* One disc: the title, film and version to rip it with (issue #189); a joined film is ripped again as it is */}
+      {againOpen && joinedDiscs === 0 && <RipChooseDialog rip={rip} open={againOpen} onOpenChange={setAgainOpen} again />}
       <ConfirmDialog
-        open={againOpen}
+        open={againOpen && joinedDiscs > 0}
         onOpenChange={setAgainOpen}
         title={t('Rip the film again?')}
         description={

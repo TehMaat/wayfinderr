@@ -273,6 +273,7 @@ model Rip {
   // Hold for merge, set by hand before the rip is done (see services/merge/hold.ts): its
   // file is held as it arrives, without looking for a twin. Every part of a join has it
   holdForMerge     Boolean   @default(false)
+  chooseAfterScan  Boolean   @default(false) // ripped again with "Read the disc again" (issue #189): stops for the choice once scanned
 
   // Version of the film (Extended, Director's Cut...) for the release name of its file:
   // null not chosen, "" none on purpose (see release/version.ts). Every part of a join has it

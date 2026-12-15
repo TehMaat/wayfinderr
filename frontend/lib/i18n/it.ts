@@ -2196,6 +2196,21 @@ const it: Record<string, string> = {
   'The held file is in a pair being analyzed: wait for the analysis to end, or stop it': 'Il file tenuto è in una coppia in analisi: aspetta che finisca, o fermala',
   'The file is being ripped again: wait for its rip to end': 'Si rifà il rip del file: aspetta che finisca',
   'Its file is being ripped again: the pair is analyzed again once the new file is here': 'Si rifà il rip di un suo file: la coppia si analizza di nuovo quando arriva il file nuovo',
+  // Rip again with a choice (#189)
+  'Rip the film again': 'Rifai il rip del film',
+  'Its file is held for a merge: it is deleted now and stays held without a file until the rip is done, then the new file comes back to it. With the same film it keeps its name, and its pairs are stopped and analyzed again once it is here, without their analysis and the points marked by hand.': 'Il suo file è tenuto per un merge: si cancella subito e resta tenuto senza file finché il rip non è finito, poi il file nuovo torna a lui. Con lo stesso film tiene il suo nome, e le sue coppie si fermano e si analizzano di nuovo quando arriva, senza la loro analisi e i punti segnati a mano.',
+  'Its file in the watch folder is deleted now. With the same film the new file gets the same name, and its upload replaces the copy on the server.': 'Il suo file nella cartella osservata si cancella subito. Con lo stesso film il file nuovo prende lo stesso nome, e il suo caricamento sostituisce la copia sul server.',
+  'Another film: the new file is named after it, and the pairs of the held file are removed (they were of the film before).': 'Un altro film: il file nuovo prende il suo nome, e le coppie del file tenuto si tolgono (erano del film di prima).',
+  'Another film: the new file is named after it, so it does not replace the copy of the film before on the server.': 'Un altro film: il file nuovo prende il suo nome, quindi non sostituisce la copia del film di prima sul server.',
+  'Reads the disc again (new titles, another scan), then the rip waits in Rips for you to choose the title': 'Rilegge il disco (titoli nuovi, un\'altra lettura), poi il rip aspetta in Rip che tu scelga il titolo',
+  'Read the disc again': 'Leggi di nuovo il disco',
+  'The disc is read again, then you choose the title in Rips': 'Il disco si rilegge, poi scegli il titolo in Rip',
+  'With your choice and the current settings': 'Con la tua scelta e le impostazioni di adesso',
+  'rescan must be true or false': 'rescan deve essere true o false',
+  'A film joined from several discs is ripped again as it is, without a choice': 'Un film unito da più dischi si rifà com\'è, senza scelta',
+  'The title is chosen once the disc is read again': 'Il titolo si sceglie dopo aver riletto il disco',
+  'The disc was read again: choose the title to rip': 'Il disco è stato riletto: scegli il titolo di cui fare il rip',
+  'Held by hand: ripped again as another film, its pairs removed': 'Tenuto a mano: rifatto come un altro film, le sue coppie tolte',
 };
 
 export default it;

@@ -189,9 +189,29 @@ const UPLOAD_RUNNING = ['PENDING', 'QUEUED', 'UPLOADING'];
 export interface HeldRipAgain {
   /** Why the held file cannot be ripped again now (a pair of it being analyzed or merged), null when it can */
   blocked(upload: Upload): Promise<string | null>;
-  /** The held file is about to be deleted and ripped again: its pairs wait for the new file */
-  start(upload: Upload): Promise<void>;
+  /**
+   * The held file is about to be deleted and ripped again: its pairs wait for the new file,
+   * or are removed when it is ripped as another film (`filmChanged`, issue #189)
+   */
+  start(upload: Upload, filmChanged: boolean): Promise<void>;
 }
+
+/**
+ * What can be chosen when a film is ripped again (issue #189): the title, the film on TMDB,
+ * the language kept beside the kept one, the version for the release name (null not chosen,
+ * "" none), or to read the disc again and stop for the choice. Left out: as before.
+ */
+export interface RipAgainChoice {
+  titleIndex?: number;
+  tmdbId?: number;
+  secondLanguage?: string | null;
+  version?: string | null;
+  rescan?: boolean;
+}
+
+// A held file ripped again as another film (issue #189): its pairs were of the film before
+export const RIPPED_AS_ANOTHER_FILM = 'Held by hand: ripped again as another film, its pairs removed';
+
 
 // Characters not allowed in file names on common filesystems
 export const safeFileName = (name: string) =>
@@ -844,6 +864,8 @@ class Ripper extends EventEmitter {
 
     const { title, problems: titleProblems } = await this.pickTitle(rip, titles);
     problems.push(...titleProblems);
+    // Ripped again with "Read the disc again" (issue #189): the title is chosen by hand
+    if (rip.chooseAfterScan) problems.push('The disc was read again: choose the title to rip');
 
     if (problems.length > 0 || !title) {
       logger.info({ ripId: rip.id, problems }, 'Rip needs a choice');
@@ -1381,7 +1403,7 @@ class Ripper extends EventEmitter {
       const current = await this.visibleRip(id);
       if (!['NEEDS_ATTENTION', 'FAILED', 'SKIPPED'].includes(current.status)) throw new Error(`Rip is ${current.status}`);
       let updated = await this.update(id, {
-        ...(queue ? { status: 'QUEUED', reason: null } : {}),
+        ...(queue ? { status: 'QUEUED', reason: null, chooseAfterScan: false } : {}),
         ...(choice.titleIndex !== undefined ? { titleIndex: choice.titleIndex } : {}),
         ...shared,
       });
@@ -1535,11 +1557,32 @@ class Ripper extends EventEmitter {
    * A film held for a merge (issue #184) stays held: its upload waits for the new
    * file (ripAgainId), which keeps its name and comes back to it; its pairs are
    * analyzed again then. Until then the upload has no file.
+   *
+   * `choice` (issue #189): another title, film, second language or version, or the
+   * disc read again (`rescan`), then the rip stops for the choice. Another film names
+   * the new file after it; a held file then loses its pairs, which were of the film
+   * before. A film joined from several discs is ripped again as it is.
    */
-  async ripAgain(id: string) {
+  async ripAgain(id: string, choice: RipAgainChoice = {}) {
+    const chosen = Object.values(choice).some((v) => v !== undefined && v !== false);
+    const before = await this.visibleRip(id);
+    if (chosen && before.joinId) throw new Error('A film joined from several discs is ripped again as it is, without a choice');
+    if (choice.rescan && choice.titleIndex !== undefined) throw new Error('The title is chosen once the disc is read again');
+    const titles: DiscTitle[] = JSON.parse(before.titles ?? '[]');
+    if (choice.titleIndex !== undefined && !titles.some((t) => t.index === choice.titleIndex)) {
+      throw new Error('No such title on the disc');
+    }
+    const title = titles.find((t) => t.index === (choice.titleIndex ?? before.titleIndex));
+    if (!choice.rescan && choice.secondLanguage && !title?.streams.some((s) => s.type === 'audio' && s.lang === choice.secondLanguage)) {
+      throw new Error(`No ${choice.secondLanguage} audio on the title`);
+    }
+    // Before the lock: TMDB may take a while
+    const movie = choice.tmdbId !== undefined ? await getMovie(choice.tmdbId) : null;
+
     return this.exclusive(async () => {
       const rip = await this.visibleRip(id);
       if (rip.status !== 'DONE') throw new Error(`Rip is ${rip.status}`);
+      const filmChanged = Boolean(movie && movie.id !== rip.tmdbId);
       if (isArchivedMkv(rip)) throw new Error('The archive holds an .mkv, not a disc');
       const parts = rip.joinId ? await db.getRipsByJoinId(rip.joinId) : [rip];
       for (const part of parts) {
@@ -1549,25 +1592,63 @@ class Ripper extends EventEmitter {
       const upload = rip.outputFile ? await db.getUploadByPath(rip.outputFile) : null;
       const blocked = await this.ripAgainBlocked(upload);
       if (blocked) throw new Error(blocked);
-      if (upload?.status === 'HELD') {
+      const held = upload?.status === 'HELD' ? upload : null;
+      if (held) {
         // Its pairs first: they may refuse (one started meanwhile), and nothing is deleted then
-        await this.heldRipAgain!.start(upload);
-        await db.updateUpload(upload.id, { ripAgainId: rip.joinId ?? rip.id });
-        this.emit('upload-ripped-again', { uploadId: upload.id });
+        await this.heldRipAgain!.start(held, filmChanged);
+        await db.updateUpload(held.id, {
+          ripAgainId: rip.joinId ?? rip.id,
+          // Its twin was of the film before: held by hand, to pair again
+          ...(filmChanged ? { holdKind: 'MANUAL', holdMessage: RIPPED_AS_ANOTHER_FILM, holdTwin: null } : {}),
+        });
       }
 
       // Only a film in the watch folder (every rip's is, but the path comes from the database)
       const relative = rip.outputFile ? path.relative(config.WATCH_DIR, rip.outputFile) : '';
       const watched = Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
       if (rip.outputFile && watched) await rm(rip.outputFile, { force: true });
+
+      // The choice (issue #189): saved on the rip before it is queued
+      const film = movie ? { ...this.movieFields(movie), filmChosen: true } : {};
+      const picked = {
+        ...film,
+        ...(choice.titleIndex !== undefined ? { titleIndex: choice.titleIndex } : {}),
+        ...(choice.secondLanguage !== undefined ? { secondLanguage: choice.secondLanguage } : {}),
+        ...(choice.version !== undefined ? { version: choice.version } : {}),
+        // Read again: scanned as a new disc (its film kept), then the title is asked
+        ...(choice.rescan ? { titles: null, titleIndex: null, chooseAfterScan: true } : {}),
+      };
+      // A held file ripped as another film is named after it: its upload follows the name now
+      if (held && filmChanged && rip.outputFile) {
+        const target = await this.freeName(config.WATCH_DIR, outputName({ ...rip, ...film } as Rip), undefined, null);
+        await db.updateUpload(held.id, { filepath: target, filename: path.basename(target) });
+        await db.moveFileReferences(rip.outputFile, target);
+      }
+      if (held) this.emit('upload-ripped-again', { uploadId: held.id });
+      if (held && choice.version !== undefined) await followSource([held.id], choice.version, `rip ${id}`);
+
       const queued: Rip[] = [];
       for (const part of parts) {
         queued.push(
-          await this.update(part.id, { status: 'QUEUED', reason: null, progress: 0, jobId: null, startedAt: null, completedAt: null })
+          await this.update(part.id, {
+            status: 'QUEUED',
+            reason: null,
+            progress: 0,
+            jobId: null,
+            startedAt: null,
+            completedAt: null,
+            ...(part.id === rip.id ? picked : {}),
+          })
         );
       }
       logger.info(
-        { ripId: rip.id, parts: parts.length, deleted: watched ? rip.outputFile : null, heldUploadId: upload?.status === 'HELD' ? upload.id : null },
+        {
+          ripId: rip.id,
+          parts: parts.length,
+          deleted: watched ? rip.outputFile : null,
+          heldUploadId: held?.id ?? null,
+          choice: chosen ? { ...choice, filmChanged } : null,
+        },
         'Rip again requested'
       );
       return queued.find((part) => part.id === id)!;

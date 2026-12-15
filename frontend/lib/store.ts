@@ -398,6 +398,15 @@ export interface Rip {
   ripAgainBlocked: string | null; // why it cannot be ripped again now (its upload running, its held file in a busy pair)
 }
 
+/** What can be chosen when a film is ripped again (issue #189); left out: as before */
+export interface RipAgainChoice {
+  titleIndex?: number;
+  tmdbId?: number;
+  secondLanguage?: string | null;
+  version?: string | null; // null not chosen, "" none
+  rescan?: boolean; // read the disc again, then stop for the choice
+}
+
 /** The rip of a held file ripped again (issue #184): null status when the rip is gone */
 export interface RipAgainState {
   ripId: string;

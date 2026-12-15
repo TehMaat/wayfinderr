@@ -8,7 +8,7 @@ import { config } from '../../config/index.js';
 import { db } from '../database.js';
 import { dyadrr } from './index.js';
 import { mergePairs, RIPPED_AGAIN } from './pairs.js';
-import { HeldRipAgain, ripper } from '../ripper/index.js';
+import { HeldRipAgain, RIPPED_AS_ANOTHER_FILM, ripper } from '../ripper/index.js';
 
 // A film whose file is held for a merge, ripped again (#184): the held upload waits for the new
 // file, its pairs stop without their analysis and marks, and are analyzed again once it is back
@@ -267,6 +267,160 @@ test('the new file is here but the other one is gone: the pair says why (#184)',
     assert.equal(await mergePairs.fileRippedAgain('u'), 0);
     assert.equal(t.pair().status, 'CANCELLED');
     assert.match(t.pair().reasonMessage ?? '', /^Its file was ripped again, but the analysis did not start: .*no longer on the disk/);
+  } finally {
+    t.done();
+  }
+});
+
+// Ripped again with a choice (#189): another title, film, version, or the disc read again
+
+/** A title of the disc, with its audio languages */
+const discTitle = (index: number, langs: string[]) => ({
+  index,
+  durationSec: 6000,
+  sizeBytes: 30_000_000_000,
+  chapters: 20,
+  streams: langs.map((lang) => ({ type: 'audio', lang })),
+});
+
+/** TMDB answering with one film by id */
+const fakeTmdb = (id: number, title: string, original: string, year: number) => {
+  (config.RIP as { TMDB_API_KEY: string }).TMDB_API_KEY = 'test-key';
+  mock.method(globalThis, 'fetch', async (input: string | URL) => {
+    assert.match(String(input), new RegExp(`/movie/${id}\\?`));
+    const body = { id, title, original_title: original, original_language: 'en', release_date: `${year}-03-01` };
+    return new Response(JSON.stringify(body), { status: 200 });
+  });
+};
+
+test('ripped again with another title and version: saved on the rip, queued (#189)', async () => {
+  const t = setUp();
+  try {
+    Object.assign(t.rip, { tmdbId: 7, titleIndex: 0, titles: JSON.stringify([discTitle(0, ['ita', 'eng']), discTitle(3, ['ita', 'eng'])]) });
+    const films: boolean[] = [];
+    ripper.setHeldRipAgain({ blocked: async () => null, start: async (_upload, filmChanged) => void films.push(filmChanged) });
+    mock.method(db, 'getUploadByPath', async () => null);
+    const queued = await ripper.ripAgain('r', { titleIndex: 3, secondLanguage: 'eng', version: '2160p' });
+    assert.equal(queued.status, 'QUEUED');
+    assert.equal(t.rip.titleIndex, 3);
+    assert.equal(t.rip.secondLanguage, 'eng');
+    assert.equal(t.rip.version, '2160p');
+    // Same film: its name and fields as they were
+    assert.equal(t.rip.tmdbId, 7);
+    assert.equal(t.rip.title, 'Il Faro sul Delta');
+    assert.deepEqual(films, []);
+    assert.equal(existsSync(t.heldFile), false);
+  } finally {
+    t.done();
+  }
+});
+
+test('a choice that does not fit the disc is refused, and nothing is deleted (#189)', async () => {
+  const t = setUp();
+  try {
+    Object.assign(t.rip, { tmdbId: 7, titleIndex: 0, titles: JSON.stringify([discTitle(0, ['ita'])]) });
+    ripper.setHeldRipAgain({ blocked: async () => null, start: async () => undefined });
+    await assert.rejects(ripper.ripAgain('r', { titleIndex: 9 }), { message: 'No such title on the disc' });
+    await assert.rejects(ripper.ripAgain('r', { secondLanguage: 'eng' }), { message: 'No eng audio on the title' });
+    await assert.rejects(ripper.ripAgain('r', { rescan: true, titleIndex: 0 }), {
+      message: 'The title is chosen once the disc is read again',
+    });
+    // A film joined from several discs: ripped again as it is, without a choice
+    Object.assign(t.rip, { joinId: 'j', joinPart: 1 });
+    await assert.rejects(ripper.ripAgain('r', { titleIndex: 0 }), {
+      message: 'A film joined from several discs is ripped again as it is, without a choice',
+    });
+    assert.equal(existsSync(t.heldFile), true);
+    assert.deepEqual(t.ripUpdates, []);
+    assert.deepEqual(t.uploadUpdates, []);
+  } finally {
+    t.done();
+  }
+});
+
+test('read the disc again: its titles are forgotten and the rip stops for the title (#189)', async () => {
+  const t = setUp();
+  try {
+    Object.assign(t.rip, { tmdbId: 7, titleIndex: 0, titles: JSON.stringify([discTitle(0, ['ita'])]), chooseAfterScan: false });
+    mock.method(db, 'getUploadByPath', async () => null);
+    await ripper.ripAgain('r', { rescan: true });
+    assert.equal(t.rip.status, 'QUEUED');
+    assert.equal(t.rip.titles, null);
+    assert.equal(t.rip.titleIndex, null);
+    assert.equal(t.rip.chooseAfterScan, true);
+    assert.equal(t.rip.tmdbId, 7, 'its film is kept');
+
+    // Once read, it waits in Rips for the title even if one would be picked by itself
+    mock.method(db, 'getSettings', async () => ({}));
+    mock.method(db, 'getRips', async () => [t.rip]);
+    t.rip.originalLanguage = 'en';
+    const decide = (ripper as unknown as { decide: (rip: Rip, titles: unknown[]) => Promise<void> }).decide.bind(ripper);
+    await decide({ ...t.rip, status: 'SCANNING' } as Rip, [discTitle(0, ['ita', 'eng'])]);
+    assert.equal(t.rip.status, 'NEEDS_ATTENTION');
+    assert.match(t.rip.reason ?? '', /The disc was read again: choose the title to rip/);
+  } finally {
+    t.done();
+  }
+});
+
+test('a held file ripped again as another film: renamed now, its pairs removed, held by hand (#189)', async () => {
+  const t = setUp();
+  try {
+    Object.assign(t.rip, { tmdbId: 7, titleIndex: 0, titles: JSON.stringify([discTitle(0, ['ita', 'eng'])]) });
+    fakeTmdb(8, 'La Torre sul Delta', 'The Delta Tower', 1991);
+    const films: boolean[] = [];
+    ripper.setHeldRipAgain({ blocked: async () => null, start: async (_upload, filmChanged) => void films.push(filmChanged) });
+    mock.method(db, 'isUploadFileNameUsed', async () => false);
+    const moved: [string, string][] = [];
+    mock.method(db, 'moveFileReferences', async (from: string, to: string) => void moved.push([from, to]));
+    const emitted: unknown[] = [];
+    ripper.on('upload-ripped-again', (event) => emitted.push(event));
+
+    await ripper.ripAgain('r', { tmdbId: 8 });
+    assert.deepEqual(films, [true]);
+    const target = path.join(t.watchDir, 'La Torre sul Delta (1991).mkv');
+    assert.equal(t.upload.filepath, target);
+    assert.equal(t.upload.filename, 'La Torre sul Delta (1991).mkv');
+    assert.deepEqual(moved, [[t.heldFile, target]]);
+    assert.equal(t.upload.status, 'HELD');
+    assert.equal(t.upload.holdKind, 'MANUAL');
+    assert.equal(t.upload.holdMessage, RIPPED_AS_ANOTHER_FILM);
+    assert.equal(t.upload.ripAgainId, 'r');
+    assert.deepEqual(emitted, [{ uploadId: 'u' }]);
+    assert.equal(t.rip.tmdbId, 8);
+    assert.equal(t.rip.title, 'La Torre sul Delta');
+    assert.equal(t.rip.filmChosen, true);
+    assert.equal(existsSync(t.heldFile), false);
+
+    // The same film chosen again: not another film, the name stays
+    films.length = 0;
+    Object.assign(t.rip, { status: 'DONE', outputFile: target });
+    writeFileSync(target, 'old');
+    t.upload.ripAgainId = null;
+    fakeTmdb(8, 'La Torre sul Delta', 'The Delta Tower', 1991);
+    await ripper.ripAgain('r', { tmdbId: 8 });
+    assert.deepEqual(films, [false]);
+    assert.equal(t.upload.filepath, target);
+    assert.equal(moved.length, 1);
+  } finally {
+    ripper.removeAllListeners('upload-ripped-again');
+    (config.RIP as { TMDB_API_KEY: string }).TMDB_API_KEY = rip_.TMDB_API_KEY;
+    t.done();
+  }
+});
+
+test('ripped again as another film, its pairs are removed, a merged one stays (#189)', async () => {
+  const t = pairSetUp('ELIGIBLE', { jobId: null });
+  try {
+    const removed: string[] = [];
+    mock.method(db, 'deleteMergePair', async (id: string) => {
+      assert.equal(id, 'p', 'a merged pair stays as it is');
+      removed.push(id);
+    });
+    await mergePairs.ripAgain(t.uploads[1], true);
+    assert.deepEqual(removed, ['p']);
+    assert.equal(t.pair().status, 'ELIGIBLE', 'removed, not stopped');
+    assert.equal(t.jobs.length, 0);
   } finally {
     t.done();
   }

@@ -1035,11 +1035,17 @@ class MergePairs extends EventEmitter {
   /**
    * A held file about to be ripped again (issue #184): its pairs still to act on stay, without
    * their report and the points marked by hand (they were of the old file), stopped until the new
-   * file is here (fileRippedAgain). A merged pair stays as it is.
+   * file is here (fileRippedAgain). A merged pair stays as it is. Ripped as another film (issue
+   * #189): they are removed instead, being of the film before.
    */
-  async ripAgain(upload: Upload): Promise<void> {
+  async ripAgain(upload: Upload, filmChanged = false): Promise<void> {
     const blocked = await this.ripAgainBlocked(upload.id);
     if (blocked) throw new MergeError(blocked);
+    if (filmChanged) {
+      const removed = await this.forgetUpload(upload.id);
+      logger.info({ uploadId: upload.id, pairsRemoved: removed }, 'Held file ripped again as another film: its pairs removed');
+      return;
+    }
     for (const pair of (await db.getMergePairsOfUpload(upload.id)).filter((p) => pairToForget(p.status))) {
       await rm(path.join(dyadrr.jobsDir, '..', 'expect', `${pair.id}.json`), { force: true });
       this.lastProgress.delete(pair.id);
