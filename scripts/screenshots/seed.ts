@@ -170,7 +170,7 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
   });
   return {
     format: 1,
-    dyadrr: '0.28.0',
+    dyadrr: '0.39.0',
     mode: 'analyze',
     startedAt: ago(40).toISOString(),
     finishedAt: ago(21).toISOString(),
@@ -267,14 +267,18 @@ const videoOffsetReport = (fileA: string, fileB: string) => {
         message: `the offset comes from the video, ${S} ms (78 frames): the measure tracks are between -1 and +117 ms from it: the Italian audio keeps the sync it has on the donor`,
         value: 117,
         source: 'analysis',
+        explanation: { kind: 'offset-from-video', text: 'The audio tracks disagree, the picture does not: the offset comes from the picture (3.3 s). The measuring tracks are up to 117 ms away from it; the Italian keeps the sync it has on its own disc.', facts: { offsetMs: S, largestMs: 117, lipSync: 'noticed' }, advice: null },
       },
       {
         code: 'MANY_INCONCLUSIVE',
         message: '4 of 30 checkpoints are inconclusive (silence, or a similar but not unique peak at the offset)',
         value: 0.1333,
         source: 'analysis',
+        explanation: { kind: 'many-inconclusive', text: '13.3% of the points (4 of 30) fall on silence or music: the check covers less of the film than usual.', facts: { count: 4, total: 30 }, advice: null },
       },
     ],
+    // Dyadrr's summary in plain words, from 0.39.0 (#192)
+    summary: { kind: 'same-picture', text: 'Same picture: the Italian is moved 3.3 s later, at the offset of the video; 99% of the film in common.', facts: { source: 'video', offsetMs: S, coverage: 0.99, confirming: 20, checkpoints: 30, creditsExcluded: false }, advice: null },
   };
 };
 
@@ -304,10 +308,12 @@ const endingReport = (fileA: string, fileB: string) => {
   const reason = {
     code: 'ENDING_WITHOUT_ITALIAN',
     message: `the Italian audio stops at ${italianEndMs} ms, ${(missingMs / 60_000).toFixed(1)} min before the end credits start (${creditsStartMs} ms): the end of the film would have no Italian`,
+
+    explanation: { kind: 'ending-without-italian', text: 'The Italian stops at 1:51:40, 5 min 5 s before the end credits start (1:56:45): the end of the film would have no Italian.', facts: { italianEndMs, creditsStartMs, missingMs, choice: null }, advice: { code: 'set-credits-start', text: 'If the end credits start elsewhere, mark where with --credits-start.' } },
   };
   return {
     ...base,
-    dyadrr: '0.33.0',
+    dyadrr: '0.39.0',
     arguments: { ...base.arguments, videoCheck: { value: 'off', origin: 'default' } },
     calibration: { version: 9, values: { toleranceMs: 10, endingToleranceMs: 60_000 }, provisional: ['endingToleranceMs'] },
     decision: 'refused',
@@ -372,8 +378,10 @@ const endingReport = (fileA: string, fileB: string) => {
         code: 'EDGE_CONTINUES_ELSEWHERE',
         message: 'beyond the end of the common material the film continues at another offset: the Italian is cut there',
         source: 'analysis',
+        explanation: { kind: 'italian-cut-at-end', text: 'After 1:51:40 the two files differ (other credits, outro or logos): the Italian stops there, and the last 9 min 20 s have none.', facts: { side: 'end', boundaryMs: italianEndMs, outsideMs: filmEndMs - italianEndMs, what: 'film' }, advice: null },
       },
     ],
+    summary: null,
   };
 };
 
@@ -607,7 +615,7 @@ async function main() {
       reasonCode: 'ENDING_WITHOUT_ITALIAN',
       reasonMessage: endingReport(auroraUhd.filepath, auroraUpload.filepath).reasons[0].message,
       report: JSON.stringify(endingReport(auroraUhd.filepath, auroraUpload.filepath)),
-      dyadrrVersion: '0.33.0',
+      dyadrrVersion: '0.39.0',
       startedAt: ago(130),
       completedAt: ago(118),
     },
@@ -733,7 +741,7 @@ async function main() {
       fileB: grigiaIta.filepath,
       originalLanguage: 'en',
       status: 'ELIGIBLE',
-      dyadrrVersion: '0.28.0',
+      dyadrrVersion: '0.39.0',
       report: JSON.stringify(videoOffsetReport(grigiaUhd.filepath, grigiaIta.filepath)),
       startedAt: ago(40),
       completedAt: ago(21),

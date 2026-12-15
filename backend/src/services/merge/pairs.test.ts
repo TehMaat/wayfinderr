@@ -95,7 +95,15 @@ test('the report summary keeps what the page shows', () => {
       italian: { startMs: null, endMs: 5625000 },
       audio: [{ id: 2, name: 'Italiano', role: 'main', reason: 'default', taken: true, startMs: 0, endMs: 5625000 }],
     },
-    warnings: [{ code: 'EDGE_CONTINUES_ELSEWHERE', message: 'The film goes on elsewhere', source: 'analysis' }],
+    warnings: [
+      {
+        code: 'EDGE_CONTINUES_ELSEWHERE',
+        message: 'The film goes on elsewhere',
+        source: 'analysis',
+        explanation: { kind: 'italian-cut-at-end', text: 'After 1:33:20 the two files differ.', facts: { side: 'end', boundaryMs: 5600000, outsideMs: 25000, what: 'film' }, advice: null },
+      },
+    ],
+    summary: { kind: 'same-cut', text: 'Same cut.', facts: { offsetMs: 667 }, advice: null },
   } as unknown as DyadrrReport;
 
   const summary = reportSummary(report)!;
@@ -104,7 +112,10 @@ test('the report summary keeps what the page shows', () => {
   assert.equal(summary.offsetMs, 667);
   assert.equal(summary.coverage, 0.98);
   assert.deepEqual(summary.failedChecks, [{ name: 'transfer', code: 'ITALIAN_TRANSFER_OFFSET', blocking: false, detail: '27 ms' }]);
-  assert.deepEqual(summary.warnings, [{ code: 'EDGE_CONTINUES_ELSEWHERE', message: 'The film goes on elsewhere' }]);
+  assert.deepEqual(summary.warnings, [
+    { code: 'EDGE_CONTINUES_ELSEWHERE', message: 'The film goes on elsewhere', explanation: { kind: 'italian-cut-at-end', text: 'After 1:33:20 the two files differ.', facts: { side: 'end', boundaryMs: 5600000, outsideMs: 25000, what: 'film' }, advice: null } },
+  ]);
+  assert.equal(summary.summary?.kind, 'same-cut');
   assert.deepEqual(summary.audio, [{ id: 2, name: 'Italiano', role: 'main', taken: true }]);
   const pending = summary.choices.find((c: { name: string }) => c.name === 'edgeMismatch');
   assert.equal(pending.status, 'pending');
@@ -170,7 +181,7 @@ test('the merge summary: the delivered file, the --expect check, the warnings', 
   assert.equal(summary.delivered, true);
   assert.equal(summary.sizeBytes, 60000000000);
   assert.deepEqual(summary.expect, { result: 'pass', differences: [] });
-  assert.deepEqual(summary.warnings, [{ code: 'OUTPUT_TRANSFER_OFFSET', message: '−18.6 ms', source: 'verify' }]);
+  assert.deepEqual(summary.warnings, [{ code: 'OUTPUT_TRANSFER_OFFSET', message: '−18.6 ms', source: 'verify', explanation: null }]);
   assert.equal(mergeSummary(null), null);
 });
 

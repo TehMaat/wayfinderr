@@ -69,8 +69,10 @@ export interface DyadrrReport {
   dyadrr: string | null;
   mode: DyadrrCommand | null;
   decision: DyadrrDecision;
-  reasons: { code: string; message: string }[];
-  warnings?: { code: string; message: string; source?: string }[];
+  // `explanation` and `summary`: Dyadrr's plain-words sentence, since 0.39.0 (#192)
+  reasons: { code: string; message: string; explanation?: unknown }[];
+  warnings?: { code: string; message: string; source?: string; explanation?: unknown }[];
+  summary?: unknown;
   [field: string]: unknown;
 }
 

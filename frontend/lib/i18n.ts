@@ -98,7 +98,11 @@ function known(message: string, depth: number): string | null {
     // a key made only of placeholders and punctuation would match anything
     .filter(([k]) => k.includes('{') && /[A-Za-z]{3}/.test(k.replace(/\{\w+\}/g, '')))
     .map(([k, v]): [RegExp, string] => {
-      const re = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{(\w+)\\\}/g, '(?<$1>.+?)');
+      // a placeholder used twice must match the same text: a named group can be defined only once
+      const seen = new Set<string>();
+      const re = k
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\\\{(\w+)\\\}/g, (_, name: string) => (seen.has(name) ? `\\k<${name}>` : (seen.add(name), `(?<${name}>.+?)`)));
       return [new RegExp(`^${re}$`, 's'), v];
     })
     .sort((a, b) => b[0].source.length - a[0].source.length);

@@ -28,6 +28,7 @@ import { HeldActions, RippingAgain } from '@/components/held-notice';
 import { MergeConfirmDialog } from '@/components/merge-confirm-dialog';
 import { DeleteInputsDialog, hasFilesToDelete } from '@/components/merge-delete-inputs-dialog';
 import { CheckpointStrip } from '@/components/report/checkpoint-chart';
+import { ExplainedCode, SummaryLine } from '@/components/report/explanation';
 import { CHECKPOINT_OUTCOMES, withClock } from '@/lib/dyadrr';
 import { mergeApi } from '@/lib/api';
 import {
@@ -44,6 +45,7 @@ import {
 import { useAppStore, type MergePair, type MergeSummary, type Upload } from '@/lib/store';
 import { errorMessage, formatBytes } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import type { Explanation } from '@/lib/explain';
 
 function Fact({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   const body = (
@@ -121,6 +123,7 @@ function Result({ summary }: { summary: MergeSummary }) {
   const italian = summary.italian;
   return (
     <div className="space-y-3">
+      {summary.decision === 'eligible' && <SummaryLine summary={summary.summary} />}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Fact label={t('Offset')} hint={t('Where the Italian goes on the better video\'s timeline (S): positive, later')}>
           {formatOffset(summary.offsetMs)}
@@ -195,14 +198,24 @@ function Result({ summary }: { summary: MergeSummary }) {
           {summary.warnings.map((w, i) => (
             <li key={i} className="flex items-start gap-2 text-xs text-warning">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                <span className="font-mono">{w.code}</span> {w.message}
-              </span>
+              <Warning w={w} />
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** A warning of Dyadrr: in plain words when it explains it (#192), its code and message otherwise */
+function Warning({ w }: { w: { code: string; message: string; explanation?: Explanation | null } }) {
+  if (w.explanation) {
+    return <ExplainedCode code={w.code} message={w.message} explanation={w.explanation} size="xs" className="min-w-0 flex-1" />;
+  }
+  return (
+    <span>
+      <span className="font-mono">{w.code}</span> {w.message}
+    </span>
   );
 }
 
@@ -257,6 +270,9 @@ export function MergePairCard({
   const [removeOpen, setRemoveOpen] = useState(false);
   const status = PAIR_STATUS[pair.status] ?? PAIR_STATUS.ERROR;
   const summary = pair.summary;
+  // Dyadrr's explanation of the refusal, from the report that gave it (#192)
+  const reasonExplanation =
+    [...(pair.mergeSummary?.reasons ?? []), ...(summary?.reasons ?? [])].find((r) => r.code === pair.reasonCode)?.explanation ?? null;
   // A job queued or running: the analysis, or the merge
   const analyzing = pair.status === 'ANALYZING' || pair.status === 'MERGING';
   const merged = pair.status === 'MERGED';
@@ -404,9 +420,7 @@ export function MergePairCard({
               {pair.mergeSummary!.warnings.map((w, i) => (
                 <li key={i} className="flex items-start gap-2 text-xs text-warning">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    <span className="font-mono">{w.code}</span> {w.message}
-                  </span>
+                  <Warning w={w} />
                 </li>
               ))}
             </ul>
@@ -417,9 +431,18 @@ export function MergePairCard({
       {(pair.status === 'REFUSED' || pair.status === 'ERROR') && pair.reasonMessage && (
         <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="break-words">
-            {pair.reasonCode && <span className="font-mono">{pair.reasonCode}</span>} {withClock(pair.reasonMessage)}
-          </span>
+          {reasonExplanation ? (
+            <ExplainedCode
+              code={pair.reasonCode!}
+              message={pair.reasonMessage}
+              explanation={reasonExplanation}
+              className="min-w-0 flex-1"
+            />
+          ) : (
+            <span className="break-words">
+              {pair.reasonCode && <span className="font-mono">{pair.reasonCode}</span>} {withClock(pair.reasonMessage)}
+            </span>
+          )}
         </div>
       )}
 

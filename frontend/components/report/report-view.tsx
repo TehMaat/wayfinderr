@@ -25,13 +25,13 @@ import { CheckpointChart } from '@/components/report/checkpoint-chart';
 import { SpotClips, type SpotFiles } from '@/components/report/spot-clips';
 import { FilmEnding } from '@/components/report/film-ending';
 import { Timeline } from '@/components/report/timeline';
+import { ExplainedCode, SummaryLine } from '@/components/report/explanation';
 import type { CommonBoundsSetter, CreditsStartSetter } from '@/components/report/credits-start';
 import {
   CODE_MEANINGS,
   formatClock,
   formatNumber,
   REPORT_FORMAT,
-  withClock,
   type Check,
   type DyadrrReport,
   type InputFile,
@@ -178,13 +178,14 @@ function Outcome({ report, files }: { report: DyadrrReport; files: SpotFiles | n
         </Badge>
         {report.mode && <span className="text-xs text-muted-foreground">{t('dyadrr {mode}', { mode: report.mode })}</span>}
       </div>
+      {decision === 'eligible' && <SummaryLine summary={report.summary} />}
       {(report.reasons ?? []).map((r) => (
         <div key={r.code} className="space-y-1 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <Code code={r.code} tone={decision === 'error' ? 'destructive' : 'warning'} />
-            {CODE_MEANINGS[r.code] && <span className="text-xs text-muted-foreground">{CODE_MEANINGS[r.code]}</span>}
+            {!r.explanation && CODE_MEANINGS[r.code] && <span className="text-xs text-muted-foreground">{CODE_MEANINGS[r.code]}</span>}
           </div>
-          <p className="break-words">{withClock(r.message)}</p>
+          <ExplainedCode code={r.code} message={r.message} explanation={r.explanation} />
           {files && <SpotClips report={report} code={r.code} files={files} />}
         </div>
       ))}
@@ -670,10 +671,14 @@ function Warnings({ report, files }: { report: DyadrrReport; files: SpotFiles | 
               <li key={i} className="flex flex-wrap items-start gap-2 text-xs">
                 <Code code={w.code} tone="warning" />
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="break-words">
-                    {w.message}
-                    {w.value !== undefined && <span className="text-muted-foreground tabular"> · {formatNumber(w.value, 1)}</span>}
-                  </p>
+                  {w.explanation ? (
+                    <ExplainedCode code={w.code} message={w.message} explanation={w.explanation} size="xs" />
+                  ) : (
+                    <p className="break-words">
+                      {w.message}
+                      {w.value !== undefined && <span className="text-muted-foreground tabular"> · {formatNumber(w.value, 1)}</span>}
+                    </p>
+                  )}
                   {files && <SpotClips report={report} code={w.code} files={files} />}
                 </div>
               </li>

@@ -1,5 +1,8 @@
 
-import { t } from '@/lib/i18n';/**
+import { t } from '@/lib/i18n';
+import type { Explanation } from '@/lib/explain';
+
+/**
  * Dyadrr's report, as the report page reads it (Dyadrr's docs/en/report.md, format 1;
  * the types are `Report` in its src/report.ts). Partial and tolerant: every field
  * may be missing or null (a report written by the runner has the outcome only), and
@@ -301,7 +304,10 @@ export interface DyadrrReport {
   } | null;
   calibration?: { version: number; values: Record<string, number>; provisional: string[] } | null;
   decision?: Decision;
-  reasons?: { code: string; message: string }[] | null;
+  // explanation: what it means for the film (since Dyadrr 0.39.0, #192); null for an error
+  reasons?: { code: string; message: string; explanation?: Explanation | null }[] | null;
+  // The summary of an eligible pair (since Dyadrr 0.39.0, #192)
+  summary?: Explanation | null;
   inputs?: (InputFile | null)[] | null;
   roles?: {
     reference: 0 | 1;
@@ -318,7 +324,7 @@ export interface DyadrrReport {
   // scope: Dyadrr 0.38.0 or later; inputs when only the files were compared (#175)
   expect?: { path: string; scope?: 'all' | 'inputs'; result: 'pass' | 'fail'; differences: string[] } | null;
   output?: Output | null;
-  warnings?: { code: string; message: string; value?: number; source?: string }[] | null;
+  warnings?: { code: string; message: string; value?: number; source?: string; explanation?: Explanation | null }[] | null;
 }
 
 /** A time on the timeline, to the ms: 1:02:41.412 (the raw ms in the tooltip). */
