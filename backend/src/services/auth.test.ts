@@ -1,4 +1,7 @@
 import { mock, test } from 'node:test';
+import { createServer, Server } from 'http';
+import { createHash, generateKeyPairSync, sign as rsaSign } from 'crypto';
+import { AddressInfo } from 'net';
 import assert from 'node:assert/strict';
 import { User } from '@prisma/client';
 import { db } from './database.js';
@@ -9,16 +12,21 @@ import {
   createFirstAdmin,
   createUser,
   issueSessionToken,
+  linkOidc,
+  OidcLinkedElsewhereError,
+  publicUser,
   regenerateApiKey,
   resetAccount,
   resetPassword,
   revokeSessions,
   SESSION_COOKIE,
   shouldRenew,
+  unlinkOidc,
   UserExistsError,
   verifyLogin,
 } from './auth.js';
-import { getAccessSettings, getSessionPolicy, parseDuration, saveAccessSettings } from './accessSettings.js';
+import { beginOidc, finishOidc, testOidc } from './oidc.js';
+import { getAccessSettings, getSessionPolicy, parseDuration, readAccessSettings, saveAccessSettings } from './accessSettings.js';
 
 // Local users, sessions and API keys (issue #183), on a database in memory
 
@@ -240,10 +248,9 @@ test('durations: a number and m, h or d, from 5 minutes to a year', () => {
 
 test('access settings: compose wins over the GUI, which wins over the default', async () => {
   fakeDb();
-  assert.deepEqual(await getAccessSettings({}), {
-    sessionTtl: { value: '7d', source: 'default', env: 'SESSION_TTL' },
-    sessionSliding: { value: 'true', source: 'default', env: 'SESSION_SLIDING' },
-  });
+  const defaults = await getAccessSettings({});
+  assert.deepEqual(defaults.sessionTtl, { value: '7d', source: 'default', env: 'SESSION_TTL' });
+  assert.deepEqual(defaults.sessionSliding, { value: 'true', source: 'default', env: 'SESSION_SLIDING' });
   await saveAccessSettings({ sessionTtl: '12h', sessionSliding: false }, {});
   const env = { SESSION_TTL: '30d' };
   const settings = await getAccessSettings(env);
@@ -263,4 +270,164 @@ test('access settings: a wrong value saves nothing; an empty one goes back to th
   await saveAccessSettings({ sessionTtl: '2d' }, {});
   await saveAccessSettings({ sessionTtl: '' }, {});
   assert.equal((await getAccessSettings({})).sessionTtl.source, 'default');
+});
+
+// --- Sign-in with OIDC (issue #185), against a provider made up here ---
+
+
+const b64 = (value: unknown) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
+
+/** A tiny OIDC provider: discovery, keys and a token endpoint for the codes handed out by `authorize`. */
+const fakeProvider = async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
+  const codes = new Map<string, { nonce: string; challenge: string; sub: string; name: string }>();
+  const seen: { auth?: string }[] = [];
+  let issuer = '';
+  const server: Server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', issuer);
+    const json = (status: number, body: unknown) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    if (url.pathname === '/.well-known/openid-configuration') {
+      return json(200, {
+        issuer,
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/token`,
+        jwks_uri: `${issuer}/jwks`,
+        response_types_supported: ['code'],
+        subject_types_supported: ['public'],
+        id_token_signing_alg_values_supported: ['RS256'],
+        code_challenge_methods_supported: ['S256'],
+      });
+    }
+    if (url.pathname === '/jwks') return json(200, { keys: [jwk] });
+    if (url.pathname === '/token' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        seen.push({ auth: req.headers.authorization });
+        const form = new URLSearchParams(body);
+        const grant = codes.get(form.get('code') ?? '');
+        const verifier = form.get('code_verifier') ?? '';
+        if (!grant || createHash('sha256').update(verifier).digest('base64url') !== grant.challenge) {
+          return json(400, { error: 'invalid_grant' });
+        }
+        const now = Math.floor(Date.now() / 1000);
+        const header = b64({ alg: 'RS256', kid: 'k1', typ: 'JWT' });
+        const payload = b64({ iss: issuer, sub: grant.sub, aud: 'wayfinderr', iat: now, exp: now + 300, nonce: grant.nonce, preferred_username: grant.name });
+        const signature = rsaSign('RSA-SHA256', Buffer.from(`${header}.${payload}`), privateKey).toString('base64url');
+        json(200, { access_token: 'at', token_type: 'Bearer', expires_in: 300, id_token: `${header}.${payload}.${signature}` });
+      });
+      return;
+    }
+    json(404, {});
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  issuer = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  /** What the provider does when the person signs in: a code for the callback. */
+  const authorize = (authorizationUrl: string, sub = 'subject-1', name = 'nora') => {
+    const params = new URL(authorizationUrl).searchParams;
+    const code = `code-${codes.size + 1}`;
+    codes.set(code, { nonce: params.get('nonce')!, challenge: params.get('code_challenge')!, sub, name });
+    return new URL(`http://wayfinderr.example.org/api/auth/oidc/callback?code=${code}&state=${params.get('state')}`);
+  };
+  return { issuer, authorize, seen, close: () => new Promise((r) => server.close(r)) };
+};
+
+const oidcOn = async (issuer: string) =>
+  saveAccessSettings(
+    {
+      oidcEnabled: true,
+      oidcIssuer: issuer,
+      oidcClientId: 'wayfinderr',
+      oidcClientSecret: 'client-secret',
+      publicUrl: 'https://wayfinderr.example.org/',
+      oidcProviderName: 'Casa',
+    },
+    {}
+  );
+
+test('OIDC: the provider confirms who the person is; state, nonce and PKCE are checked', async () => {
+  fakeDb();
+  const provider = await fakeProvider();
+  try {
+    await oidcOn(provider.issuer);
+    const { url, cookie } = await beginOidc('login');
+    const params = new URL(url).searchParams;
+    assert.equal(params.get('redirect_uri'), 'https://wayfinderr.example.org/api/auth/oidc/callback');
+    assert.equal(params.get('scope'), 'openid profile');
+    assert.equal(params.get('code_challenge_method'), 'S256');
+    const result = await finishOidc(cookie, provider.authorize(url));
+    assert.deepEqual(result, { mode: 'login', identity: { issuer: provider.issuer, subject: 'subject-1', name: 'nora' } });
+    // The client secret goes with HTTP Basic
+    assert.match(provider.seen[0].auth ?? '', /^Basic /);
+
+    // Another browser's callback (no cookie), or a state changed: refused
+    const second = await beginOidc('login');
+    await assert.rejects(finishOidc(undefined, provider.authorize(second.url)), { code: 'auth_oidc_state' });
+    const third = await beginOidc('login');
+    const forged = provider.authorize(third.url);
+    forged.searchParams.set('state', 'other');
+    await assert.rejects(finishOidc(third.cookie, forged), { code: 'auth_oidc_failed' });
+  } finally {
+    await provider.close();
+  }
+});
+
+test('OIDC: a link carries the user; off or incomplete settings refuse to start', async () => {
+  fakeDb();
+  const provider = await fakeProvider();
+  try {
+    await assert.rejects(beginOidc('login'), { code: 'auth_oidc_not_configured' });
+    await oidcOn(provider.issuer);
+    const { url, cookie } = await beginOidc('link', 'u7');
+    const result = await finishOidc(cookie, provider.authorize(url, 'subject-9', 'tecla'));
+    assert.equal(result.mode, 'link');
+    assert.equal(result.uid, 'u7');
+    assert.equal((await testOidc()).issuer, provider.issuer);
+    await saveAccessSettings({ oidcEnabled: false }, {});
+    await assert.rejects(beginOidc('login'), { code: 'auth_oidc_not_configured' });
+    // The test works with OIDC off, to try the settings before turning it on
+    assert.equal((await testOidc()).redirectUri, 'https://wayfinderr.example.org/api/auth/oidc/callback');
+  } finally {
+    await provider.close();
+  }
+});
+
+test('OIDC: an identity is linked to one user only, and can be unlinked', async () => {
+  const { users } = fakeDb();
+  mock.method(db, 'getUserByOidc', async (issuer: string, subject: string) => {
+    const user = users.find((u) => u.oidcIssuer === issuer && u.oidcSubject === subject);
+    return user ? { ...user } : null;
+  });
+  const alice = (await createFirstAdmin('alice', 'password-1'))!;
+  const bob = await createUser('bob', 'password-2');
+  const identity = { issuer: 'https://id.example.org', subject: 's1', name: 'alice.id' };
+  const linked = await linkOidc(alice.id, identity);
+  assert.deepEqual(publicUser(linked).oidc?.name, 'alice.id');
+  await assert.rejects(linkOidc(bob.id, identity), OidcLinkedElsewhereError);
+  // Linking again the same identity to the same user is fine
+  await linkOidc(alice.id, identity);
+  assert.equal(publicUser(await unlinkOidc(alice.id)).oidc, null);
+});
+
+test('OIDC settings: the client secret never goes back to the GUI; empty keeps it, null deletes it', async () => {
+  fakeDb();
+  await oidcOn('https://id.example.org/application/o/wayfinderr/');
+  let settings = await getAccessSettings({});
+  assert.deepEqual(settings.oidcClientSecret, { value: '', source: 'gui', env: 'OIDC_CLIENT_SECRET', isSet: true });
+  // The issuer is kept exactly, trailing slash included; the public address without it
+  assert.equal(settings.oidcIssuer.value, 'https://id.example.org/application/o/wayfinderr/');
+  assert.equal(settings.publicUrl.value, 'https://wayfinderr.example.org');
+  await saveAccessSettings({ oidcClientSecret: '' }, {});
+  assert.equal((await readAccessSettings({})).oidcClientSecret.value, 'client-secret');
+  await saveAccessSettings({ oidcClientSecret: null }, {});
+  settings = await getAccessSettings({});
+  assert.equal(settings.oidcClientSecret.isSet, false);
+  await assert.rejects(saveAccessSettings({ oidcScopes: 'profile email' }, {}), { code: 'access_invalid_value' });
+  await assert.rejects(saveAccessSettings({ oidcIssuer: 'ftp://id.example.org' }, {}), { code: 'access_invalid_value' });
+  // Compose wins
+  assert.equal((await getAccessSettings({ OIDC_CLIENT_SECRET: 'from-compose' })).oidcClientSecret.source, 'env');
 });

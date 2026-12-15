@@ -11,7 +11,7 @@ import { FileDetectedEvent, fileWatcher } from './services/fileWatcher.js';
 import { mediaInfoParser } from './services/mediaInfo.js';
 import { jobQueue } from './services/jobQueue.js';
 import { uploadManager } from './services/uploadManager.js';
-import { authEvents, authenticate, ensureSetupCode, isConfigured } from './services/auth.js';
+import { authEvents, authenticate, ensureSetupCode, isConfigured, passwordChangeRequired } from './services/auth.js';
 import { isCrossSite, requireAuth, securityMiddleware } from './middleware/security.js';
 import { torrentCleanup } from './services/torrentCleanup.js';
 import { spaceGuard } from './services/spaceGuard.js';
@@ -121,7 +121,7 @@ httpServer.on('upgrade', async (req, socket, head) => {
       return;
     }
     const auth = await authenticate(req.headers);
-    if (!auth || (auth.via === 'session' && auth.user.mustChangePassword)) {
+    if (!auth || passwordChangeRequired(auth)) {
       rejectUpgrade(socket, '401 Unauthorized');
       return;
     }

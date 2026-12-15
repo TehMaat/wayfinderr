@@ -368,6 +368,26 @@ export const shots = [
     },
   },
   { name: 'access', path: '/access' },
+  {
+    // Sign-in with OIDC (issue #185): the provider's settings and the redirect URI to give it
+    name: 'access-oidc',
+    path: '/access',
+    prepare: async (page, tx) => {
+      await page.getByText(tx('Sign-in with OIDC'), { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForTimeout(400);
+    },
+  },
   // A user created by an admin, at their first login (user: the session of that user)
   { name: 'new-password', path: '/', user: 'ospite' },
+  {
+    // Sign-in with OIDC (issue #185): a user not linked yet, the account menu open
+    name: 'account-oidc',
+    path: '/',
+    user: 'laboratorio',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: 'laboratorio' }).click();
+      await page.getByRole('menuitem', { name: startsWith(tx('Link to {providerName}').replace('{providerName}', 'Authentik')) }).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
 ];

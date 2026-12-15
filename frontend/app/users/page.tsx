@@ -6,6 +6,8 @@ import {
   CircleCheck,
   KeyRound,
   KeySquare,
+  Link2,
+  Link2Off,
   Loader2,
   MonitorX,
   MoreHorizontal,
@@ -42,7 +44,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { AdminOnly } from '@/components/admin-only';
-import { usersApi } from '@/lib/api';
+import { checkSession, usersApi } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, useAuthStore, type AuthUser } from '@/lib/auth';
 import { errorMessage, formatDate, timeAgo } from '@/lib/utils';
 import { t } from '@/lib/i18n';
@@ -190,6 +192,7 @@ function UserRow({
     }
   };
   const admin = user.role === 'ADMIN';
+  const providerName = useAuthStore((s) => s.oidc?.providerName) ?? 'OIDC';
 
   return (
     <tr className="border-t align-middle [&>td]:px-4 [&>td]:py-3">
@@ -210,6 +213,19 @@ function UserRow({
           <Badge variant="warning">{t('New password to choose')}</Badge>
         ) : (
           <Badge variant="success">{t('Enabled')}</Badge>
+        )}
+      </td>
+      <td className="max-w-[14rem]">
+        {user.oidc ? (
+          <span
+            className="flex min-w-0 items-center gap-1.5"
+            title={user.oidc.linkedAt ? t('Linked {date}', { date: formatDate(user.oidc.linkedAt) }) : undefined}
+          >
+            <Link2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{user.oidc.name}</span>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
         )}
       </td>
       <td className="whitespace-nowrap text-muted-foreground" title={user.lastLoginAt ? formatDate(user.lastLoginAt) : undefined}>
@@ -255,6 +271,26 @@ function UserRow({
             >
               <KeySquare />
               {t('New API key…')}</DropdownMenuItem>
+            {user.oidc && (
+              <DropdownMenuItem
+                onSelect={() =>
+                  onConfirm({
+                    title: t('Unlink {username} from {providerName}?', { username: user.username, providerName }),
+                    description: t('{username} signs in only with the password until they link the account again. Sessions already open stay open.', {
+                      username: user.username,
+                    }),
+                    label: t('Unlink'),
+                    destructive: false,
+                    run: act(async () => {
+                      await usersApi.unlinkOidc(user.id);
+                      if (self) await checkSession();
+                    }, t('{username} unlinked from {providerName}', { username: user.username, providerName })),
+                  })
+                }
+              >
+                <Link2Off />
+                {t('Unlink from {providerName}…', { providerName })}</DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() =>
@@ -354,12 +390,13 @@ function UsersList() {
         </Card>
       ) : (
         <Card className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[860px] text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground [&>th]:h-9 [&>th]:px-4 [&>th]:font-medium">
                 <th>{t('Username')}</th>
                 <th>{t('Role')}</th>
                 <th>{t('State')}</th>
+                <th>{t('Linked account')}</th>
                 <th>{t('Last login')}</th>
                 <th>{t('Created')}</th>
                 <th className="w-12" />

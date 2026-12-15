@@ -397,6 +397,10 @@ export class DatabaseService {
     return this.prisma.user.findUnique({ where: { id } });
   }
 
+  async getUserByOidc(oidcIssuer: string, oidcSubject: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { oidcIssuer_oidcSubject: { oidcIssuer, oidcSubject } } });
+  }
+
   async getUserByApiKey(apiKey: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { apiKey } });
   }

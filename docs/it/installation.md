@@ -19,7 +19,7 @@ HTTPS, integrato nel frontend o dietro un reverse proxy, vedi [Messa in servizio
 - **Server di destinazione** raggiungibili via SSH/SFTP: slot Ultra.cc, altre seedbox (Whatbox,
   Feral…) o un server SSH qualsiasi (VPS, NAS, una macchina della LAN). Una password o una chiave
   SSH per ciascuno.
-- **Docker** con Compose v2 (modi A e B), oppure **Node.js 20+** e **ffmpeg/ffprobe** nel `PATH`
+- **Docker** con Compose v2 (modi A e B), oppure **Node.js 20.19+** e **ffmpeg/ffprobe** nel `PATH`
   (modo C).
 - Facoltativi: **MakeMKV** (una chiave di registrazione, o la chiave gratuita `BETA`) per il rip dei
   dischi, **qBittorrent** con la sua WebUI per la pulizia dei torrent, una chiave API di **TMDB**
@@ -93,7 +93,7 @@ docker build --build-arg BACKEND_URL=http://my-backend:3001 -t wayfinderr-fronte
 
 ## C. In locale, senza Docker
 
-Il modo più semplice sul PC Windows dove gira MakeMKV. Requisiti: [Node.js 20+](https://nodejs.org)
+Il modo più semplice sul PC Windows dove gira MakeMKV. Requisiti: [Node.js 20.19+](https://nodejs.org)
 e ffmpeg/ffprobe nel `PATH`.
 
 ```bash

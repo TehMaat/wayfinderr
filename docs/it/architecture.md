@@ -16,7 +16,7 @@ HTTP vedi [API](api.md).
 |---|---|---|
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | L'interfaccia web, e un proxy sulla stessa origine: `/api`, `/health` e il WebSocket `/ws` vanno al backend (rewrite di `next.config.js`, `BACKEND_URL` compilato dentro). L'unico container con porte pubblicate |
 | **HTTPS integrato** (facoltativo) | `https` di Node.js, nel container del frontend (`server.js`, `https/`) | Con `HTTPS_DOMAIN`: la porta dell'app (3000) parla solo HTTPS, con il certificato copiato a mano nel volume `wayfinderr-certs` (ricaricato quando cambia); le richieste e il WebSocket vanno a Next.js sulla 3100 (`127.0.0.1`) con gli `X-Forwarded-*` presi dalla connessione ([Messa in servizio](deployment.md#https-integrato)) |
-| **Backend** | Node.js 20+, Express, `ws`, Prisma | Osserva la cartella, legge le tracce (ffprobe), mette in coda e fa i caricamenti (SFTP), i rip, i merge, la pulizia dei torrent, le pubblicazioni; API REST ed eventi dal vivo |
+| **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Osserva la cartella, legge le tracce (ffprobe), mette in coda e fa i caricamenti (SFTP), i rip, i merge, la pulizia dei torrent, le pubblicazioni; API REST ed eventi dal vivo |
 | **Database** | SQLite (Prisma, migrazioni in `backend/prisma/migrations`) | Server, caricamenti, rip, client, coppie da unire, impostazioni, gli utenti. Nel volume `wayfinderr-data` |
 | **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide la cartella osservata con il backend: il backend scrive un file di lavoro in `<cartella osservata>/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
 | **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `<cartella osservata>/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
@@ -76,10 +76,10 @@ backend/
 ├── prisma/                   schema.prisma + migrazioni (applicate all'avvio in Docker)
 └── src/
     ├── index.ts              app Express, WebSocket (/ws), avvio e arresto
-    ├── cli.ts                reset-auth, user-list, user-password… (nessuno riesce a entrare)
+    ├── cli.ts                reset-auth, user-list, user-password, oidc-off… (nessuno riesce a entrare)
     ├── config/               variabili d'ambiente, logger pino
     ├── middleware/           blocco delle richieste cross-site, controllo di sessione / chiave API, solo amministratori
-    ├── routes/               API REST: auth, users, access, servers, space, uploads, release, clients,
+    ├── routes/               API REST: auth (e il suo oidc), users, access, servers, space, uploads, release, clients,
     │                         source-torrents, rips, merge, system, logs
     └── services/
         ├── fileWatcher.ts    la cartella osservata
@@ -95,6 +95,7 @@ backend/
         ├── filmLookup.ts     i titoli TMDB di un film in ogni lingua
         ├── auth.ts           utenti, sessioni, codice di configurazione, chiavi API (loginLimiter.ts)
         ├── accessSettings.ts le impostazioni di accesso: compose, altrimenti la pagina Accesso, altrimenti il predefinito
+        ├── oidc.ts           accesso e collegamento con OIDC (openid-client): discovery, PKCE, l'ID token
         ├── database.ts       query Prisma
         ├── ripper/           scansione dei download, RAR, TMDB, scelta del titolo, lavori MakeMKV, remux, unioni
         ├── merge/            file tenuti, coppie, coppie previste, nomi dei file in coppia, lavori Dyadrr
@@ -124,7 +125,7 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `TorrentClient` | Un client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale (accesso SSH e chiave dell'host) |
 | `SourceTorrent` | Un .torrent mandato prima che esista il suo caricamento, tenuto per sempre |
 | `MergePair` / `MergePlan` | Due file uniti con Dyadrr (analisi, report, merge), e coppie previste prima che arrivino i loro file |
-| `User` | Un utente locale: nome utente, hash scrypt, ruolo (`ADMIN`, `USER`), versione dei token (le sue sessioni), chiave API, disattivato, password da cambiare |
+| `User` | Un utente locale: nome utente, hash scrypt, ruolo (`ADMIN`, `USER`), versione dei token (le sue sessioni), chiave API, disattivato, password da cambiare, l'account OIDC collegato (issuer + subject, unico, e il suo nome) |
 | `Setting` | Chiave/valore: la chiave delle sessioni, le impostazioni di accesso salvate nella pagina Accesso, le esclusioni dei rip, le scelte del merge |
 
 Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).
@@ -142,6 +143,10 @@ Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.pr
   `X-Forwarded-Proto`). Dura `SESSION_TTL` (7 giorni) e, con `SESSION_SLIDING`, si rinnova durante
   l'uso; il compose vince sulla pagina Accesso. Il cambio della password di un utente, "esci ovunque",
   la disattivazione o l'eliminazione invalidano le sue sessioni più vecchie e chiudono i suoi WebSocket.
+- **Accesso con OIDC** (facoltativo): authorization code con PKCE, `state` e `nonce` in un cookie
+  firmato per 10 minuti; l'ID token lo controlla `openid-client`. Fa entrare solo un utente che ha
+  collegato quell'account (issuer + `sub`) dalla sua sessione; il provider non crea mai utenti, e la
+  password funziona sempre. La sua sessione è lo stesso token, segnato `oidc`.
 - **Chiavi API** (`X-Api-Key`), una per utente, per gli script e per bookrr, rigenerabili dal menu
   dell'account o da un amministratore; non scadono e si fermano con un utente disattivato.
 - **Chi ha fatto cosa**: ogni riga del log scritta mentre si gestisce una richiesta ha l'utente in `user`.

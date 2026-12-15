@@ -11,6 +11,7 @@ import {
   regenerateApiKey,
   revokeSessions,
   SESSION_COOKIE,
+  sessionUser,
   validateCredentials,
   validatePassword,
   verifyLogin,
@@ -19,6 +20,9 @@ import {
 import * as loginLimiter from '../services/loginLimiter.js';
 import { authOf, cookieOptions, renewSession, requireAuth, startSession } from '../middleware/security.js';
 import logger from '../config/logger.js';
+import oidcRoutes from './oidc.js';
+import { getOidcSettings } from '../services/accessSettings.js';
+import { unlinkOidc } from '../services/auth.js';
 
 /**
  * Never behind requireAuth as a whole (nobody could ever log in): each endpoint
@@ -26,6 +30,9 @@ import logger from '../config/logger.js';
  * code from the log; login checks the password hash.
  */
 const router = Router();
+
+// Sign-in and link with OIDC (issue #185)
+router.use('/oidc', oidcRoutes);
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (handler: Handler) => (req: Request, res: Response, next: NextFunction) =>
@@ -54,10 +61,13 @@ router.get(
     if (!configured) ensureSetupCode();
     const auth = configured ? await authenticate(req.headers) : null;
     if (auth) await renewSession(req, res, auth);
+    const oidc = configured ? await getOidcSettings() : null;
     res.json({
       configured,
       username: auth?.user.username ?? null,
-      user: auth ? publicUser(auth.user) : null,
+      user: auth ? sessionUser(auth) : null,
+      // The "Sign in with <provider>" button, when OIDC is on and complete
+      oidc: oidc ? { providerName: oidc.providerName } : null,
     });
   })
 );
@@ -165,6 +175,17 @@ router.post(
     await revokeSessions(authOf(res).user.id);
     logger.info('Signed out of every session');
     res.clearCookie(SESSION_COOKIE, cookieOptions(req));
+    res.status(204).end();
+  })
+);
+
+// Unlinks the signed-in user's OIDC identity: they sign in with the password only
+router.delete(
+  '/oidc/link',
+  requireAuth,
+  handle(async (req, res) => {
+    await unlinkOidc(authOf(res).user.id);
+    logger.info('OIDC identity unlinked');
     res.status(204).end();
   })
 );

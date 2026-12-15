@@ -8,7 +8,7 @@ screenshots in step with the code. The rules for pull requests are in
 
 ## Run from source
 
-Node.js 20+ and ffmpeg/ffprobe on the `PATH`.
+Node.js 20.19+ and ffmpeg/ffprobe on the `PATH`.
 
 ```bash
 cd backend

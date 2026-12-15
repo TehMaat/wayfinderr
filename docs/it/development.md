@@ -8,7 +8,7 @@ al passo con il codice. Le regole delle pull request sono in
 
 ## Avvio dal sorgente
 
-Node.js 20+ e ffmpeg/ffprobe nel `PATH`.
+Node.js 20.19+ e ffmpeg/ffprobe nel `PATH`.
 
 ```bash
 cd backend

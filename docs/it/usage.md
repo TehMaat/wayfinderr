@@ -44,7 +44,7 @@ Wayfinderr resta chiuso finché non esiste il suo primo utente, l'amministratore
 
 Chiunque abbia il codice può creare l'amministratore: tratta quella riga del log come un segreto, e crealo prima di rendere l'app raggiungibile da fuori della LAN. Poi aggiungi gli altri utenti nella pagina **Utenti** ([Utenti](#utenti)).
 
-Un accesso dura 7 giorni, rinnovati mentre usi Wayfinderr (cookie HttpOnly; la pagina **Accesso** cambia l'uno e l'altro). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce dai tuoi altri dispositivi), **Chiave API** (la tua, per bookrr e gli script, mandata come `X-Api-Key`), **Esci** e **Esci da tutti i dispositivi** (solo i tuoi). Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
+Un accesso dura 7 giorni, rinnovati mentre usi Wayfinderr (cookie HttpOnly; la pagina **Accesso** cambia l'uno e l'altro). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce dai tuoi altri dispositivi), **Chiave API** (la tua, per bookrr e gli script, mandata come `X-Api-Key`), **Collega a …** il tuo account OIDC quando un amministratore l'ha configurato ([Accesso con OIDC](#accesso-con-oidc)), **Esci** e **Esci da tutti i dispositivi** (solo i tuoi). Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
 
 ![Schermata di accesso](../img/screenshot/it/login-dark.png)
 
@@ -60,13 +60,31 @@ Ogni persona ha un suo utente, creato da un amministratore. Tutti vedono e fanno
 
 ![Primo accesso: una password sua](../img/screenshot/it/new-password-dark.png)
 
-Il menu **⋯** di un utente ha **Nuova password…** (per una dimenticata: le sue sessioni finiscono, al prossimo accesso ne sceglie una nuova), **Esci da tutti i dispositivi…**, **Nuova chiave API…** (la vecchia smette; la nuova la vede nel suo menu dell'account), **Rendi amministratore** / **Togli amministratore**, **Disattiva…** (esce subito, niente accesso né chiave API finché non viene riattivato) ed **Elimina…**. Resta sempre almeno un amministratore attivo, e nessuno può disattivare o eliminare se stesso.
+Il menu **⋯** di un utente ha **Nuova password…** (per una dimenticata: le sue sessioni finiscono, al prossimo accesso ne sceglie una nuova), **Esci da tutti i dispositivi…**, **Nuova chiave API…** (la vecchia smette; la nuova la vede nel suo menu dell'account), **Scollega da …** (il suo account OIDC, vedi sotto), **Rendi amministratore** / **Togli amministratore**, **Disattiva…** (esce subito, niente accesso né chiave API finché non viene riattivato) ed **Elimina…**. Resta sempre almeno un amministratore attivo, e nessuno può disattivare o eliminare se stesso.
 
 ### Accesso
 
 La pagina **Accesso** (amministratori) decide quanto dura un accesso (**Durata della sessione**: `30m`, `12h`, `7d`…, 7 giorni se non cambiata) e se si rinnova durante l'uso (**Rinnova durante l'uso**, acceso se non cambiato: un dispositivo in uso resta collegato; spento, conta dall'accesso). Una durata più breve chiude anche le sessioni già aperte da più tempo. Si possono dare invece nel compose (`SESSION_TTL`, `SESSION_SLIDING`, vedi [Configurazione](configuration.md#accesso)): il compose vince sempre, e la pagina mostra il campo come *Impostato nel compose*, in sola lettura.
 
 ![Accesso](../img/screenshot/it/access-dark.png)
+
+### Accesso con OIDC
+
+Gli utenti possono accedere anche con un provider OIDC (Authentik, Authelia, Keycloak, Pocket ID…), dopo aver collegato il loro account. Ogni utente lo crea comunque qui un amministratore e tiene la sua password: il provider non crea mai utenti, e un account non collegato a nessun utente non entra mai.
+
+**Configurare il provider** (un amministratore):
+
+1. Nel provider, aggiungi un'applicazione OIDC per Wayfinderr (*confidential* con un client secret, o *public* senza), con il **Redirect URI** mostrato nella pagina **Accesso**: l'indirizzo pubblico seguito da `/api/auth/oidc/callback`, per esempio `https://wayfinderr.example.org/api/auth/oidc/callback`.
+2. Nella pagina **Accesso**, in **Accesso con OIDC**: **Nome del provider** (compare sui pulsanti), **Issuer**, **Client ID**, **Client secret**, **Scope** (basta `openid profile`) e **Indirizzo pubblico** (l'indirizzo a cui apri Wayfinderr). **Salva**, poi **Prova**: legge il documento di discovery del provider con le impostazioni salvate.
+![Accesso con OIDC nella pagina Accesso](../img/screenshot/it/access-oidc-dark.png)
+
+3. Accendi **Attivo** e salva. Tutto questo si può dare invece nel compose (`OIDC_ENABLED`, `OIDC_PROVIDER_NAME`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_SCOPES`, `PUBLIC_URL`, vedi [Configurazione](configuration.md#accesso)); vince il compose. Il client secret, una volta salvato, non si vede più.
+
+**Collegare il tuo account** (ogni utente, anche gli amministratori): accedi con la password, apri il menu dell'account (il tuo nome utente in fondo alla barra laterale) → **Collega a …**. Wayfinderr ti manda al provider; accedi lì e torni, collegato. Da quel momento il pulsante **Accedi con …** della schermata di accesso funziona per te, e la password pure. **Scollega da …** nello stesso menu lo annulla; un amministratore può scollegare chiunque dal menu **⋯** della pagina **Utenti**, dove la colonna **Account collegato** mostra il nome con cui è collegato ogni utente.
+
+![Collega al provider](../img/screenshot/it/account-oidc-dark.png)
+
+Una sessione aperta con il provider dura come una aperta con la password (la **Durata della sessione** qui sopra). **Esci** chiude solo la sessione di Wayfinderr: resti collegato al provider, quindi il prossimo **Accedi con …** potrebbe non chiedere neanche la password.
 
 ### Nessuno riesce a entrare
 
@@ -77,6 +95,8 @@ docker compose exec wayfinderr-backend node dist/cli.js user-list               
 docker compose exec wayfinderr-backend node dist/cli.js user-password <username> # una password nuova a caso, da cambiare al prossimo accesso
 docker compose exec wayfinderr-backend node dist/cli.js user-enable <username>   # riattiva un utente disattivato
 docker compose exec wayfinderr-backend node dist/cli.js user-admin <username>    # lo rende amministratore (e lo riattiva)
+docker compose exec wayfinderr-backend node dist/cli.js oidc-unlink <username> # scollega il suo account OIDC: solo password
+docker compose exec wayfinderr-backend node dist/cli.js oidc-off                 # spegne l'accesso con OIDC (se impostato nella pagina Accesso)
 docker compose exec wayfinderr-backend node dist/cli.js auth-status              # le impostazioni di accesso e da dove arriva ognuna
 docker compose exec wayfinderr-backend node dist/cli.js reset-auth               # cancella tutti gli utenti e le impostazioni della pagina Accesso
 # in locale: cd backend && npm run build && node dist/cli.js <comando>

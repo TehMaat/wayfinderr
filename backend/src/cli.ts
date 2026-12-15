@@ -1,6 +1,6 @@
 import { db } from './services/database.js';
-import { publicUser, randomPassword, resetAccount, resetPassword } from './services/auth.js';
-import { ACCESS_FIELDS, getAccessSettings } from './services/accessSettings.js';
+import { publicUser, randomPassword, resetAccount, resetPassword, unlinkOidc } from './services/auth.js';
+import { ACCESS_FIELDS, getAccessSettings, readAccessSettings, saveAccessSettings } from './services/accessSettings.js';
 
 /**
  * Maintenance commands, run inside the backend container:
@@ -76,6 +76,28 @@ const commands: Record<string, { args?: string; help: string; run: (arg?: string
       console.log(`${user.username} is an administrator.`);
     },
   },
+  'oidc-unlink': {
+    args: '<username>',
+    help: 'Unlink the OIDC identity of the user: they sign in with the password only',
+    run: async (username) => {
+      const user = await userNamed(username);
+      await unlinkOidc(user.id);
+      console.log(`${user.username} has no OIDC identity linked now.`);
+    },
+  },
+  'oidc-off': {
+    help: 'Turn off sign-in with OIDC (set on the Access page); the password always works',
+    run: async () => {
+      const enabled = (await readAccessSettings()).oidcEnabled;
+      if (enabled.source === 'env') {
+        console.log(`OIDC is set in compose (${enabled.env}=${enabled.value}): change it in .env and restart the backend.`);
+        if (enabled.value === 'true') process.exitCode = 1;
+        return;
+      }
+      await saveAccessSettings({ oidcEnabled: false });
+      console.log('Sign-in with OIDC is off: users sign in with their password.');
+    },
+  },
   'auth-status': {
     help: 'Show the users and the access settings, with where each setting comes from',
     run: async () => {
@@ -84,10 +106,13 @@ const commands: Record<string, { args?: string; help: string; run: (arg?: string
       console.log(`Users: ${users.length} (${admins} active administrator${admins === 1 ? '' : 's'}, ${users.filter((u) => u.disabled).length} disabled)`);
       const settings = await getAccessSettings();
       for (const name of ACCESS_FIELDS) {
-        const { value, source, env } = settings[name];
+        const { value, source, env, isSet } = settings[name];
         const from = source === 'env' ? `compose (${env}): change it there` : source === 'gui' ? 'the GUI (Access page)' : 'default';
-        console.log(`${env.padEnd(16)} ${value.padEnd(6)} from ${from}`);
+        const shown = isSet === undefined ? value || '(empty)' : isSet ? '(set)' : '(not set)';
+        console.log(`${env.padEnd(20)} ${shown.padEnd(14)} from ${from}`);
       }
+      const linked = users.filter((u) => u.oidcSubject).length;
+      console.log(`OIDC identities linked: ${linked} of ${users.length} users`);
       if (!users.length) console.log('No users: open Wayfinderr and create the administrator with the setup code.');
       else if (!admins) console.log('No active administrator: run user-admin <username>.');
     },

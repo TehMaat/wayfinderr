@@ -100,6 +100,34 @@ anche le sessioni più vecchie. `SESSION_TTL` e `SESSION_SLIDING` nel `.env` vin
 valore non valido si ignora con `Invalid value in compose: ignored` nel log.
 `node dist/cli.js auth-status` dice cosa vale e da dove arriva.
 
+### Accesso con OIDC
+
+**Manca il pulsante "Accedi con …".** Compare quando **Attivo** è acceso e issuer, client ID e
+indirizzo pubblico sono impostati (pagina Accesso, o `OIDC_*` e `PUBLIC_URL` nel `.env`).
+`node dist/cli.js auth-status` dice cosa vale.
+
+**Il provider dice che il redirect URI non è ammesso** (`redirect_uri mismatch`, `Invalid
+redirect URI`…). Il provider deve avere esattamente il **Redirect URI** della pagina Accesso:
+l'**Indirizzo pubblico** seguito da `/api/auth/oidc/callback`. L'indirizzo pubblico è quello nella
+barra degli indirizzi del browser (schema, host e porta), anche dietro un reverse proxy.
+
+**"Questo account … non è collegato a nessun utente".** Accedi con la password e collegalo dal
+menu dell'account (**Collega a …**). Ogni utente collega il suo; un amministratore non può
+collegarlo al posto suo.
+
+**"Questo account … è già collegato a un altro utente".** Un account del provider va con un solo
+utente: prima scollegalo da lì (menu dell'account, **Utenti** → **⋯** → **Scollega da …**, o
+`node dist/cli.js oidc-unlink <username>`).
+
+**"L'accesso ha richiesto troppo tempo o è partito da un altro browser".** L'accesso deve tornare
+entro 10 minuti, nello stesso browser che l'ha avviato. Riprova.
+
+**"… non ha confermato chi sei"**, o la **Prova** fallisce. Il provider non è raggiungibile dal
+backend, l'issuer non è esattamente quello del suo documento di discovery (conta anche una `/`
+finale), o client ID o secret sono sbagliati: il log del backend ha `OIDC provider unreachable` o
+`OIDC sign-in refused` con il motivo. Intanto la password funziona sempre; `node dist/cli.js
+oidc-off` spegne OIDC quando era impostato nella pagina Accesso.
+
 ### "Too many attempts: try again in N min"
 
 5 accessi falliti (o codici di configurazione, o password attuali) in 15 minuti dallo stesso client

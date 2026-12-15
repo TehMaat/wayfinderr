@@ -49,7 +49,7 @@ The backend's log names the user of each request in the `user` field (also for r
 GET /api/auth/status
 ```
 
-**Response:** 200 OK (`username` and `user` are `null` without a valid session)
+**Response:** 200 OK (`username` and `user` are `null` without a valid session; `user.oidc` is the [OIDC](#sign-in-with-oidc) account linked, or `null`; `oidc` is `null` while sign-in with OIDC is off or incomplete)
 ```json
 {
   "configured": true,
@@ -61,8 +61,10 @@ GET /api/auth/status
     "disabled": false,
     "mustChangePassword": false,
     "lastLoginAt": "2026-12-14T09:12:00.000Z",
-    "createdAt": "2026-10-04T10:00:00.000Z"
-  }
+    "createdAt": "2026-10-04T10:00:00.000Z",
+    "oidc": { "name": "admin@example.org", "linkedAt": "2026-12-14T09:15:00.000Z" }
+  },
+  "oidc": { "providerName": "Authentik" }
 }
 ```
 
@@ -137,6 +139,34 @@ POST /api/auth/api-key
 
 Needs a session (or the key). The signed-in user's own key: `GET` returns `{ "apiKey": "…" }`; `POST` makes a new one and returns it, and the old one stops working at once.
 
+### Sign-in with OIDC
+
+Issue #185. Each user can link one account of an OIDC provider to their Wayfinderr user, and then sign in with either. An account linked to no user never gets in. The settings are in the [Access API](#access-api); these routes are pages the browser opens, so every answer is a redirect.
+
+```
+GET    /api/auth/oidc/start      sign in: to the provider, then back to /?oidc=<outcome>
+GET    /api/auth/oidc/link       link the signed-in user (a session, not an API key): to the provider and back
+GET    /api/auth/oidc/callback   the redirect URI: PUBLIC_URL + /api/auth/oidc/callback
+DELETE /api/auth/oidc/link       unlink the signed-in user's account (204)
+```
+
+The flow uses the authorization code with PKCE (S256), `state` and `nonce`, kept for 10 minutes in the signed cookie `wayfinderr_oidc` (path `/api/auth/oidc`). With a client secret the client authenticates with `client_secret_basic`; without one, as a public client. The account is the pair issuer + `sub` of the ID token; the name shown comes from `preferred_username`, `name` or `email`. A session started with OIDC lasts as one started with the password and is never asked for a new password; signing out ends the Wayfinderr session only, not the provider's.
+
+The outcome reaches the page in `?oidc=`:
+
+| `oidc` | When |
+|--------|------|
+| `signed-in` | Signed in: the session cookie is set |
+| `linked` | The account is linked to the signed-in user |
+| `auth_oidc_not_linked` | Sign-in with an account linked to no user |
+| `auth_oidc_already_linked` | Link of an account linked to another user |
+| `auth_user_disabled` | Sign-in of a disabled user |
+| `auth_required` | Link without a session, or with another user signed in when coming back |
+| `auth_oidc_not_configured` | Sign-in with OIDC off or incomplete |
+| `auth_oidc_state` | The flow cookie is missing, expired or does not match (another browser, over 10 minutes) |
+| `auth_oidc_failed` | The provider is unreachable, refused, or sent a token that does not check out |
+| `cross_site_request` | `/link` opened from another site |
+
 ## Users API
 
 For administrators only (403 `auth_admin_required` otherwise). A user is shown as in [Status](#status): never the password or the API key.
@@ -149,6 +179,7 @@ DELETE /api/users/:id
 POST   /api/users/:id/password    { "password": "at-least-8-chars" }
 POST   /api/users/:id/sign-out
 POST   /api/users/:id/api-key
+DELETE /api/users/:id/oidc
 ```
 
 - `POST /api/users` creates the user with `mustChangePassword: true` (they choose their own password at the first login) and an API key of their own; `role` defaults to `USER`. **201** with the user.
@@ -156,6 +187,7 @@ POST   /api/users/:id/api-key
 - `DELETE` deletes the user: their sessions end and their API key stops working. What they did stays. **204**.
 - `…/password` sets a new password, to be changed at the next login; their sessions end, their API key keeps working. **200** with the user.
 - `…/sign-out` ends every session of the user (**204**); `…/api-key` gives them a new API key, not returned (**204**): they see it in their account menu.
+- `…/oidc` unlinks the user's OIDC account: they sign in with the password only until they link one again. **200** with the user.
 
 | Status | `code` | When |
 |--------|--------|------|
@@ -178,11 +210,24 @@ PUT /api/access
 ```json
 {
   "sessionTtl": { "value": "7d", "source": "default", "env": "SESSION_TTL" },
-  "sessionSliding": { "value": "true", "source": "env", "env": "SESSION_SLIDING" }
+  "sessionSliding": { "value": "true", "source": "env", "env": "SESSION_SLIDING" },
+  "oidcEnabled": { "value": "true", "source": "gui", "env": "OIDC_ENABLED" },
+  "oidcProviderName": { "value": "Authentik", "source": "gui", "env": "OIDC_PROVIDER_NAME" },
+  "oidcIssuer": { "value": "https://auth.example.org/application/o/wayfinderr/", "source": "gui", "env": "OIDC_ISSUER" },
+  "oidcClientId": { "value": "wayfinderr", "source": "gui", "env": "OIDC_CLIENT_ID" },
+  "oidcClientSecret": { "value": "", "isSet": true, "source": "gui", "env": "OIDC_CLIENT_SECRET" },
+  "oidcScopes": { "value": "openid profile", "source": "default", "env": "OIDC_SCOPES" },
+  "publicUrl": { "value": "https://wayfinderr.example.org", "source": "env", "env": "PUBLIC_URL" }
 }
 ```
 
-`PUT` takes the fields to change: `sessionTtl` (a number and `m`, `h` or `d`, from `5m` to `365d`) and `sessionSliding` (`true`/`false`); an empty string goes back to the default. Nothing is saved when one value is wrong: 400 `access_invalid_value`, or 409 `access_set_in_compose` for a field set in compose; `field` names it.
+`PUT` takes the fields to change: `sessionTtl` (a number and `m`, `h` or `d`, from `5m` to `365d`), `sessionSliding` and `oidcEnabled` (`true`/`false`), `oidcProviderName`, `oidcIssuer` (http(s), kept as the provider writes it), `oidcClientId`, `oidcClientSecret`, `oidcScopes` (separated by spaces, with `openid`) and `publicUrl` (http(s), no path); an empty string goes back to the default. The client secret is never returned (`isSet` says whether there is one): an empty string keeps it, `null` deletes it. Sign-in with OIDC works when `oidcEnabled` is `true` and the issuer, the client ID and the public address are set. Nothing is saved when one value is wrong: 400 `access_invalid_value`, or 409 `access_set_in_compose` for a field set in compose; `field` names it.
+
+```
+POST /api/access/oidc/test
+```
+
+Reads the provider's discovery document with the settings saved (as if OIDC were on). **Response:** 200 OK `{ "issuer": "…", "authorizationEndpoint": "…", "redirectUri": "…" }`; 400 `auth_oidc_not_configured` without issuer, client ID or public address; 502 `auth_oidc_failed` when the provider does not answer as an OIDC provider.
 
 ## Servers API
 

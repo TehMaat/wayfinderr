@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, KeySquare, Loader2, LogOut, MonitorX, RefreshCw, UserRound } from 'lucide-react';
+import { Check, Copy, KeyRound, KeySquare, Link2, Link2Off, Loader2, LogOut, MonitorX, RefreshCw, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input, Label } from '@/components/ui/input';
-import { authApi } from '@/lib/api';
+import { authApi, checkSession } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, useAuthStore } from '@/lib/auth';
 import { errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
@@ -213,9 +213,28 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
 
 export function AccountMenu() {
   const username = useAuthStore((s) => s.username);
+  const linked = useAuthStore((s) => s.user?.oidc ?? null);
+  const oidc = useAuthStore((s) => s.oidc);
   const [changing, setChanging] = useState(false);
   const [showingKey, setShowingKey] = useState(false);
   const [confirmEverywhere, setConfirmEverywhere] = useState(false);
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const providerName = oidc?.providerName ?? 'OIDC';
+
+  // The backend takes the browser to the provider and back to /?oidc=linked (issue #185)
+  const link = () => {
+    window.location.href = authApi.oidcLinkUrl;
+  };
+
+  const unlink = async () => {
+    try {
+      await authApi.unlinkOidc();
+      await checkSession();
+      toast.success(t('Unlinked from {providerName}', { providerName }));
+    } catch (err) {
+      toast.error(t('Could not unlink'), { description: errorMessage(err) });
+    }
+  };
 
   const logout = async () => {
     try {
@@ -251,6 +270,21 @@ export function AccountMenu() {
           <DropdownMenuItem onSelect={() => setShowingKey(true)}>
             <KeySquare />
             {t('API key')}</DropdownMenuItem>
+          {linked ? (
+            <DropdownMenuItem onSelect={() => setConfirmUnlink(true)}>
+              <Link2Off />
+              <span className="flex flex-col">
+                {t('Unlink from {providerName}', { providerName })}
+                <span className="text-[11px] text-muted-foreground">{linked.name}</span>
+              </span>
+            </DropdownMenuItem>
+          ) : (
+            oidc && (
+              <DropdownMenuItem onSelect={link}>
+                <Link2 />
+                {t('Link to {providerName}', { providerName })}</DropdownMenuItem>
+            )
+          )}
           <DropdownMenuItem onSelect={() => setConfirmEverywhere(true)}>
             <MonitorX />
             {t('Sign out everywhere')}</DropdownMenuItem>
@@ -270,6 +304,14 @@ export function AccountMenu() {
         description={t('Every device signed in as you, this one included, will have to sign in again. Other users stay signed in.')}
         confirmLabel={t('Sign out everywhere')}
         onConfirm={logoutEverywhere}
+      />
+      <ConfirmDialog
+        open={confirmUnlink}
+        onOpenChange={setConfirmUnlink}
+        title={t('Unlink from {providerName}?', { providerName })}
+        description={t('You will sign in only with your password until you link it again. Sessions already open stay open.')}
+        confirmLabel={t('Unlink')}
+        onConfirm={unlink}
       />
     </>
   );

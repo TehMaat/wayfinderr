@@ -25,6 +25,15 @@ services:
       # Set here they win over the Access page, where they are then read only; empty: set there
       - SESSION_TTL=${SESSION_TTL:-}
       - SESSION_SLIDING=${SESSION_SLIDING:-}
+      # Optional: sign-in with OIDC, for users who link their account (see docs/en/usage.md).
+      # Same rule: set here they win over the Access page; empty: set there
+      - OIDC_ENABLED=${OIDC_ENABLED:-}
+      - OIDC_PROVIDER_NAME=${OIDC_PROVIDER_NAME:-}
+      - OIDC_ISSUER=${OIDC_ISSUER:-}
+      - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:-}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - OIDC_SCOPES=${OIDC_SCOPES:-}
+      - PUBLIC_URL=${PUBLIC_URL:-}
       - DELETE_AFTER_UPLOAD=${DELETE_AFTER_UPLOAD:-false}
       # Automatic ripping of film discs from the downloads folder (needs the makemkv service)
       - RIP_ENABLED=${RIP_ENABLED:-false}

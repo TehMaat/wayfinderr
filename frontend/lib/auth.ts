@@ -14,6 +14,13 @@ export interface AuthUser {
   mustChangePassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  // The OIDC identity linked (issue #185)
+  oidc: { name: string; linkedAt: string | null } | null;
+}
+
+/** Sign-in with OIDC, when an administrator turned it on (issue #185). */
+export interface OidcProvider {
+  providerName: string;
 }
 
 /**
@@ -29,6 +36,11 @@ interface AuthState {
   username: string | null;
   // Signed out by the server (expired, revoked elsewhere), not by this page
   sessionEnded: boolean;
+  oidc: OidcProvider | null;
+  // How the last OIDC sign-in or link ended (?oidc= of the page), until shown
+  oidcOutcome: string | null;
+  setOidc: (oidc: OidcProvider | null) => void;
+  setOidcOutcome: (outcome: string | null) => void;
   signedIn: (user: AuthUser) => void;
   signedOut: (setupRequired?: boolean, ended?: boolean) => void;
   setStatus: (status: AuthStatus) => void;
@@ -39,6 +51,10 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   username: null,
   sessionEnded: false,
+  oidc: null,
+  oidcOutcome: null,
+  setOidc: (oidc) => set({ oidc }),
+  setOidcOutcome: (oidcOutcome) => set({ oidcOutcome }),
   signedIn: (user) => set({ status: 'ready', user, username: user.username, sessionEnded: false }),
   signedOut: (setupRequired = false, ended = false) =>
     set((state) => ({

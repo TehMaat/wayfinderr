@@ -44,7 +44,7 @@ Wayfinderr stays closed until its first user, the administrator, exists.
 
 Anyone with the setup code can create the administrator: treat that log line as a secret, and create it before exposing the app outside the LAN. Then add the other users on the **Users** page ([Users](#users)).
 
-A sign-in lasts 7 days, renewed while you use Wayfinderr (HttpOnly cookie; the **Access** page changes both). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out your other devices), **API key** (yours, for bookrr and scripts, sent as `X-Api-Key`), **Sign out** and **Sign out everywhere** (your devices only). After 5 failed attempts in 15 minutes, a client has to wait before trying again.
+A sign-in lasts 7 days, renewed while you use Wayfinderr (HttpOnly cookie; the **Access** page changes both). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out your other devices), **API key** (yours, for bookrr and scripts, sent as `X-Api-Key`), **Link to …** your OIDC account when an administrator set it up ([Sign-in with OIDC](#sign-in-with-oidc)), **Sign out** and **Sign out everywhere** (your devices only). After 5 failed attempts in 15 minutes, a client has to wait before trying again.
 
 ![Sign-in screen](../img/screenshot/en/login-dark.png)
 
@@ -60,13 +60,31 @@ Each person has a user of their own, created by an administrator. Everyone sees 
 
 ![First sign-in: a password of their own](../img/screenshot/en/new-password-dark.png)
 
-The **⋯** menu of a user has **New password…** (for a forgotten one: their sessions end, they choose a new one at the next sign-in), **Sign out everywhere…**, **New API key…** (the old one stops; they see the new one in their account menu), **Make administrator** / **Remove administrator**, **Disable…** (signed out at once, no sign-in or API key until enabled again) and **Delete…**. At least one active administrator always remains, and nobody can disable or delete themselves.
+The **⋯** menu of a user has **New password…** (for a forgotten one: their sessions end, they choose a new one at the next sign-in), **Sign out everywhere…**, **New API key…** (the old one stops; they see the new one in their account menu), **Unlink from …** (their OIDC account, see below), **Make administrator** / **Remove administrator**, **Disable…** (signed out at once, no sign-in or API key until enabled again) and **Delete…**. At least one active administrator always remains, and nobody can disable or delete themselves.
 
 ### Access
 
 The **Access** page (administrators) sets how long a sign-in lasts (**Session duration**: `30m`, `12h`, `7d`…, 7 days by default) and whether it is renewed while in use (**Renew while in use**, on by default: a device in use stays signed in; off, it counts from the sign-in). A shorter duration also ends the sessions already open that are older. Both can be set in compose instead (`SESSION_TTL`, `SESSION_SLIDING`, see [Configuration](configuration.md#access)): compose always wins, and the page shows the field as *Set in compose*, read only.
 
 ![Access](../img/screenshot/en/access-dark.png)
+
+### Sign-in with OIDC
+
+Users can also sign in with an OIDC provider (Authentik, Authelia, Keycloak, Pocket ID…), once they have linked their account. Every user is still created here by an administrator and keeps their password: the provider never creates users, and an account linked to no user never gets in.
+
+**Set up the provider** (an administrator):
+
+1. In the provider, add an OIDC application for Wayfinderr (*confidential* with a client secret, or *public* without one), with the **Redirect URI** shown on the **Access** page: the public address followed by `/api/auth/oidc/callback`, e.g. `https://wayfinderr.example.org/api/auth/oidc/callback`.
+2. On the **Access** page, in **Sign-in with OIDC**: **Provider name** (shown on the buttons), **Issuer**, **Client ID**, **Client secret**, **Scopes** (`openid profile` is enough) and **Public address** (the address you open Wayfinderr at). **Save**, then **Test**: it reads the provider's discovery document with the settings saved.
+![Sign-in with OIDC on the Access page](../img/screenshot/en/access-oidc-dark.png)
+
+3. Turn on **Enabled** and save. All of these can be set in compose instead (`OIDC_ENABLED`, `OIDC_PROVIDER_NAME`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_SCOPES`, `PUBLIC_URL`, see [Configuration](configuration.md#access)); compose wins. The client secret is never shown again once saved.
+
+**Link your account** (each user, administrators too): sign in with your password, open the account menu (your username at the bottom of the sidebar) → **Link to …**. Wayfinderr sends you to the provider; sign in there and you are back, linked. From then on the sign-in screen's **Sign in with …** works for you, and so does your password. **Unlink from …** in the same menu undoes it; an administrator can unlink anyone from the **⋯** menu on the **Users** page, where the **Linked account** column shows the name each user is linked as.
+
+![Link to the provider](../img/screenshot/en/account-oidc-dark.png)
+
+A session started with the provider lasts as one started with the password (the **Session duration** above). **Sign out** ends the Wayfinderr session only: you stay signed in to the provider, so the next **Sign in with …** may not even ask for a password.
 
 ### Locked out
 
@@ -77,6 +95,8 @@ docker compose exec wayfinderr-backend node dist/cli.js user-list               
 docker compose exec wayfinderr-backend node dist/cli.js user-password <username> # a new random password, to change at the next sign-in
 docker compose exec wayfinderr-backend node dist/cli.js user-enable <username>   # enable a disabled user
 docker compose exec wayfinderr-backend node dist/cli.js user-admin <username>    # make them an administrator (and enable them)
+docker compose exec wayfinderr-backend node dist/cli.js oidc-unlink <username> # unlink their OIDC account: password only
+docker compose exec wayfinderr-backend node dist/cli.js oidc-off                 # turn off sign-in with OIDC (when set on the Access page)
 docker compose exec wayfinderr-backend node dist/cli.js auth-status              # the access settings and where each comes from
 docker compose exec wayfinderr-backend node dist/cli.js reset-auth               # delete every user and the settings of the Access page
 # local run: cd backend && npm run build && node dist/cli.js <command>

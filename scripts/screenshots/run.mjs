@@ -14,6 +14,7 @@
  * Usage (backend and frontend dependencies installed, Playwright with Chromium):
  *   node scripts/screenshots/run.mjs            # every screenshot
  *   node scripts/screenshots/run.mjs dashboard  # only the ones whose name contains it
+ *   node scripts/screenshots/run.mjs login,access # or one of these, separated by commas
  *   node scripts/screenshots/run.mjs '' it      # only one language (en or it)
  *
  * Run it after every change to the UI and commit the PNGs it rewrites (see CONTRIBUTING.md).
@@ -112,8 +113,9 @@ const main = async () => {
     TMDB_API_KEY: '',
     TMDB_API_URL: 'http://127.0.0.1:9/3',
     WAYFINDERR_SETUP_CODE: setupCode,
-    // A setting from compose, read only in the Access page (issue #183)
+    // Settings from compose, read only in the Access page (issues #183, #185)
     SESSION_SLIDING: 'true',
+    PUBLIC_URL: 'https://wayfinderr.example.org',
   };
 
   console.log('Database: migrate and seed');
@@ -162,7 +164,9 @@ const main = async () => {
     sessions[username] = login.headers.get('set-cookie').split(';')[0].split('=')[1];
   }
   for (const username of ['sala-regia', 'laboratorio']) {
-    await post('/api/auth/change-password', { currentPassword: 'first-password', newPassword: 'own-password' }, { cookie: `${cookieName}=${sessions[username]}` });
+    const changed = await post('/api/auth/change-password', { currentPassword: 'first-password', newPassword: 'own-password' }, { cookie: `${cookieName}=${sessions[username]}` });
+    // The change ends the other sessions and gives this one a new cookie
+    sessions[username] = changed.headers.get('set-cookie').split(';')[0].split('=')[1];
   }
   const archived = (await (await fetch(`${base}/api/users`, { headers: { cookie } })).json()).find((u) => u.username === 'archivio');
   await fetch(`${base}/api/users/${archived.id}`, {
@@ -170,6 +174,37 @@ const main = async () => {
     headers: { 'content-type': 'application/json', origin: base, cookie },
     body: JSON.stringify({ disabled: true }),
   });
+
+  // Sign-in with OIDC (issue #185), saved on the Access page; no provider is asked for the shots
+  const access = await fetch(`${base}/api/access`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({
+      oidcEnabled: true,
+      oidcProviderName: 'Authentik',
+      oidcIssuer: 'https://auth.example.org/application/o/wayfinderr/',
+      oidcClientId: 'wayfinderr',
+      oidcClientSecret: 'example-client-secret',
+    }),
+  });
+  if (!access.ok) throw new Error(`/api/access: ${access.status} ${await access.text()}`);
+  // Two users already linked: written in the database, as the provider's answer would
+  execFileSync(
+    'npx',
+    [
+      'tsx',
+      '-e',
+      `const { PrismaClient } = require('@prisma/client');
+      const db = new PrismaClient();
+      (async () => {
+        for (const [username, name] of [['demo', 'demo@example.org'], ['sala-regia', 'sala.regia@example.org']]) {
+          await db.user.update({ where: { username }, data: { oidcIssuer: 'https://auth.example.org/application/o/wayfinderr/', oidcSubject: username + '-sub', oidcName: name, oidcLinkedAt: new Date() } });
+        }
+        await db.$disconnect();
+      })();`,
+    ],
+    { cwd: backendDir, env, stdio: 'inherit' }
+  );
 
   // The API as the demo account, for the shots that need an id
   const api = async (apiPath) => {
@@ -190,7 +225,7 @@ const main = async () => {
     const tx = (text) => (lang === 'it' ? (it.get(text) ?? text) : text);
     console.log(`— ${lang}`);
     for (const shot of shots) {
-      if (only && !shot.name.includes(only)) continue;
+      if (only && !only.split(',').some((part) => shot.name.includes(part))) continue;
       const context = await browser.newContext({
         viewport: shot.viewport ?? { width: 1440, height: 900 },
         deviceScaleFactor: 1,

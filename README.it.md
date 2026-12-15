@@ -42,12 +42,12 @@ rip dello stesso film.
 - 🏷️ **Pubblicazione sul tracker**: rinomina sul server e lancia il tuo comando di upload in `tmux`, seguendone l'uscita; oppure pubblica in locale dalla macchina di qBittorrent. La versione (Extended, Director's Cut…) si può scegliere prima, sul rip o da bookrr
 - 🔀 **Merge** (in corso): due rip di un film, video migliore e audio italiano, uniti da [Dyadrr](https://github.com/TehMaat/dyadrr) senza ricodificare; il gemello può anche essere in seeding nel qBittorrent di un'altra macchina, solo cercato, e venire recuperato da lì via SSH
 - ⬇️ **Download dal browser**: un rip ancora sul disco, intero o un estratto di pochi minuti (i primi, gli ultimi, o da un punto) tagliato senza ricodificare, per guardarlo prima di un merge quando Wayfinderr gira in cloud; nel report di una coppia, i punti segnalati da Dyadrr (`SUBFRAME_JUMPS`, `MANY_INCONCLUSIVE`…) dai due file con un clic, e dal file unito dopo il merge; il finale del film, con i fotogrammi dove si ferma l'italiano e dove cominciano i titoli di coda
-- 🔐 **Accesso**: utenti locali creati da un amministratore (tutti vedono tutto), sessioni della durata che scegli, una chiave API per utente per gli script; basta una voce nel reverse proxy
+- 🔐 **Accesso**: utenti locali creati da un amministratore (tutti vedono tutto), sessioni della durata che scegli, una chiave API per utente per gli script, accesso con OIDC per gli utenti che collegano il loro account; basta una voce nel reverse proxy
 - 🔒 **HTTPS integrato**: con un certificato copiato a mano, la porta dell'app parla HTTPS, senza altri container o porte; un certificato nuovo si usa senza riavviare
 - 🌗 **Tema scuro e chiaro**, cinque colori d'accento
 - 🌍 **Italiano e inglese**: la lingua del browser, o quella scelta in fondo alla barra laterale
 
-**Tecnologie**: Node.js 20 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (facoltativo)
+**Tecnologie**: Node.js 20.19 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (facoltativo)
 
 ## Screenshot
 
