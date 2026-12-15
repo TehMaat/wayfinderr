@@ -338,6 +338,25 @@ export class DatabaseService {
     return this.prisma.upload.findFirst({ where: { filepath }, orderBy: { createdAt: 'desc' } });
   }
 
+  // The held files whose film is ripped again (issue #184): each waits for the new file of its rip
+  async getUploadsRippedAgain(): Promise<Upload[]> {
+    return this.prisma.upload.findMany({ where: { status: 'HELD', ripAgainId: { not: null } }, select: this.detailFields }) as Promise<
+      Upload[]
+    >;
+  }
+
+  // The held file waiting for the new file of this rip (a join: its first part)
+  async getUploadWaitingRip(ripId: string): Promise<Upload | null> {
+    return this.prisma.upload.findFirst({ where: { status: 'HELD', ripAgainId: ripId }, select: this.detailFields }) as Promise<Upload | null>;
+  }
+
+  // The held file waiting for the new file that arrived at this path
+  async getUploadRippedAgain(filepath: string): Promise<Upload | null> {
+    return this.prisma.upload.findFirst({ where: { filepath, status: 'HELD', ripAgainId: { not: null } }, select: this.detailFields }) as Promise<
+      Upload | null
+    >;
+  }
+
   // Settings (key/value)
   async getSettings(keys: string[]): Promise<Record<string, string>> {
     const rows = await this.prisma.setting.findMany({ where: { key: { in: keys } } });

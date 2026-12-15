@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-15
+
+### New
+
+- **Rip again a film held for a merge**: *Rip again…* now works on a film whose file is held for a merge, and the dialog says what happens. The held file is deleted and stays held without a file while the rip works (the Merge page shows where the rip is); its pairs stop, dropping their analysis and the points marked by hand. The new file keeps the held file's name, comes back to the same held upload, and its pairs are analyzed again on their own. If the rip stops, the held file stays and says why: *Retry* the rip, or delete it when its disc is gone. While a pair of it is being analyzed or merged, or its upload is running, *Rip again…* is greyed out with the reason (#184).
+
 ## [0.64.0] - 2026-12-14
 
 ### New

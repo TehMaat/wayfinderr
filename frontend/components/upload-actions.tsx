@@ -146,7 +146,8 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
               {t('Details')}</Link>
           </DropdownMenuItem>
           <DownloadMenuItems upload={upload} onClip={() => setClipOpen(true)} />
-          {isHeld(upload) && (
+          {/* Ripped again (issue #184): no file to upload until the rip is done */}
+          {isHeld(upload) && !upload.ripAgain && (
             <DropdownMenuItem onSelect={() => uploadHeld(upload.id)}>
               <UploadIcon />
               {t('Upload as it is')}</DropdownMenuItem>

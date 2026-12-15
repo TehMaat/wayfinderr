@@ -56,6 +56,7 @@ const MESSAGE_KEYS = new Set([
   'spaceMessage',
   'apiRestartError',
   'lastError',
+  'ripAgainBlocked',
 ]);
 
 /** Translates in place the messages of the backend in a response. */

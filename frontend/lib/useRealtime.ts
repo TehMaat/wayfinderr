@@ -246,6 +246,11 @@ export const useRealtime = () => {
             scheduleStats();
             break;
 
+          // A held file ripped again (issue #184): without its file, then with the new one
+          case 'upload-ripped-again':
+            await store.refreshUpload(uploadId);
+            break;
+
           // Planned pairs: the list is short, loaded again
           case 'merge-plan-updated':
           case 'merge-plan-removed':

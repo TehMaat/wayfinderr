@@ -2,7 +2,8 @@ import express from 'express';
 import { createServer, IncomingMessage } from 'http';
 import { Duplex } from 'stream';
 import { WebSocketServer } from 'ws';
-import { statSync } from 'fs';
+import { existsSync, statSync } from 'fs';
+import path from 'path';
 import { Upload } from '@prisma/client';
 import { config } from './config/index.js';
 import logger from './config/logger.js';
@@ -300,6 +301,12 @@ mergePlans.on('plan-removed', ({ planId }) => broadcast({ type: 'merge-plan-remo
 // (status: UNPACKING or RIPPING, the step the progress is of)
 ripper.on('rip-updated', ({ ripId, status }) => broadcast({ type: 'rip-updated', ripId, status }));
 ripper.on('rip-progress', ({ ripId, progress, status }) => broadcast({ type: 'rip-progress', ripId, progress, status }));
+// A held file ripped again (issue #184): it stays held, without its file until the rip is done
+ripper.on('upload-ripped-again', ({ uploadId }) => broadcast({ type: 'upload-ripped-again', uploadId }));
+ripper.setHeldRipAgain({
+  blocked: (upload) => mergePairs.ripAgainBlocked(upload.id),
+  start: (upload) => mergePairs.ripAgain(upload),
+});
 
 /**
  * What was decided by hand for a new file (issue #53), before any twin search: a side
@@ -363,6 +370,15 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
   let uploadId: string | null = existingUploadId ?? null;
   try {
     logger.info(event, 'Processing detected file');
+
+    // The new file of a held file ripped again (issue #184): back in the same upload, still held
+    if (existingUploadId === undefined) {
+      const held = await db.getUploadRippedAgain(event.filepath);
+      if (held) {
+        await fileRippedAgain(held.id, event);
+        return;
+      }
+    }
 
     // Get file size
     const fileSize = BigInt(statSync(event.filepath).size);
@@ -438,6 +454,45 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
         .catch(() => undefined);
       broadcast({ type: 'upload-failed', uploadId });
     }
+  }
+};
+
+/**
+ * The new file of a held file ripped again (issue #184): its media info read again, held as
+ * before (no twin search: its twin is the one it was held for), its pairs analyzed again.
+ */
+const fileRippedAgain = async (uploadId: string, event: FileDetectedEvent) => {
+  try {
+    const mediaInfo = await mediaInfoParser.parseFile(event.filepath);
+    await db.updateUpload(uploadId, {
+      filename: event.filename,
+      filepath: event.filepath,
+      size: BigInt(statSync(event.filepath).size),
+      mediaInfo: JSON.stringify(mediaInfo),
+      hasItalianAudio: mediaInfo.hasItalianAudio,
+      hasItalianSubtitles: mediaInfo.hasItalianSubtitles,
+      ripAgainId: null,
+      error: null,
+    });
+    logger.info({ uploadId, filepath: event.filepath }, 'Held file ripped again: its new file is here');
+    broadcast({ type: 'upload-ripped-again', uploadId });
+    const pairs = await mergePairs.fileRippedAgain(uploadId);
+    if (pairs > 0) logger.info({ uploadId, pairs }, 'Pairs of a held file ripped again analyzed again');
+  } catch (error) {
+    // Still held and waiting: the next start tries again (resumeRippedAgain)
+    logger.error({ uploadId, event, error }, 'Failed to take back the file ripped again');
+  }
+};
+
+/**
+ * At the start: a held file ripped again whose new file was written while the backend was
+ * down (the watcher takes the files already there for old ones) is taken back now.
+ */
+const resumeRippedAgain = async () => {
+  for (const upload of await db.getUploadsRippedAgain()) {
+    const rip = await db.getRipById(upload.ripAgainId!);
+    if (rip?.status !== 'DONE' || !rip.outputFile || !existsSync(rip.outputFile)) continue;
+    await fileRippedAgain(upload.id, { filepath: rip.outputFile, filename: path.basename(rip.outputFile) });
   }
 };
 
@@ -517,6 +572,9 @@ const startServer = async () => {
       if (await mergePairs.isMergeOutput(upload.filepath)) await mergePairs.holdMergedFile(upload.id);
       else await holdForMerge(upload.id);
     }
+
+    // Held files ripped again whose new file came while the backend was down (issue #184)
+    await resumeRippedAgain().catch((error) => logger.error({ error }, 'Failed to take back the files ripped again'));
 
     // Resume uploads left unfinished by a previous run
     await jobQueue.resumePending();

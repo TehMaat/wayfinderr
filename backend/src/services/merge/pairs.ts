@@ -92,6 +92,9 @@ const ACTIVE = ['ANALYZING', 'MERGING'];
 const PAIRABLE = ['HELD', 'COMPLETED', 'SKIPPED', 'FAILED', 'CANCELLED'];
 const POLL_MS = 2000;
 
+// Stopped because one of its files is being ripped again (issue #184): analyzed again once it is back
+export const RIPPED_AGAIN = 'RIPPED_AGAIN';
+
 /** A pair still to act on: not being analyzed or merged, not merged. A held file deleted takes it along. */
 export const pairToForget = (status: string): boolean => !ACTIVE.includes(status) && status !== 'MERGED';
 
@@ -1020,6 +1023,70 @@ class MergePairs extends EventEmitter {
     return pairs.length;
   }
 
+  /** Why a held file cannot be ripped again now (issue #184): a pair of it is being analyzed or merged. */
+  async ripAgainBlocked(uploadId: string): Promise<string | null> {
+    const busy = (await db.getMergePairsOfUpload(uploadId)).find((p) => ACTIVE.includes(p.status));
+    if (!busy) return null;
+    return busy.status === 'MERGING'
+      ? 'The held file is in a pair being merged: wait for the merge to end, or stop it'
+      : 'The held file is in a pair being analyzed: wait for the analysis to end, or stop it';
+  }
+
+  /**
+   * A held file about to be ripped again (issue #184): its pairs still to act on stay, without
+   * their report and the points marked by hand (they were of the old file), stopped until the new
+   * file is here (fileRippedAgain). A merged pair stays as it is.
+   */
+  async ripAgain(upload: Upload): Promise<void> {
+    const blocked = await this.ripAgainBlocked(upload.id);
+    if (blocked) throw new MergeError(blocked);
+    for (const pair of (await db.getMergePairsOfUpload(upload.id)).filter((p) => pairToForget(p.status))) {
+      await rm(path.join(dyadrr.jobsDir, '..', 'expect', `${pair.id}.json`), { force: true });
+      this.lastProgress.delete(pair.id);
+      const updated = await db.updateMergePair(pair.id, {
+        status: 'CANCELLED',
+        phase: null,
+        progress: null,
+        reasonCode: RIPPED_AGAIN,
+        reasonMessage: `${upload.filename} is being ripped again: the pair is analyzed again once its new file is here`,
+        report: null,
+        dyadrrVersion: null,
+        creditsStartMs: null,
+        commonStartMs: null,
+        commonEndMs: null,
+        mergeReasonCode: null,
+        mergeReasonMessage: null,
+        completedAt: new Date(),
+      });
+      logger.info({ pairId: pair.id, uploadId: upload.id }, 'Merge pair waits for its file ripped again');
+      this.emit('pair-updated', { pairId: pair.id, status: updated.status });
+    }
+  }
+
+  /** The new file of a held file ripped again is here (issue #184): its pairs waiting for it are analyzed again. */
+  async fileRippedAgain(uploadId: string): Promise<number> {
+    const pairs = (await db.getMergePairsOfUpload(uploadId)).filter((p) => p.status === 'CANCELLED' && p.reasonCode === RIPPED_AGAIN);
+    let started = 0;
+    for (const pair of pairs) {
+      if (!mergeActive()) {
+        await db.updateMergePair(pair.id, { reasonMessage: 'Its file was ripped again: analyze the pair again' });
+        this.emit('pair-updated', { pairId: pair.id, status: pair.status });
+        continue;
+      }
+      try {
+        await this.analyze(pair.id);
+        started++;
+      } catch (error) {
+        // The other file gone meanwhile, say: the pair says why, Analyze again tries once more
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn({ pairId: pair.id, uploadId, error: message }, 'Pair of a file ripped again not analyzed');
+        await db.updateMergePair(pair.id, { reasonMessage: `Its file was ripped again, but the analysis did not start: ${message}` });
+        this.emit('pair-updated', { pairId: pair.id, status: pair.status });
+      }
+    }
+    return started;
+  }
+
   /** Whether an upload is in a pair being analyzed (or merged): its file must stay. */
   async uploadBusy(uploadId: string): Promise<boolean> {
     return (await db.getMergePairsOfUpload(uploadId)).some((p) => ACTIVE.includes(p.status));
@@ -1097,6 +1164,7 @@ class MergePairs extends EventEmitter {
     const upload = await db.getUploadById(uploadId);
     if (!upload) throw new MergeError('Upload not found', 404);
     if (!PAIRABLE.includes(upload.status)) throw new MergeError(`${upload.filename} is ${upload.status}: it cannot be merged now`);
+    if (upload.ripAgainId) throw new MergeError(`${upload.filename} is being ripped again: wait for its new file`);
     const { file, miss } = lookupUploadFile(upload);
     if (!file) {
       if (miss) logger.warn({ uploadId, filename: upload.filename, ...miss }, `Released locally, cannot be paired: ${upload.filename}: ${describeMiss(miss)}`);

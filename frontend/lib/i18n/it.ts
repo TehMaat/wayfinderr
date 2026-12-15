@@ -2178,6 +2178,24 @@ const it: Record<string, string> = {
   'Give this address to the provider, as the only redirect URI allowed.': 'Dai questo indirizzo al provider, come unico redirect URI ammesso.',
   'Copy the redirect URI': 'Copia il redirect URI',
   'Could not copy: select the address and copy it by hand': 'Impossibile copiare: seleziona l\'indirizzo e copialo a mano',
+  // A held file ripped again (#184)
+  'with the current settings (same film and title). Its file is held for a merge: it is deleted now and stays held without a file until the rip is done, then the new file comes back to it with the same name. Its pairs are stopped now, without their analysis and the points marked by hand, and analyzed again once the new file is here.': 'con le impostazioni di adesso (stesso film e titolo). Il suo file è tenuto per un merge: si cancella subito e resta tenuto senza file finché il rip non è finito, poi il file nuovo torna a lui con lo stesso nome. Le sue coppie si fermano subito, senza la loro analisi e i punti segnati a mano, e si analizzano di nuovo quando arriva il file nuovo.',
+  'Ripped again, but its rip is no longer in the list: delete the held file.': 'Il rip da rifare non è più nell\'elenco: cancella il file tenuto.',
+  'Being ripped again': 'Si rifà il rip',
+  ': the new file comes back here when the rip is done.': ': il file nuovo torna qui quando il rip è finito.',
+  'Ripped again: the new file is being read.': 'Rip rifatto: si legge il file nuovo.',
+  'The rip again stopped': 'Il nuovo rip si è fermato',
+  'Retry it in Rip: the new file comes back here.': 'Riprova da Rip: il file nuovo torna qui.',
+  'The disc is no longer in the downloads: delete the held file.': 'Il disco non è più nei download: cancella il file tenuto.',
+  'Open Rip': 'Apri Rip',
+  '{a} is being ripped again: the pair is analyzed again once its new file is here': 'Si rifà il rip di {a}: la coppia si analizza di nuovo quando arriva il file nuovo',
+  'Its file was ripped again: analyze the pair again': 'Il rip del suo file è stato rifatto: analizza di nuovo la coppia',
+  'Its file was ripped again, but the analysis did not start: {a}': 'Il rip del suo file è stato rifatto, ma l\'analisi non è partita: {a}',
+  '{a} is being ripped again: wait for its new file': 'Si rifà il rip di {a}: aspetta il file nuovo',
+  'The held file is in a pair being merged: wait for the merge to end, or stop it': 'Il file tenuto è in una coppia che si sta unendo: aspetta che finisca, o fermala',
+  'The held file is in a pair being analyzed: wait for the analysis to end, or stop it': 'Il file tenuto è in una coppia in analisi: aspetta che finisca, o fermala',
+  'The file is being ripped again: wait for its rip to end': 'Si rifà il rip del file: aspetta che finisca',
+  'Its file is being ripped again: the pair is analyzed again once the new file is here': 'Si rifà il rip di un suo file: la coppia si analizza di nuovo quando arriva il file nuovo',
 };
 
 export default it;

@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
+import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -108,6 +108,16 @@ export const shots = [
     },
   },
   { name: 'merge-refused', path: '/merge?tab=refused' },
+  {
+    // A held file ripped again: its pair stopped until the new file is here, the rip at work (issue #184)
+    name: 'merge-ripping-again',
+    path: '/merge?tab=refused',
+    route: rippingAgainRoute,
+    prepare: async (page, tx) => {
+      await page.getByText(tx('Being ripped again')).first().waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'merge-merged', path: '/merge?tab=merged' },
   {
     // The two files of a merged pair, kept after the merge: which ones to delete (issue #144)

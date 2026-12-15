@@ -10,6 +10,7 @@ import {
   FileVideo,
   Loader2,
   Merge,
+  Repeat,
   RotateCcw,
   ScrollText,
   Square,
@@ -23,7 +24,7 @@ import { InfoHint } from '@/components/ui/info-hint';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { HeldActions } from '@/components/held-notice';
+import { HeldActions, RippingAgain } from '@/components/held-notice';
 import { MergeConfirmDialog } from '@/components/merge-confirm-dialog';
 import { DeleteInputsDialog, hasFilesToDelete } from '@/components/merge-delete-inputs-dialog';
 import { CheckpointStrip } from '@/components/report/checkpoint-chart';
@@ -219,18 +220,22 @@ function HeldSides({ pair, onPair }: { pair: MergePair; onPair?: (uploadId: stri
   return (
     <div className="space-y-2 border-t pt-3">
       {held.map((upload) => (
-        <div key={upload.id} className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-w-0 truncate text-muted-foreground">
-            <span className="text-foreground">{t('Held')}</span> ·{' '}
-            <Link href={`/uploads/${upload.id}`} className="hover:underline" title={upload.filename}>
-              {upload.filename}
-            </Link>
-          </p>
-          <HeldActions
-            upload={upload}
-            onPair={onPair ? () => onPair(upload.id) : undefined}
-            pairLabel={t('Pair with another…')}
-          />
+        <div key={upload.id} className="space-y-1 text-sm">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="min-w-0 truncate text-muted-foreground">
+              <span className="text-foreground">{t('Held')}</span> ·{' '}
+              <Link href={`/uploads/${upload.id}`} className="hover:underline" title={upload.filename}>
+                {upload.filename}
+              </Link>
+            </p>
+            <HeldActions
+              upload={upload}
+              onPair={onPair ? () => onPair(upload.id) : undefined}
+              pairLabel={t('Pair with another…')}
+            />
+          </div>
+          {/* Ripped again (issue #184): the pair waits for its new file */}
+          <RippingAgain upload={upload} />
         </div>
       ))}
     </div>
@@ -255,6 +260,10 @@ export function MergePairCard({
   // A job queued or running: the analysis, or the merge
   const analyzing = pair.status === 'ANALYZING' || pair.status === 'MERGING';
   const merged = pair.status === 'MERGED';
+  // A held file of it ripped again (issue #184): analyzed again on its own once the new file is here
+  const rippingAgain = useAppStore((s) =>
+    [pair.uploadAId, pair.uploadBId].some((id) => Boolean(s.uploads.find((u) => u.id === id)?.ripAgain))
+  );
   const [mergeOpen, setMergeOpen] = useState(false);
   const [deleteFilesOpen, setDeleteFilesOpen] = useState(false);
 
@@ -298,13 +307,13 @@ export function MergePairCard({
               </Button>
             </Tooltip>
           ) : merged ? null : (
-            <Tooltip content="Analyze again">
+            <Tooltip content={rippingAgain ? t('Its file is being ripped again: the pair is analyzed again once the new file is here') : 'Analyze again'}>
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
                 aria-label={t('Analyze again')}
-                disabled={busy}
+                disabled={busy || rippingAgain}
                 onClick={() => run(() => mergeApi.analyzePair(pair.id), t('Could not analyze again'))}
               >
                 <RotateCcw />
@@ -411,6 +420,14 @@ export function MergePairCard({
           <span className="break-words">
             {pair.reasonCode && <span className="font-mono">{pair.reasonCode}</span>} {withClock(pair.reasonMessage)}
           </span>
+        </div>
+      )}
+
+      {/* Stopped while a file of it is ripped again (issue #184) */}
+      {pair.status === 'CANCELLED' && pair.reasonCode === 'RIPPED_AGAIN' && pair.reasonMessage && (
+        <div className="flex items-start gap-2 rounded-md border border-info/40 bg-info/10 p-3 text-sm text-info">
+          <Repeat className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="break-words">{pair.reasonMessage}</span>
         </div>
       )}
 

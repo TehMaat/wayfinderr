@@ -193,6 +193,8 @@ export interface Upload {
   releaseVersion?: ReleaseVersion;
   // Its file is still on this machine and can be downloaded (uploadsApi.fileUrl, clipUrl)
   localFile?: boolean;
+  // Held and ripped again (issue #184): no file until its rip is done, then the new one comes back here
+  ripAgain?: RipAgainState | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -393,6 +395,15 @@ export interface Rip {
   upload: { id: string; status: UploadStatus; progress: number } | null;
   suggestion: { title: string; year: number | null; version: string | null }; // parsed from the download name
   canRipAgain: boolean; // done, and its disc still in the downloads
+  ripAgainBlocked: string | null; // why it cannot be ripped again now (its upload running, its held file in a busy pair)
+}
+
+/** The rip of a held file ripped again (issue #184): null status when the rip is gone */
+export interface RipAgainState {
+  ripId: string;
+  ripStatus: RipStatus | null;
+  reason: string | null;
+  discPresent: boolean; // its disc still in the downloads: Retry can work
 }
 
 /** Ripping setup on the backend */
