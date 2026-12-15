@@ -372,3 +372,45 @@ export const twinRoute = async (route, url) => {
   });
   return true;
 };
+
+// ---- A held file ripped again (issue #184) ----------------------------------
+
+/**
+ * The refused pair demo-ending while its held UHD is ripped again: the pair stopped, waiting for
+ * the new file, and the held file without its file, its rip at work (the demo has no rip running).
+ */
+const RIPPING_AGAIN = 'demo-ending-video';
+const withRippingAgain = (upload) =>
+  upload?.id === RIPPING_AGAIN
+    ? { ...upload, ripAgainId: 'demo-rip-again', ripAgain: { ripId: 'demo-rip-again', ripStatus: 'RIPPING', reason: null, discPresent: true }, localFile: false }
+    : upload;
+const withPairWaiting = (pair, filename) =>
+  pair?.id === 'demo-ending'
+    ? {
+        ...pair,
+        status: 'CANCELLED',
+        reasonCode: 'RIPPED_AGAIN',
+        reasonMessage: `${filename} is being ripped again: the pair is analyzed again once its new file is here`,
+        summary: null,
+        creditsStartMs: null,
+        commonStartMs: null,
+        commonEndMs: null,
+      }
+    : pair;
+
+export const rippingAgainRoute = async (route, url) => {
+  if (route.request().method() !== 'GET') return false;
+  const p = url.pathname;
+  if (p !== '/api/uploads' && p !== `/api/uploads/${RIPPING_AGAIN}` && p !== '/api/merge/pairs') return false;
+  const response = await route.fetch();
+  const json = patchResponse(url, await response.json());
+  if (p === '/api/uploads') json.uploads = json.uploads.map(withRippingAgain);
+  else if (p === '/api/merge/pairs') {
+    const pair = json.find((x) => x.id === 'demo-ending');
+    const filename = pair ? (pair.fileA ?? '').split('/').pop() : '';
+    await route.fulfill({ response, json: json.map((x) => withPairWaiting(x, filename)) });
+    return true;
+  }
+  await route.fulfill({ response, json: p === '/api/uploads' ? json : withRippingAgain(json) });
+  return true;
+};

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FileX2, Link2, Merge, Upload as UploadIcon } from 'lucide-react';
+import { FileX2, Link2, Merge, Repeat, Upload as UploadIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DeleteHeldDialog } from '@/components/upload-actions';
 import { DownloadButton } from '@/components/file-download';
@@ -10,7 +10,52 @@ import { FetchTwinButton, TwinFetchProgress } from '@/components/fetch-twin';
 import { uploadHeld } from '@/lib/actions';
 import type { HoldKind, Upload } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { RIP_STATUS_META } from '@/components/status-badge';
 import { t } from '@/lib/i18n';
+
+// The rip of a held file ripped again is still at work (issue #184)
+const RIP_AT_WORK = ['WAITING', 'QUEUED', 'UNPACKING', 'SCANNING', 'RIPPING', 'JOINING'];
+
+/**
+ * A held file ripped again (issue #184): it has no file until the rip is done. While the rip
+ * works, where it is; once it stopped, why, and what to do: Retry in Rip, or delete the held
+ * file when its disc is gone.
+ */
+export function RippingAgain({ upload, className }: { upload: Upload; className?: string }) {
+  const state = upload.ripAgain;
+  if (!state) return null;
+  const status = state.ripStatus;
+  const atWork = status !== null && RIP_AT_WORK.includes(status);
+  const stopped = status === 'FAILED' || status === 'NEEDS_ATTENTION' || status === 'SKIPPED';
+  return (
+    <p className={cn('flex items-start gap-1.5 break-words', stopped || status === null ? 'text-warning' : 'text-info', className)}>
+      <Repeat className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      <span>
+        {status === null ? (
+          t('Ripped again, but its rip is no longer in the list: delete the held file.')
+        ) : atWork ? (
+          <>
+            {t('Being ripped again')} ({RIP_STATUS_META[status].label}){t(': the new file comes back here when the rip is done.')}
+          </>
+        ) : status === 'DONE' ? (
+          t('Ripped again: the new file is being read.')
+        ) : (
+          <>
+            {t('The rip again stopped')} ({RIP_STATUS_META[status].label}){state.reason ? `: ${state.reason}` : ''}.{' '}
+            {state.discPresent
+              ? t('Retry it in Rip: the new file comes back here.')
+              : t('The disc is no longer in the downloads: delete the held file.')}
+          </>
+        )}{' '}
+        {status !== null && (
+          <Link href="/rips" className="underline-offset-2 hover:underline">
+            {t('Open Rip')}
+          </Link>
+        )}
+      </span>
+    </p>
+  );
+}
 
 export const HOLD_LABELS: Record<HoldKind, string> = {
   NO_ITALIAN: t('No Italian audio'),
@@ -53,7 +98,8 @@ export function HeldActions({
 
   return (
     <div className={cn('flex shrink-0 flex-wrap gap-2', className)}>
-      {onPair && (
+      {/* Ripped again (issue #184): no file to pair or upload until the rip is done */}
+      {onPair && !upload.ripAgain && (
         <Button size="sm" onClick={onPair}>
           <Link2 />
           {pairLabel}
@@ -61,9 +107,11 @@ export function HeldActions({
       )}
       {/* Its twin on another machine, copied here (issue #85) */}
       <FetchTwinButton upload={upload} />
-      <Button variant="outline" size="sm" onClick={upload_} disabled={busy}>
-        <UploadIcon />
-        {t('Upload as it is')}</Button>
+      {!upload.ripAgain && (
+        <Button variant="outline" size="sm" onClick={upload_} disabled={busy}>
+          <UploadIcon />
+          {t('Upload as it is')}</Button>
+      )}
       <Button variant="outline" size="sm" onClick={() => setDeleteOpen(true)}>
         <FileX2 />
         {t('Delete file…')}</Button>
@@ -113,6 +161,7 @@ export function HeldNotice({
           {upload.holdMessage ?? t('Waiting for its twin.')}
         </p>
         <TwinFetchProgress upload={upload} />
+        <RippingAgain upload={upload} />
       </div>
       <HeldActions upload={upload} onPair={onPair} onDeleted={onDeleted} download={download} />
     </div>

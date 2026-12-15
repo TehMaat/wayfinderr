@@ -26,6 +26,7 @@ import {
 import { FrameCache, FrameQueue, parseFrameQuery, readFrame } from '../services/frames.js';
 import { parseRemoteTwin } from '../services/merge/remoteTwin.js';
 import { FetchError, twinFetcher } from '../services/merge/twinFetch.js';
+import { ripper } from '../services/ripper/index.js';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
 
@@ -37,15 +38,40 @@ const downloadRoots = () => [config.WATCH_DIR, path.join(config.RIP.SOURCE_DIR, 
 const downloadExcluded = () => [config.MERGE.SEEDING_DIR];
 
 /**
+ * A held file ripped again (issue #184): where its rip is (its status and why it stopped, null
+ * when the rip is gone) and whether its disc is still in the downloads, so Retry can work.
+ */
+const ripAgainOf = async (ripId: string | null) => {
+  if (!ripId) return null;
+  const rip = await db.getRipById(ripId);
+  return {
+    ripId,
+    ripStatus: rip?.status ?? null,
+    reason: rip?.reason ?? null,
+    discPresent: rip ? await ripper.sourcePresent(rip) : false,
+  };
+};
+
+/**
  * An upload as the API returns it: its version, whether its file can be downloaded from here,
- * and its twin on another machine with the copy of it, if any (issue #85)
+ * its twin on another machine with the copy of it, if any (issue #85), and its rip when it is
+ * held and ripped again (issue #184)
  */
 const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T) => ({
   ...(await withReleaseVersion(upload)),
   localFile: await canDownload(upload.filepath, downloadRoots(), downloadExcluded()),
   holdTwin: parseRemoteTwin(upload.holdTwin),
   twinFetch: twinFetcher.state(upload.id),
+  ripAgain: await ripAgainOf(upload.ripAgainId),
 });
+
+// A held file ripped again has no file until its rip is done (issue #184)
+const RIPPING_AGAIN = 'The file is being ripped again: wait for its rip to end';
+const rippingAgain = (upload: { ripAgainId: string | null }, res: Response): boolean => {
+  if (!upload.ripAgainId) return false;
+  res.status(409).json({ error: RIPPING_AGAIN });
+  return true;
+};
 
 // GET all uploads with pagination
 router.get('/', async (req: Request, res: Response) => {
@@ -94,6 +120,7 @@ router.get('/:id/file', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
+    if (rippingAgain(upload, res)) return;
     const file = await resolveDownload(upload.filepath, downloadRoots(), downloadExcluded());
     if (!req.headers.range) logger.info({ uploadId: upload.id, filepath: file.path, size: file.size }, 'File download started');
     res.sendFile(
@@ -134,6 +161,7 @@ router.get('/:id/clip', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
+    if (rippingAgain(upload, res)) return;
     const file = await resolveDownload(upload.filepath, downloadRoots(), downloadExcluded());
     if (clipsRunning >= MAX_CLIPS) {
       res.status(429).json({ error: `${MAX_CLIPS} clips are being cut already: try again when one has finished` });
@@ -244,6 +272,7 @@ router.get('/:id/frame', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
+    if (rippingAgain(upload, res)) return;
     const file = await resolveDownload(upload.filepath, downloadRoots(), downloadExcluded());
     let media: { container?: { duration?: number | null }; videoTracks?: { hdr?: string | null }[] } | null = null;
     try {
@@ -373,6 +402,7 @@ router.post('/:id/media', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
+    if (rippingAgain(upload, res)) return;
     if (!existsSync(upload.filepath)) {
       if (upload.status !== 'COMPLETED') {
         res.status(409).json({ error: 'The local file is no longer there' });
@@ -481,6 +511,7 @@ router.post('/:id/hold/upload', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
+    if (rippingAgain(upload, res)) return;
     if (upload.status !== 'HELD') {
       res.status(409).json({ error: `Upload is ${upload.status}, not held for a merge` });
       return;

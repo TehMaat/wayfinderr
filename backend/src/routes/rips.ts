@@ -11,16 +11,19 @@ import logger from '../config/logger.js';
 
 const router = Router();
 
-// Titles as objects, the upload of the ripped file, what to search on TMDB, and
-// whether a done rip can be ripped again (its disc still in the downloads)
+// Titles as objects, the upload of the ripped file, what to search on TMDB, whether
+// a done rip can be ripped again (its disc still in the downloads), and why not now
+// (its upload running, its held file in a pair being analyzed or merged, #184)
 const toPublic = async (rip: Rip) => {
   const upload = rip.outputFile ? await db.getUploadByPath(rip.outputFile) : null;
+  const canRipAgain = await ripper.canRipAgain(rip);
   return {
     ...rip,
     titles: rip.titles ? JSON.parse(rip.titles) : null,
     upload: upload ? { id: upload.id, status: upload.status, progress: upload.progress } : null,
     suggestion: parseReleaseName(rip.downloadName),
-    canRipAgain: await ripper.canRipAgain(rip),
+    canRipAgain,
+    ripAgainBlocked: canRipAgain ? await ripper.ripAgainBlocked(upload) : null,
   };
 };
 

@@ -17,7 +17,7 @@ import { remuxRip, removeRip, retryRip, ripAgain, setRipHold, setRipVersion, ski
 import { VersionDialog } from '@/components/version-dialog';
 import { canJoin, isArchivedMkv, ripName, tmdbUrl } from '@/lib/rips';
 import { useAppStore, type Rip, type RipperStatus } from '@/lib/store';
-import { t } from '@/lib/i18n';
+import { t, tr } from '@/lib/i18n';
 
 // What the backend allows in each status
 export const canChoose = (r: Rip) =>
@@ -55,6 +55,8 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
   const joinedDiscs = useAppStore((s) =>
     rip.joinId && rip.status === 'DONE' ? s.rips.filter((r) => r.joinId === rip.joinId).length : 0
   );
+  // Its file held for a merge (issue #184): it stays held, its pairs wait for the new file
+  const held = rip.upload?.status === 'HELD';
   // After a rip without MakeMKV, Retry goes back to MakeMKV
   const retryLabel = rip.engine === 'remux' ? t('Retry with MakeMKV') : t('Retry');
   // Nothing to choose before the disc is scanned (an archive short of space): retry once there is room
@@ -131,10 +133,19 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
                 )}
               </>
             )}
+            {/* Not now (its upload running, its held file in a pair at work): shown, with why */}
             {rip.canRipAgain && (
-              <DropdownMenuItem onSelect={() => setAgainOpen(true)}>
+              <DropdownMenuItem disabled={Boolean(rip.ripAgainBlocked)} onSelect={() => setAgainOpen(true)}>
                 <Repeat />
-                {t('Rip again…')}</DropdownMenuItem>
+                {rip.ripAgainBlocked ? (
+                  <span className="flex flex-col">
+                    <span>{t('Rip again…')}</span>
+                    <span className="max-w-64 text-xs text-muted-foreground">{tr(rip.ripAgainBlocked)}</span>
+                  </span>
+                ) : (
+                  t('Rip again…')
+                )}
+              </DropdownMenuItem>
             )}
             {remux && (
               <DropdownMenuItem onSelect={() => remuxRip(rip.id)}>
@@ -226,7 +237,11 @@ export function RipActions({ rip, onChoose }: { rip: Rip; onChoose: (rip: Rip) =
         description={
           <>
             <span className="font-medium text-foreground">{ripName(rip)}</span> {' '}{t('is ripped again from')}{' '}
-            {joinedDiscs > 0 ? t('its {joinedDiscs} discs, then joined again,', { joinedDiscs }) : t('its disc')} {' '}{t('with the current settings (same film and title). Its file in the watch folder, if still there, is deleted now: the new rip gets the same name and its upload replaces the copy on the server.')}</>
+            {joinedDiscs > 0 ? t('its {joinedDiscs} discs, then joined again,', { joinedDiscs }) : t('its disc')} {' '}
+            {held
+              ? t('with the current settings (same film and title). Its file is held for a merge: it is deleted now and stays held without a file until the rip is done, then the new file comes back to it with the same name. Its pairs are stopped now, without their analysis and the points marked by hand, and analyzed again once the new file is here.')
+              : t('with the current settings (same film and title). Its file in the watch folder, if still there, is deleted now: the new rip gets the same name and its upload replaces the copy on the server.')}
+          </>
         }
         confirmLabel={t('Rip again')}
         onConfirm={() => ripAgain(rip.id)}

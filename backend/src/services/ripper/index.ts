@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import { access, mkdir, rename, rm, stat, statfs } from 'fs/promises';
 import path from 'path';
-import { Rip } from '@prisma/client';
+import { Rip, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../database.js';
@@ -182,6 +182,17 @@ const exists = (file: string) =>
 // Its upload is not over yet: the file is still needed
 const UPLOAD_RUNNING = ['PENDING', 'QUEUED', 'UPLOADING'];
 
+/**
+ * A film whose file is held for a merge, ripped again (issue #184): its pairs are in
+ * services/merge, which imports the ripper, so index.ts hands these in.
+ */
+export interface HeldRipAgain {
+  /** Why the held file cannot be ripped again now (a pair of it being analyzed or merged), null when it can */
+  blocked(upload: Upload): Promise<string | null>;
+  /** The held file is about to be deleted and ripped again: its pairs wait for the new file */
+  start(upload: Upload): Promise<void>;
+}
+
 // Characters not allowed in file names on common filesystems
 export const safeFileName = (name: string) =>
   name
@@ -238,6 +249,7 @@ class Ripper extends EventEmitter {
   private identifyTimer: NodeJS.Timeout | null = null;
   // The label of a rip's file in a planned merge (setFileLabel)
   private fileLabel: ((rip: Rip, file: string) => Promise<string | null>) | null = null;
+  private heldRipAgain: HeldRipAgain | null = null;
   // The rip loop and the exclusion rules change the same rips: one at a time
   private lock: Promise<unknown> = Promise.resolve();
 
@@ -620,6 +632,11 @@ class Ripper extends EventEmitter {
     this.fileLabel = fn;
   }
 
+  /** How a held file is ripped again (issue #184): its pairs. Set by index.ts. */
+  setHeldRipAgain(hooks: HeldRipAgain): void {
+    this.heldRipAgain = hooks;
+  }
+
   /** The name of a rip's file, without .mkv: "Title (Year)", plus its label in a planned merge. */
   private async fileBase(rip: Rip, file: string): Promise<string> {
     const base = outputName(rip);
@@ -911,7 +928,10 @@ class Ripper extends EventEmitter {
   private async handOver(rip: Rip, file: string) {
     // Same filesystem: the watcher sees the complete file appear at once. Ripped
     // again: the earlier film's name, so that the upload replaces it on the server
-    const target = await this.freeName(config.WATCH_DIR, await this.fileBase(rip, file), undefined, rip.outputFile);
+    const held = await db.getUploadWaitingRip(rip.joinId ?? rip.id);
+    const target = held
+      ? await this.heldTarget(held, rip, file)
+      : await this.freeName(config.WATCH_DIR, await this.fileBase(rip, file), undefined, rip.outputFile);
     await rename(file, target);
     // Ripped: the disc unpacked from an archive is not needed any more
     await this.discardUnpacked(rip);
@@ -922,6 +942,27 @@ class Ripper extends EventEmitter {
       outputFile: target,
       completedAt: new Date(),
     });
+    return target;
+  }
+
+  /**
+   * The path of a film ripped again for a held file (issue #184): the held file's own, so the
+   * new file keeps its name (the one given when it was paired, too). The held upload takes the
+   * path before the file appears there, so that the watcher hands it to that upload.
+   */
+  private async heldTarget(held: Upload, rip: Rip, file: string): Promise<string> {
+    const previous = held.filepath;
+    const relative = path.relative(config.WATCH_DIR, previous);
+    const watched = Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+    const target =
+      watched && !(await exists(previous))
+        ? previous
+        : await this.freeName(config.WATCH_DIR, await this.fileBase(rip, file), undefined, previous);
+    if (target !== previous) {
+      await db.updateUpload(held.id, { filepath: target, filename: path.basename(target) });
+      await db.moveFileReferences(previous, target);
+    }
+    logger.info({ ripId: rip.id, uploadId: held.id, file: target }, 'Ripped again for a held file: back in its upload');
     return target;
   }
 
@@ -1472,12 +1513,28 @@ class Ripper extends EventEmitter {
   }
 
   /**
+   * Why the film of a done rip cannot be ripped again now, null when it can: its upload is
+   * still running, or its held file is in a pair being analyzed or merged (issue #184).
+   */
+  async ripAgainBlocked(upload: Upload | null): Promise<string | null> {
+    if (!upload) return null;
+    if (UPLOAD_RUNNING.includes(upload.status)) return 'The film is still being uploaded: wait for the upload to end, or stop it';
+    if (upload.status !== 'HELD') return null;
+    if (!this.heldRipAgain) return 'The film is held for a merge: upload it or delete it first';
+    return this.heldRipAgain.blocked(upload);
+  }
+
+  /**
    * Rips a done film again from its disc, still in the downloads, with the
    * current settings (the tracks kept...): same film, title and engine. Its
    * file in the watch folder is deleted now, so that the watcher takes the new
    * rip for a new file; that gets the same name, and its upload replaces the
    * copy on the server. A joined film is ripped again from every disc, then
    * joined again. An archive is unpacked again.
+   *
+   * A film held for a merge (issue #184) stays held: its upload waits for the new
+   * file (ripAgainId), which keeps its name and comes back to it; its pairs are
+   * analyzed again then. Until then the upload has no file.
    */
   async ripAgain(id: string) {
     return this.exclusive(async () => {
@@ -1490,11 +1547,13 @@ class Ripper extends EventEmitter {
         if (!(await this.sourcePresent(part))) throw new Error(`The disc is no longer in the downloads: ${part.sourcePath}`);
       }
       const upload = rip.outputFile ? await db.getUploadByPath(rip.outputFile) : null;
-      if (upload && UPLOAD_RUNNING.includes(upload.status)) {
-        throw new Error('The film is still being uploaded: wait for the upload to end, or stop it');
-      }
+      const blocked = await this.ripAgainBlocked(upload);
+      if (blocked) throw new Error(blocked);
       if (upload?.status === 'HELD') {
-        throw new Error('The film is held for a merge: upload it or delete it first');
+        // Its pairs first: they may refuse (one started meanwhile), and nothing is deleted then
+        await this.heldRipAgain!.start(upload);
+        await db.updateUpload(upload.id, { ripAgainId: rip.joinId ?? rip.id });
+        this.emit('upload-ripped-again', { uploadId: upload.id });
       }
 
       // Only a film in the watch folder (every rip's is, but the path comes from the database)
@@ -1507,7 +1566,10 @@ class Ripper extends EventEmitter {
           await this.update(part.id, { status: 'QUEUED', reason: null, progress: 0, jobId: null, startedAt: null, completedAt: null })
         );
       }
-      logger.info({ ripId: rip.id, parts: parts.length, deleted: watched ? rip.outputFile : null }, 'Rip again requested');
+      logger.info(
+        { ripId: rip.id, parts: parts.length, deleted: watched ? rip.outputFile : null, heldUploadId: upload?.status === 'HELD' ? upload.id : null },
+        'Rip again requested'
+      );
       return queued.find((part) => part.id === id)!;
     });
   }
