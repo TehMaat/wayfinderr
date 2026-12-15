@@ -1,6 +1,6 @@
 import { toast } from 'sonner';
 import { clientsApi, releaseApi, ripsApi, serversApi, uploadsApi } from './api';
-import { useAppStore } from './store';
+import { useAppStore, type RipAgainChoice } from './store';
 import { sshSpaceLabel } from './server-status';
 import { versionLabel } from './release';
 import { errorMessage } from './utils';
@@ -165,14 +165,22 @@ export async function remuxRip(id: string) {
   }
 }
 
-export async function ripAgain(id: string) {
+/** Rips a done film again; with a choice (issue #189) the dialog shows the error itself (it is thrown) */
+export async function ripAgain(id: string, choice?: RipAgainChoice) {
   try {
-    const { data } = await ripsApi.ripAgain(id);
+    const { data } = await ripsApi.ripAgain(id, choice);
     await useAppStore.getState().loadRips();
     toast.success(t('Ripping the film again'), {
-      description: data.joinId ? t('Every disc is ripped and joined again') : t('Same film and title, with the current settings'),
+      description: data.joinId
+        ? t('Every disc is ripped and joined again')
+        : choice?.rescan
+          ? t('The disc is read again, then you choose the title in Rips')
+          : choice && Object.keys(choice).length > 0
+            ? t('With your choice and the current settings')
+            : t('Same film and title, with the current settings'),
     });
   } catch (err) {
+    if (choice) throw err;
     toast.error(t('Rip again failed'), { description: errorMessage(err) });
   }
 }

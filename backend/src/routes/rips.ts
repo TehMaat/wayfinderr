@@ -205,10 +205,30 @@ router.post('/:id/retry', async (req: Request, res: Response) => {
   }
 });
 
-// POST rip a done film again from its disc, with the current settings (same film and title)
+// POST rip a done film again from its disc, with the current settings: the same film and title,
+// or those chosen (issue #189: titleIndex, tmdbId, secondLanguage, version, rescan; all optional)
 router.post('/:id/rip-again', async (req: Request, res: Response) => {
+  const body = req.body ?? {};
+  const { titleIndex, tmdbId, secondLanguage, rescan } = body;
+  if ((titleIndex !== undefined && !Number.isInteger(titleIndex)) || (tmdbId !== undefined && !Number.isInteger(tmdbId))) {
+    res.status(400).json({ error: 'titleIndex and tmdbId must be integers' });
+    return;
+  }
+  if (secondLanguage !== undefined && secondLanguage !== null && !/^[a-z]{3}$/.test(secondLanguage)) {
+    res.status(400).json({ error: 'secondLanguage must be an ISO 639-2 code or null' });
+    return;
+  }
+  if (rescan !== undefined && typeof rescan !== 'boolean') {
+    res.status(400).json({ error: 'rescan must be true or false' });
+    return;
+  }
+  const version = body.version === undefined ? undefined : parseVersion(body.version);
+  if (body.version !== undefined && version === undefined) {
+    res.status(400).json({ error: 'version must be a string ("" none) or null' });
+    return;
+  }
   try {
-    res.json(await toPublic(await ripper.ripAgain(req.params.id)));
+    res.json(await toPublic(await ripper.ripAgain(req.params.id, { titleIndex, tmdbId, secondLanguage, version, rescan })));
   } catch (error) {
     fail(res, error, 'Failed to rip the film again');
   }

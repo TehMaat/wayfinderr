@@ -78,6 +78,17 @@ export const shots = [
       await page.waitForTimeout(400);
     },
   },
+  {
+    // Rip again with another title, film or version (issue #189)
+    name: 'rip-again',
+    path: '/rips',
+    prepare: async (page, tx) => {
+      await page.locator('tr').filter({ hasText: 'Codice Aurora' }).first().getByRole('button', { name: tx('Actions') }).click();
+      await page.getByRole('menuitem', { name: tx('Rip again…') }).click();
+      await page.getByRole('dialog').getByText(tx('Rip the film again')).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'clients', path: '/clients' },
   {
     // A client of another machine, only searched for twins (issue #85)

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AudioLines, Captions, Combine, ExternalLink, Info, Loader2, RotateCcw, Save, Search, TriangleAlert } from 'lucide-react';
+import { AudioLines, Captions, Combine, ExternalLink, Info, Loader2, Repeat, RotateCcw, Save, ScanSearch, Search, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,11 +17,11 @@ import { Input, Label, Select } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import { RipJoinDialog } from '@/components/rip-join-dialog';
 import { RIP_STATUS_META } from '@/components/status-badge';
-import { retryRip } from '@/lib/actions';
+import { retryRip, ripAgain } from '@/lib/actions';
 import { ripsApi } from '@/lib/api';
 import { canJoin, languageCodes, languageName, otherAudioLanguages, ripName, tmdbUrl } from '@/lib/rips';
 import { VERSIONS } from '@/lib/release';
-import { useAppStore, type DiscStream, type DiscTitle, type Rip, type TmdbMovie } from '@/lib/store';
+import { useAppStore, type DiscStream, type DiscTitle, type Rip, type RipAgainChoice, type TmdbMovie } from '@/lib/store';
 import { cn, errorMessage, formatBytes, formatRuntime } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
@@ -229,10 +229,13 @@ export function RipChooseDialog({
   rip,
   open,
   onOpenChange,
+  again = false,
 }: {
   rip: Rip | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Rip again a done film (issue #189): the title, film and version to rip it with, or the disc read again
+  again?: boolean;
 }) {
   const ripStatus = useAppStore((s) => s.ripStatus);
   const tmdbConfigured = Boolean(ripStatus?.tmdbConfigured);
@@ -246,8 +249,8 @@ export function RipChooseDialog({
   const [results, setResults] = useState<TmdbMovie[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
-  // What the footer button pressed does: rip (queue) or only save the choice
-  const [saving, setSaving] = useState<'queue' | 'save' | null>(null);
+  // What the footer button pressed does: rip (queue), only save the choice, or read the disc again (rip again)
+  const [saving, setSaving] = useState<'queue' | 'save' | 'rescan' | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Join discs… from here: the film picked in this dialog goes with the join
   const [joinOpen, setJoinOpen] = useState(false);
@@ -301,7 +304,10 @@ export function RipChooseDialog({
 
   if (!rip) return null;
 
-  const allowed = CHOOSABLE.includes(rip.status);
+  // Rip again: a done film, its disc still there, nothing in the way (its upload running, a pair at work)
+  const allowed = again ? rip.status === 'DONE' && rip.canRipAgain && !rip.ripAgainBlocked : CHOOSABLE.includes(rip.status);
+  // Its file held for a merge (issue #184)
+  const held = rip.upload?.status === 'HELD';
   const kept = languageCodes(ripStatus?.language ?? 'it');
   const originalLanguage = film?.originalLanguage ?? rip.originalLanguage;
   const keptName = languageName(ripStatus?.language ?? 'it');
@@ -325,6 +331,27 @@ export function RipChooseDialog({
   // Save without ripping: anything changed (the film above all, to rip it later)
   const versionChanged = version !== rip.version;
   const canSave = allowed && !saving && !versionMissing && (Object.keys(payload).length > 0 || versionChanged);
+
+  // Another film than the one ripped: the new file is named after it (issue #189)
+  const filmChanged = Boolean(film && rip.tmdbId && film.id !== rip.tmdbId);
+  const canRipAgain = allowed && !saving && !versionMissing && (!titles || titleIndex !== null);
+
+  const submitAgain = async (rescan: boolean) => {
+    setSaving(rescan ? 'rescan' : 'queue');
+    setError(null);
+    const choice: RipAgainChoice = rescan
+      ? { rescan: true, ...(payload.tmdbId !== undefined ? { tmdbId: payload.tmdbId } : {}) }
+      : { ...payload };
+    if (versionChanged) choice.version = version;
+    try {
+      await ripAgain(rip.id, choice);
+      onOpenChange(false);
+    } catch (err) {
+      setError(errorMessage(err, t('Rip again failed')));
+    } finally {
+      setSaving(null);
+    }
+  };
 
   const submit = async (queue: boolean) => {
     setSaving(queue ? 'queue' : 'save');
@@ -372,20 +399,48 @@ export function RipChooseDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{t('Choose what to rip')}</DialogTitle>
+            <DialogTitle>{again ? t('Rip the film again') : t('Choose what to rip')}</DialogTitle>
             <DialogDescription className="break-all">
               {rip.discName && rip.discName !== rip.downloadName ? `${rip.discName} · ` : ''}
               {rip.downloadName}
             </DialogDescription>
           </DialogHeader>
 
-          {rip.reason && (
+          {again && (
+            <div className="space-y-1.5 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm text-info">
+              <p className="flex items-start gap-2.5">
+                <Repeat className="mt-0.5 h-4 w-4 shrink-0" />
+                <span className="break-words">
+                  {held
+                    ? t('Its file is held for a merge: it is deleted now and stays held without a file until the rip is done, then the new file comes back to it. With the same film it keeps its name, and its pairs are stopped and analyzed again once it is here, without their analysis and the points marked by hand.')
+                    : t('Its file in the watch folder is deleted now. With the same film the new file gets the same name, and its upload replaces the copy on the server.')}
+                </span>
+              </p>
+              {filmChanged && (
+                <p className="flex items-start gap-2.5 text-warning">
+                  <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span className="break-words">
+                    {held
+                      ? t('Another film: the new file is named after it, and the pairs of the held file are removed (they were of the film before).')
+                      : t('Another film: the new file is named after it, so it does not replace the copy of the film before on the server.')}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+          {again && rip.ripAgainBlocked && (
+            <div className={cn('flex items-start gap-2.5 rounded-md border px-3 py-2 text-sm', 'border-warning/40 bg-warning/10 text-warning')}>
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="break-words">{rip.ripAgainBlocked}</span>
+            </div>
+          )}
+          {!again && rip.reason && (
             <div className={cn('flex items-start gap-2.5 rounded-md border px-3 py-2 text-sm', reasonTone)}>
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="break-words">{rip.reason}</span>
             </div>
           )}
-          {joinParts > 0 && (
+          {!again && joinParts > 0 && (
             <div className="flex items-start gap-2.5 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm text-info">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="break-words">
@@ -394,7 +449,7 @@ export function RipChooseDialog({
               </span>
             </div>
           )}
-          {!allowed && (
+          {!allowed && !again && (
             <p className="text-xs text-muted-foreground">
               
               {t('This rip is {RIP_STATUS_META} now: nothing to choose.', { RIP_STATUS_META: RIP_STATUS_META[rip.status].label.toLowerCase() })}
@@ -419,7 +474,7 @@ export function RipChooseDialog({
             {!titles ? (
               <div className="flex flex-col gap-2 rounded-md border border-dashed px-3 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
                 <span>{t('Not scanned yet: a retry scans the disc and picks the title on its own. Here you can only set the film.')}</span>
-                {allowed && (
+                {allowed && !again && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -605,6 +660,20 @@ export function RipChooseDialog({
             </div>
           )}
 
+          {again ? (
+            <DialogFooter>
+              <Tooltip content={t('Reads the disc again (new titles, another scan), then the rip waits in Rips for you to choose the title')}>
+                <Button variant="outline" className="sm:mr-auto" onClick={() => submitAgain(true)} disabled={!allowed || Boolean(saving) || versionMissing}>
+                  {saving === 'rescan' ? <Loader2 className="animate-spin" /> : <ScanSearch />}
+                  {t('Read the disc again')}</Button>
+              </Tooltip>
+              <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                {t('Cancel')}</Button>
+              <Button onClick={() => submitAgain(false)} disabled={!canRipAgain}>
+                {saving === 'queue' ? <Loader2 className="animate-spin" /> : <Repeat />}
+                {t('Rip again')}</Button>
+            </DialogFooter>
+          ) : (
           <DialogFooter>
             {joinable && (
               <Button variant="outline" className="sm:mr-auto" onClick={openJoin} disabled={Boolean(saving)}>
@@ -625,9 +694,10 @@ export function RipChooseDialog({
               {titles ? (joinParts > 0 ? t('Rip this part') : t('Rip this title')) : t('Use this film')}
             </Button>
           </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
-      {(joinable || joinOpen) && <RipJoinDialog rip={rip} film={joinFilm} open={joinOpen} onOpenChange={setJoinOpen} />}
+      {!again && (joinable || joinOpen) && <RipJoinDialog rip={rip} film={joinFilm} open={joinOpen} onOpenChange={setJoinOpen} />}
     </>
   );
 }

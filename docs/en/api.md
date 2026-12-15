@@ -1041,6 +1041,7 @@ GET /api/rips
       "originalLanguage": "fr",
       "year": 2019,
       "filmChosen": false,
+      "chooseAfterScan": false,
       "secondLanguage": null,
       "progress": 0,
       "outputFile": null,
@@ -1110,6 +1111,15 @@ POST /api/rips/:id/rip-again
 ```
 
 Rips a `DONE` film again from its disc, still in the downloads, with the current settings (the tracks kept...): same film, title and engine, queued as `QUEUED` without a new scan. Its `outputFile` in the watch folder is deleted right away, so that the new rip is picked up as a new file; that gets the same name, and its upload replaces the copy on the server. A joined film is ripped again from every disc and joined again; an archive is unpacked again. Returns the rip. Errors: 404, 409 (rip in another state, `The archive holds an .mkv, not a disc`, `The disc is no longer in the downloads: ...`, `The film is still being uploaded: ...` while its upload is pending, queued or running, `The held file is in a pair being analyzed: ...` or `... being merged: ...`).
+
+```
+POST /api/rips/:id/rip-again
+Content-Type: application/json
+
+{ "titleIndex": 3, "tmdbId": 102, "secondLanguage": "eng", "version": "Extended" }
+```
+
+With a body (issue #189), the film is ripped again with another choice; every field is optional, and one left out keeps the rip's. `titleIndex` is a title of the disc as it was read, `tmdbId` a TMDB film (it sets `filmChosen`), `secondLanguage` an audio language of the title (ISO 639-2, `null` none), `version` the film's version as in [Version of a Rip](#version-of-a-rip). With `"rescan": true` the disc is read again instead (its `titles` and `titleIndex` go back to `null`, its film is kept or replaced by `tmdbId`): the rip sets `chooseAfterScan` and, once read, waits in `NEEDS_ATTENTION` with `The disc was read again: choose the title to rip`, even when a title would be picked on its own; *Choose and Rip* clears it. Another film names the new file after it, so its upload does not replace the copy of the film before on the server. A held file (below) ripped again as another film is renamed now, its pairs that are not merged are removed (they were of the film before), its side of a merge plan is forgotten, and it becomes held by hand (`holdKind: "MANUAL"`, `holdMessage: "Held by hand: ripped again as another film, its pairs removed"`, `holdTwin: null`); with the same film nothing of this changes. Errors: 400 (`titleIndex and tmdbId must be integers`, `secondLanguage` not a three-letter code, `rescan must be true or false`, `version must be a string ("" none) or null`), 409 (`No such title on the disc`, `No eng audio on the title`, `The title is chosen once the disc is read again` for `rescan` with `titleIndex`, `A film joined from several discs is ripped again as it is, without a choice`), and those above.
 
 A film whose file is held for a merge (issue #184) stays held: its upload keeps its id, `holdKind` and `holdMessage`, gets `ripAgainId` (the rip, for a joined film its first part) and has no file until the rip is done; `upload-ripped-again` is sent. Its pairs that are not merged become `CANCELLED` with `reasonCode: "RIPPED_AGAIN"`, without their report and the points marked by hand (`creditsStartMs`, `commonStartMs`, `commonEndMs`), keeping the original language. The new file keeps the held file's name (also the one it got when it was paired) and goes back to the same upload, its media info read again, still held, without a new twin search; `ripAgainId` goes back to `null`, `upload-ripped-again` is sent again, and the pairs waiting for it are analyzed again (`ANALYZING`). When the rip stops (`FAILED`, `NEEDS_ATTENTION`, `SKIPPED`) the upload stays held without its file: *Retry* on the rip, or `/hold/delete` when its disc is gone.
 
