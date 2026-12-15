@@ -47,8 +47,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const it = dictionary();
   const missing = [...used(), ...serverMessages()].filter(([k]) => !it.has(k)).map(([k, f]) => `${f}: ${k}`);
   const wrong = [...it].filter(([k, v]) => ph(k) !== ph(v)).map(([k]) => k);
+  // tr() of lib/i18n.ts reads a backend message with each key as a pattern, built the same way:
+  // a key it cannot compile would break the translation of every message (a placeholder used twice, #192)
+  const broken = [...it.keys()].filter((k) => {
+    if (!k.includes('{')) return false;
+    const seen = new Set();
+    const re = k
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\\\{(\w+)\\\}/g, (_, name) => (seen.has(name) ? `\\k<${name}>` : (seen.add(name), `(?<${name}>.+?)`)));
+    try {
+      new RegExp(`^${re}$`, 's');
+      return false;
+    } catch {
+      return true;
+    }
+  });
   for (const m of missing) console.error(`missing Italian translation · ${m}`);
   for (const w of wrong) console.error(`placeholders differ · ${w}`);
-  if (missing.length || wrong.length) process.exit(1);
+  for (const b of broken) console.error(`not a valid pattern for tr() · ${b}`);
+  if (missing.length || wrong.length || broken.length) process.exit(1);
   console.log(`i18n: ${it.size} Italian translations, none missing.`);
 }

@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-15
+
+### New
+
+- **Dyadrr's refusals and warnings in plain words**: with Dyadrr 0.39.0 or later, the pair's card and its report say what a refusal or a warning means for the film, in English or Italian (*Between 0:41:10 and 0:43:20 the Italian file has 1 min more…*), with an advice when there is something to do, such as marking where the end credits start. Dyadrr's code and technical message are in *Technical detail*, which opens under the sentence. A pair that can be merged has a one-line summary of what Dyadrr found (#192).
+
 ## [0.65.0] - 2026-12-15
 
 ### New

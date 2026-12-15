@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ServerType } from './server-types';
+import type { Explanation } from './explain';
 import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi } from './api';
 
 // HELD: kept for a merge (MERGE_ENABLED), uploaded only when released by hand
@@ -504,20 +505,21 @@ export type MergeMergedUpload = 'manual' | 'auto';
 // What the page shows of the merge's report
 export interface MergeResult {
   decision: 'eligible' | 'refused' | 'error' | 'cancelled';
-  reasons: { code: string; message: string }[];
+  reasons: { code: string; message: string; explanation?: Explanation | null }[];
   delivered: boolean;
   sizeBytes: number | null;
   durationMs: number | null;
   droppedSubtitles: unknown[];
   expect: { result: 'pass' | 'fail'; differences: string[] } | null;
-  warnings: { code: string; message: string; source: string | null }[];
+  warnings: { code: string; message: string; source: string | null; explanation?: Explanation | null }[];
 }
 
 // What the page shows of Dyadrr's analyze report (the backend keeps the whole one)
 export interface MergeSummary {
   dyadrr: string | null;
   decision: 'eligible' | 'refused' | 'error' | 'cancelled';
-  reasons: { code: string; message: string }[];
+  // explanation: Dyadrr's sentence in plain words, from 0.39.0 (#192)
+  reasons: { code: string; message: string; explanation?: Explanation | null }[];
   roles: { reference: 0 | 1; donor: 0 | 1 } | null; // 0: file A, 1: file B
   measureLanguage: string | null;
   offsetMs: number | null;
@@ -539,7 +541,8 @@ export interface MergeSummary {
   audio: { id: number; name: string | null; role: string; taken: boolean | null }[];
   checkpoints?: { positionMs: number; outcome: string }[]; // where each checkpoint is, and how it went
   failedChecks: { name: string; code: string | null; blocking: boolean; detail: string | null }[];
-  warnings: { code: string; message: string }[];
+  warnings: { code: string; message: string; explanation?: Explanation | null }[];
+  summary?: Explanation | null; // for an eligible pair: what Dyadrr found, in one line
   choices: {
     name: MergeChoiceName;
     needed: boolean;

@@ -257,7 +257,10 @@ export const reportSummary = (report: DyadrrReport | null) => {
     failedChecks: (r.checks ?? [])
       .filter((c: Record<string, unknown>) => c.result === 'fail')
       .map((c: Record<string, unknown>) => ({ name: c.name, code: c.code ?? null, blocking: c.blocking, detail: c.detail ?? null })),
-    warnings: (r.warnings ?? []).map((w: Record<string, unknown>) => ({ code: w.code, message: w.message })),
+    // Dyadrr's explanation of each warning (0.39.0, TehMaat/wayfinderr#192): null before it
+    warnings: (r.warnings ?? []).map((w: Record<string, unknown>) => ({ code: w.code, message: w.message, explanation: w.explanation ?? null })),
+    // For an eligible pair, Dyadrr's one-line summary of what it found
+    summary: r.summary ?? null,
     // The choices: decided (with the value used), pending (with what each value does), not needed
     choices: (r.choices ?? []).map((c: Record<string, any>) => ({
       name: c.name,
@@ -295,7 +298,12 @@ export const mergeSummary = (report: DyadrrReport | null) => {
     durationMs: output?.durationMs ?? null,
     droppedSubtitles: output?.build?.droppedSubtitles ?? [],
     expect: r.expect ? { result: r.expect.result, differences: r.expect.differences ?? [] } : null,
-    warnings: (r.warnings ?? []).map((w: Record<string, unknown>) => ({ code: w.code, message: w.message, source: w.source ?? null })),
+    warnings: (r.warnings ?? []).map((w: Record<string, unknown>) => ({
+      code: w.code,
+      message: w.message,
+      source: w.source ?? null,
+      explanation: w.explanation ?? null,
+    })),
   };
 };
 
