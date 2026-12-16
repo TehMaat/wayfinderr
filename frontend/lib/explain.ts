@@ -106,6 +106,8 @@ const ADVICE: Record<string, () => string> = {
   'set-common-start': () => t('If the opening really differs, mark where the film in common starts.'),
   'set-common-end': () => t('If the ending really differs, mark where the film in common ends.'),
   'set-credits-start': () => t('If the end credits start elsewhere, mark where.'),
+  'common-end-before-credits': () =>
+    t('The picture has too few scene cuts at the end to check the offset there: if those are the end credits, mark where the film in common ends before them.'),
 };
 
 // ---------------------------------------------------------------- sentences
