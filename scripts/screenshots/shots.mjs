@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
+import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -368,6 +368,16 @@ export const shots = [
     name: 'report-saved-marks',
     path: '/merge/pairs/demo-video-offset/report',
     route: savedMarksRoute,
+    prepare: async (page, tx) => {
+      await page.getByText(tx('Points marked by hand, not analyzed yet')).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    // The same on a refused pair: saved without an analysis, analyzed again only by hand (#194)
+    name: 'report-saved-marks-refused',
+    path: '/merge/pairs/demo-ending/report',
+    route: savedMarksRefusedRoute,
     prepare: async (page, tx) => {
       await page.getByText(tx('Points marked by hand, not analyzed yet')).waitFor();
       await page.waitForTimeout(400);

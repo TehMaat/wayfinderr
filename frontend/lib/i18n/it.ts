@@ -1997,20 +1997,23 @@ const it: Record<string, string> = {
   'Held by hand: a merged file is uploaded by hand (merge settings)': 'Tenuto a mano: un file unito si carica a mano (impostazioni del merge)',
 
   // The points marked by hand saved without an analysis (#175)
-  'Choose the first frame where the two files show the same film: Dyadrr looks for the film in common only from here, and the Italian starts here at the earliest. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.':
-    'Scegli il primo fotogramma in cui i due file mostrano lo stesso film: Dyadrr cerca il film in comune solo da qui, e l\'italiano comincia qui al più presto. Il punto si salva sulla coppia: il merge lo usa e lo verifica; una coppia che non si può unire si analizza di nuovo con lui.',
-  'Choose the last frame where the two files show the same film: Dyadrr looks for the film in common only up to here, and the Italian stops here at the latest. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.':
-    'Scegli l\'ultimo fotogramma in cui i due file mostrano lo stesso film: Dyadrr cerca il film in comune solo fino a qui, e l\'italiano si ferma qui al più tardi. Il punto si salva sulla coppia: il merge lo usa e lo verifica; una coppia che non si può unire si analizza di nuovo con lui.',
-  'Choose the first frame of the end credits: the ending check and the coverage use it instead of the start Dyadrr measured. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.':
-    'Scegli il primo fotogramma dei titoli di coda: il controllo del finale e la copertura lo usano al posto dell\'inizio misurato da Dyadrr. Il punto si salva sulla coppia: il merge lo usa e lo verifica; una coppia che non si può unire si analizza di nuovo con lui.',
+  'Choose the first frame where the two files show the same film: Dyadrr looks for the film in common only from here, and the Italian starts here at the earliest. The point is saved on the pair, without an analysis: the merge uses it and checks it; on a pair that is not eligible, analyze it again with the point.':
+    'Scegli il primo fotogramma in cui i due file mostrano lo stesso film: Dyadrr cerca il film in comune solo da qui, e l\'italiano comincia qui al più presto. Il punto si salva sulla coppia, senza un\'analisi: il merge lo usa e lo verifica; su una coppia che non si può unire, analizzala di nuovo con il punto.',
+  'Choose the last frame where the two files show the same film: Dyadrr looks for the film in common only up to here, and the Italian stops here at the latest. The point is saved on the pair, without an analysis: the merge uses it and checks it; on a pair that is not eligible, analyze it again with the point.':
+    'Scegli l\'ultimo fotogramma in cui i due file mostrano lo stesso film: Dyadrr cerca il film in comune solo fino a qui, e l\'italiano si ferma qui al più tardi. Il punto si salva sulla coppia, senza un\'analisi: il merge lo usa e lo verifica; su una coppia che non si può unire, analizzala di nuovo con il punto.',
+  'Choose the first frame of the end credits: the ending check and the coverage use it instead of the start Dyadrr measured. The point is saved on the pair, without an analysis: the merge uses it and checks it; on a pair that is not eligible, analyze it again with the point.':
+    'Scegli il primo fotogramma dei titoli di coda: il controllo del finale e la copertura lo usano al posto dell\'inizio misurato da Dyadrr. Il punto si salva sulla coppia, senza un\'analisi: il merge lo usa e lo verifica; su una coppia che non si può unire, analizzala di nuovo con il punto.',
   'Could not save the point': 'Non sono riuscito a salvare il punto',
   'The start marked by hand is taken back: the merge uses the one Dyadrr measured.': 'Toglie l\'inizio segnato a mano: il merge usa quello misurato da Dyadrr.',
   'The boundaries marked by hand are taken back: the merge uses those Dyadrr measured.': 'Toglie i confini segnati a mano: il merge usa quelli misurati da Dyadrr.',
   'taken back: the merge uses the one Dyadrr measures (the analysis used {time}, marked by hand)': 'tolto: il merge usa quello misurato da Dyadrr (l\'analisi usava {time}, segnato a mano)',
+  'taken back: Dyadrr measures it (the analysis used {time}, marked by hand)': 'tolto: lo misura Dyadrr (l\'analisi usava {time}, segnato a mano)',
   '{time} (the analysis used {before})': '{time} (l\'analisi usava {before})',
   'Points marked by hand, not analyzed yet': 'Punti segnati a mano, non ancora analizzati',
   'The merge uses them and checks them: Dyadrr analyzes the pair again before it merges, and stops if they make it not eligible. The report below is the one of the last analysis.':
     'Il merge li usa e li verifica: Dyadrr analizza di nuovo la coppia prima di unire, e si ferma se con loro non si può più unire. Il report qui sotto è quello dell\'ultima analisi.',
+  'Only an eligible pair is merged: analyze it again with these points to see whether they make it eligible. The report below is the one of the last analysis.':
+    'Si unisce solo una coppia idonea: analizzala di nuovo con questi punti per vedere se con loro si può unire. Il report qui sotto è quello dell\'ultima analisi.',
   'Analyze with these points': 'Analizza con questi punti',
   'Take them back': 'Toglili',
   'Film in common starts (saved, not analyzed)': 'Comincia il film in comune (salvato, non analizzato)',

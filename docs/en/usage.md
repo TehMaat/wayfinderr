@@ -204,11 +204,13 @@ The points marked by hand (the start of the end credits, where the film in commo
 
 - On an **eligible** pair each point is only saved. Above the report a box lists the points *not analyzed yet*, with what the last analysis used; on the timeline they are marked *(saved, not analyzed)*. **Merge…** uses them: `dyadrr merge` analyzes the pair again anyway before it builds the file, so it checks them there, once, and stops with the reason if with them the pair can no longer be merged (or a new choice is needed: then analyze again). **Analyze with these points** shows the report with them first, if you want to see it; **Take them back** goes back to the points of the last analysis.
 - On a **merged** pair whose files are kept, the first point opens it again (as *Analyze and merge again*, without the analysis): eligible again, its files held, then the same as above.
-- On a pair **refused**, failed or stopped, a point analyzes it again with it: only an eligible pair is merged, and the points can be what makes it eligible.
+- On a pair **refused**, failed or stopped each point is only saved too (#194): an analysis starts by itself only when the pair is made, then only when you ask. The same box lists the points not analyzed yet; **Analyze with these points** (or **Analyze again**) tries them, since only an eligible pair is merged and the points can be what makes it eligible.
 
 With points not analyzed, the marks and the plan are no longer those confirmed, so Dyadrr only checks that the two files are still those analyzed (`--expect` with `--expect-scope inputs`, Dyadrr 0.38.0 or later): if they are not, the merge stops with `INPUT_CHANGED`, and the pair is to analyze again. With an older Dyadrr the merge runs without `--expect`, and Wayfinderr checks the files itself first (the same fingerprint Dyadrr computes: size, date, the first and last MiB), else **Merge…** says to analyze again.
 
 ![Points marked by hand, saved and not analyzed yet, above the report](../img/screenshot/en/report-saved-marks-dark.png)
+
+![The start of the end credits saved on a refused pair, to analyze again by hand](../img/screenshot/en/report-saved-marks-refused-dark.png)
 
 ![Choosing where the film in common ends, every 5 s](../img/screenshot/en/report-common-bounds-dark.png)
 

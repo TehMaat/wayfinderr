@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-12-16
+
+### Fixed
+
+- **Merge**: a point marked by hand (the start of the end credits, the boundaries of the film in common) on a refused, failed or stopped pair is now only saved, as on an eligible pair: an analysis starts by itself only when the pair is made, then only from **Analyze with these points** or **Analyze again**. The box of the points not analyzed yet shows on those pairs too (#194).
+
 ## [0.67.0] - 2026-12-15
 
 ### New

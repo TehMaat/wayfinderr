@@ -43,12 +43,12 @@ const KIND_TITLES: Record<MarkKind, string> = {
 
 const KIND_HELP: Record<MarkKind, string> = {
   'common-start': t(
-    'Choose the first frame where the two files show the same film: Dyadrr looks for the film in common only from here, and the Italian starts here at the earliest. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.'
+    'Choose the first frame where the two files show the same film: Dyadrr looks for the film in common only from here, and the Italian starts here at the earliest. The point is saved on the pair, without an analysis: the merge uses it and checks it; on a pair that is not eligible, analyze it again with the point.'
   ),
   'common-end': t(
-    'Choose the last frame where the two files show the same film: Dyadrr looks for the film in common only up to here, and the Italian stops here at the latest. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.'
+    'Choose the last frame where the two files show the same film: Dyadrr looks for the film in common only up to here, and the Italian stops here at the latest. The point is saved on the pair, without an analysis: the merge uses it and checks it; on a pair that is not eligible, analyze it again with the point.'
   ),
-  credits: t('Choose the first frame of the end credits: the ending check and the coverage use it instead of the start Dyadrr measured. The point is saved on the pair: the merge uses it and checks it; a pair that is not eligible is analyzed again with it.'),
+  credits: t('Choose the first frame of the end credits: the ending check and the coverage use it instead of the start Dyadrr measured. The point is saved on the pair, without an analysis: the merge uses it and checks it; on a pair that is not eligible, analyze it again with the point.'),
 };
 
 const kindAction = (kind: MarkKind, time: string) =>

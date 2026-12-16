@@ -617,21 +617,23 @@ class MergePairs extends EventEmitter {
 
   /**
    * Saves the points marked by hand on a pair (#175), each a time in ms, null for the one
-   * measured, left out to keep the pair's. Without an analysis on an eligible pair: the merge
-   * checks them, since Dyadrr analyzes the pair again before it merges. A merged pair is opened
-   * again as it is (#173), eligible, its files held again. A pair refused, failed or stopped is
-   * analyzed again with them: only an eligible pair is merged.
+   * measured, left out to keep the pair's. Never with an analysis (#194): an analysis starts by
+   * itself only when the pair is made, then only by hand. On an eligible pair the merge checks
+   * them, since Dyadrr analyzes the pair again before it merges. A merged pair is opened again as
+   * it is (#173), eligible, its files held again. A pair refused, failed or stopped keeps its
+   * status: only an eligible pair is merged, so its points are tried with «Analyze with these
+   * points».
    */
   async setMarks(id: string, marks: Partial<Record<keyof HandMarks, unknown>>): Promise<PublicPair> {
     if (!mergeActive()) throw new MergeError('Merging is off (MERGE_ENABLED, RIP_LANGUAGE=it)');
     const pair = await this.find(id);
     if (ACTIVE.includes(pair.status)) throw new MergeError(`The pair is already ${pair.status === 'MERGING' ? 'being merged' : 'being analyzed'}`);
-    if (pair.status !== 'ELIGIBLE' && pair.status !== 'MERGED') return this.analyze(id, undefined, marks);
     if (!pair.report) throw new MergeError('The analysis report is missing: analyze again');
     const hand = this.checkMarks(marks, pair);
     if (pair.status === 'MERGED') await this.reopen(pair);
-    const updated = await db.updateMergePair(id, { ...hand, status: 'ELIGIBLE' });
-    logger.info({ pairId: id, ...hand, reopened: pair.status === 'MERGED' }, 'Marks saved without an analysis');
+    const status = pair.status === 'MERGED' ? 'ELIGIBLE' : pair.status;
+    const updated = await db.updateMergePair(id, { ...hand, status });
+    logger.info({ pairId: id, ...hand, status, reopened: pair.status === 'MERGED' }, 'Marks saved without an analysis');
     this.emit('pair-updated', { pairId: id, status: updated.status });
     return publicPair(updated);
   }
