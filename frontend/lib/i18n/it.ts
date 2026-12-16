@@ -2213,6 +2213,8 @@ const it: Record<string, string> = {
   'If the opening really differs, mark where the film in common starts.': 'Se l\'inizio è davvero diverso, segna dove comincia il film in comune.',
   'If the ending really differs, mark where the film in common ends.': 'Se il finale è davvero diverso, segna dove finisce il film in comune.',
   'If the end credits start elsewhere, mark where.': 'Se i titoli di coda cominciano altrove, segna dove.',
+  'The picture has too few scene cuts at the end to check the offset there: if those are the end credits, mark where the film in common ends before them.':
+    'Il video ha troppo pochi tagli di scena alla fine per verificare lì lo spostamento: se sono i titoli di coda, segna dove finisce il film in comune prima di loro.',
   'Neither file has an audio track tagged Italian: if one of them is Italian, its language tag is wrong.': 'Nessuno dei due file ha una traccia audio con il tag italiano: se uno dei due è italiano, il suo tag della lingua è sbagliato.',
   'Both files already have Italian audio: there is nothing to add.': 'Entrambi i file hanno già l\'audio italiano: non c\'è niente da aggiungere.',
   'The Italian file has no other audio language in common with the better video (usually English): the offset cannot be measured.': 'Il file italiano non ha un\'altra lingua audio in comune con il video migliore (di solito l\'inglese): lo spostamento non si può misurare.',

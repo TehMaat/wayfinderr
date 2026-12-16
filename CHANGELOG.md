@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.67.2] - 2026-12-16
+
+### Fixed
+
+- **Merge**: Dyadrr 0.40.0's new advice, given when the picture has too few scene cuts at the end to check the offset there (usually the end credits), now shows in English and Italian on the pair's card and in its report, instead of Dyadrr's English text (#196).
+
 ## [0.67.1] - 2026-12-16
 
 ### Fixed
