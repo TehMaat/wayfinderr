@@ -30,6 +30,13 @@ const BY_HAND_LABELS: Partial<Record<TimelineMarkKind, string>> = {
   credits: t('End credits start (marked by hand)'),
 };
 
+/** The labels of the points saved on the pair that the last analysis was given and did not use (#201) */
+const UNUSED_LABELS: Partial<Record<TimelineMarkKind, string>> = {
+  'common-start': t('Film in common starts (marked by hand, not used by the last analysis)'),
+  'common-end': t('Film in common ends (marked by hand, not used by the last analysis)'),
+  credits: t('End credits start (marked by hand, not used by the last analysis)'),
+};
+
 /** The labels of the points saved on the pair and not analyzed yet (#175) */
 const SAVED_LABELS: Partial<Record<TimelineMarkKind, string>> = {
   'common-start': t('Film in common starts (saved, not analyzed)'),
@@ -156,7 +163,7 @@ function TimelineCell({
         <span>{formatMs(frame.atMs)}</span>
         {onMark && <MarkCreditsButton onClick={onMark} title={markTitle} />}
         {frame.marks.map((m) => {
-          const label = (m.saved && SAVED_LABELS[m.kind]) || (m.byHand && BY_HAND_LABELS[m.kind]) || MARK_LABELS[m.kind];
+          const label = (m.saved && (m.unused ? UNUSED_LABELS : SAVED_LABELS)[m.kind]) || (m.byHand && BY_HAND_LABELS[m.kind]) || MARK_LABELS[m.kind];
           return (
             <Badge key={`${m.kind}-${m.saved ? 'saved' : 'report'}`} variant={m.saved ? 'outline' : MARK_TONES[m.kind]} className="max-w-full whitespace-normal px-1 py-0 text-[10px] leading-tight" title={`${label} ${formatMs(m.atMs)}`}>
               {label} {formatMs(m.atMs)}
@@ -238,7 +245,7 @@ export function Timeline({
   files: SpotFiles;
   onCreditsStart?: CreditsStartSetter | null;
   onCommonBounds?: CommonBoundsSetter | null;
-  /** The points saved on the pair and not analyzed yet (#175) */
+  /** The points saved on the pair the report does not show (#175, #201) */
   saved?: TimelineMark[];
 }) {
   const [open, setOpen] = useState(false);

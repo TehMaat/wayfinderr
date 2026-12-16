@@ -2004,6 +2004,10 @@ const it: Record<string, string> = {
   'Choose the first frame of the end credits: the ending check and the coverage use it instead of the start Dyadrr measured. The point is saved on the pair, without an analysis: the merge uses it and checks it; on a pair that is not eligible, analyze it again with the point.':
     'Scegli il primo fotogramma dei titoli di coda: il controllo del finale e la copertura lo usano al posto dell\'inizio misurato da Dyadrr. Il punto si salva sulla coppia, senza un\'analisi: il merge lo usa e lo verifica; su una coppia che non si può unire, analizzala di nuovo con il punto.',
   'Could not save the point': 'Non sono riuscito a salvare il punto',
+  'Saved on the pair': 'Salvato sulla coppia',
+  'The last analysis was already given these points: there is nothing new to analyze.': 'L\'ultima analisi aveva già questi punti: non c\'è niente di nuovo da analizzare.',
+  'Not analyzed yet: the merge uses the points and checks them.': 'Non ancora analizzati: l\'unione li usa e li verifica.',
+  'Not analyzed yet: only an eligible pair is merged, so analyze it again with these points.': 'Non ancora analizzati: si unisce solo una coppia unibile, quindi analizzala di nuovo con questi punti.',
   'The start marked by hand is taken back: the merge uses the one Dyadrr measured.': 'Toglie l\'inizio segnato a mano: il merge usa quello misurato da Dyadrr.',
   'The boundaries marked by hand are taken back: the merge uses those Dyadrr measured.': 'Toglie i confini segnati a mano: il merge usa quelli misurati da Dyadrr.',
   'taken back: the merge uses the one Dyadrr measures (the analysis used {time}, marked by hand)': 'tolto: il merge usa quello misurato da Dyadrr (l\'analisi usava {time}, segnato a mano)',
@@ -2019,6 +2023,9 @@ const it: Record<string, string> = {
   'Film in common starts (saved, not analyzed)': 'Comincia il film in comune (salvato, non analizzato)',
   'Film in common ends (saved, not analyzed)': 'Finisce il film in comune (salvato, non analizzato)',
   'End credits start (saved, not analyzed)': 'Cominciano i titoli di coda (salvato, non analizzato)',
+  'Film in common starts (marked by hand, not used by the last analysis)': 'Comincia il film in comune (segnato a mano, non usato dall\'ultima analisi)',
+  'Film in common ends (marked by hand, not used by the last analysis)': 'Finisce il film in comune (segnato a mano, non usato dall\'ultima analisi)',
+  'End credits start (marked by hand, not used by the last analysis)': 'Cominciano i titoli di coda (segnato a mano, non usato dall\'ultima analisi)',
   'Points marked by hand are saved and not analyzed yet: Dyadrr analyzes the pair with them before it merges, and stops if they make it not eligible or need a choice not made here. The choices below are those of the last analysis.':
     'Ci sono punti segnati a mano salvati e non ancora analizzati: Dyadrr analizza la coppia con loro prima di unire, e si ferma se con loro non si può più unire o serve una scelta che qui non c\'è. Le scelte qui sotto sono quelle dell\'ultima analisi.',
   '{a}: not the file analyzed, analyze again': '{a}: non è il file analizzato, analizza di nuovo',

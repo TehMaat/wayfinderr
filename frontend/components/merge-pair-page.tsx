@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { ArrowLeft, Braces, Download, Loader2, Merge, ScrollText } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -167,6 +168,14 @@ const spotFiles = (report: DyadrrReport, uploads: ReturnType<typeof usePairUploa
   return { reference: uploads.inputs[roles.reference], donor: uploads.inputs[roles.donor], merged: uploads.merged };
 };
 
+/** What a point saved by hand means for the pair (#200): saved, not analyzed */
+const savedNote = (pair: MergePair): string =>
+  !pair.marksPending
+    ? t('The last analysis was already given these points: there is nothing new to analyze.')
+    : pair.status === 'ELIGIBLE'
+      ? t('Not analyzed yet: the merge uses the points and checks them.')
+      : t('Not analyzed yet: only an eligible pair is merged, so analyze it again with these points.');
+
 /** A report tab: read when opened, and again when the pair's job ends */
 export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   const { pair } = usePair(id);
@@ -184,12 +193,15 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   // pair checks the points, and a pair refused, failed or stopped is analyzed again only by hand
   const markable = !merge && report && pair && (MARKABLE.includes(pair.status) || reopenable(pair));
   const saveMarks = async (marks: Partial<HandMarks>) => {
-    await mergeApi.setMarks(id, marks);
+    const { data } = await mergeApi.setMarks(id, marks);
     await useAppStore.getState().refreshMergePair(id);
+    // Only saved, never analyzed (#194): said here, the pair's status has not changed (#200)
+    toast.success(t('Saved on the pair'), { description: savedNote(data) });
   };
   const creditsStart = markable && versionAtLeast(report.dyadrr, CREDITS_START_SINCE) ? (ms: number | null) => saveMarks({ creditsStartMs: ms }) : null;
   const commonBounds = markable && versionAtLeast(report.dyadrr, COMMON_BOUNDS_SINCE) ? saveMarks : null;
-  const saved = !merge && pair?.marksPending ? savedMarks(pair, pair.analyzedMarks) : [];
+  // Every point saved on the pair is on the timeline, also one the last analysis did not use (#201)
+  const saved = !merge && pair ? savedMarks(pair, pair.analyzedMarks, report) : [];
 
   useEffect(() => {
     let cancelled = false;

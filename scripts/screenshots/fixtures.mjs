@@ -346,6 +346,36 @@ export const savedMarksRefusedRoute = async (route, url) => {
   return true;
 };
 
+/**
+ * demo-ending refused before the end credits (issue #201): the start of the credits marked by
+ * hand was given to the analysis, which stopped before measuring the credits, so the report does
+ * not show it; the end of the film in common saved after, not analyzed. Both on the timeline.
+ */
+const UNUSED_MARKS = { creditsStartMs: 6_720_000, commonStartMs: null, commonEndMs: 6_615_000 };
+const withUnusedMarks = (pair) =>
+  pair?.id === 'demo-ending'
+    ? { ...pair, ...UNUSED_MARKS, analyzedMarks: { creditsStartMs: UNUSED_MARKS.creditsStartMs, commonStartMs: null, commonEndMs: null }, marksPending: true }
+    : pair;
+
+export const unusedMarksRoute = async (route, url) => {
+  if (route.request().method() === 'GET' && url.pathname === '/api/merge/pairs/demo-ending/report') {
+    const response = await route.fetch();
+    const report = await response.json();
+    report.dyadrr = '0.36.0';
+    report.arguments = { ...report.arguments, creditsStartMs: UNUSED_MARKS.creditsStartMs };
+    if (report.measurement) report.measurement.credits = null;
+    await route.fulfill({ response, json: report });
+    return true;
+  }
+  if (route.request().method() === 'GET' && /^\/api\/merge\/pairs(\/demo-ending)?$/.test(url.pathname)) {
+    const response = await route.fetch();
+    const json = patchResponse(url, await response.json());
+    await route.fulfill({ response, json: Array.isArray(json) ? json.map(withUnusedMarks) : withUnusedMarks(json) });
+    return true;
+  }
+  return framesRoute(route, url);
+};
+
 // ---- The twin on another machine (issue #85) -------------------------------
 
 // The same as REMOTE_TWIN_DEMO in seed.ts

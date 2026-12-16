@@ -229,6 +229,9 @@ export const useRealtime = () => {
           case 'merge-pair-updated': {
             const pairId = message.pairId as string;
             await store.refreshMergePair(pairId);
+            // How an analysis or a merge ended, only when one has just ended (#200): a point
+            // saved by hand, a file deleted or the merged file picked up change the pair, not its outcome
+            if (message.ended !== true) break;
             const status = message.status as string;
             const pair = useAppStore.getState().mergePairs.find((p) => p.id === pairId);
             if (status === 'MERGED') toast.success(t('Merged'), { description: pair?.outputPath?.split(/[\\/]/).pop() ?? t('The merged file is uploaded next') });

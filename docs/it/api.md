@@ -1525,7 +1525,7 @@ Il file di un caricamento è stato rinominato mettendolo in coppia per un merge 
 La copia di un gemello da un'altra macchina è andata avanti (`{ "type": "twin-fetch", "uploadId": "upload123", "status": "COPYING", "bytes": "1073741824", "total": "34144990003", "target": "/makemkv-output/film.mkv", "message": null }`), al più una volta al secondo; `DONE` quando è nella cartella osservata, `FAILED` con `message`.
 
 #### merge-pair-updated, merge-pair-progress, merge-pair-removed
-Una coppia ha cambiato `status` (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE" }`), la sua analisi è andata avanti (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), o è stata tolta.
+Una coppia è cambiata (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE", "ended": true }`; `ended` è true solo quando è appena finita un'analisi o un'unione, false per ogni altro cambio, come un punto segnato a mano salvato, dalla 0.67.3), la sua analisi è andata avanti (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), o è stata tolta.
 
 #### upload-skipped
 Caricamento saltato (niente contenuto italiano).

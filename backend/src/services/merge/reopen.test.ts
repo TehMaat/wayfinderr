@@ -224,7 +224,12 @@ for (const status of ['REFUSED', 'ERROR', 'CANCELLED'] as const) {
     const t = setUp({ pair: { status, outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null }, uploads: heldUploads });
     try {
       (t.pair() as { report: string }).report = await refusedReport(t.fileA, t.fileB);
-      const saved = await mergePairs.setMarks('p', { creditsStartMs: 5_210_000 });
+      const events: { status: string; ended?: boolean }[] = [];
+      const onUpdated = (event: { status: string; ended?: boolean }) => events.push(event);
+      mergePairs.on('pair-updated', onUpdated);
+      const saved = await mergePairs.setMarks('p', { creditsStartMs: 5_210_000 }).finally(() => mergePairs.off('pair-updated', onUpdated));
+      // The pair changed, no analysis ended: the browser says nothing about its outcome (#200)
+      assert.deepEqual(events.map((e) => [e.status, e.ended === true]), [[status, false]]);
       assert.equal(saved.status, status);
       assert.equal(t.pair().creditsStartMs, 5_210_000);
       assert.equal(t.jobs.length, 0);
@@ -242,6 +247,24 @@ for (const status of ['REFUSED', 'ERROR', 'CANCELLED'] as const) {
     }
   });
 }
+
+test('an analysis that ends says so: the browser tells how (#200)', async () => {
+  const t = setUp({ pair: { status: 'ANALYZING', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null }, uploads: heldUploads });
+  try {
+    const events: { status: string; ended?: boolean }[] = [];
+    const onUpdated = (event: { status: string; ended?: boolean }) => events.push(event);
+    mergePairs.on('pair-updated', onUpdated);
+    try {
+      const finish = (mergePairs as unknown as { finish: (...args: unknown[]) => Promise<void> }).finish.bind(mergePairs);
+      await finish(t.pair(), null, 'refused', 'CHECKPOINT_CONTRADICTION', 'Made-up refusal');
+    } finally {
+      mergePairs.off('pair-updated', onUpdated);
+    }
+    assert.deepEqual(events.map((e) => [e.status, e.ended === true]), [['REFUSED', true]]);
+  } finally {
+    t.done();
+  }
+});
 
 test('the marks on a pair without its report: refused, nothing saved (#194)', async () => {
   const t = setUp({ pair: { status: 'ERROR', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, report: null }, uploads: heldUploads });

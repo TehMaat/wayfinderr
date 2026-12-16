@@ -283,7 +283,9 @@ jobQueue.on('upload-cancelled', ({ uploadId }) => {
 });
 
 // Merge pairs: the page refetches the pair, progress updates it in place
-mergePairs.on('pair-updated', ({ pairId, status }) => broadcast({ type: 'merge-pair-updated', pairId, status }));
+// ended: an analysis or a merge has just ended, and the browser says how (#200); every other
+// change (a point saved, a file deleted, the merged file picked up) only refreshes the pair
+mergePairs.on('pair-updated', ({ pairId, status, ended }) => broadcast({ type: 'merge-pair-updated', pairId, status, ended: ended === true }));
 mergePairs.on('pair-removed', ({ pairId }) => broadcast({ type: 'merge-pair-removed', pairId }));
 mergePairs.on('pair-progress', (event) => broadcast({ type: 'merge-pair-progress', ...event }));
 mergePairs.on('upload-merged', ({ uploadId }) => broadcast({ type: 'upload-merged', uploadId }));
