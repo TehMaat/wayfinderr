@@ -204,11 +204,13 @@ I punti segnati a mano (l'inizio dei titoli di coda, dove comincia e dove finisc
 
 - Su una coppia **pronta** ogni punto si salva soltanto. Sopra il report un riquadro elenca i punti *non ancora analizzati*, con quello che usava l'ultima analisi; nella timeline sono segnati *(salvato, non analizzato)*. **Unisci…** li usa: `dyadrr merge` analizza comunque di nuovo la coppia prima di costruire il file, quindi li verifica lì, una volta, e si ferma con il motivo se con loro la coppia non si può più unire (o serve una scelta nuova: allora analizza di nuovo). **Analizza con questi punti** mostra prima il report con loro, se lo vuoi vedere; **Toglili** torna ai punti dell'ultima analisi.
 - Su una coppia **unita** con i file tenuti, il primo punto la riapre (come *Analizza e unisci di nuovo*, senza l'analisi): di nuovo pronta, i suoi file tenuti, poi come sopra.
-- Su una coppia **rifiutata**, fallita o fermata, un punto la analizza di nuovo con lui: si unisce solo una coppia pronta, e i punti possono essere proprio quello che la rende pronta.
+- Anche su una coppia **rifiutata**, fallita o fermata ogni punto si salva soltanto (#194): un'analisi parte da sola solo quando si crea la coppia, poi solo quando la chiedi. Lo stesso riquadro elenca i punti non ancora analizzati; **Analizza con questi punti** (o **Analizza di nuovo**) li prova, perché si unisce solo una coppia pronta e i punti possono essere proprio quello che la rende pronta.
 
 Con punti non analizzati i segni e il piano non sono più quelli confermati, quindi Dyadrr controlla solo che i due file siano ancora quelli analizzati (`--expect` con `--expect-scope inputs`, Dyadrr 0.38.0 o successivo): se non lo sono, il merge si ferma con `INPUT_CHANGED` e la coppia è da analizzare di nuovo. Con un Dyadrr più vecchio il merge parte senza `--expect`, e Wayfinderr controlla prima i file da sé (la stessa impronta che calcola Dyadrr: dimensione, data, il primo e l'ultimo MiB), altrimenti **Unisci…** dice di analizzare di nuovo.
 
 ![Punti segnati a mano, salvati e non ancora analizzati, sopra il report](../img/screenshot/it/report-saved-marks-dark.png)
+
+![L'inizio dei titoli di coda salvato su una coppia rifiutata, da analizzare di nuovo a mano](../img/screenshot/it/report-saved-marks-refused-dark.png)
 
 ![La scelta di dove finisce il film in comune, ogni 5 s](../img/screenshot/it/report-common-bounds-dark.png)
 

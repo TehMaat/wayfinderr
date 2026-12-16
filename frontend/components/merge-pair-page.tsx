@@ -180,8 +180,8 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
   // The start of the end credits marked by hand (#164): on the analysis, with a Dyadrr that takes
   // it, while the pair is not being analyzed or merged. The same for the boundaries of the film
   // in common (#168), from Dyadrr 0.36.0. A merged pair too, while both its files are kept (#173).
-  // Each point is saved on the pair (#175): an eligible or merged pair is not analyzed again (the
-  // merge checks the points), one refused, failed or stopped is
+  // Each point is saved on the pair (#175), never with an analysis (#194): the merge of an eligible
+  // pair checks the points, and a pair refused, failed or stopped is analyzed again only by hand
   const markable = !merge && report && pair && (MARKABLE.includes(pair.status) || reopenable(pair));
   const saveMarks = async (marks: Partial<HandMarks>) => {
     await mergeApi.setMarks(id, marks);
@@ -221,7 +221,7 @@ export function MergeReportPage({ id, merge }: { id: string; merge: boolean }) {
         </div>
       ) : report ? (
         <div className="space-y-4">
-          {!merge && pair && pair.status === 'ELIGIBLE' && <SavedMarksNote pair={pair} />}
+          {!merge && pair && MARKABLE.includes(pair.status) && <SavedMarksNote pair={pair} />}
           <ReportView report={report} files={spotFiles(report, uploads)} onCreditsStart={creditsStart} onCommonBounds={commonBounds} savedMarks={saved} />
         </div>
       ) : (

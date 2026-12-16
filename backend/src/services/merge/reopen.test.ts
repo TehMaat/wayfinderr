@@ -215,14 +215,40 @@ test('the marks on a merged pair: opened again, eligible, no analysis (#175, #17
   }
 });
 
-test('the marks on a refused pair: analyzed again with them (#175)', async () => {
-  const t = setUp({ pair: { status: 'REFUSED', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null }, uploads: heldUploads });
+/** The report of a refused analysis of the two files, with the marks it was run with */
+const refusedReport = async (fileA: string, fileB: string) =>
+  JSON.stringify({ ...JSON.parse(await eligibleReport(fileA, fileB)), decision: 'refused' });
+
+for (const status of ['REFUSED', 'ERROR', 'CANCELLED'] as const) {
+  test(`the marks on a pair ${status}: saved, no analysis, analyzed only by hand (#194)`, async () => {
+    const t = setUp({ pair: { status, outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null }, uploads: heldUploads });
+    try {
+      (t.pair() as { report: string }).report = await refusedReport(t.fileA, t.fileB);
+      const saved = await mergePairs.setMarks('p', { creditsStartMs: 5_210_000 });
+      assert.equal(saved.status, status);
+      assert.equal(t.pair().creditsStartMs, 5_210_000);
+      assert.equal(t.jobs.length, 0);
+      assert.equal(saved.marksPending, true);
+      // Not merged: only an eligible pair is
+      await assert.rejects(mergePairs.merge('p', {}), /only an eligible pair is merged/);
+      // «Analyze with these points»: one analysis, with the marks saved
+      const analyzing = await mergePairs.analyze('p');
+      assert.equal(analyzing.status, 'ANALYZING');
+      assert.equal(t.jobs.length, 1);
+      assert.equal(t.jobs[0]!.command, 'analyze');
+      assert.equal(t.jobs[0]!.creditsStartMs, 5_210_000);
+    } finally {
+      t.done();
+    }
+  });
+}
+
+test('the marks on a pair without its report: refused, nothing saved (#194)', async () => {
+  const t = setUp({ pair: { status: 'ERROR', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, report: null }, uploads: heldUploads });
   try {
-    const result = await mergePairs.setMarks('p', { commonEndMs: 7_157_000 });
-    assert.equal(result.status, 'ANALYZING');
-    assert.equal(t.jobs.length, 1);
-    assert.equal(t.jobs[0]!.command, 'analyze');
-    assert.equal(t.jobs[0]!.commonEndMs, 7_157_000);
+    await assert.rejects(mergePairs.setMarks('p', { commonEndMs: 7_157_000 }), /report is missing/);
+    assert.equal(t.pair().commonEndMs, null);
+    assert.equal(t.jobs.length, 0);
   } finally {
     t.done();
   }

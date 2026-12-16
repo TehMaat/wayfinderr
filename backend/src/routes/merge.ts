@@ -157,7 +157,8 @@ router.post('/pairs/:id/analyze', async (req: Request, res: Response) => {
 
 // PUT the points marked by hand (#175): { creditsStartMs, commonStartMs, commonEndMs }, each a
 // time in ms, null for the measured one, left out to keep the pair's. Saved without an analysis
-// on an eligible or merged pair (the merge checks them); a refused one is analyzed again
+// whatever the pair's status (#194): the merge of an eligible pair checks them, and a refused,
+// failed or stopped one is analyzed again only by hand
 router.put('/pairs/:id/marks', async (req: Request, res: Response) => {
   try {
     const { creditsStartMs, commonStartMs, commonEndMs } = req.body ?? {};

@@ -331,6 +331,21 @@ export const savedMarksRoute = async (route, url) => {
   return true;
 };
 
+/** demo-ending, refused, with the start of the end credits saved where the Italian stops: no analysis (issue #194) */
+const REFUSED_MARKS = { creditsStartMs: 6_720_000 };
+const withRefusedMarks = (pair) =>
+  pair?.id === 'demo-ending'
+    ? { ...pair, ...REFUSED_MARKS, analyzedMarks: { creditsStartMs: null, commonStartMs: null, commonEndMs: null }, marksPending: true }
+    : pair;
+
+export const savedMarksRefusedRoute = async (route, url) => {
+  if (route.request().method() !== 'GET' || !/^\/api\/merge\/pairs(\/demo-ending)?$/.test(url.pathname)) return false;
+  const response = await route.fetch();
+  const json = patchResponse(url, await response.json());
+  await route.fulfill({ response, json: Array.isArray(json) ? json.map(withRefusedMarks) : withRefusedMarks(json) });
+  return true;
+};
+
 // ---- The twin on another machine (issue #85) -------------------------------
 
 // The same as REMOTE_TWIN_DEMO in seed.ts
