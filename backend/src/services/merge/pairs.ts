@@ -653,7 +653,7 @@ class MergePairs extends EventEmitter {
         mergeReasonCode: 'CANCELLED',
         mergeReasonMessage: 'Stopped before it started',
       });
-      this.emit('pair-updated', { pairId: id, status: updated.status });
+      this.emit('pair-updated', { pairId: id, status: updated.status, ended: true });
       return publicPair(updated);
     }
     if (!ACTIVE.includes(pair.status) || !pair.jobId) throw new MergeError(`The pair is ${pair.status}, nothing to stop`);
@@ -1313,7 +1313,7 @@ class MergePairs extends EventEmitter {
     this.lastProgress.delete(pair.id);
     logger.info({ pairId: pair.id, status, reasonCode, outputPath: pair.outputPath }, 'Merge ended');
     if (merged) await this.afterMerge(pair, inputsAfter!);
-    this.emit('pair-updated', { pairId: pair.id, status });
+    this.emit('pair-updated', { pairId: pair.id, status, ended: true });
   }
 
   /** The two inputs after a verified merge: MERGED, and deleted when the setting says so. */
@@ -1430,7 +1430,7 @@ class MergePairs extends EventEmitter {
     });
     this.lastProgress.delete(pair.id);
     logger.info({ pairId: pair.id, status, reasonCode }, 'Merge analysis ended');
-    this.emit('pair-updated', { pairId: pair.id, status });
+    this.emit('pair-updated', { pairId: pair.id, status, ended: true });
   }
 }
 

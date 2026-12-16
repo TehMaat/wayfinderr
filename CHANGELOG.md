@@ -4,6 +4,13 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.67.3] - 2026-12-16
+
+### Fixed
+
+- **Merge**: a point marked by hand is always on the timeline. One the last analysis was given but did not use, because it stopped before the end credits (a refused pair) or left the point out, used to show nowhere: it is now marked *(marked by hand, not used by the last analysis)* (#201).
+- **Merge**: saving a point marked by hand no longer shows *Pair refused by Dyadrr* (or *Pair can be merged*, *Dyadrr analysis failed*) as if an analysis had just ended: those come only when an analysis or a merge ends. Saving says *Saved on the pair*, with whether the points are new to analyze, and the same for a file deleted or the merged file picked up (#200).
+
 ## [0.67.2] - 2026-12-16
 
 ### Fixed

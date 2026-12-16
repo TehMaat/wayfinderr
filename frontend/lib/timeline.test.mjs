@@ -122,12 +122,12 @@ test('the boundaries of the film in common marked by hand: taken, ignored or not
 
 test('the points saved and not analyzed yet (#175): on the timeline after those of the report', () => {
   const none = { creditsStartMs: null, commonStartMs: null, commonEndMs: null };
-  assert.deepEqual(savedMarks(none, none), []);
-  assert.deepEqual(savedMarks({ ...none, commonEndMs: 600_000 }, null), []);
-  // The same as the analysis: nothing; one taken back (null): not on the timeline
-  assert.deepEqual(savedMarks({ ...none, creditsStartMs: 540_000 }, { ...none, creditsStartMs: 540_000 }), []);
-  assert.deepEqual(savedMarks(none, { ...none, creditsStartMs: 540_000 }), []);
-  const saved = savedMarks({ ...none, commonEndMs: 585_000, creditsStartMs: 560_000 }, none);
+  assert.deepEqual(savedMarks(none, none, report()), []);
+  assert.deepEqual(savedMarks({ ...none, commonEndMs: 600_000 }, null, report()), []);
+  assert.deepEqual(savedMarks({ ...none, commonEndMs: 600_000 }, none, null), []);
+  // One taken back (null): not on the timeline
+  assert.deepEqual(savedMarks(none, { ...none, creditsStartMs: 540_000 }, report()), []);
+  const saved = savedMarks({ ...none, commonEndMs: 585_000, creditsStartMs: 560_000 }, none, report());
   assert.deepEqual(saved, [
     { kind: 'common-end', atMs: 585_000, byHand: true, saved: true },
     { kind: 'credits', atMs: 560_000, byHand: true, saved: true },
@@ -141,4 +141,34 @@ test('the points saved and not analyzed yet (#175): on the timeline after those 
     ['common-end', 585_000, false],
     ['common-end', 585_000, true],
   ]);
+});
+
+test('a point saved and given to the last analysis: on the timeline as the report shows it, or as not used (#201)', () => {
+  const none = { creditsStartMs: null, commonStartMs: null, commonEndMs: null };
+  const given = { ...none, creditsStartMs: 540_000 };
+  // The report shows it, marked by hand: not twice
+  const used = report();
+  used.measurement.credits.origin = 'option';
+  assert.deepEqual(savedMarks(given, given, used), []);
+  // Refused before the end credits (Dyadrr stops after the video check): the report has no credits
+  const refused = report({ plan: null, arguments: { creditsStartMs: 540_000 } });
+  refused.measurement.credits = null;
+  refused.inputs = [{ durationMs: 630_000 }];
+  refused.roles = { reference: 0, donor: 1 };
+  const unused = savedMarks({ ...given, commonEndMs: 600_000 }, given, refused);
+  assert.deepEqual(unused, [
+    { kind: 'common-end', atMs: 600_000, byHand: true, saved: true },
+    { kind: 'credits', atMs: 540_000, byHand: true, saved: true, unused: true },
+  ]);
+  const t = timeline(refused, DEFAULT_TIMELINE_STEP, unused);
+  assert.deepEqual(t.frames.find((f) => f.atMs === 540_000).marks.map((m) => [m.kind, Boolean(m.unused)]), [['credits', true], ['common-end', false]]);
+  // A boundary Dyadrr left out: the report shows the one it measured, the saved one as not used
+  const ignored = report();
+  ignored.measurement.commonMaterial.manual = { start: false, end: false };
+  const end = { ...none, commonEndMs: 600_000 };
+  assert.deepEqual(savedMarks(end, end, ignored), [{ kind: 'common-end', atMs: 600_000, byHand: true, saved: true, unused: true }]);
+  // The report's times keep their decimals, the pair's are whole ms
+  const decimals = report();
+  Object.assign(decimals.measurement.credits, { startMs: 540_000.4, origin: 'option' });
+  assert.deepEqual(savedMarks(given, given, decimals), []);
 });

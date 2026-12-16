@@ -203,6 +203,7 @@ Un confine oltre quello misurato da Dyadrr allarga fino a lì il film in comune,
 I punti segnati a mano (l'inizio dei titoli di coda, dove comincia e dove finisce il film in comune) si salvano sulla coppia, senza un'analisi ogni volta (#175): segna tutti quelli che servono, cambiali o toglili, poi unisci.
 
 - Su una coppia **pronta** ogni punto si salva soltanto. Sopra il report un riquadro elenca i punti *non ancora analizzati*, con quello che usava l'ultima analisi; nella timeline sono segnati *(salvato, non analizzato)*. **Unisci…** li usa: `dyadrr merge` analizza comunque di nuovo la coppia prima di costruire il file, quindi li verifica lì, una volta, e si ferma con il motivo se con loro la coppia non si può più unire (o serve una scelta nuova: allora analizza di nuovo). **Analizza con questi punti** mostra prima il report con loro, se lo vuoi vedere; **Toglili** torna ai punti dell'ultima analisi.
+- Ogni punto salvato è sulla timeline. Uno non ancora analizzato è segnato *(salvato, non analizzato)*; uno che l'ultima analisi ha ricevuto ma non ha usato è segnato *(segnato a mano, non usato dall'ultima analisi)*: Dyadrr si è fermato prima (su una coppia rifiutata prima dei titoli di coda, che allora non misura) o l'ha lasciato fuori, come un confine fuori dal film in comune che ha misurato (#201). Al salvataggio di un punto compare *Salvato sulla coppia*, con se c'è qualcosa di nuovo da analizzare; l'esito della coppia (*Coppia rifiutata da Dyadrr*, *La coppia si può unire*) compare solo quando finisce un'analisi o un'unione (#200).
 - Su una coppia **unita** con i file tenuti, il primo punto la riapre (come *Analizza e unisci di nuovo*, senza l'analisi): di nuovo pronta, i suoi file tenuti, poi come sopra.
 - Anche su una coppia **rifiutata**, fallita o fermata ogni punto si salva soltanto (#194): un'analisi parte da sola solo quando si crea la coppia, poi solo quando la chiedi. Lo stesso riquadro elenca i punti non ancora analizzati; **Analizza con questi punti** (o **Analizza di nuovo**) li prova, perché si unisce solo una coppia pronta e i punti possono essere proprio quello che la rende pronta.
 
@@ -211,6 +212,8 @@ Con punti non analizzati i segni e il piano non sono più quelli confermati, qui
 ![Punti segnati a mano, salvati e non ancora analizzati, sopra il report](../img/screenshot/it/report-saved-marks-dark.png)
 
 ![L'inizio dei titoli di coda salvato su una coppia rifiutata, da analizzare di nuovo a mano](../img/screenshot/it/report-saved-marks-refused-dark.png)
+
+![Una coppia rifiutata: l'inizio dei titoli di coda dato all'analisi e non usato, la fine del film in comune salvata dopo](../img/screenshot/it/report-timeline-saved-marks-dark.png)
 
 ![La scelta di dove finisce il film in comune, ogni 5 s](../img/screenshot/it/report-common-bounds-dark.png)
 

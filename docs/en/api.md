@@ -1525,7 +1525,7 @@ An upload's file was renamed when paired for a merge (`{ "type": "upload-renamed
 The copy of a twin from another machine moved on (`{ "type": "twin-fetch", "uploadId": "upload123", "status": "COPYING", "bytes": "1073741824", "total": "34144990003", "target": "/makemkv-output/film.mkv", "message": null }`), at most once a second; `DONE` once it is in the watch folder, `FAILED` with `message`.
 
 #### merge-pair-updated, merge-pair-progress, merge-pair-removed
-A merge pair changed `status` (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE" }`), its analysis moved on (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), or it was removed.
+A merge pair changed (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE", "ended": true }`; `ended` is true only when an analysis or a merge has just ended, false for any other change, such as a point marked by hand saved, since 0.67.3), its analysis moved on (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), or it was removed.
 
 #### upload-skipped
 Upload skipped (no Italian content).

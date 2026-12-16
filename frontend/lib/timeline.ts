@@ -19,6 +19,11 @@ export interface TimelineMark {
   byHand: boolean;
   /** Marked by hand and saved on the pair, not analyzed yet (#175): the merge checks it */
   saved?: boolean;
+  /**
+   * Saved on the pair and given to the last analysis, which did not use it (#201): it stopped
+   * before (a refusal before the end credits) or left the point out
+   */
+  unused?: boolean;
 }
 
 /** The points marked by hand saved on a pair (#175), as the pair gives them: in ms, null for none */
@@ -29,20 +34,30 @@ export interface SavedMarks {
 }
 
 /**
- * The points saved on the pair that its last analysis did not use (#175), to show on the
- * timeline: each one saved and different from the one analyzed. A point taken back (null) is
- * not on the timeline.
+ * The points saved on the pair to show on the timeline (#175, #201), each one always visible:
+ * one different from the one the last analysis was given is saved and not analyzed; one the
+ * analysis was given is on the timeline as the report shows it, marked by hand, or else as
+ * saved and not used (the analysis stopped before it, as on a pair refused before the end
+ * credits, or left it out). A point taken back (null) is not on the timeline. Nothing without
+ * a report.
  */
-export function savedMarks(saved: SavedMarks, analyzed: SavedMarks | null): TimelineMark[] {
-  if (!analyzed) return [];
+export function savedMarks(saved: SavedMarks, analyzed: SavedMarks | null, report: DyadrrReport | null): TimelineMark[] {
+  if (!analyzed || !report) return [];
   const points: [TimelineMarkKind, keyof SavedMarks][] = [
     ['common-start', 'commonStartMs'],
     ['common-end', 'commonEndMs'],
     ['credits', 'creditsStartMs'],
   ];
-  return points
-    .filter(([, name]) => saved[name] !== null && saved[name] !== analyzed[name])
-    .map(([kind, name]) => ({ kind, atMs: saved[name]!, byHand: true, saved: true }));
+  // The points marked by hand the report shows: the times of the report keep their decimals
+  const shown = timelineMarks(report).filter((m) => m.byHand);
+  const marks: TimelineMark[] = [];
+  for (const [kind, name] of points) {
+    const atMs = saved[name];
+    if (atMs === null) continue;
+    if (atMs !== analyzed[name]) marks.push({ kind, atMs, byHand: true, saved: true });
+    else if (!shown.some((m) => m.kind === kind && markMs(m.atMs) === atMs)) marks.push({ kind, atMs, byHand: true, saved: true, unused: true });
+  }
+  return marks;
 }
 
 export interface TimelineFrame {

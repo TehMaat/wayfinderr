@@ -203,6 +203,7 @@ A boundary beyond the one Dyadrr measures widens the film in common up to it fro
 The points marked by hand (the start of the end credits, where the film in common starts and ends) are saved on the pair, without an analysis each time (#175): mark all you need, change them or take them back, then merge.
 
 - On an **eligible** pair each point is only saved. Above the report a box lists the points *not analyzed yet*, with what the last analysis used; on the timeline they are marked *(saved, not analyzed)*. **Merge…** uses them: `dyadrr merge` analyzes the pair again anyway before it builds the file, so it checks them there, once, and stops with the reason if with them the pair can no longer be merged (or a new choice is needed: then analyze again). **Analyze with these points** shows the report with them first, if you want to see it; **Take them back** goes back to the points of the last analysis.
+- Each point saved is on the timeline. One not analyzed yet is marked *(saved, not analyzed)*; one the last analysis was given but did not use is marked *(marked by hand, not used by the last analysis)*: Dyadrr stopped before it (on a pair refused before the end credits, which are then not measured) or left it out, as a boundary outside the film in common it measured (#201). Saving a point says *Saved on the pair*, with whether there is something new to analyze; the outcome of a pair (*Pair refused by Dyadrr*, *Pair can be merged*) is said only when an analysis or a merge ends (#200).
 - On a **merged** pair whose files are kept, the first point opens it again (as *Analyze and merge again*, without the analysis): eligible again, its files held, then the same as above.
 - On a pair **refused**, failed or stopped each point is only saved too (#194): an analysis starts by itself only when the pair is made, then only when you ask. The same box lists the points not analyzed yet; **Analyze with these points** (or **Analyze again**) tries them, since only an eligible pair is merged and the points can be what makes it eligible.
 
@@ -211,6 +212,8 @@ With points not analyzed, the marks and the plan are no longer those confirmed, 
 ![Points marked by hand, saved and not analyzed yet, above the report](../img/screenshot/en/report-saved-marks-dark.png)
 
 ![The start of the end credits saved on a refused pair, to analyze again by hand](../img/screenshot/en/report-saved-marks-refused-dark.png)
+
+![A refused pair: the start of the end credits given to the analysis and not used, the end of the film in common saved after](../img/screenshot/en/report-timeline-saved-marks-dark.png)
 
 ![Choosing where the film in common ends, every 5 s](../img/screenshot/en/report-common-bounds-dark.png)
 

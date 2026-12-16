@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute } from './fixtures.mjs';
+import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -360,6 +360,27 @@ export const shots = [
       }, null, { timeout: 120_000 });
       // The last frame where the two files show the same film, at 1:50:30
       await dialog.locator('.grid button').nth(12).click();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // A refused pair: the start of the end credits given to the analysis, which stopped before it,
+    // and the end of the film in common saved since, both on the timeline (#201)
+    name: 'report-timeline-saved-marks',
+    path: '/merge/pairs/demo-ending/report#timeline',
+    viewport: { width: 1440, height: 1200 },
+    route: unusedMarksRoute,
+    prepare: async (page) => {
+      const section = page.locator('#timeline');
+      await section.waitFor();
+      await section.locator('button').first().click();
+      // The third step: 5 minutes
+      await section.locator('button').nth(2).click();
+      await page.waitForFunction(() => {
+        const imgs = [...document.querySelectorAll('#timeline img')];
+        return imgs.length >= 25 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      }, null, { timeout: 120_000 });
+      await section.locator('figure').nth(22).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(600);
     },
   },
