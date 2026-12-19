@@ -684,6 +684,9 @@ interface AppState {
   mergeStatus: MergeStatus | null;
   // The publishing module (PUBLISH_ENABLED, issue #205): whether it is on and what its check is doing
   publishStatus: PublishStatus | null;
+  /** Grows each time the release plan changes on the server: the Plan page reads it again (issue #206) */
+  planTick: number;
+  bumpPlan: () => void;
 
   loadUploads: () => Promise<void>;
   loadServers: () => Promise<void>;
@@ -738,6 +741,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mergePlans: [],
   mergeStatus: null,
   publishStatus: null,
+  planTick: 0,
 
   loadUploads: async () => {
     const { data } = await uploadsApi.listUploads({ limit: UPLOADS_LIMIT });
@@ -951,6 +955,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setPublishStatus: (status) => set({ publishStatus: status }),
+  bumpPlan: () => set((s) => ({ planTick: s.planTick + 1 })),
 
   // A late progress event must not bring back an analysis that has ended
   applyMergeProgress: (id, phase, progress) =>

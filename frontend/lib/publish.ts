@@ -121,11 +121,29 @@ export interface CheckState {
   total: number;
 }
 
+/** The searches on Prowlarr of the best version of each film (issue #206). */
+export interface SearchState {
+  running: boolean;
+  lastRunAt: string | null;
+  lastResult: string;
+  lastError: string;
+  nextRunAt: string | null;
+  done: number;
+  total: number;
+  /** How often each film is searched again: "7d", "36h". */
+  recheck: string;
+  /** The films being searched now, as "tmdb:603". */
+  searching: string[];
+}
+
 export interface PublishStatus {
   enabled: boolean;
   missing: string[];
   lists: boolean;
   check: CheckState | null;
+  /** Prowlarr is set: the best version of each film is searched. */
+  prowlarr: boolean;
+  search: SearchState | null;
 }
 
 export interface ListSource {

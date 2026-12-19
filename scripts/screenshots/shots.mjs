@@ -151,6 +151,59 @@ export const shots = [
       await page.waitForTimeout(600);
     },
   },
+  {
+    // The films the user uploaded that exist in a better version (issue #206)
+    name: 'publish-improve',
+    path: '/publish/missing?tab=improve',
+    prepare: async (page, tx) => {
+      await page.getByText(tx('Your films in a better version')).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  // The release plan (issue #206)
+  { name: 'publish-plan', path: '/publish/plan' },
+  { name: 'publish-plan', path: '/publish/plan', theme: 'light' },
+  {
+    name: 'publish-plan-add',
+    path: '/publish/plan',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Add film…') }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(tx('The film')).fill('900901');
+      await dialog.getByText('Lantern Bay', { exact: false }).first().waitFor();
+      await dialog.getByLabel(tx('Note')).fill('Italian audio from the 2011 DVD');
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'publish-plan-send',
+    path: '/publish/plan',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('More') }).first().click();
+      await page.getByRole('menuitem', { name: tx('Send to a client again…') }).click();
+      await page.getByRole('dialog').getByText('Host B').waitFor();
+      await page.getByRole('button', { name: tx('Advanced') }).click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'publish-plan-full-disc',
+    path: '/publish/plan',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Full Disc'), exact: true }).nth(1).click();
+      await page.getByRole('dialog').getByText('Iron.Tide.Low.Water.2019.BD50.1080p.AVC-EXAMPLE').waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'publish-plan-version',
+    path: '/publish/plan',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: "Director's Cut?" }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'clients', path: '/clients' },
   {
     // A client of another machine, only searched for twins (issue #85)

@@ -266,6 +266,10 @@ export const useRealtime = () => {
           case 'publish-status':
             store.setPublishStatus(message.status as PublishStatus);
             break;
+          // The release plan changed: the Plan page reads it again (issue #206)
+          case 'publish-plan':
+            store.bumpPlan();
+            break;
 
           case 'merge-pair-removed':
             store.removeMergePair(message.pairId as string);

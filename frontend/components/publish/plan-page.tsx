@@ -1,0 +1,865 @@
+'use client';
+
+// The Plan page of the publishing module (issue #206), form A: the films the user wants to release,
+// as cards like those of the Merge page. For each the best version found with Prowlarr, its .torrent
+// files and how they stand: the download on the clients, the rip, the pair in Merge and the upload,
+// until the release is on the tracker.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
+import {
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  Circle,
+  CircleCheck,
+  Disc3,
+  Download,
+  ExternalLink,
+  FileUp,
+  ListChecks,
+  Loader2,
+  Merge,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Server,
+  Settings2,
+  Tag,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-react';
+import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/chip';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { EmptyState } from '@/components/empty-state';
+import { PageHeader } from '@/components/page-header';
+import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
+import { SourceRole } from '@/components/source-role';
+import { Tooltip } from '@/components/ui/tooltip';
+import { VersionDialog } from '@/components/version-dialog';
+import { PublishSettingsDialog } from '@/components/publish/missing-dialogs';
+import { AddFilmDialog, BestBadge, DiscsDialog, SendDialog } from '@/components/publish/plan-dialogs';
+import { useIsAdmin } from '@/lib/auth';
+import { downloadOf, isOpen, planApi, roleOf, yearOf, type PlanEntry, type PlanResult, type PlanStatus, type PlanTorrent } from '@/lib/plan';
+import { versionLabel } from '@/lib/release';
+import { useAppStore } from '@/lib/store';
+import { cn, errorMessage, formatBytes, formatDate, formatSpeed, timeAgo } from '@/lib/utils';
+import { t, tk, tn, tr } from '@/lib/i18n';
+
+type Tab = 'open' | 'better' | 'done' | 'dropped' | 'all';
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'open', label: tk('To release') },
+  { key: 'better', label: tk('Found better') },
+  { key: 'done', label: tk('Finished') },
+  { key: 'dropped', label: tk('Dropped') },
+  { key: 'all', label: tk('All') },
+];
+const isTab = (v: string | null): v is Tab => TABS.some((x) => x.key === v);
+
+const STATUS: Record<PlanStatus, { label: string; variant: NonNullable<BadgeProps['variant']> }> = {
+  todo: { label: tk('To do'), variant: 'outline' },
+  doing: { label: tk('In progress'), variant: 'info' },
+  downloaded: { label: tk('Downloaded'), variant: 'info' },
+  done: { label: tk('Done'), variant: 'success' },
+  dropped: { label: tk('Dropped'), variant: 'secondary' },
+};
+
+/** Where its sources stand: sent to a client, or downloaded. */
+const working = (e: PlanEntry) => e.status === 'downloaded' || (e.status === 'doing' && e.torrents.length > 0) || e.torrents.some((x) => x.sentAt);
+
+/** The source of a film in words: "Saga: Harbor Collection". */
+function sourceLine(e: PlanEntry) {
+  if (!e.sourceTitle) return '';
+  const kind: Record<string, string> = { saga: t('Saga'), list: t('Collection'), series: t('Series') };
+  return kind[e.source] ? `${kind[e.source]}: ${e.sourceTitle}` : e.sourceTitle;
+}
+
+type Step = 'done' | 'active' | 'error' | 'waiting' | 'skipped';
+interface Phase {
+  label: string;
+  state: Step;
+  /** 0 to 100, for the active one. */
+  progress: number;
+  detail: string;
+}
+
+const UPLOAD_ACTIVE = ['UPLOADING', 'QUEUED', 'PENDING', 'HELD'];
+const RIP_ACTIVE = ['QUEUED', 'UNPACKING', 'SCANNING', 'RIPPING', 'JOINING'];
+
+/** The four steps of a film from one source: downloaded, ripped, uploaded, on the tracker. */
+function phasesOf(e: PlanEntry, x: PlanTorrent): Phase[] {
+  const d = downloadOf(x);
+  const complete = Boolean(d && d.progress >= 1) || e.status === 'downloaded' || Boolean(x.rip) || Boolean(x.upload);
+  const download: Phase = complete
+    ? { label: t('Downloaded'), state: 'done', progress: 100, detail: [d?.clientName ?? x.sentClientName, x.size > 0 && formatBytes(x.size, 1)].filter(Boolean).join(' · ') }
+    : d
+      ? {
+          label: t('Download · {pct}%', { pct: Math.floor(d.progress * 100) }),
+          state: 'active',
+          progress: d.progress * 100,
+          detail: [d.clientName, d.speed > 0 && formatSpeed(d.speed)].filter(Boolean).join(' · '),
+        }
+      : { label: t('Download'), state: 'waiting', progress: 0, detail: x.sentAt ? t('sent to {client}, not seen yet', { client: x.sentClientName }) : t('not sent yet') };
+
+  let rip: Phase;
+  if (x.rip) {
+    const r = x.rip;
+    rip =
+      r.status === 'DONE'
+        ? { label: t('Rip'), state: 'done', progress: 100, detail: t('done') }
+        : r.status === 'FAILED' || r.status === 'NEEDS_ATTENTION'
+          ? { label: t('Rip'), state: 'error', progress: 0, detail: tr(r.reason) || (r.status === 'FAILED' ? t('failed') : t('needs a choice')) }
+          : RIP_ACTIVE.includes(r.status)
+            ? { label: t('Rip · {pct}%', { pct: r.progress }), state: 'active', progress: r.progress, detail: t('MakeMKV') }
+            : { label: t('Rip'), state: 'waiting', progress: 0, detail: t('waits for the download') };
+  } else {
+    rip = x.upload
+      ? { label: t('Rip'), state: 'skipped', progress: 0, detail: t('not needed') }
+      : { label: t('Rip'), state: 'waiting', progress: 0, detail: t('only for discs') };
+  }
+
+  let upload: Phase;
+  if (x.upload) {
+    const u = x.upload;
+    upload =
+      u.status === 'COMPLETED' || u.status === 'MERGED'
+        ? { label: t('Upload'), state: 'done', progress: 100, detail: u.server ?? '' }
+        : u.status === 'FAILED'
+          ? { label: t('Upload'), state: 'error', progress: 0, detail: t('failed') }
+          : UPLOAD_ACTIVE.includes(u.status)
+            ? { label: u.status === 'UPLOADING' ? t('Upload · {pct}%', { pct: u.progress }) : t('Upload'), state: 'active', progress: u.progress, detail: u.server ?? t('queued') }
+            : { label: t('Upload'), state: 'waiting', progress: 0, detail: u.status.toLowerCase() };
+  } else {
+    upload = { label: t('Upload'), state: 'waiting', progress: 0, detail: t('to the server with more free space') };
+  }
+
+  const tracker: Phase =
+    e.status === 'done'
+      ? { label: t('On the tracker'), state: 'done', progress: 100, detail: t('done') }
+      : { label: t('On the tracker'), state: 'waiting', progress: 0, detail: t('then it becomes done by itself') };
+  return [download, rip, upload, tracker];
+}
+
+const STEP_BAR: Record<Step, string> = {
+  done: 'bg-success',
+  active: 'bg-primary',
+  error: 'bg-destructive',
+  waiting: 'bg-muted',
+  skipped: 'bg-muted',
+};
+
+function Pipeline({ phases }: { phases: Phase[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-4">
+      {phases.map((p, i) => (
+        <div key={i} className="min-w-0 space-y-1.5">
+          <div className="relative h-1 overflow-hidden rounded-full bg-muted">
+            <div className={cn('absolute inset-y-0 left-0 rounded-full', STEP_BAR[p.state])} style={{ width: p.state === 'active' ? `${Math.max(p.progress, 4)}%` : p.state === 'waiting' || p.state === 'skipped' ? 0 : '100%' }} />
+          </div>
+          <p
+            className={cn(
+              'flex items-center gap-1.5 text-sm',
+              p.state === 'active' && 'text-primary',
+              p.state === 'error' && 'text-destructive',
+              (p.state === 'waiting' || p.state === 'skipped') && 'text-muted-foreground'
+            )}
+          >
+            {p.state === 'done' && <CheckCircle2 className="h-3.5 w-3.5 text-success" />}
+            {p.state === 'active' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {p.state === 'error' && <TriangleAlert className="h-3.5 w-3.5" />}
+            {p.label}
+          </p>
+          <p className="truncate text-xs text-muted-foreground" title={p.detail}>
+            {p.detail}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A .torrent of a merge film: its role, its name and how far it is. */
+function TorrentCard({ e, x, onMenu }: { e: PlanEntry; x: PlanTorrent; onMenu: React.ReactNode }) {
+  const phases = phasesOf(e, x);
+  const current = phases.find((p) => p.state === 'active' || p.state === 'error') ?? [...phases].reverse().find((p) => p.state === 'done') ?? phases[0];
+  const d = downloadOf(x);
+  const client = d?.clientName ?? x.sentClientName;
+  const value = current.state === 'done' ? 100 : current.progress;
+  return (
+    <div className="min-w-0 space-y-2 rounded-md border px-3 py-2.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <SourceRole role={roleOf(x.label)} />
+        <span className="min-w-0 flex-1 truncate text-sm" title={x.name}>
+          {x.missing ? <span className="text-warning">{t('The .torrent file is no longer here: load it again')}</span> : x.name}
+        </span>
+        {onMenu}
+      </div>
+      <Progress
+        value={value}
+        indicatorClassName={current.state === 'error' ? 'bg-destructive' : current.state === 'done' ? 'bg-success' : undefined}
+        animated={current.state === 'active'}
+      />
+      <div className="flex justify-between gap-2 text-xs text-muted-foreground">
+        <span className="truncate">
+          {[client, current.label.toLowerCase(), current.detail.startsWith(client) ? current.detail.slice(client.length).replace(/^ · /, '') : current.detail]
+            .filter(Boolean)
+            .join(' · ') || t('not sent yet')}
+        </span>
+        <span className="shrink-0 tabular">{Math.floor(value)}%</span>
+      </div>
+    </div>
+  );
+}
+
+/** The pair of a merge film in Merge, in a line. */
+function MergeBanner({ e, onRetry }: { e: PlanEntry; onRetry: () => void }) {
+  const m = e.merge;
+  if (!m) return null;
+  let text: string;
+  let tone = 'border-info/40 bg-info/10';
+  if (m.error || m.status === 'ERROR') {
+    tone = 'border-destructive/40 bg-destructive/10 text-destructive';
+    text = t('The pair could not be planned in Merge: {why}', { why: tr(m.error ?? m.message) });
+  } else if (m.output) {
+    text = t('Merged in Merge: {name}', { name: m.output.filename });
+  } else if (m.pair) {
+    text = t('The pair is in Merge: the analysis is at {pct}%', { pct: Math.round(m.pair.progress) });
+  } else {
+    const [a, b] = m.arrived ?? [false, false];
+    text =
+      a && b
+        ? t('Planned pair in Merge: both files have arrived, the pair is being created.')
+        : a || b
+          ? t('Planned pair in Merge: one file has arrived and is held, the other one is awaited.')
+          : t('Planned pair in Merge: each file is held as it arrives, until the other one has.');
+  }
+  const href = m.pair ? `/merge/pairs/${m.pair.id}` : '/merge';
+  return (
+    <div className={cn('flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm', tone)}>
+      <Merge className="h-4 w-4 shrink-0" />
+      <span className="min-w-0 flex-1">{text}</span>
+      {(m.error || m.status === 'ERROR') && (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw />
+          {t('Plan it again')}
+        </Button>
+      )}
+      {m.id && (
+        <Link href={href} className="flex shrink-0 items-center gap-1 text-primary hover:underline">
+          {t('Open in Merge')}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+interface Actions {
+  reload: () => void;
+  version: (e: PlanEntry) => void;
+  send: (e: PlanEntry) => void;
+  discs: (e: PlanEntry) => void;
+  remove: (e: PlanEntry) => void;
+}
+
+function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: boolean; actions: Actions }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const open = isOpen(e);
+  const inWork = open && working(e);
+  const merge = e.torrents.length === 2;
+  const mineLabel = e.uploads.map((u) => u.quality).join(', ');
+  const othersBetter = open && e.others.length > 0;
+
+  const run = async (what: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    try {
+      await what();
+      if (ok) toast.success(ok);
+      actions.reload();
+    } catch (err) {
+      toast.error(t('Not done'), { description: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const load = (f: File) => run(() => planApi.loadTorrent(e.id, f, { name: f.name }), t('.torrent loaded on {title}', { title: e.title }));
+  const setStatus = (status: PlanStatus) => run(() => planApi.update(e.id, { status }));
+
+  const torrentMenu = (x: PlanTorrent) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label={t('More')}>
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => run(() => planApi.setLabel(e.id, x.position, 'video'))}>
+          <Tag />
+          {t('It is the video')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run(() => planApi.setLabel(e.id, x.position, 'ITA'))}>
+          <Tag />
+          {t('It is the Italian')}
+        </DropdownMenuItem>
+        {!x.missing && (
+          <DropdownMenuItem asChild>
+            <a href={planApi.torrentFileUrl(e.id, x.position)} download>
+              <Download />
+              {t('Download the .torrent')}
+            </a>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem destructive onSelect={() => run(() => planApi.removeTorrent(e.id, x.position))}>
+          <Trash2 />
+          {t('Remove from the film')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-semibold">
+              {e.title} <span className="font-normal text-muted-foreground">({yearOf(e.releaseDate) || '—'})</span>
+            </h3>
+            {e.version !== null ? (
+              <button type="button" onClick={() => actions.version(e)} className="rounded-md border px-1.5 py-0.5 text-xs hover:bg-accent">
+                <Tag className="mr-1 inline h-3 w-3" />
+                {versionLabel(e.version)}
+              </button>
+            ) : (
+              e.suggestedVersion && (
+                <Tooltip content={t('The names say so: choose it to write it in the release name')}>
+                  <button type="button" onClick={() => actions.version(e)} className="rounded-md border border-dashed px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent">
+                    {e.suggestedVersion}?
+                  </button>
+                </Tooltip>
+              )
+            )}
+          </div>
+          {e.note && <p className="text-sm italic text-muted-foreground">{e.note}</p>}
+          {sourceLine(e) && <p className="text-sm text-muted-foreground">{sourceLine(e)}</p>}
+          {othersBetter && !inWork && (
+            <p className="flex items-center gap-1.5 text-sm text-warning">
+              <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
+              {t('Already on the tracker in {quality}, uploaded by others', { quality: e.others.map((o) => o.quality).filter(Boolean).join(', ') || '—' })}
+            </p>
+          )}
+          {e.uploads.length > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <CircleCheck className="h-3.5 w-3.5 shrink-0 text-success" />
+              {t('Yours on the tracker: {quality}', { quality: mineLabel })}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {e.searching ? (
+            <Badge variant="secondary">
+              <Loader2 className="animate-spin" />
+              {t('Searching…')}
+            </Badge>
+          ) : (
+            <Tooltip
+              content={
+                e.best?.name
+                  ? `${e.best.name} · ${e.best.indexer} · ${tn(e.best.seeders, '{n} seeder', '{n} seeders')}`
+                  : e.best?.checkedAt
+                    ? t('Not found on Prowlarr')
+                    : t('Not searched yet')
+              }
+            >
+              <span>
+                <BestBadge best={e.best} />
+              </span>
+            </Tooltip>
+          )}
+          {!e.released && e.releaseDate && (
+            <Badge variant="outline">
+              <CalendarClock />
+              {t('Out on {date}', { date: formatDate(e.releaseDate) })}
+            </Badge>
+          )}
+          {(inWork || !open) && <Badge variant={STATUS[e.status].variant}>{t(STATUS[e.status].label)}</Badge>}
+
+          {open && !inWork && (
+            <>
+              {e.torrents.length < 2 && (
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => file.current?.click()}>
+                  {busy ? <Loader2 className="animate-spin" /> : <FileUp />}
+                  {e.torrents.length === 0 ? t('Load .torrent…') : t('Second .torrent…')}
+                </Button>
+              )}
+              {e.torrents.length > 0 && (
+                <Button size="sm" disabled={busy} onClick={() => actions.send(e)}>
+                  <Send />
+                  {t('Download')}
+                </Button>
+              )}
+              {e.torrents.length < 2 && searchEnabled && e.released && (
+                <Button variant="outline" size="sm" onClick={() => actions.discs(e)}>
+                  <Disc3 />
+                  {t('Full Disc')}
+                </Button>
+              )}
+            </>
+          )}
+          <input
+            ref={file}
+            type="file"
+            accept=".torrent,application/x-bittorrent"
+            className="hidden"
+            onChange={(ev) => {
+              const f = ev.target.files?.[0];
+              ev.target.value = '';
+              if (f) load(f);
+            }}
+          />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('More')}>
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => actions.version(e)}>
+                <Tag />
+                {t('Version…')}
+              </DropdownMenuItem>
+              {searchEnabled && (
+                <DropdownMenuItem onSelect={() => run(() => planApi.search(e.id), t('Searching {title} on Prowlarr', { title: e.title }))}>
+                  <Search />
+                  {t('Search on Prowlarr now')}
+                </DropdownMenuItem>
+              )}
+              {inWork && e.torrents.length < 2 && (
+                <DropdownMenuItem onSelect={() => file.current?.click()}>
+                  <FileUp />
+                  {t('Load another .torrent…')}
+                </DropdownMenuItem>
+              )}
+              {inWork && (
+                <DropdownMenuItem onSelect={() => actions.send(e)}>
+                  <Send />
+                  {t('Send to a client again…')}
+                </DropdownMenuItem>
+              )}
+              {e.trackerUrl && (
+                <DropdownMenuItem asChild>
+                  <a href={e.trackerUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink />
+                    {t('Search it on the tracker')}
+                  </a>
+                </DropdownMenuItem>
+              )}
+              {e.best?.url && (
+                <DropdownMenuItem asChild>
+                  <a href={e.best.url} target="_blank" rel="noreferrer">
+                    <ExternalLink />
+                    {t('The best version on its indexer')}
+                  </a>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              {e.status !== 'downloaded' && open && (
+                <DropdownMenuItem onSelect={() => setStatus('downloaded')}>
+                  <Download />
+                  {t('Mark downloaded')}
+                </DropdownMenuItem>
+              )}
+              {e.status !== 'done' && (
+                <DropdownMenuItem onSelect={() => setStatus('done')}>
+                  <CheckCircle2 />
+                  {t('Mark done')}
+                </DropdownMenuItem>
+              )}
+              {e.status !== 'dropped' && (
+                <DropdownMenuItem onSelect={() => setStatus('dropped')}>
+                  <Circle />
+                  {t('Drop it')}
+                </DropdownMenuItem>
+              )}
+              {e.status !== 'todo' && (
+                <DropdownMenuItem onSelect={() => setStatus('todo')}>
+                  <Undo2 />
+                  {t('Back to do')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem destructive onSelect={() => actions.remove(e)}>
+                <Trash2 />
+                {t('Remove from the plan')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      {inWork && merge && (
+        <>
+          <div className="grid gap-3 md:grid-cols-2">
+            {e.torrents.map((x) => (
+              <TorrentCard key={x.position} e={e} x={x} onMenu={torrentMenu(x)} />
+            ))}
+          </div>
+          <MergeBanner e={e} onRetry={() => run(() => planApi.planMerge(e.id))} />
+        </>
+      )}
+      {inWork && !merge && e.torrents[0] && <Pipeline phases={phasesOf(e, e.torrents[0])} />}
+
+      {!inWork && open && e.torrents.length > 0 && (
+        <div className="space-y-1.5">
+          {e.torrents.map((x) => (
+            <div key={x.position} className="flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 text-sm">
+              <SourceRole role={roleOf(x.label)} />
+              <span className="min-w-0 flex-1 truncate" title={x.name}>
+                {x.missing ? <span className="text-warning">{t('The .torrent file is no longer here: load it again')}</span> : x.name}
+              </span>
+              {x.size > 0 && <span className="shrink-0 text-xs tabular text-muted-foreground">{formatBytes(x.size, 1)}</span>}
+              {torrentMenu(x)}
+            </div>
+          ))}
+          {merge && e.merge && <MergeBanner e={e} onRetry={() => run(() => planApi.planMerge(e.id))} />}
+        </div>
+      )}
+
+      {!open && (e.doneAt || e.uploads.length > 0) && (
+        <p className="text-xs text-muted-foreground">
+          {[e.doneAt && t('done {ago}', { ago: timeAgo(e.doneAt) }), e.releaseId && t('upload #{id} on the tracker', { id: e.releaseId })].filter(Boolean).join(' · ')}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function Section({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <div>
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      <div className="space-y-3">{children}</div>
+    </section>
+  );
+}
+
+function SetupStrip({ plan }: { plan: PlanResult }) {
+  const search = plan.search;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Tooltip content={plan.searchEnabled ? t('The best version of each film is searched on Prowlarr') : tr(plan.searchDisabledReason)}>
+        <span>
+          <Chip icon={Search} tone={plan.searchEnabled ? 'ok' : 'neutral'}>
+            Prowlarr
+          </Chip>
+        </span>
+      </Tooltip>
+      {plan.tracker.error ? (
+        <Tooltip content={tr(plan.tracker.error)}>
+          <span>
+            <Chip icon={TriangleAlert} tone="warning">
+              {plan.tracker.readAt
+                ? t('bookrr does not answer: uploads of {ago}', { ago: timeAgo(plan.tracker.readAt) })
+                : t('bookrr does not answer: uploads not read yet')}
+            </Chip>
+          </span>
+        </Tooltip>
+      ) : (
+        <Chip icon={Server} tone={plan.tracker.readAt ? 'ok' : 'neutral'}>
+          {plan.tracker.readAt ? t('Your uploads from bookrr, {ago}', { ago: timeAgo(plan.tracker.readAt) }) : t('Your uploads from bookrr: not read yet')}
+        </Chip>
+      )}
+      {plan.downloads.problems.length > 0 && (
+        <Tooltip content={plan.downloads.problems.map(tr).join('; ')}>
+          <span>
+            <Chip icon={TriangleAlert} tone="warning">
+              {tn(plan.downloads.problems.length, '{n} client does not answer', '{n} clients do not answer')}
+            </Chip>
+          </span>
+        </Tooltip>
+      )}
+      {search && (
+        <span className="text-xs text-muted-foreground">
+          {search.running
+            ? t('Searching on Prowlarr: {done}/{total}', { done: search.done, total: search.total })
+            : [search.lastRunAt && t('Last search {ago}', { ago: timeAgo(search.lastRunAt) }), search.lastResult && tr(search.lastResult)].filter(Boolean).join(' · ')}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function PlanPage() {
+  const status = useAppStore((s) => s.publishStatus);
+  const tick = useAppStore((s) => s.planTick);
+  const admin = useIsAdmin();
+  const [plan, setPlan] = useState<PlanResult | null>(null);
+  const [failed, setFailed] = useState('');
+  const [tab, setTab] = useState<Tab>('open');
+  const [query, setQuery] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [sending, setSending] = useState<PlanEntry | null>(null);
+  const [discs, setDiscs] = useState<PlanEntry | null>(null);
+  const [versionOf, setVersionOf] = useState<PlanEntry | null>(null);
+  const [removing, setRemoving] = useState<PlanEntry | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab');
+    if (isTab(asked)) setTab(asked);
+  }, []);
+
+  const openTab = (k: Tab) => {
+    setTab(k);
+    window.history.replaceState(null, '', `/publish/plan?tab=${k}`);
+  };
+
+  const load = useCallback(async () => {
+    try {
+      setPlan((await planApi.list()).data);
+      setFailed('');
+    } catch (err) {
+      setFailed(errorMessage(err));
+    }
+  }, []);
+
+  const enabled = status?.enabled ?? false;
+  const searchRun = status?.search?.lastRunAt ?? null;
+  useEffect(() => {
+    if (enabled) load();
+  }, [enabled, tick, searchRun, load]);
+  // The rips and the uploads move on their own: read again now and then while something is in progress
+  const busy = plan?.entries.some((e) => isOpen(e) && working(e)) ?? false;
+  useEffect(() => {
+    if (!enabled || !busy) return;
+    const timer = setInterval(load, 15_000);
+    return () => clearInterval(timer);
+  }, [enabled, busy, load]);
+
+  const entries = useMemo(() => plan?.entries ?? [], [plan]);
+  const counts: Record<Tab, number> = {
+    open: entries.filter(isOpen).length,
+    better: entries.filter((e) => isOpen(e) && e.best?.better).length,
+    done: entries.filter((e) => e.status === 'done').length,
+    dropped: entries.filter((e) => e.status === 'dropped').length,
+    all: entries.length,
+  };
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return entries
+      .filter((e) =>
+        tab === 'open' ? isOpen(e) : tab === 'better' ? isOpen(e) && e.best?.better : tab === 'done' ? e.status === 'done' : tab === 'dropped' ? e.status === 'dropped' : true
+      )
+      .filter((e) => !q || e.title.toLowerCase().includes(q) || e.originalTitle.toLowerCase().includes(q) || e.note.toLowerCase().includes(q));
+  }, [entries, tab, query]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await planApi.refresh();
+      await load();
+    } catch (err) {
+      toast.error(t('Not read again'), { description: errorMessage(err) });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const actions: Actions = {
+    reload: load,
+    version: setVersionOf,
+    send: setSending,
+    discs: setDiscs,
+    remove: setRemoving,
+  };
+
+  if (status === null) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-96" />
+      </div>
+    );
+  }
+
+  if (!enabled) {
+    return (
+      <div className="mx-auto max-w-7xl p-4 md:p-6">
+        <Card>
+          <EmptyState icon={ListChecks} title={t('Publishing is off')} description={t('Set PUBLISH_ENABLED=true in the backend environment to plan the films to release.')} />
+        </Card>
+      </div>
+    );
+  }
+
+  const inWork = shown.filter((e) => isOpen(e) && working(e));
+  const toDo = shown.filter((e) => isOpen(e) && !working(e));
+  const closed = shown.filter((e) => !isOpen(e));
+  const card = (e: PlanEntry) => <FilmCard key={e.id} e={e} searchEnabled={plan?.searchEnabled ?? false} actions={actions} />;
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
+      <PageHeader
+        title={t('Plan')}
+        description={t(
+          'The films you want to release. For each the best version that exists (Prowlarr), the .torrent files of the source and their download; then the rip, the merge and the upload, until your release is on the tracker.'
+        )}
+        actions={
+          <>
+            {admin && (
+              <Tooltip content={t('Publishing settings')}>
+                <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t('Publishing settings')} onClick={() => setSettingsOpen(true)}>
+                  <Settings2 />
+                </Button>
+              </Tooltip>
+            )}
+            <Button size="sm" onClick={() => setAdding(true)} disabled={!plan}>
+              <Plus />
+              {t('Add film…')}
+            </Button>
+            <Tooltip content={t('Read the downloads and your uploads again')}>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('Read again')} onClick={refresh} disabled={refreshing}>
+                <RefreshCw className={cn(refreshing && 'animate-spin')} />
+              </Button>
+            </Tooltip>
+          </>
+        }
+      />
+
+      {plan && <SetupStrip plan={plan} />}
+      {failed && !plan && <Card className="border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{tr(failed)}</Card>}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label={t('Plan')} className="flex gap-1 overflow-x-auto scrollbar-thin">
+          {TABS.map(({ key, label }) => {
+            const active = key === tab;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => openTab(key)}
+                className={cn(
+                  'flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
+                  active ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                )}
+              >
+                {t(label)}
+                <span className={cn('text-xs tabular opacity-80', key === 'better' && counts.better > 0 && !active && 'font-semibold text-warning opacity-100')}>{counts[key]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <label className="flex h-9 w-full max-w-sm items-center gap-2 rounded-md border px-3 text-muted-foreground">
+          <Search className="h-4 w-4 shrink-0" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('Search the plan…')}
+            aria-label={t('Search the plan…')}
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
+          />
+        </label>
+      </div>
+
+      {!plan ? (
+        <Skeleton className="h-96" />
+      ) : shown.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={ListChecks}
+            title={entries.length === 0 ? t('The plan is empty') : query ? t('Nothing matches the search.') : t('No film here')}
+            description={entries.length === 0 ? t('Add a film, or the missing films of a saga from the Missing films page.') : undefined}
+            action={
+              entries.length === 0 ? (
+                <Button size="sm" onClick={() => setAdding(true)}>
+                  <Plus />
+                  {t('Add film…')}
+                </Button>
+              ) : undefined
+            }
+          />
+        </Card>
+      ) : tab === 'open' || tab === 'better' ? (
+        <div className="space-y-6">
+          {inWork.length > 0 && (
+            <Section title={t('In progress ({n})', { n: inWork.length })} hint={t('The sources are downloading, or Wayfinderr is ripping, merging or uploading them')}>
+              {inWork.map(card)}
+            </Section>
+          )}
+          {toDo.length > 0 && (
+            <Section title={t('To do ({n})', { n: toDo.length })} hint={t('Load the .torrent of the source (two for a merge) and send it to a client')}>
+              {toDo.map(card)}
+            </Section>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">{[...shown.filter(isOpen), ...closed].map(card)}</div>
+      )}
+
+      <AddFilmDialog
+        open={adding}
+        onOpenChange={setAdding}
+        disabledReason={plan?.disabledReason ?? ''}
+        onAdded={load}
+      />
+      <SendDialog entry={sending} onOpenChange={(o) => !o && setSending(null)} mergeEnabled={plan?.mergeEnabled ?? false} onSent={load} />
+      <DiscsDialog entry={discs} onOpenChange={(o) => !o && setDiscs(null)} onLoaded={load} />
+      <VersionDialog
+        open={versionOf !== null}
+        onOpenChange={(o) => !o && setVersionOf(null)}
+        name={versionOf ? `${versionOf.title} (${yearOf(versionOf.releaseDate)})` : ''}
+        current={versionOf?.version ?? null}
+        unsetLabel={t('Not chosen')}
+        suggestion={versionOf?.suggestedVersion || null}
+        onSave={async (version) => {
+          if (!versionOf) return false;
+          try {
+            await planApi.update(versionOf.id, { version });
+            await load();
+            return true;
+          } catch (err) {
+            toast.error(t('Not saved'), { description: errorMessage(err) });
+            return false;
+          }
+        }}
+      />
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={t('Remove {title} from the plan?', { title: removing?.title ?? '' })}
+        description={t('Its .torrent files stay in Wayfinderr and on the clients; its pair still waiting in Merge goes.')}
+        confirmLabel={t('Remove')}
+        onConfirm={async () => {
+          if (!removing) return;
+          try {
+            await planApi.remove(removing.id);
+            await load();
+          } catch (err) {
+            toast.error(t('Not removed'), { description: errorMessage(err) });
+          }
+        }}
+      />
+      {admin && <PublishSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={load} />}
+    </div>
+  );
+}
