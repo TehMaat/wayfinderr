@@ -1401,6 +1401,113 @@ POST /api/merge/pairs/:id/inputs/delete   { "uploadIds": ["cm3..."] }
 
 Every pair has `inputFiles`: its two files, each with `uploadId`, `file`, `deletedAt` (when Wayfinderr deleted it, after the merge or by hand) and `where` (`watch`, `seeding` or `elsewhere`: only one in the watch folder can be deleted). `inputs` gives the two files of a pair as they stand now: `side` (`A` or `B`), `uploadId`, `file`, `filename`, `uploadStatus`, `deletedAt` and `state`: `present` (can be deleted), `missing` (no file there any more: can be recorded as deleted), `deleted`, `seeding` (a film released locally seeds from it), `downloads` (outside the watch folder), `removed` (its upload was removed from the history) or `moved` (the upload's file is another one now, or the path is the merged file's). `inputs/delete` deletes the chosen files of a `MERGED` pair (409 otherwise): `uploadIds` one or both of its two uploads (400 for none or another one). Each is checked first: one whose `state` is neither `present` nor `missing` answers 409 `<file> cannot be deleted: <why>` and nothing is deleted. The upload of a `MERGED` file gets `holdMessage` `Merged into <file> (file deleted)`; a file already on a server (`COMPLETED`) loses only its copy here, its upload stays as it is. It returns the pair.
 
+## Publishing API
+
+The missing films of what you uploaded to a UNIT3D tracker (`PUBLISH_ENABLED=true`), see [Missing films](usage.md#missing-films). `GET /api/publish` always answers; with the module off every other path answers 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` is `sagas`, `lists` (the collections from MDBList) or `series`.
+
+### Publishing Status
+
+```
+GET /api/publish
+```
+
+**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `BOOKRR_URL`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`), `done` and `total` say how far it is.
+
+### Publishing Settings
+
+```
+GET /api/publish/settings
+PUT /api/publish/settings
+```
+
+Administrators only. **Response (GET):** `{ "settings": [{ "key": "UNIT3D_URL", "value": "https://tracker.example.org", "secret": false, "set": true, "locked": true }, …], "tmdb": true }`. A key (`secret`) is never sent back: `value` is `""`, `set` says whether there is one. `locked`: given by its environment variable, which wins: it cannot be changed here. `tmdb`: `TMDB_API_KEY` is set.
+
+**Body (PUT):** the settings to change, `{ "BOOKRR_URL": "http://192.0.2.10:8080", "MDBLIST_API_KEY": "…" }`; `""` removes the saved value. Addresses must be `http(s)`, `PUBLISH_CHECK_AT` a time of day (`03:00`). The worker thread starts again with them. **Response:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 for an unknown or locked setting, or an invalid value.
+
+### Missing Films
+
+```
+GET /api/publish/missing/:kind
+```
+
+**Response:** 200 OK:
+
+```json
+{
+  "ready": true,
+  "missingSettings": [],
+  "state": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "...": "..." },
+  "checkedAt": "2026-12-19T03:01:40Z",
+  "checkAt": "04:00",
+  "groups": [
+    {
+      "kind": "saga",
+      "key": "collection:900100",
+      "title": "Starfall Collection",
+      "status": "ok",
+      "units": [{ "number": 1, "name": "Starfall", "airDate": "2017-03-10", "tmdbId": 900101, "id": 900101, "versions": [...] }],
+      "rows": [...],
+      "parts": [{ "unit": 1, "state": "mine", "best": { "id": 7001, "name": "Starfall.2017.2160p…-NOVALUX", "quality": "2160p Remux DV HDR ITA ENG", "mine": true, "...": "..." }, "mark": "", "accepted": 0, "threshold": null }],
+      "partTotals": { "missing": 4, "available": 1, "below": 1, "absent": 1, "banned": 1 },
+      "threshold": { "type": "Remux", "resolution": "2160p", "lang": "ITA" },
+      "customThreshold": false,
+      "hidden": false,
+      "completed": false,
+      "...": "..."
+    }
+  ],
+  "prefs": { "type": "Remux", "resolution": "2160p", "lang": "ITA", "othersCount": false },
+  "bannedGroups": ["EXAMPLEBAN"],
+  "types": ["Full Disc", "Remux", "Encode", "WEB-DL", "WEBRip", "HDTV"],
+  "resolutions": ["480p", "576p", "720p", "1080p", "2160p", "4320p"]
+}
+```
+
+The results of the last check with your choices applied, in the same shape as bookrr's. `parts`: each part against the minimum quality (`mine`, `available`, `below`, `banned`, `absent`), `null` for a result of an older check (only `rows`, by quality). A part's `unit` is the `number` of its unit; the choices name a unit by its `id` (the TMDB id of a film, the number of a season). `status: "unverifiable"` with a `note` for what cannot be checked. For `lists` also `sources` (the lists followed: `id`, `source`, `path`, `title`, `url`) and `listsDisabledReason` (`""` with an MDBList key).
+
+### Check Now
+
+```
+POST /api/publish/missing/check
+```
+
+**Body:** `{ "kinds": ["sagas"] }`, or nothing for every kind. **Response:** 202 Accepted `{ "status": { ... } }`; 409 while settings are missing. One check at a time: one asked while another runs follows it.
+
+### Minimum Quality, Banned Groups
+
+```
+PUT /api/publish/missing/:kind/prefs
+PUT /api/publish/missing/banned-groups
+```
+
+**Body (prefs):** `{ "type": "Remux", "resolution": "2160p", "lang": "ITA", "othersCount": false }` (`""` for any). **Body (banned groups):** `{ "groups": ["EXAMPLEBAN"] }`, the whole list, for every kind; letters and digits only. **Response:** 200 OK with what was saved; 400 for an invalid value.
+
+### Choices
+
+```
+POST   /api/publish/missing/:kind/marks
+DELETE /api/publish/missing/:kind/marks
+```
+
+**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (the group, or with `quality` one of its rows), `complete` (the group as it is now), `accept` (a torrent of others for a unit: `unit` and `torrent`), `ignore` (a unit), `threshold` (a minimum quality of its own, `{ "threshold": { "type": "Encode", "resolution": "2160p", "lang": "ITA" } }`, for the group with `unit: 0` or for a unit). `quality` is the key of a row, `""` for every row. `accept` and `ignore` exclude each other. **Response:** 200 OK with the choice saved (POST), 204 No Content (DELETE); 400 for an invalid one, 404 for an unknown group.
+
+### Lists from MDBList
+
+```
+POST   /api/publish/missing/lists/sources
+DELETE /api/publish/missing/lists/sources/:id
+```
+
+**Body (POST):** `{ "url": "https://mdblist.com/lists/user/list-name", "title": "" }` (the title of the list on MDBList when empty). The list must be public; it is checked at once. **Response:** 201 Created with the list; 400 without an MDBList key or for an address that is not a list, 404 when MDBList does not find it, 409 when it is followed already. DELETE removes the list, its collection and the choices on it: 204 No Content.
+
+### Import from bookrr
+
+```
+POST /api/publish/missing/import
+```
+
+Administrators only. **Body:** the file bookrr exports (`GET /api/export/plan` there, `format: 1`), up to 64 MB. Its results, choices, lists, minimum qualities and banned groups replace those here, in one transaction; the plan in it is not read yet. **Response:** 200 OK `{ "groups": 12, "marks": 30, "lists": 2 }`; 400 for a file that is not bookrr's export, or of another format.
+
 ## Logs API
 
 ```
@@ -1526,6 +1633,9 @@ The copy of a twin from another machine moved on (`{ "type": "twin-fetch", "uplo
 
 #### merge-pair-updated, merge-pair-progress, merge-pair-removed
 A merge pair changed (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE", "ended": true }`; `ended` is true only when an analysis or a merge has just ended, false for any other change, such as a point marked by hand saved, since 0.67.3), its analysis moved on (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), or it was removed.
+
+#### publish-status
+The state of the publishing module changed: its settings, or the check of the missing films (started, moved on, ended). `{ "type": "publish-status", "status": { ... } }`, the same as `GET /api/publish`.
 
 #### upload-skipped
 Upload skipped (no Italian content).

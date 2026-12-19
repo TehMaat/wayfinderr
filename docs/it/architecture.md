@@ -17,6 +17,7 @@ HTTP vedi [API](api.md).
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | L'interfaccia web, e un proxy sulla stessa origine: `/api`, `/health` e il WebSocket `/ws` vanno al backend (rewrite di `next.config.js`, `BACKEND_URL` compilato dentro). L'unico container con porte pubblicate |
 | **HTTPS integrato** (facoltativo) | `https` di Node.js, nel container del frontend (`server.js`, `https/`) | Con `HTTPS_DOMAIN`: la porta dell'app (3000) parla solo HTTPS, con il certificato copiato a mano nel volume `wayfinderr-certs` (ricaricato quando cambia); le richieste e il WebSocket vanno a Next.js sulla 3100 (`127.0.0.1`) con gli `X-Forwarded-*` presi dalla connessione ([Messa in servizio](deployment.md#https-integrato)) |
 | **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Osserva la cartella, legge le tracce (ffprobe), mette in coda e fa i caricamenti (SFTP), i rip, i merge, la pulizia dei torrent, le pubblicazioni; API REST ed eventi dal vivo |
+| **Modulo della pubblicazione** (facoltativo) | Un worker `worker_threads` nel backend (`modules/publish`) | Con `PUBLISH_ENABLED`: i film mancanti di quello che è stato caricato su un tracker UNIT3D. I controlli (bookrr, TMDB, il tracker, MDBList) girano in un loro thread con un suo client Prisma, così i caricamenti e l'API non li aspettano mai; le route leggono i risultati dal database ([Mancanti](usage.md#mancanti)) |
 | **Database** | SQLite (Prisma, migrazioni in `backend/prisma/migrations`) | Server, caricamenti, rip, client, coppie da unire, impostazioni, gli utenti. Nel volume `wayfinderr-data` |
 | **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide la cartella osservata con il backend: il backend scrive un file di lavoro in `<cartella osservata>/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
 | **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `<cartella osservata>/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
@@ -68,6 +69,10 @@ Ogni passo manda un evento sul WebSocket (`upload-started`, `progress`, `upload-
 - Un film lo scrive una cosa alla volta: un merge aspetta il rip, l'estrazione o l'unione in corso,
   e il rip successivo aspetta il merge.
 - Un comando del tracker alla volta per server.
+- Un controllo dei mancanti alla volta, nel thread del worker della pubblicazione. Scrive lo stesso
+  file SQLite del thread principale: il database è in modalità WAL (accesa all'avvio) e una scrittura
+  aspetta l'altra fino a 5 secondi (il busy timeout di Prisma). Un worker che si ferma riparte dopo
+  5 s, 10 s, 20 s… (al massimo 30 minuti), di nuovo 5 s quando funziona.
 
 ## Struttura del codice
 
@@ -80,7 +85,10 @@ backend/
     ├── config/               variabili d'ambiente, logger pino
     ├── middleware/           blocco delle richieste cross-site, controllo di sessione / chiave API, solo amministratori
     ├── routes/               API REST: auth (e il suo oidc), users, access, servers, space, uploads, release, clients,
-    │                         source-torrents, rips, merge, system, logs
+    │                         source-torrents, rips, merge, system, logs, publish
+    ├── modules/publish/      il modulo della pubblicazione: service.ts (thread principale) avvia worker.ts
+    │                         (i controlli: checker.ts, gaps.ts; i client bookrr.ts, tmdb.ts, unit3d.ts,
+    │                         mdblist.ts), store.ts, settings.ts, import.ts (da bookrr)
     └── services/
         ├── fileWatcher.ts    la cartella osservata
         ├── mediaInfo.ts      ffprobe
@@ -126,7 +134,8 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `SourceTorrent` | Un .torrent mandato prima che esista il suo caricamento, tenuto per sempre |
 | `MergePair` / `MergePlan` | Due file uniti con Dyadrr (analisi, report, merge), e coppie previste prima che arrivino i loro file |
 | `User` | Un utente locale: nome utente, hash scrypt, ruolo (`ADMIN`, `USER`), versione dei token (le sue sessioni), chiave API, disattivato, password da cambiare, l'account OIDC collegato (issuer + subject, unico, e il suo nome) |
-| `Setting` | Chiave/valore: la chiave delle sessioni, le impostazioni di accesso salvate nella pagina Accesso, le esclusioni dei rip, le scelte del merge |
+| `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | I mancanti: il risultato di ogni serie, saga e collezione (JSON, come in bookrr), le scelte fatte, le liste seguite su MDBList |
+| `Setting` | Chiave/valore: la chiave delle sessioni, le impostazioni di accesso salvate nella pagina Accesso, le esclusioni dei rip, le scelte del merge, le impostazioni e le opzioni della pubblicazione (`publish_*`) |
 
 Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).
 

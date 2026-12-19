@@ -107,6 +107,27 @@ Ci sono tutti nell'immagine Docker; in locale installali, oppure indica dove sta
 | `MERGE_VIDEO_CHECK` | `off` | Il controllo del video di Dyadrr quando i punti di controllo di una coppia non vanno d'accordo: `off`, `diagnose` (il rifiuto dice se il video è a uno spostamento costante) o `merge` (la coppia si può unire allo spostamento del video, dopo che lo confermi). Decodifica il video: minuti in più con poche CPU. Il valore iniziale: lo cambia **Scelte** nella pagina **Merge**. Vedi [Controllo del video](usage.md#merge-con-dyadrr) |
 | `LOCAL_RELEASE_DIR` | – | La cartella di pubblicazione di una pubblicazione locale (`SEEDING_DIR`), come la vede il backend, in sola lettura: un film pubblicato in locale va in coppia dove è in seeding, e Dyadrr lo legge come `/data/seeding`. Vuota: non montata. *Fissa nel compose* (`/seeding`) |
 
+### Pubblicazione
+
+Il modulo della pubblicazione (la pagina **Mancanti**): le serie, le saghe e le collezioni che hai caricato su un tracker UNIT3D, e le parti che lì mancano ancora. Vedi [Mancanti](usage.md#mancanti). Gira dentro il backend, in un suo thread, sullo stesso database.
+
+Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni sono anche nell'interfaccia (**Mancanti** → il pulsante delle impostazioni, solo amministratori): una variabile impostata qui vince sempre e là il campo è bloccato; tolta (o vuota), vale il valore salvato nell'interfaccia, altrimenti il predefinito. Le chiavi non si rivedono mai.
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `PUBLISH_ENABLED` | `false` | Accende il modulo: la pagina **Mancanti** e il suo controllo notturno |
+| `UNIT3D_URL` | – | L'indirizzo del tracker, es. `https://tracker.example.org` |
+| `UNIT3D_API_KEY` | – | La tua chiave API sul tracker (impostazioni → chiave API): i torrent di una serie, di una saga, di un film |
+| `BOOKRR_URL` | – | L'indirizzo di bookrr, es. `http://192.0.2.10:8080`: i tuoi upload si leggono da lì (`GET /api/releases`) |
+| `BOOKRR_USER` | – | L'utente di bookrr, se ne chiede uno |
+| `BOOKRR_PASSWORD` | – | La password di bookrr |
+| `MDBLIST_API_KEY` | – | Chiave di mdblist.com (preferenze dell'account): solo per le collezioni dalle liste di MDBList |
+| `PROWLARR_URL` | – | L'indirizzo di Prowlarr, per il piano (arriva con la issue #206) |
+| `PROWLARR_API_KEY` | – | La chiave API di Prowlarr |
+| `PUBLISH_CHECK_AT` | `04:00` | Ora del controllo notturno, nel fuso orario del backend: UTC in Docker, se non aggiungi `TZ` (es. `TZ=Europe/Rome`) all'`environment` del backend |
+
+Il controllo vuole anche `TMDB_API_KEY` (sopra): le stagioni di una serie, i film di una saga.
+
 ## Frontend (alla build)
 
 Compilate da `next build` (`npm run build`, o gli argomenti della build Docker): cambiarle vuol dire
@@ -158,5 +179,7 @@ osservata.
 | **Merge** → *Scelte* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
 | **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |
+| **Mancanti** → impostazioni (amministratori) | Impostazioni di tracker, bookrr, MDBList e Prowlarr (`UNIT3D_*`, `BOOKRR_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
+| **Mancanti** | Qualità minima, gruppi di release bannati, liste seguite su MDBList, le scelte su ogni parte |
 | Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), collega o scollega il tuo account OIDC, uscita da tutti i dispositivi (i tuoi) |
 | Barra laterale | Tema e colore d'accento (tenuti nel browser) |
