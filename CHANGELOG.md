@@ -4,6 +4,17 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-19
+
+### New
+
+- **Missing films**: a new page, under *Publishing* in the sidebar, moved from bookrr. For every series, saga and collection you uploaded to a UNIT3D tracker it shows the parts still missing there, whether others uploaded them, and their torrents: on the left the list with a bar of how each part stands, on the right the one chosen part by part, or by quality. Minimum quality (of a tab, of a saga, of one film), banned release groups, *Accept as is*, *Ignore*, *Mark complete*, *Hide*, and collections from the lists you follow on MDBList. The check runs every night (`PUBLISH_CHECK_AT`) and with *Check now*, in a worker thread of the backend, so uploads and the API never wait for it. The results, choices and lists of bookrr are imported from its export file (#205).
+
+### Upgrade notes
+
+- **Missing films** is off until `PUBLISH_ENABLED=true`. It needs `UNIT3D_URL`, `UNIT3D_API_KEY`, `BOOKRR_URL` (with `BOOKRR_USER` and `BOOKRR_PASSWORD` when bookrr asks for them) and `TMDB_API_KEY`; `MDBLIST_API_KEY` only for the collections. They can be set in `.env` (they then win and are locked in the GUI) or in the page's settings. See *Publishing* in the configuration docs (#205).
+- With the module on, the database switches to WAL mode at start (`wayfinderr.db-wal` and `-shm` appear next to it): back up the three files together, or with the backend stopped (#205).
+
 ## [0.68.0] - 2026-12-19
 
 ### New

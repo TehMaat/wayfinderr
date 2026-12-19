@@ -20,6 +20,7 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 - [Release on the tracker](#release-on-the-tracker)
 - [Release locally](#release-locally)
 - [Merge with Dyadrr](#merge-with-dyadrr)
+- [Missing films](#missing-films)
 - [Logs](#logs)
 - [Look and feel](#look-and-feel)
 
@@ -461,6 +462,52 @@ The `dyadrr` service mounts the watch folder writable as `/data/watch` (the job 
 **Deleting the two files.** Two files kept after a merge are deleted with **Delete files…**, as soon as the merge is done: on the pair's card, in its row of the **Merged** tab (the file icon) and on the page of either file (**Delete file…** in its **Merge** card, that file ticked). It lists the two files: tick one, the other or both. Only a file in the watch folder can go; the others are greyed out with the reason: a film released locally seeds from it (never deleted), it is in the downloads (they belong to the torrent client), it was deleted already, or its upload was removed from the history. A file already on a server before the merge loses only its copy here; one already gone from the watch folder is only recorded as deleted. The merged file is never touched. The card and the table then show which files were deleted.
 
 ![Delete files…: which of the two files to delete](../img/screenshot/en/merge-delete-files-dark.png)
+
+## Missing films
+
+The **Missing films** page (under *Publishing* in the sidebar) is for those who upload to a UNIT3D tracker: for every series, saga and collection you uploaded something of, it tells which parts are still missing on the tracker and whether others uploaded them. It came from bookrr, which keeps only the archive ([Moving from bookrr](#moving-from-bookrr)).
+
+Turn it on with `PUBLISH_ENABLED=true`, then fill in its settings (the settings button on the page, administrators only, or the variables in [Configuration](configuration.md#publishing)): the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`), bookrr (`BOOKRR_URL`, and its user and password when it asks for them), and `TMDB_API_KEY`, the same of the rips. Your uploads are read from bookrr, which already follows the tracker; the seasons of a series and the films of a saga from TMDB; the torrents of each one from the tracker. The chips at the top say what is set; while something is missing the page says what, and the check does not run.
+
+**The check.** It runs every night at `PUBLISH_CHECK_AT` (04:00 by default) and with **Check now**, one at a time, in a thread of its own: the rest of Wayfinderr goes on as usual. The requests to TMDB, the tracker and MDBList are spaced out and wait when a site asks to; a failed check keeps the last results. The sidebar shows a spinner while it runs, and the page how far it is.
+
+**The page.** Three tabs, each with how many have something missing:
+
+- **Sagas**: the sagas on TMDB of the films you uploaded, in order of release; a film not out yet does not count;
+- **Collections**: the lists of films you follow on MDBList ([Lists](#collections-from-mdblist));
+- **Series**: the series you uploaded at least one season pack of (`S01`, `S01-S05`, `Complete`); single episodes do not count.
+
+On the left, one card each, the most missing first and the complete ones at the bottom, with a bar of its parts coloured by how each stands: **Mine** (you uploaded it at least in the minimum quality), **By others** (others did), **Below the minimum** (on the tracker only below it), **Banned groups only** (in the minimum quality only from banned groups), **Absent** (not on the tracker), in grey what you accepted, ignored or marked complete. The ones that cannot be checked (no TMDB id on the tracker, not on TMDB) are listed apart, with the reason.
+
+On the right the one chosen, part by part: its state, its best version on the tracker, and, opened, every torrent that holds it with its quality, group and who uploaded it. A part by others counts as missing too, unless the minimum quality says otherwise (*What others uploaded counts as present*).
+
+![Missing films: a saga, a film opened on its torrents](../img/screenshot/en/publish-missing-dark.png)
+
+**Minimum quality.** Below it a release does not count, neither yours nor of others: a type (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), a resolution and an audio language (a release with unknown languages, or only MULTI, counts as having it). **Minimum quality** at the top sets the one of the tab, with the switch *What others uploaded counts as present*; the *Minimum* badge of a saga sets one of its own for it, and **Minimum quality of this film…** one for a single part.
+
+![Minimum quality of the sagas](../img/screenshot/en/publish-minimum-quality-dark.png)
+
+**Choices.** On a part: **Accept as is** on a torrent of others (that one is fine: the part is not missing), **Ignore** (it does not count), each with its undo. On the whole: **Mark complete** (nothing is missing as it is now; a part out later counts again) and **Hide** (out of the list; **Show the hidden ones** at the bottom brings it back).
+
+**Banned groups.** A release of a banned group does not count: a part found only from them stays missing as *Banned groups only*. **Banned groups** at the top lists them; the shield next to a torrent bans its group, or lets it back. The group is the part after the last dash of the name, whatever the case, for series, sagas and collections alike.
+
+![Banned groups](../img/screenshot/en/publish-banned-groups-dark.png)
+
+**By quality.** **By quality** shows, instead of the parts, a row for each quality you uploaded the collection in, with a cell per part: *Mine*, *By others*, *Other qualities* (on the tracker only in other ones), *Banned groups only*, *Absent*. A cell opens on its torrents, with *Accept as is* and *Ignore* for that quality only; the eye hides a whole row. The choice is kept by the browser, for each tab. Series checked before this version are shown only this way until the next check.
+
+![A series by quality](../img/screenshot/en/publish-missing-series-dark.png)
+
+### Collections from MDBList
+
+With an MDBList key (`MDBLIST_API_KEY`, from your account preferences on mdblist.com) the **Collections** tab follows lists of films: **Lists** → paste the link of a public list (`https://mdblist.com/lists/user/list-name`; an IMDb or Trakt list copied there works too) → **Follow**. A new list is checked at once, the others every night, one request to MDBList each. **Unfollow** removes the collection and the choices on its films; the list on MDBList does not change.
+
+![The lists followed on MDBList](../img/screenshot/en/publish-lists-dark.png)
+
+### Moving from bookrr
+
+bookrr exports its missing films with **Settings → Plan → Export plan and missing films** (bookrr 0.46 or later). In Wayfinderr, the settings button of **Missing films** → **Import from bookrr** → **Choose the file**: the results, your choices, the minimum qualities, the banned groups and the lists followed replace those here, so the import can be repeated. The plan in the same file is not read yet (issue #206). Then switch on **Plan moved** in bookrr: it stops checking and its pages become read only.
+
+![The publishing settings, with the import from bookrr](../img/screenshot/en/publish-settings-dark.png)
 
 ## Logs
 

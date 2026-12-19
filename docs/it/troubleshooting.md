@@ -13,6 +13,7 @@ senza terminale.
 - [Rip](#rip)
 - [Pulizia dei torrent e pubblicazione](#pulizia-dei-torrent-e-pubblicazione)
 - [Merge](#merge)
+- [Mancanti](#mancanti)
 - [Database](#database)
 - [Chiedere aiuto](#chiedere-aiuto)
 
@@ -444,6 +445,28 @@ Il file tenuto dice perché, dopo *it cannot be fetched:*; **Recupera gemello…
   (a uno serve l'audio italiano, all'altro no).
 - Una copia interrotta (rete, riavvio) riprende da dov'era: **Recupera gemello…** → **Riprendi la
   copia**.
+
+## Mancanti
+
+### La pagina dice cosa serve al controllo, e **Controlla ora** è grigio
+
+Il controllo parte solo quando sono impostati il tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`), bookrr (`BOOKRR_URL`) e `TMDB_API_KEY`: in `.env` o nelle impostazioni della pagina ([Configurazione](configuration.md#pubblicazione)). Una variabile impostata nell'ambiente vince sull'interfaccia, dove il suo campo è bloccato: cambiala in `.env` e ricrea il backend.
+
+### "bookrr ha rifiutato l'accesso" o "bookrr non legge il tracker"
+
+Gli upload si leggono da `GET /api/releases` di bookrr: controlla `BOOKRR_USER` e `BOOKRR_PASSWORD` con l'accesso di bookrr, e che bookrr abbia il suo tracker impostato (è bookrr a seguirlo). Il chip *L'ultimo controllo non è riuscito* in alto mostra il messaggio; la pagina **Log** ha ogni passo (`module: publish`).
+
+### Una serie o un film è in *Non controllabili*
+
+Il suo torrent sul tracker non ha un id TMDB (né un id TVDB o IMDb che porti a uno), o TMDB non lo conosce: il motivo è lì accanto. Correggi gli id sul tracker e aspetta il prossimo controllo.
+
+### Il controllo notturno parte all'ora sbagliata
+
+`PUBLISH_CHECK_AT` è nel fuso orario del backend, UTC in Docker: aggiungi `TZ` (es. `TZ=Europe/Rome`) all'`environment` del backend.
+
+### "The worker thread stopped, starting it again" nel log
+
+Il thread dei controlli si è fermato (un errore all'avvio, il database non raggiungibile): riparte dopo 5 s, poi 10 s, 20 s…, al massimo ogni 30 minuti. La riga prima dice perché.
 
 ## Database
 

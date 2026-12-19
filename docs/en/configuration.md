@@ -107,6 +107,27 @@ All of them are in the Docker image; for a local run install them, or point thes
 | `MERGE_VIDEO_CHECK` | `off` | Dyadrr's video check when the checkpoints of a pair disagree: `off`, `diagnose` (the refusal says whether the video is at a constant offset) or `merge` (the pair can be merged at the video's offset, after you confirm it). It decodes the video: minutes more with few CPUs. The starting value: **Choices** on the **Merge** page changes it. See [Video check](usage.md#merge-with-dyadrr) |
 | `LOCAL_RELEASE_DIR` | – | The release folder of a local release (`SEEDING_DIR`), as the backend sees it, read only: a film released locally is paired where it seeds, and Dyadrr reads it as `/data/seeding`. Empty: not mounted. *Fixed in compose* (`/seeding`) |
 
+### Publishing
+
+The publishing module (the **Missing films** page): the series, sagas and collections you uploaded to a UNIT3D tracker, and the parts of them still missing there. See [Missing films](usage.md#missing-films). It runs inside the backend, in a thread of its own, on the same database.
+
+Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Missing films** → the settings button, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PUBLISH_ENABLED` | `false` | Turns the module on: the **Missing films** page and its nightly check |
+| `UNIT3D_URL` | – | The tracker's address, e.g. `https://tracker.example.org` |
+| `UNIT3D_API_KEY` | – | Your API key on the tracker (its settings → API key): the torrents of a series, a saga, a film |
+| `BOOKRR_URL` | – | bookrr's address, e.g. `http://192.0.2.10:8080`: your uploads are read from it (`GET /api/releases`) |
+| `BOOKRR_USER` | – | bookrr's user, when it asks for one |
+| `BOOKRR_PASSWORD` | – | bookrr's password |
+| `MDBLIST_API_KEY` | – | mdblist.com key (account preferences): only for the collections from MDBList lists |
+| `PROWLARR_URL` | – | Prowlarr's address, for the plan (coming with issue #206) |
+| `PROWLARR_API_KEY` | – | Prowlarr's API key |
+| `PUBLISH_CHECK_AT` | `04:00` | Time of the nightly check, in the backend's time zone: UTC in Docker, unless you add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment` |
+
+The check also needs `TMDB_API_KEY` (above): the seasons of a series, the films of a saga.
+
 ## Frontend (build time)
 
 Compiled in by `next build` (`npm run build`, or the Docker build arguments): changing them means
@@ -157,5 +178,7 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Merge** → *Choices* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
+| **Missing films** → settings (administrators) | Tracker, bookrr, MDBList and Prowlarr settings (`UNIT3D_*`, `BOOKRR_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
+| **Missing films** | Minimum quality, banned release groups, lists followed on MDBList, the choices on each part |
 | Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |
 | Sidebar | Theme and accent color (kept in the browser) |

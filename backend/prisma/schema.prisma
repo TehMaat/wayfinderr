@@ -387,3 +387,48 @@ model MergePlan {
 
   @@index([status])
 }
+
+// Publishing module (issue #205), switched on by PUBLISH_ENABLED: the films and seasons missing
+// from the collections the user uploaded to the tracker, moved here from bookrr.
+
+// The result of the last check of one collection (a series, a saga, a list of films), as the
+// JSON the page reads (modules/publish/gaps.ts): the table does not need to know its shape
+model PublishGapGroup {
+  kind      String // series | saga | list
+  key       String // "tmdb:1399", "collection:119", "mdblist:user/slug"
+  title     String @default("")
+  missing   Int    @default(0)
+  data      String @default("{}")
+  checkedAt String // RFC 3339
+
+  @@id([kind, key])
+}
+
+// The user's choices on the results, kept across checks: a collection or one of its qualities
+// hidden ("hide"), marked complete ("complete", value: the parts out then), a torrent of others
+// accepted for a part ("accept"), a part ignored ("ignore"), a minimum quality of its own
+// ("threshold", value: JSON). quality is the key of the quality row, "" for the whole collection
+// or every row; unit is the part (TMDB id of a film, number of a season), 0 for none
+model PublishGapMark {
+  kind      String
+  groupKey  String
+  action    String
+  quality   String @default("")
+  unit      Int    @default(0)
+  torrent   Int    @default(0)
+  value     String @default("")
+  createdAt String // RFC 3339
+
+  @@id([kind, groupKey, action, quality, unit])
+}
+
+// The collections the user follows beyond the sagas: lists of films on MDBList
+model PublishGapList {
+  id        Int    @id @default(autoincrement())
+  source    String // mdblist
+  path      String // user/slug
+  title     String @default("")
+  createdAt String // RFC 3339
+
+  @@unique([source, path])
+}

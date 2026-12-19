@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useAppStore, type RipStatus, type TwinFetch } from './store';
 import { checkSession } from './api';
+import type { PublishStatus } from './publish';
 import { useAuthStore } from './auth';
 import { getWsUrl } from './config';
 import { isArchivedMkv, ripName } from './rips';
@@ -259,6 +260,11 @@ export const useRealtime = () => {
           case 'merge-plan-removed':
             await store.loadMergePlans();
             if (message.status === 'ERROR') toast.error(t('Planned pair not created'), { description: t('See why on the Merge page') });
+            break;
+
+          // The publishing module: its check started, moved on or ended (issue #205)
+          case 'publish-status':
+            store.setPublishStatus(message.status as PublishStatus);
             break;
 
           case 'merge-pair-removed':

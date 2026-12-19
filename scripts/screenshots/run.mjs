@@ -110,6 +110,8 @@ const main = async () => {
     RIP_SOURCE_DIR: path.join(tmp, 'downloads'),
     RIP_ENABLED: 'true',
     MERGE_ENABLED: 'true',
+    // The missing films (issue #205): read from the seeded database, the check never runs
+    PUBLISH_ENABLED: 'true',
     TMDB_API_KEY: '',
     TMDB_API_URL: 'http://127.0.0.1:9/3',
     WAYFINDERR_SETUP_CODE: setupCode,

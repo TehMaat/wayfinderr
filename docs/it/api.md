@@ -1401,6 +1401,113 @@ POST /api/merge/pairs/:id/inputs/delete   { "uploadIds": ["cm3..."] }
 
 Ogni coppia ha `inputFiles`: i suoi due file, ciascuno con `uploadId`, `file`, `deletedAt` (quando Wayfinderr l'ha cancellato, dopo il merge o a mano) e `where` (`watch`, `seeding` o `elsewhere`: si cancella solo uno nella cartella osservata). `inputs` dà i due file di una coppia come stanno ora: `side` (`A` o `B`), `uploadId`, `file`, `filename`, `uploadStatus`, `deletedAt` e `state`: `present` (si può cancellare), `missing` (lì non c'è più nessun file: si può segnare come cancellato), `deleted`, `seeding` (un film pubblicato in locale fa seeding da lì), `downloads` (fuori dalla cartella osservata), `removed` (il suo caricamento è stato tolto dalla cronologia) o `moved` (il file del caricamento ora è un altro, o il percorso è quello del file unito). `inputs/delete` cancella i file scelti di una coppia `MERGED` (409 altrimenti): `uploadIds` uno o tutti e due i suoi caricamenti (400 se nessuno o un altro). Ciascuno si controlla prima: uno con `state` né `present` né `missing` risponde 409 `<file> cannot be deleted: <motivo>` e non si cancella niente. Il caricamento di un file `MERGED` prende `holdMessage` `Merged into <file> (file deleted)`; un file già su un server (`COMPLETED`) perde solo la copia qui, il suo caricamento resta com'è. Restituisce la coppia.
 
+## Publishing API
+
+I film mancanti di quello che hai caricato su un tracker UNIT3D (`PUBLISH_ENABLED=true`), vedi [Mancanti](usage.md#mancanti). `GET /api/publish` risponde sempre; col modulo spento ogni altro percorso risponde 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` è `sagas`, `lists` (le collezioni da MDBList) o `series`.
+
+### Stato della pubblicazione
+
+```
+GET /api/publish
+```
+
+**Risposta:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: le impostazioni che servono ancora prima che il controllo possa girare (`UNIT3D_URL`, `UNIT3D_API_KEY`, `BOOKRR_URL`, `TMDB_API_KEY`); `lists`: è impostata una chiave di MDBList; `check`: `null` finché il thread del worker non dice come sta. Mentre gira, `phase` (`series`, `movies`, `sagas`, `lists`), `done` e `total` dicono a che punto è.
+
+### Impostazioni della pubblicazione
+
+```
+GET /api/publish/settings
+PUT /api/publish/settings
+```
+
+Solo amministratori. **Risposta (GET):** `{ "settings": [{ "key": "UNIT3D_URL", "value": "https://tracker.example.org", "secret": false, "set": true, "locked": true }, …], "tmdb": true }`. Una chiave (`secret`) non torna mai indietro: `value` è `""`, `set` dice se c'è. `locked`: data dalla sua variabile d'ambiente, che vince: qui non si cambia. `tmdb`: `TMDB_API_KEY` è impostata.
+
+**Body (PUT):** le impostazioni da cambiare, `{ "BOOKRR_URL": "http://192.0.2.10:8080", "MDBLIST_API_KEY": "…" }`; `""` toglie il valore salvato. Gli indirizzi devono essere `http(s)`, `PUBLISH_CHECK_AT` un'ora del giorno (`03:00`). Il thread del worker riparte con queste. **Risposta:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 per un'impostazione sconosciuta o bloccata, o un valore non valido.
+
+### Mancanti
+
+```
+GET /api/publish/missing/:kind
+```
+
+**Risposta:** 200 OK:
+
+```json
+{
+  "ready": true,
+  "missingSettings": [],
+  "state": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "...": "..." },
+  "checkedAt": "2026-12-19T03:01:40Z",
+  "checkAt": "04:00",
+  "groups": [
+    {
+      "kind": "saga",
+      "key": "collection:900100",
+      "title": "Starfall Collection",
+      "status": "ok",
+      "units": [{ "number": 1, "name": "Starfall", "airDate": "2017-03-10", "tmdbId": 900101, "id": 900101, "versions": [...] }],
+      "rows": [...],
+      "parts": [{ "unit": 1, "state": "mine", "best": { "id": 7001, "name": "Starfall.2017.2160p…-NOVALUX", "quality": "2160p Remux DV HDR ITA ENG", "mine": true, "...": "..." }, "mark": "", "accepted": 0, "threshold": null }],
+      "partTotals": { "missing": 4, "available": 1, "below": 1, "absent": 1, "banned": 1 },
+      "threshold": { "type": "Remux", "resolution": "2160p", "lang": "ITA" },
+      "customThreshold": false,
+      "hidden": false,
+      "completed": false,
+      "...": "..."
+    }
+  ],
+  "prefs": { "type": "Remux", "resolution": "2160p", "lang": "ITA", "othersCount": false },
+  "bannedGroups": ["EXAMPLEBAN"],
+  "types": ["Full Disc", "Remux", "Encode", "WEB-DL", "WEBRip", "HDTV"],
+  "resolutions": ["480p", "576p", "720p", "1080p", "2160p", "4320p"]
+}
+```
+
+I risultati dell'ultimo controllo con le tue scelte applicate, nella stessa forma di quelli di bookrr. `parts`: ogni parte rispetto alla qualità minima (`mine`, `available`, `below`, `banned`, `absent`), `null` per un risultato di un controllo più vecchio (solo `rows`, per qualità). Lo `unit` di una parte è il `number` della sua unità; le scelte indicano un'unità col suo `id` (l'id TMDB di un film, il numero di una stagione). `status: "unverifiable"` con una `note` per quello che non si può controllare. Per `lists` anche `sources` (le liste seguite: `id`, `source`, `path`, `title`, `url`) e `listsDisabledReason` (`""` con una chiave di MDBList).
+
+### Controlla ora
+
+```
+POST /api/publish/missing/check
+```
+
+**Body:** `{ "kinds": ["sagas"] }`, o niente per tutti i tipi. **Risposta:** 202 Accepted `{ "status": { ... } }`; 409 finché mancano impostazioni. Un controllo alla volta: uno chiesto mentre un altro gira lo segue.
+
+### Qualità minima, gruppi bannati
+
+```
+PUT /api/publish/missing/:kind/prefs
+PUT /api/publish/missing/banned-groups
+```
+
+**Body (prefs):** `{ "type": "Remux", "resolution": "2160p", "lang": "ITA", "othersCount": false }` (`""` per qualsiasi). **Body (gruppi bannati):** `{ "groups": ["EXAMPLEBAN"] }`, la lista intera, per tutti i tipi; solo lettere e cifre. **Risposta:** 200 OK con quello che è stato salvato; 400 per un valore non valido.
+
+### Scelte
+
+```
+POST   /api/publish/missing/:kind/marks
+DELETE /api/publish/missing/:kind/marks
+```
+
+**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (il gruppo, o con `quality` una sua riga), `complete` (il gruppo com'è adesso), `accept` (un torrent di altri per un'unità: `unit` e `torrent`), `ignore` (un'unità), `threshold` (una qualità minima propria, `{ "threshold": { "type": "Encode", "resolution": "2160p", "lang": "ITA" } }`, per il gruppo con `unit: 0` o per un'unità). `quality` è la chiave di una riga, `""` per tutte. `accept` e `ignore` si escludono. **Risposta:** 200 OK con la scelta salvata (POST), 204 No Content (DELETE); 400 per una non valida, 404 per un gruppo sconosciuto.
+
+### Liste da MDBList
+
+```
+POST   /api/publish/missing/lists/sources
+DELETE /api/publish/missing/lists/sources/:id
+```
+
+**Body (POST):** `{ "url": "https://mdblist.com/lists/user/list-name", "title": "" }` (il titolo della lista su MDBList se vuoto). La lista deve essere pubblica; si controlla subito. **Risposta:** 201 Created con la lista; 400 senza chiave di MDBList o per un indirizzo che non è una lista, 404 quando MDBList non la trova, 409 quando è già seguita. DELETE toglie la lista, la sua collezione e le scelte fatte lì: 204 No Content.
+
+### Import da bookrr
+
+```
+POST /api/publish/missing/import
+```
+
+Solo amministratori. **Body:** il file che esporta bookrr (`GET /api/export/plan` lì, `format: 1`), fino a 64 MB. I suoi risultati, scelte, liste, qualità minime e gruppi bannati sostituiscono quelli di qui, in una sola transazione; il piano che contiene non si legge ancora. **Risposta:** 200 OK `{ "groups": 12, "marks": 30, "lists": 2 }`; 400 per un file che non è l'export di bookrr, o di un altro formato.
+
 ## Logs API
 
 ```
@@ -1526,6 +1633,9 @@ La copia di un gemello da un'altra macchina è andata avanti (`{ "type": "twin-f
 
 #### merge-pair-updated, merge-pair-progress, merge-pair-removed
 Una coppia è cambiata (`{ "type": "merge-pair-updated", "pairId": "pair123", "status": "ELIGIBLE", "ended": true }`; `ended` è true solo quando è appena finita un'analisi o un'unione, false per ogni altro cambio, come un punto segnato a mano salvato, dalla 0.67.3), la sua analisi è andata avanti (`{ "type": "merge-pair-progress", "pairId": "pair123", "phase": "checkpoints", "progress": 40, "done": 12, "total": 30 }`), o è stata tolta.
+
+#### publish-status
+È cambiato lo stato del modulo della pubblicazione: le sue impostazioni, o il controllo dei mancanti (partito, andato avanti, finito). `{ "type": "publish-status", "status": { ... } }`, lo stesso di `GET /api/publish`.
 
 #### upload-skipped
 Caricamento saltato (niente contenuto italiano).

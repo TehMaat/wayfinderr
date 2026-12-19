@@ -13,6 +13,7 @@ filters, without a terminal.
 - [Rips](#rips)
 - [Torrent cleanup and release](#torrent-cleanup-and-release)
 - [Merge](#merge)
+- [Missing films](#missing-films)
 - [Database](#database)
 - [Asking for help](#asking-for-help)
 
@@ -425,6 +426,28 @@ The held file says why, after *it cannot be fetched:*; **Fetch twin…** looks a
   pair (one needs the Italian audio, the other not).
 - A copy that stopped (network, restart) resumes from where it was: **Fetch twin…** → **Resume the
   copy**.
+
+## Missing films
+
+### The page says what the check needs, and **Check now** is greyed out
+
+The check runs only once the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`), bookrr (`BOOKRR_URL`) and `TMDB_API_KEY` are set: in `.env` or in the settings of the page ([Configuration](configuration.md#publishing)). A variable set in the environment wins over the GUI, where its field is locked: change it in `.env` and recreate the backend.
+
+### "bookrr refused the login" or "bookrr does not read the tracker"
+
+The uploads are read from bookrr's `GET /api/releases`: check `BOOKRR_USER` and `BOOKRR_PASSWORD` against bookrr's own login, and that bookrr has its tracker set (it is bookrr that follows it). The *The last check failed* chip at the top of the page shows the message; the **Logs** page has every step (`module: publish`).
+
+### A series or a film is under *Not checkable*
+
+Its torrent on the tracker has no TMDB id (and no TVDB or IMDb id that leads to one), or TMDB does not know it: the reason is next to it. Fix the ids on the tracker and wait for the next check.
+
+### The nightly check runs at the wrong hour
+
+`PUBLISH_CHECK_AT` is in the backend's time zone, UTC in Docker: add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment`.
+
+### "The worker thread stopped, starting it again" in the log
+
+The thread of the checks stopped (an error at start, the database not reachable): it is started again after 5 s, then 10 s, 20 s…, at most every 30 minutes. The line before it says why.
 
 ## Database
 

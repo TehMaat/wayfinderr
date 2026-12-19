@@ -128,6 +128,12 @@ export interface Config {
   RIP: RipConfig;
   MERGE: MergeConfig;
   LOGS: LogsConfig;
+  PUBLISH: PublishConfig;
+}
+
+/** The publishing module (issue #205): the missing films, moved here from bookrr */
+export interface PublishConfig {
+  ENABLED: boolean;
 }
 
 

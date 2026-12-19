@@ -12,6 +12,10 @@ import { writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
 import { fromProbe, type ProbeData } from '../../backend/src/services/mediaInfo';
+import { stored } from '../../backend/src/modules/publish/checker';
+import { KIND_LIST, KIND_SAGA, KIND_SERIES, STATUS_UNVERIFIABLE, buildRows, newGroup, type Group, type Item } from '../../backend/src/modules/publish/gaps';
+import { qualityOf } from '../../backend/src/modules/publish/release';
+import { PrismaGapStore, type StoredGroup } from '../../backend/src/modules/publish/store';
 
 // @prisma/client lives in backend/node_modules
 const backendRequire = createRequire(path.resolve(__dirname, '../../backend/package.json'));
@@ -384,6 +388,195 @@ const endingReport = (fileA: string, fileB: string) => {
     summary: null,
   };
 };
+
+// The missing films of the publishing module (issue #205): sagas, a list and series, made up
+const SITE = 'https://tracker.example.invalid';
+
+type DemoTorrent = { id: number; name: string; type: string; resolution: string; mine?: boolean; units: number[] };
+type DemoUnit = { name: string; date: string; tmdbId?: number };
+
+const demoGroup = (
+  kind: string,
+  key: string,
+  title: string,
+  units: DemoUnit[],
+  torrents: DemoTorrent[],
+  extra: Partial<Group> = {}
+): StoredGroup => {
+  const g = newGroup({ kind, key, title, ...extra });
+  g.units = units.map((u, i) => ({ number: i + 1, name: u.name, airDate: u.date, episodes: kind === KIND_SERIES ? 8 : 0, tmdbId: u.tmdbId, versions: [], id: 0 }));
+  const items: Item[] = torrents.map((tr) => {
+    const quality = qualityOf(tr.name, tr.type, tr.resolution);
+    return { ref: { id: tr.id, name: tr.name, url: `${SITE}/torrents/${tr.id}`, quality: quality.label, mine: !!tr.mine }, quality, units: new Set(tr.units) };
+  });
+  buildRows(g, items);
+  g.mine = items.filter((it) => it.ref.mine).map((it) => it.ref);
+  g.checkedAt = new Date(Date.now() - 6 * 3600_000).toISOString().replace(/\.\d+Z$/, 'Z');
+  return { key: g.key, title: g.title, missing: g.missing, data: JSON.stringify(stored(g)), checkedAt: g.checkedAt };
+};
+
+async function seedPublish() {
+  const store = new PrismaGapStore(prisma);
+  const at = new Date(Date.now() - 6 * 3600_000).toISOString().replace(/\.\d+Z$/, 'Z');
+  let id = 7000;
+  const tor = (name: string, type: string, resolution: string, units: number[], mine = false): DemoTorrent => ({ id: ++id, name, type, resolution, units, mine });
+
+  const sagas = [
+    demoGroup(
+      KIND_SAGA,
+      'collection:900100',
+      'Starfall Collection',
+      [
+        { name: 'Starfall', date: '2017-03-10', tmdbId: 900101 },
+        { name: 'Starfall: Courier II', date: '2021-06-18', tmdbId: 900102 },
+        { name: 'Starfall: Ashfall', date: '2023-02-24', tmdbId: 900103 },
+        { name: 'Starfall: Short Tales', date: '2024-05-03', tmdbId: 900104 },
+        { name: 'Starfall: Origins', date: '2025-10-17', tmdbId: 900105 },
+      ],
+      [
+        tor('Starfall.2017.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.7.1.ITA.ENG-NOVALUX', 'Remux', '2160p', [1], true),
+        tor('Starfall.2017.1080p.BluRay.x264.ITA.ENG-EXAMPLE', 'Encode', '1080p', [1]),
+        tor('Starfall.Courier.II.2021.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-EXAMPLE', 'Remux', '2160p', [2]),
+        tor('Starfall.Ashfall.2023.1080p.WEB-DL.DDP5.1.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [3]),
+        tor('Starfall.Ashfall.2023.720p.WEBRip.ITA-EXAMPLE', 'WEBRip', '720p', [3]),
+        tor('Starfall.Ashfall.2023.1080p.WEB-DL.ENG-PIXELMOTH', 'WEB-DL', '1080p', [3]),
+        tor('Starfall.Short.Tales.2024.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-EXAMPLEBAN', 'Remux', '2160p', [4]),
+      ],
+      { tmdbId: 900100, searchUrl: `${SITE}/torrents?collectionId=900100` }
+    ),
+    demoGroup(
+      KIND_SAGA,
+      'collection:900200',
+      'Iron Tide Collection',
+      [
+        { name: 'Iron Tide', date: '2012-09-14', tmdbId: 900201 },
+        { name: 'Iron Tide: Undertow', date: '2015-11-20', tmdbId: 900202 },
+        { name: 'Iron Tide: Low Water', date: '2019-04-12', tmdbId: 900203 },
+      ],
+      [
+        tor('Iron.Tide.2012.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-NOVALUX', 'Remux', '2160p', [1], true),
+        tor('Iron.Tide.Undertow.2015.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-EXAMPLE', 'Remux', '2160p', [2]),
+      ],
+      { tmdbId: 900200, searchUrl: `${SITE}/torrents?collectionId=900200` }
+    ),
+    demoGroup(
+      KIND_SAGA,
+      'collection:900300',
+      'Ember Road Collection',
+      [
+        { name: 'Ember Road', date: '2008-01-25', tmdbId: 900301 },
+        { name: 'Ember Road: Second Mile', date: '2010-07-09', tmdbId: 900302 },
+        { name: 'Ember Road: Crossing', date: '2013-12-06', tmdbId: 900303 },
+        { name: 'Ember Road: Last Light', date: '2016-03-18', tmdbId: 900304 },
+      ],
+      [
+        tor('Ember.Road.2008.2160p.WEB-DL.DV.HDR.ITA.ENG-NOVALUX', 'WEB-DL', '2160p', [1], true),
+        tor('Ember.Road.Second.Mile.2010.2160p.WEB-DL.HDR.ITA.ENG-NOVALUX', 'WEB-DL', '2160p', [2], true),
+        tor('Ember.Road.Crossing.2013.2160p.WEB-DL.ITA.ENG-EXAMPLE', 'WEB-DL', '2160p', [3]),
+      ],
+      { tmdbId: 900300, searchUrl: `${SITE}/torrents?collectionId=900300` }
+    ),
+    demoGroup(
+      KIND_SAGA,
+      'collection:900400',
+      'Lighthouse Collection',
+      [
+        { name: 'Lighthouse', date: '2004-10-01', tmdbId: 900401 },
+        { name: 'Lighthouse Returns', date: '2007-10-05', tmdbId: 900402 },
+      ],
+      [
+        tor('Lighthouse.2004.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-NOVALUX', 'Remux', '2160p', [1], true),
+        tor('Lighthouse.Returns.2007.2160p.UHD.BluRay.x265.HDR.ITA.ENG-EXAMPLE', 'Encode', '2160p', [2]),
+      ],
+      { tmdbId: 900400, searchUrl: `${SITE}/torrents?collectionId=900400` }
+    ),
+    demoGroup(
+      KIND_SAGA,
+      'collection:900500',
+      'Paper Kites Collection',
+      ['Paper Kites', 'Paper Kites II', 'Paper Kites III'].map((name, i) => ({ name, date: `${2001 + i * 3}-05-11`, tmdbId: 900501 + i })),
+      [tor('Paper.Kites.Trilogy.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-NOVALUX', 'Remux', '2160p', [1, 2, 3], true)],
+      { tmdbId: 900500, searchUrl: `${SITE}/torrents?collectionId=900500` }
+    ),
+    demoGroup(KIND_SAGA, 'title:silent harbor', 'Silent Harbor', [], [], { status: STATUS_UNVERIFIABLE, note: 'no TMDB or IMDb id on the tracker' }),
+  ];
+  // Silent Harbor: the user's upload it comes from
+  const silent = JSON.parse(sagas[5].data);
+  silent.mine = [{ id: 7900, name: 'Silent.Harbor.1999.1080p.BluRay.REMUX.AVC.ITA.ENG-NOVALUX', url: `${SITE}/torrents/7900`, quality: '1080p Remux · ITA ENG', mine: true }];
+  sagas[5].data = JSON.stringify(silent);
+  await store.saveGapGroups(KIND_SAGA, sagas, at);
+  await store.saveGapPrefs(KIND_SAGA, { type: 'Remux', resolution: '2160p', lang: 'ITA', othersCount: false });
+
+  const list = await store.addGapList({ source: 'mdblist', path: 'demo/space-operas', title: 'Space operas' });
+  await store.saveGapGroups(
+    KIND_LIST,
+    [
+      demoGroup(
+        KIND_LIST,
+        `mdblist:${list.path}`,
+        list.title,
+        [
+          { name: 'Hollow Orbit', date: '1986-07-18', tmdbId: 900601 },
+          { name: 'The Glass Fleet', date: '1994-12-09', tmdbId: 900602 },
+          { name: 'Quiet Meridian', date: '2009-02-27', tmdbId: 900603 },
+          { name: 'Beacon of Tarn', date: '2018-08-31', tmdbId: 900604 },
+        ],
+        [
+          tor('Hollow.Orbit.1986.1080p.BluRay.REMUX.AVC.ITA.ENG-NOVALUX', 'Remux', '1080p', [1], true),
+          tor('The.Glass.Fleet.1994.1080p.BluRay.REMUX.AVC.ITA.ENG-EXAMPLE', 'Remux', '1080p', [2]),
+          tor('Beacon.of.Tarn.2018.1080p.WEB-DL.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [4]),
+        ],
+        { sourceUrl: 'https://mdblist.com/lists/demo/space-operas' }
+      ),
+    ],
+    at
+  );
+  await store.saveGapPrefs(KIND_LIST, { type: 'Remux', resolution: '1080p', lang: 'ITA', othersCount: false });
+
+  await store.saveGapGroups(
+    KIND_SERIES,
+    [
+      demoGroup(
+        KIND_SERIES,
+        'tmdb:900700',
+        'Lanterns of Vael',
+        [1, 2, 3, 4].map((n) => ({ name: `Season ${n}`, date: `${2018 + n}-09-0${n}` })),
+        [
+          tor('Lanterns.of.Vael.S01-S02.1080p.WEB-DL.DDP5.1.ITA.ENG-NOVALUX', 'WEB-DL', '1080p', [1, 2], true),
+          tor('Lanterns.of.Vael.S01.2160p.WEB-DL.DV.HDR.ITA.ENG-NOVALUX', 'WEB-DL', '2160p', [1], true),
+          tor('Lanterns.of.Vael.S03.1080p.WEB-DL.DDP5.1.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [3]),
+          tor('Lanterns.of.Vael.S04.720p.WEBRip.ITA-EXAMPLE', 'WEBRip', '720p', [4]),
+        ],
+        { year: '2019', tmdbId: 900700, searchUrl: `${SITE}/torrents?tmdbId=900700` }
+      ),
+      demoGroup(
+        KIND_SERIES,
+        'tmdb:900800',
+        'Northwind Station',
+        [1, 2].map((n) => ({ name: `Season ${n}`, date: `${2020 + n}-03-1${n}` })),
+        [tor('Northwind.Station.S01-S02.1080p.WEB-DL.ITA.ENG-NOVALUX', 'WEB-DL', '1080p', [1, 2], true)],
+        { year: '2021', tmdbId: 900800, searchUrl: `${SITE}/torrents?tmdbId=900800` }
+      ),
+    ],
+    at
+  );
+  await store.saveGapPrefs(KIND_SERIES, { type: 'WEB-DL', resolution: '1080p', lang: 'ITA', othersCount: false });
+
+  // The user's choices: a group banned, a torrent of others accepted, a minimum of its own
+  await store.saveBannedGroups(['EXAMPLEBAN']);
+  const lighthouse = JSON.parse(sagas[3].data) as Group;
+  const returns = lighthouse.units[1];
+  await store.setGapMark({ kind: KIND_SAGA, group: lighthouse.key, action: 'accept', quality: '', unit: 900402, torrent: returns.versions[0].id, value: '' });
+  await store.setGapMark({
+    kind: KIND_SAGA,
+    group: 'collection:900300',
+    action: 'threshold',
+    quality: '',
+    unit: 0,
+    torrent: 0,
+    value: JSON.stringify({ type: 'WEB-DL', resolution: '2160p', lang: 'ITA' }),
+  });
+}
 
 async function main() {
   const alpha = await prisma.server.create({
@@ -903,6 +1096,8 @@ async function main() {
   for (const upload of await prisma.upload.findMany({ where: { status: { notIn: ['COMPLETED', 'MERGED'] } } })) {
     if (upload.filepath.startsWith(watch(''))) writeFileSync(upload.filepath, '', { flag: 'a' });
   }
+
+  await seedPublish();
 
   console.log('Demo data seeded');
 }

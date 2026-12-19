@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ServerType } from './server-types';
 import type { Explanation } from './explain';
 import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi } from './api';
+import { publishApi, type PublishStatus } from './publish';
 
 // HELD: kept for a merge (MERGE_ENABLED), uploaded only when released by hand
 // MERGED: an input of a merge, done through the merged file
@@ -681,6 +682,8 @@ interface AppState {
   mergePlans: MergePlan[];
   // Merging on (MERGE_ENABLED, RIP_LANGUAGE=it): the hold actions are offered
   mergeStatus: MergeStatus | null;
+  // The publishing module (PUBLISH_ENABLED, issue #205): whether it is on and what its check is doing
+  publishStatus: PublishStatus | null;
 
   loadUploads: () => Promise<void>;
   loadServers: () => Promise<void>;
@@ -705,6 +708,8 @@ interface AppState {
   removeMergePair: (id: string) => void;
   loadMergePlans: () => Promise<void>;
   loadMergeStatus: () => Promise<void>;
+  loadPublishStatus: () => Promise<void>;
+  setPublishStatus: (status: PublishStatus) => void;
   applyMergeProgress: (id: string, phase: string | null, progress: number | null) => void;
 }
 
@@ -732,6 +737,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mergePairsLoaded: false,
   mergePlans: [],
   mergeStatus: null,
+  publishStatus: null,
 
   loadUploads: async () => {
     const { data } = await uploadsApi.listUploads({ limit: UPLOADS_LIMIT });
@@ -818,6 +824,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().loadMergePairs(),
       get().loadMergePlans(),
       get().loadMergeStatus(),
+      get().loadPublishStatus(),
       get().loadDisks(),
       get().loadClients(),
     ]);
@@ -933,6 +940,17 @@ export const useAppStore = create<AppState>((set, get) => ({
       // Unknown: the hold actions stay hidden
     }
   },
+
+  loadPublishStatus: async () => {
+    try {
+      const { data } = await publishApi.status();
+      set({ publishStatus: data });
+    } catch {
+      // Unknown: the section stays hidden
+    }
+  },
+
+  setPublishStatus: (status) => set({ publishStatus: status }),
 
   // A late progress event must not bring back an analysis that has ended
   applyMergeProgress: (id, phase, progress) =>

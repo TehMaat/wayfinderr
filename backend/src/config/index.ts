@@ -78,6 +78,10 @@ export const loadConfig = (): Config => {
         ...(seedingDir ? [{ name: 'seeding', dir: seedingDir }] : []),
       ],
     },
+    // The publishing module (issue #205): off by default; its settings are in modules/publish/settings.ts
+    PUBLISH: {
+      ENABLED: process.env.PUBLISH_ENABLED === 'true',
+    },
     LOGS: {
       DIR: path.resolve(process.env.LOG_DIR || path.join(dataDir(databaseUrl), 'logs')),
       RETENTION_DAYS: wholeNumber(process.env.LOG_RETENTION_DAYS, 30),

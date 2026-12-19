@@ -4,6 +4,7 @@ flowchart LR
   subgraph HOST["Docker host (or this PC, without Docker)"]
     F["Frontend<br/><i>Next.js · port 3000, HTTP or HTTPS</i><br/>pages + proxy /api, /ws"]
     K["Backend<br/><i>Express · port 3001</i><br/>watcher, queue, ripper"]
+    PW["Publishing worker thread<br/><i>optional · in the backend</i><br/>the missing films"]:::opt
     DB[("SQLite<br/><i>Prisma · data volume</i><br/>uploads, rips, servers, users")]
     W["Watch folder<br/><i>the .mkv files</i><br/>+ .wayfinderr/ job files"]
     MK["MakeMKV container<br/><i>optional · rips the discs</i><br/>GUI on port 5800"]:::opt
@@ -14,11 +15,20 @@ flowchart LR
     Q["qBittorrent<br/><i>WebUI API · downloads</i><br/>torrent cleanup, local release"]
     T["TMDB<br/><i>film titles in every language</i><br/>file names, name matching"]
     Q2["qBittorrent of another machine<br/><i>optional · search only, never changed</i><br/>twins for a merge, copied over SSH"]:::opt
+    UT["UNIT3D tracker<br/><i>optional · API key</i><br/>torrents of series, sagas, films"]:::opt
+    BK["bookrr<br/><i>optional · the user's uploads</i><br/>GET /api/releases"]:::opt
+    ML["MDBList<br/><i>optional · lists of films</i>"]:::opt
     O["OIDC provider<br/><i>optional · Authentik, Keycloak…</i><br/>sign-in of the users who linked it"]:::opt
   end
   B -- "pages, /api, /ws (HTTP or HTTPS)" --> F
   F -- "proxy" --> K
   K --> DB
+  K -- "starts, messages" --> PW
+  PW --> DB
+  PW -- "HTTP APIs" --> UT
+  PW -- "HTTP API" --> BK
+  PW -- "HTTP API" --> ML
+  PW -- "HTTP API" --> T
   K -- "watches" --> W
   MK <-- "jobs" --> W
   DY <-- "jobs" --> W

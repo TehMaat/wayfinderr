@@ -20,6 +20,7 @@ Cosa fa ogni pagina di Wayfinderr, e come si imposta ogni funzione. Per installa
 - [Pubblicazione sul tracker](#pubblicazione-sul-tracker)
 - [Pubblicazione locale](#pubblicazione-locale)
 - [Merge con Dyadrr](#merge-con-dyadrr)
+- [Mancanti](#mancanti)
 - [Log](#log)
 - [Aspetto](#aspetto)
 
@@ -462,6 +463,52 @@ Il servizio `dyadrr` monta la cartella osservata scrivibile come `/data/watch` (
 **Cancellare i due file.** I due file tenuti dopo un merge si cancellano con **Cancella i file…**, appena il merge è fatto: sulla scheda della coppia, nella sua riga della scheda **Unite** (l'icona del file) e nella pagina di ciascuno dei due file (**Cancella il file…** nella sua scheda **Merge**, con quel file spuntato). Elenca i due file: si spunta l'uno, l'altro o tutti e due. Si cancella solo un file nella cartella osservata; gli altri sono spenti con il motivo: un film pubblicato in locale fa seeding da lì (non si cancella mai), è nei download (sono del client torrent), è già cancellato, o il suo caricamento è stato tolto dalla cronologia. Un file già su un server prima del merge perde solo la copia qui; uno già sparito dalla cartella osservata si segna solo come cancellato. Il file unito non si tocca mai. La scheda e la tabella mostrano poi quali file sono stati cancellati.
 
 ![Cancella i file…: quale dei due file cancellare](../img/screenshot/it/merge-delete-files-dark.png)
+
+## Mancanti
+
+La pagina **Mancanti** (sotto *Pubblicazione* nella barra laterale) è per chi carica su un tracker UNIT3D: per ogni serie, saga e collezione di cui hai caricato qualcosa, dice quali parti mancano ancora sul tracker e se le hanno caricate altri. Arriva da bookrr, che tiene solo l'archivio ([Spostamento da bookrr](#spostamento-da-bookrr)).
+
+Si accende con `PUBLISH_ENABLED=true`, poi si completano le sue impostazioni (il pulsante delle impostazioni nella pagina, solo amministratori, o le variabili in [Configurazione](configuration.md#pubblicazione)): il tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`), bookrr (`BOOKRR_URL`, più utente e password se li chiede) e `TMDB_API_KEY`, la stessa dei rip. I tuoi upload si leggono da bookrr, che segue già il tracker; le stagioni di una serie e i film di una saga da TMDB; i torrent di ognuno dal tracker. I chip in alto dicono cosa è impostato; finché manca qualcosa la pagina dice cosa, e il controllo non parte.
+
+**Il controllo.** Gira ogni notte alle `PUBLISH_CHECK_AT` (le 04:00 se non lo cambi) e con **Controlla ora**, uno alla volta, in un suo thread: il resto di Wayfinderr va avanti come sempre. Le richieste a TMDB, al tracker e a MDBList sono distanziate e aspettano quando un sito lo chiede; un controllo non riuscito tiene gli ultimi risultati. La barra laterale mostra una rotellina mentre gira, la pagina a che punto è.
+
+**La pagina.** Tre schede, ognuna con quante hanno qualcosa che manca:
+
+- **Saghe**: le saghe su TMDB dei film che hai caricato, in ordine di uscita; un film non ancora uscito non conta;
+- **Collezioni**: le liste di film che segui su MDBList ([Liste](#collezioni-da-mdblist));
+- **Serie**: le serie di cui hai caricato almeno un pack di stagione (`S01`, `S01-S05`, `Complete`); i singoli episodi non contano.
+
+A sinistra una scheda ciascuna, prima quelle con più mancanti e le complete in fondo, con una barra delle sue parti colorata secondo lo stato di ognuna: **Mio** (l'hai caricato tu almeno nella qualità minima), **Di altri** (l'hanno caricato altri), **Sotto soglia** (sul tracker solo sotto la minima), **Solo bannati** (nella qualità minima solo da gruppi bannati), **Assente** (non è sul tracker), in grigio quello che hai accettato, ignorato o segnato completo. Quelle che non si possono controllare (senza id TMDB sul tracker, non su TMDB) sono a parte, col motivo.
+
+A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul tracker e, aperta, ogni torrent che la contiene con qualità, gruppo e chi l'ha caricato. Anche una parte di altri conta come mancante, se la qualità minima non dice altrimenti (*Quello che hanno caricato altri conta come presente*).
+
+![Mancanti: una saga, un film aperto sui suoi torrent](../img/screenshot/it/publish-missing-dark.png)
+
+**Qualità minima.** Sotto questa una release non conta, né tua né di altri: un tipo (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), una risoluzione e una lingua dell'audio (una release con lingue sconosciute, o solo MULTI, conta come se l'avesse). **Qualità minima** in alto imposta quella della scheda, con l'interruttore *Quello che hanno caricato altri conta come presente*; il badge *Minima* di una saga gliene dà una propria, e **Qualità minima di questo film…** una per una sola parte.
+
+![Qualità minima delle saghe](../img/screenshot/it/publish-minimum-quality-dark.png)
+
+**Scelte.** Su una parte: **Accetta così** su un torrent di altri (quello va bene: la parte non manca), **Ignora** (non conta), ognuna con il suo annulla. Sull'insieme: **Segna completa** (così com'è non manca niente; una parte uscita dopo torna a contare) e **Nascondi** (fuori dalla lista; **Mostra le nascoste** in fondo la riporta).
+
+**Gruppi bannati.** Una release di un gruppo bannato non conta: una parte trovata solo da loro resta mancante come *Solo bannati*. **Gruppi bannati** in alto li elenca; lo scudo accanto a un torrent banna il suo gruppo, o gli toglie il ban. Il gruppo è la parte dopo l'ultimo trattino del nome, maiuscole o minuscole, per serie, saghe e collezioni.
+
+![Gruppi bannati](../img/screenshot/it/publish-banned-groups-dark.png)
+
+**Per qualità.** **Per qualità** mostra, al posto delle parti, una riga per ogni qualità in cui hai caricato la collezione, con una cella per parte: *Mio*, *Di altri*, *Altre qualità* (sul tracker solo in altre), *Solo bannati*, *Assente*. Una cella si apre sui suoi torrent, con *Accetta così* e *Ignora* solo per quella qualità; l'occhio nasconde una riga intera. La scelta la ricorda il browser, per ogni scheda. Le serie controllate prima di questa versione si vedono solo così fino al prossimo controllo.
+
+![Una serie per qualità](../img/screenshot/it/publish-missing-series-dark.png)
+
+### Collezioni da MDBList
+
+Con una chiave di MDBList (`MDBLIST_API_KEY`, dalle preferenze del tuo account su mdblist.com) la scheda **Collezioni** segue liste di film: **Liste** → incolla il link di una lista pubblica (`https://mdblist.com/lists/utente/nome-lista`; va bene anche una lista di IMDb o Trakt copiata lì) → **Segui**. Una lista nuova si controlla subito, le altre ogni notte, una richiesta a MDBList ciascuna. **Non seguire più** toglie la collezione e le scelte sui suoi film; la lista su MDBList non cambia.
+
+![Le liste seguite su MDBList](../img/screenshot/it/publish-lists-dark.png)
+
+### Spostamento da bookrr
+
+bookrr esporta i suoi mancanti con **Impostazioni → Piano → Esporta piano e mancanti** (bookrr 0.46 o successivo). In Wayfinderr, il pulsante delle impostazioni di **Mancanti** → **Import da bookrr** → **Scegli il file**: i risultati, le tue scelte, le qualità minime, i gruppi bannati e le liste seguite sostituiscono quelli di qui, quindi l'import si può ripetere. Il piano nello stesso file non si legge ancora (issue #206). Poi accendi **Piano spostato** in bookrr: smette di controllare e le sue pagine diventano di sola lettura.
+
+![Le impostazioni della pubblicazione, con l'import da bookrr](../img/screenshot/it/publish-settings-dark.png)
 
 ## Log
 
