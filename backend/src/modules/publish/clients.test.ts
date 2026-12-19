@@ -8,6 +8,7 @@ import { ListNotFoundError, MdbListClient, imdbNumber, parseListUrl } from './md
 import { TmdbClient, TmdbNotFoundError } from './tmdb.js';
 import { Unit3dClient } from './unit3d.js';
 import { RateLimitError, withRetry } from './http.js';
+import { BookrrClient } from './bookrr.js';
 
 type Handler = (req: http.IncomingMessage, url: URL, res: http.ServerResponse) => void;
 
@@ -213,4 +214,30 @@ test('UNIT3D: username and the torrents of a film across the pages, without foll
     }),
     /not a saga filter/
   );
+});
+
+test('bookrr: the uploads still on the tracker, with its Basic auth', async (t) => {
+  let enabled = true;
+  const base = await serve(t, (req, url, res) => {
+    if (url.pathname !== '/api/releases') return json(res, {}, 404);
+    if (req.headers.authorization !== `Basic ${Buffer.from('utente:segreta').toString('base64')}`) return json(res, {}, 401);
+    json(res, {
+      enabled,
+      syncedAt: '2026-10-11T03:00:00Z',
+      releases: [
+        { id: 42, name: 'Le Vele di Corallo 1994 2160p UHD BluRay REMUX-GRUPPO', category: 'Movie', type: 'Remux', resolution: '2160p',
+          tmdbId: 900001, imdbId: 9000010, tvdbId: 0, personalRelease: true, createdAt: '2026-01-02T03:04:05Z',
+          detailsLink: 'https://tracker.example.invalid/torrents/42', removedAt: null },
+        { id: 7, name: 'Tolto', category: 'Movie', type: 'Encode', resolution: '1080p', tmdbId: 1, imdbId: 0, tvdbId: 0,
+          personalRelease: false, createdAt: '', detailsLink: '', removedAt: '2026-05-01T00:00:00Z' },
+        { id: 41, name: 'Serie di Prova S01', category: 'TV', type: 'WEB-DL', resolution: '1080p', tmdbId: null, imdbId: null, tvdbId: 77,
+          personalRelease: false, createdAt: '', detailsLink: '', removedAt: null },
+      ],
+    });
+  });
+  const ups = await new BookrrClient(`${base}/`, 'utente', 'segreta').activeUploads();
+  assert.deepEqual(ups.map((u) => [u.id, u.tmdbId, u.tvdbId, u.personalRelease]), [[41, 0, 77, false], [42, 900001, 0, true]]);
+  await assert.rejects(new BookrrClient(base, 'utente', 'sbagliata').activeUploads(), /BOOKRR_USER/);
+  enabled = false;
+  await assert.rejects(new BookrrClient(base, 'utente', 'segreta').activeUploads(), /does not read the tracker/);
 });

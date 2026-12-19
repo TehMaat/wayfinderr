@@ -1,0 +1,577 @@
+/**
+ * What is missing from the collections the user uploaded to the tracker, in the same quality: the
+ * seasons of a series, the films of a saga and those of the lists the user follows, and whether
+ * others uploaded them (issue #205). Ported from bookrr's internal/gaps (grid.go, view.go): the
+ * groups keep the same JSON shape, so the results imported from bookrr are read as they are.
+ */
+import { Quality, releaseGroup, resolutionRank, typeRank } from './release.js';
+
+// Kinds of collection
+export const KIND_SERIES = 'series';
+export const KIND_SAGA = 'saga';
+export const KIND_LIST = 'list'; // a list of films on MDBList the user follows
+export const KINDS = [KIND_SERIES, KIND_SAGA, KIND_LIST] as const;
+export type Kind = (typeof KINDS)[number];
+
+// States of a cell of the grid
+export const STATE_MINE = 'mine'; // uploaded by the user in this quality
+export const STATE_AVAILABLE = 'available'; // uploaded by others in this quality
+export const STATE_OTHER_QUALITY = 'other_quality'; // on the tracker, only in other qualities
+export const STATE_ABSENT = 'absent'; // not on the tracker at all
+/**
+ * Uploaded by others in this quality (or, in the view by part, at least in the minimum quality),
+ * but only by release groups the user banned: still missing, with less priority. Set when read.
+ */
+export const STATE_BANNED = 'banned';
+/** In the view by part: on the tracker, only below the minimum quality. */
+export const PART_BELOW = 'below';
+
+// Choices of the user on a cell or a part
+export const MARK_ACCEPTED = 'accepted'; // a torrent of others is fine
+export const MARK_IGNORED = 'ignored'; // not to be counted
+export const MARK_COMPLETE = 'complete'; // the collection was marked complete
+
+/** The shape of the stored groups: older ones lack the versions of the parts. */
+export const FORMAT = 2;
+
+// Statuses of a collection
+export const STATUS_OK = 'ok';
+export const STATUS_UNVERIFIABLE = 'unverifiable'; // its parts are unknown (no TMDB id, not on TMDB)
+
+// Actions of the user's choices (GapMark)
+export const ACTION_HIDE = 'hide'; // the collection, or one of its quality rows
+export const ACTION_COMPLETE = 'complete'; // the collection, as it is now
+export const ACTION_ACCEPT = 'accept'; // a torrent of others for a part
+export const ACTION_IGNORE = 'ignore'; // a part
+export const ACTION_THRESHOLD = 'threshold'; // a minimum quality of the collection's own, or of one part
+export const ACTIONS = [ACTION_HIDE, ACTION_COMPLETE, ACTION_ACCEPT, ACTION_IGNORE, ACTION_THRESHOLD];
+
+/** The lowest quality a part counts as present in; "" for any. */
+export interface Threshold {
+  type: string; // "Remux", "Encode"…
+  resolution: string; // "1080p"
+  lang: string; // "ITA"
+}
+
+/** The user's options for one kind of check. */
+export interface GapPrefs extends Threshold {
+  /** What others uploaded counts as present. */
+  othersCount: boolean;
+}
+
+export const NO_THRESHOLD: Threshold = { type: '', resolution: '', lang: '' };
+export const NO_PREFS: GapPrefs = { ...NO_THRESHOLD, othersCount: false };
+
+/**
+ * A choice of the user on a result: a collection or one of its qualities hidden, marked complete
+ * (value: the parts out then), a torrent of others accepted for a part, a part ignored, a minimum
+ * quality of its own (value: JSON). quality is the key of the quality row, "" for the whole
+ * collection or every row; unit is the part (UnitID), 0 for none.
+ */
+export interface GapMark {
+  kind: string;
+  group: string;
+  action: string;
+  quality: string;
+  unit: number;
+  torrent: number;
+  value: string;
+  createdAt: string;
+}
+
+/** A torrent on the tracker. */
+export interface Ref {
+  id: number;
+  name: string;
+  url: string;
+  quality: string; // label
+  mine: boolean;
+  /** The release group, from the name, set when read. */
+  group?: string;
+  /** Banned by the user (never for the user's own), set when read. */
+  banned?: boolean;
+}
+
+/** A torrent that holds a part, with its quality. */
+export interface Version extends Ref {
+  q: Quality;
+  /** Reaches the minimum quality, set when read. */
+  meets?: boolean;
+}
+
+/** A part of a collection: a season, a film of a saga (in order of release) or of a list (in its order). */
+export interface Unit {
+  number: number;
+  name: string;
+  airDate: string;
+  episodes: number;
+  /** The film on TMDB, for sagas and lists. */
+  tmdbId?: number;
+  /** Every torrent that holds it, the user's and others', best first. */
+  versions: Version[];
+  /** Stays the same across checks (see unitId), set when read. */
+  id: number;
+}
+
+/** How a part stands in a quality. */
+export interface Cell {
+  unit: number; // Unit.number
+  state: string;
+  /** In this quality for mine and available, in the others for other_quality. */
+  torrents: Ref[];
+  /** Labels of the qualities it exists in, for other_quality. */
+  qualities: string[];
+  /** The user's choice on it, set when read, and the torrent accepted. */
+  mark: string;
+  accepted: number;
+  /** The row the choice was made for, "" if for every row. */
+  markQuality: string;
+}
+
+/** The grid of one quality the user uploaded the collection in. */
+export interface Row {
+  quality: Quality;
+  cells: Cell[];
+  missing: number;
+  available: number;
+  otherQuality: number;
+  absent: number;
+  banned: number; // set when read
+  /** Hidden by the user: it does not count. */
+  hidden: boolean;
+}
+
+/** How a part stands in the view by part: its best version against the minimum quality. */
+export interface Part {
+  unit: number;
+  state: string; // mine, available, banned, below, absent
+  /** The user's best that reaches the minimum, else the best of others that does, else the best of all. */
+  best: Version | null;
+  mark: string;
+  accepted: number;
+  /** The part's own minimum quality, used instead of the group's; null for none. */
+  threshold: Threshold | null;
+}
+
+export interface Totals {
+  missing: number;
+  available: number;
+  below: number;
+  absent: number;
+  banned: number;
+}
+
+/** A collection of the user's uploads with, for every quality they uploaded it in, the grid of its parts. */
+export interface Group {
+  format: number;
+  kind: string;
+  key: string; // "tmdb:1399", "collection:119", "mdblist:user/slug"
+  title: string;
+  year: string;
+  tmdbId: number; // of the series, or of the saga
+  tvdbId: number;
+  status: string;
+  /** Why it is unverifiable, or what else should be known. */
+  note: string;
+  /** The collection on the tracker (search by TMDB id, or by saga). */
+  searchUrl: string;
+  /** The list on MDBList, for lists. */
+  sourceUrl?: string;
+  units: Unit[];
+  rows: Row[];
+  /** The user's uploads it was made of. */
+  mine: Ref[];
+  // Totals over the rows: cells that are not the user's, and how they stand
+  missing: number;
+  available: number;
+  otherQuality: number;
+  absent: number;
+  banned: number;
+  checkedAt: string;
+  // Set when read, from the user's choices (see apply)
+  hidden: boolean;
+  completed: boolean;
+  threshold: Threshold;
+  customThreshold: boolean;
+  /** The view by part, null when the group comes from an older check (stale). */
+  parts: Part[] | null;
+  partTotals: Totals;
+  stale: boolean;
+}
+
+const zeroTotals = (): Totals => ({ missing: 0, available: 0, below: 0, absent: 0, banned: 0 });
+
+/** A new group with nothing in it. */
+export const newGroup = (g: Pick<Group, 'kind' | 'key' | 'title'> & Partial<Group>): Group => ({
+  format: 0,
+  year: '',
+  tmdbId: 0,
+  tvdbId: 0,
+  status: STATUS_OK,
+  note: '',
+  searchUrl: '',
+  units: [],
+  rows: [],
+  mine: [],
+  missing: 0,
+  available: 0,
+  otherQuality: 0,
+  absent: 0,
+  banned: 0,
+  checkedAt: '',
+  hidden: false,
+  completed: false,
+  threshold: { ...NO_THRESHOLD },
+  customThreshold: false,
+  parts: null,
+  partTotals: zeroTotals(),
+  stale: false,
+  ...g,
+});
+
+/** A part across checks: the TMDB id of a film (its number moves when a film comes out before it), the number of a season. */
+export const unitId = (u: Pick<Unit, 'tmdbId' | 'number'>): number => u.tmdbId || u.number;
+
+/** A tracker torrent with the parts of the collection it holds. */
+export interface Item {
+  ref: Ref;
+  quality: Quality;
+  units: Set<number>;
+}
+
+/** better orders qualities by resolution (higher first), then by label. */
+const betterQuality = (a: Quality, b: Quality): number => {
+  const ra = resolutionRank(a.resolution);
+  const rb = resolutionRank(b.resolution);
+  if (ra !== rb) return rb - ra;
+  return cmp(a.label, b.label);
+};
+
+/** Byte order, as Go compares strings. */
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Dolby Vision is worth more than the other formats. */
+const hdrRank = (hdr: string[]) => hdr.reduce((n, h) => n + (h.toLowerCase() === 'dv' ? 2 : 1), 0);
+
+/** Orders versions best first: type, resolution, HDR, number of languages; then the user's, then the oldest. */
+export const compareVersions = (a: Version, b: Version): number => {
+  let x = typeRank(a.q.type);
+  let y = typeRank(b.q.type);
+  if (x !== y) return y - x;
+  x = resolutionRank(a.q.resolution);
+  y = resolutionRank(b.q.resolution);
+  if (x !== y) return y - x;
+  x = hdrRank(a.q.hdr ?? []);
+  y = hdrRank(b.q.hdr ?? []);
+  if (x !== y) return y - x;
+  x = (a.q.langs ?? []).length;
+  y = (b.q.langs ?? []).length;
+  if (x !== y) return y - x;
+  if (a.mine !== b.mine) return a.mine ? -1 : 1;
+  return a.id - b.id;
+};
+
+const cellFor = (unit: number, q: Quality, items: Item[]): Cell => {
+  const c: Cell = { unit, state: STATE_ABSENT, torrents: [], qualities: [], mark: '', accepted: 0, markQuality: '' };
+  const mine: Ref[] = [];
+  const same: Ref[] = [];
+  const other: Ref[] = [];
+  const labels = new Set<string>();
+  for (const it of items) {
+    if (!it.units.has(unit)) continue;
+    if (it.quality.key === q.key && it.ref.mine) mine.push(it.ref);
+    else if (it.quality.key === q.key) same.push(it.ref);
+    else {
+      other.push(it.ref);
+      labels.add(it.quality.label);
+    }
+  }
+  if (mine.length) {
+    c.state = STATE_MINE;
+    c.torrents = mine;
+  } else if (same.length) {
+    c.state = STATE_AVAILABLE;
+    c.torrents = same;
+  } else if (other.length) {
+    c.state = STATE_OTHER_QUALITY;
+    c.torrents = other;
+    c.qualities = [...labels].sort(cmp);
+  }
+  return c;
+};
+
+/**
+ * Makes one row per quality of the user's items, best first, lists the versions of every part and
+ * fills in the totals of the group.
+ */
+export const buildRows = (g: Group, items: Item[]) => {
+  g.format = FORMAT;
+  for (const u of g.units) {
+    const vs: Version[] = [];
+    for (const it of items) if (it.units.has(u.number)) vs.push({ ...it.ref, q: it.quality });
+    u.versions = vs.sort(compareVersions);
+  }
+  const qualities = new Map<string, Quality>();
+  for (const it of items) if (it.ref.mine) qualities.set(it.quality.key, it.quality);
+  g.rows = [];
+  for (const q of qualities.values()) {
+    const row: Row = { quality: q, cells: [], missing: 0, available: 0, otherQuality: 0, absent: 0, banned: 0, hidden: false };
+    for (const u of g.units) {
+      const c = cellFor(u.number, q, items);
+      if (c.state === STATE_AVAILABLE) row.available++;
+      else if (c.state === STATE_OTHER_QUALITY) row.otherQuality++;
+      else if (c.state === STATE_ABSENT) row.absent++;
+      if (c.state !== STATE_MINE) row.missing++;
+      row.cells.push(c);
+    }
+    g.rows.push(row);
+  }
+  g.rows.sort((a, b) => betterQuality(a.quality, b.quality));
+  g.missing = g.available = g.otherQuality = g.absent = 0;
+  for (const r of g.rows) {
+    g.missing += r.missing;
+    g.available += r.available;
+    g.otherQuality += r.otherQuality;
+    g.absent += r.absent;
+  }
+};
+
+/** Types from best to worst, for the minimum quality. */
+export const TYPE_LADDER = ['Full Disc', 'Remux', 'Encode', 'WEB-DL', 'WEBRip', 'HDTV'];
+
+/** Resolutions the minimum quality can ask for. */
+export const RESOLUTIONS = ['480p', '576p', '720p', '1080p', '2160p', '4320p'];
+
+/**
+ * Whether a quality reaches the minimum. A torrent whose languages are unknown (or only "MULTI") is
+ * given the benefit of the doubt.
+ */
+export const meets = (q: Quality, t: Threshold): boolean => {
+  if (t.type && typeRank(q.type) < typeRank(t.type)) return false;
+  if (t.resolution && resolutionRank(q.resolution) < resolutionRank(t.resolution)) return false;
+  const langs = q.langs ?? [];
+  if (!t.lang || langs.length === 0 || (langs.length === 1 && langs[0].toUpperCase() === 'MULTI')) return true;
+  return langs.some((l) => l.toUpperCase() === t.lang.toUpperCase());
+};
+
+/** Checks a minimum quality and writes it the usual way ("remux" → "Remux", "ita" → "ITA"); throws if invalid. */
+export const validThreshold = (t: Partial<Threshold>): Threshold => {
+  const out: Threshold = { ...NO_THRESHOLD };
+  const type = (t.type ?? '').trim();
+  if (type) {
+    for (const v of TYPE_LADDER) if (typeRank(v) === typeRank(type) && typeRank(v) > 0) out.type = v;
+    if (!out.type) throw new Error(`invalid minimum type: ${type}`);
+  }
+  const res = (t.resolution ?? '').trim().toLowerCase();
+  if (res) {
+    if (!RESOLUTIONS.includes(res)) throw new Error(`invalid minimum resolution: ${res}`);
+    out.resolution = res;
+  }
+  const lang = (t.lang ?? '').trim().toUpperCase();
+  if (lang) {
+    if (!/^[A-Z]{2,8}$/.test(lang)) throw new Error(`invalid language: ${lang}`);
+    out.lang = lang;
+  }
+  return out;
+};
+
+/** The value of a "complete" mark: the parts of the collection now. */
+export const completeValue = (g: Pick<Group, 'units'>) => g.units.map((u) => String(unitId(u))).join(',');
+
+/**
+ * The release groups the user does not want, in lower case. Their releases still tell that a part
+ * is on the tracker, but it stays missing, with less priority.
+ */
+export type Banned = Set<string>;
+
+export const bannedSet = (groups: string[]): Banned => new Set(groups.map((g) => g.toLowerCase()));
+
+/** Checks the banned groups and writes them the usual way: no "-" before, no repeats (whatever the case), in order. */
+export const validBannedGroups = (groups: string[]): string[] => {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let g of groups) {
+    g = g.trim().replace(/^-+/, '');
+    if (!g) continue;
+    if (!/^[A-Za-z0-9]+$/.test(g)) throw new Error(`invalid group (letters and digits only): ${g}`);
+    const k = g.toLowerCase();
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(g);
+    }
+  }
+  return out.sort((a, b) => cmp(a.toLowerCase(), b.toLowerCase()));
+};
+
+/** Sets the release group of a torrent and whether it is banned. */
+const tag = (banned: Banned, r: Ref) => {
+  r.group = releaseGroup(r.name);
+  r.banned = !r.mine && r.group !== '' && banned.has(r.group.toLowerCase());
+};
+
+/** Whether every torrent is of a banned group (false for none). */
+const onlyBanned = (refs: Ref[]) => refs.length > 0 && refs.every((r) => r.banned);
+
+/** Whether a part (or the cell, for groups of older checks) still has the torrent. */
+const holds = (u: Unit | undefined, cell: Ref[], id: number) =>
+  (u?.versions ?? []).some((v) => v.id === id) || cell.some((r) => r.id === id);
+
+/** How a part stands against the minimum quality. The releases of banned groups come after the others. */
+const partOf = (u: Unit, t: Threshold): Part => {
+  const p: Part = { unit: u.number, state: STATE_ABSENT, best: null, mark: '', accepted: 0, threshold: null };
+  let mine: Version | null = null;
+  let others: Version | null = null;
+  let banned: Version | null = null;
+  let mineAny: Version | null = null;
+  let all: Version | null = null;
+  const pick = (best: Version | null, v: Version) => (best === null || compareVersions(v, best) < 0 ? v : best);
+  for (const v of u.versions) {
+    const ok = meets(v.q, t);
+    if (v.mine && ok) mine = pick(mine, v);
+    else if (ok && v.banned) banned = pick(banned, v);
+    else if (ok) others = pick(others, v);
+    if (v.mine) mineAny = pick(mineAny, v);
+    all = pick(all, v);
+  }
+  if (mine) [p.state, p.best] = [STATE_MINE, mine];
+  else if (others) [p.state, p.best] = [STATE_AVAILABLE, others];
+  else if (banned) [p.state, p.best] = [STATE_BANNED, banned];
+  else if (mineAny) [p.state, p.best] = [PART_BELOW, mineAny];
+  else if (all) [p.state, p.best] = [PART_BELOW, all];
+  if (p.best) p.best = { ...p.best };
+  return p;
+};
+
+const markKey = (quality: string, unit: number) => `${unit}\u0000${quality}`;
+
+/**
+ * Adds the user's options and choices to a stored group: the hidden rows, the marks of the cells,
+ * the releases of the banned groups, the view by part against the minimum quality, and the totals
+ * that leave out what the user does not want counted. marks are those of this group.
+ */
+export const apply = (g: Group, prefs: GapPrefs, marks: Pick<GapMark, 'action' | 'quality' | 'unit' | 'torrent' | 'value'>[], banned: Banned = new Set()) => {
+  g.threshold = { type: prefs.type, resolution: prefs.resolution, lang: prefs.lang };
+  g.customThreshold = false;
+  g.hidden = false;
+  g.completed = false;
+  let completed: Set<number> | null = null;
+  const hiddenRows = new Set<string>();
+  const accepted = new Map<string, number>();
+  const ignored = new Set<string>();
+  const ownThreshold = new Map<number, Threshold>();
+  for (const m of marks) {
+    const k = markKey(m.quality, m.unit);
+    switch (m.action) {
+      case ACTION_HIDE:
+        if (m.quality === '') g.hidden = true;
+        else hiddenRows.add(m.quality);
+        break;
+      case ACTION_COMPLETE:
+        completed = new Set(
+          m.value
+            .split(',')
+            .filter((f) => /^-?\d+$/.test(f))
+            .map(Number)
+        );
+        break;
+      case ACTION_ACCEPT:
+        accepted.set(k, m.torrent);
+        break;
+      case ACTION_IGNORE:
+        ignored.add(k);
+        break;
+      case ACTION_THRESHOLD: {
+        let t: Threshold;
+        try {
+          t = { ...NO_THRESHOLD, ...(JSON.parse(m.value) as Partial<Threshold>) };
+        } catch {
+          break;
+        }
+        if (m.unit !== 0) ownThreshold.set(m.unit, t);
+        else {
+          g.threshold = t;
+          g.customThreshold = true;
+        }
+        break;
+      }
+    }
+  }
+  g.mine ??= [];
+  g.rows ??= [];
+  g.units ??= [];
+  for (const r of g.mine) tag(banned, r);
+  const ids = new Map<number, number>();
+  for (const u of g.units) {
+    u.id = unitId(u);
+    ids.set(u.number, u.id);
+    u.versions ??= [];
+    for (const v of u.versions) tag(banned, v);
+  }
+  if (completed) {
+    g.completed = g.units.every((u) => completed!.has(u.id)); // false when a part came out after
+  }
+  const units = new Map(g.units.map((u) => [u.id, u]));
+  /** The choice on a part in a row ("" for every row and the view by part): the row's own first. An accepted torrent no longer on the tracker does not count. */
+  const markOf = (quality: string, unit: number, cell: Ref[]): [string, number, string] => {
+    for (const q of quality === '' ? [''] : [quality, '']) {
+      const k = markKey(q, unit);
+      if (ignored.has(k)) return [MARK_IGNORED, 0, q];
+      const t = accepted.get(k);
+      if (t !== undefined && holds(units.get(unit), cell, t)) return [MARK_ACCEPTED, t, q];
+    }
+    if (completed?.has(unit)) return [MARK_COMPLETE, 0, ''];
+    return ['', 0, ''];
+  };
+
+  g.missing = g.available = g.otherQuality = g.absent = g.banned = 0;
+  for (const r of g.rows) {
+    r.hidden = hiddenRows.has(r.quality.key);
+    r.missing = r.available = r.otherQuality = r.absent = r.banned = 0;
+    for (const c of r.cells) {
+      c.torrents ??= [];
+      c.qualities ??= [];
+      [c.mark, c.accepted, c.markQuality] = ['', 0, ''];
+      for (const t of c.torrents) tag(banned, t);
+      if (c.state === STATE_AVAILABLE || c.state === STATE_BANNED) c.state = onlyBanned(c.torrents) ? STATE_BANNED : STATE_AVAILABLE;
+      if (c.state === STATE_MINE) continue;
+      [c.mark, c.accepted, c.markQuality] = markOf(r.quality.key, ids.get(c.unit) ?? 0, c.torrents);
+      if (c.mark) continue;
+      if (c.state === STATE_AVAILABLE) r.available++;
+      else if (c.state === STATE_OTHER_QUALITY) r.otherQuality++;
+      else if (c.state === STATE_ABSENT) r.absent++;
+      else if (c.state === STATE_BANNED) r.banned++;
+      if (c.state !== STATE_AVAILABLE || !prefs.othersCount) r.missing++;
+    }
+    if (!r.hidden) {
+      g.missing += r.missing;
+      g.available += r.available;
+      g.otherQuality += r.otherQuality;
+      g.absent += r.absent;
+      g.banned += r.banned;
+    }
+  }
+
+  g.partTotals = zeroTotals();
+  g.stale = g.status === STATUS_OK && (g.format ?? 0) < FORMAT;
+  if (g.stale || g.status !== STATUS_OK) {
+    g.parts = null;
+    return;
+  }
+  g.parts = [];
+  for (const u of g.units) {
+    const own = ownThreshold.get(u.id);
+    const t = own ?? g.threshold;
+    for (const v of u.versions) v.meets = meets(v.q, t);
+    const p = partOf(u, t);
+    if (own) p.threshold = own;
+    if (p.state !== STATE_MINE) [p.mark, p.accepted] = markOf('', u.id, []);
+    if (p.state !== STATE_MINE && !p.mark) {
+      if (p.state === STATE_AVAILABLE) g.partTotals.available++;
+      else if (p.state === PART_BELOW) g.partTotals.below++;
+      else if (p.state === STATE_ABSENT) g.partTotals.absent++;
+      else if (p.state === STATE_BANNED) g.partTotals.banned++;
+      if (p.state !== STATE_AVAILABLE || !prefs.othersCount) g.partTotals.missing++;
+    }
+    g.parts.push(p);
+  }
+};
