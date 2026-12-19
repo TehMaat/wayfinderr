@@ -4,6 +4,20 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-19
+
+### New
+
+- **Plan**: a new page, under *Publishing* in the sidebar, moved from bookrr: the films you want to release, from the source to your release on the tracker. Add a film by its TMDB id, a themoviedb.org link or an IMDb id (or the missing films of a saga or a collection with *To the plan*), load the .torrent files of its source (a second one makes it a merge, the Italian one), choose its version and send them to a client with its free space in view. Each film then follows its phases by itself: downloaded (read from the clients every minute), rip, merge (the pair is planned in Merge as soon as the film has two .torrent files), upload, and on the tracker (your uploads read from bookrr every 15 minutes) (#206).
+- **Plan**: the best version of each film is searched on Prowlarr, in the worker thread, one request every 30 seconds; *Full Disc* lists the Blu-ray and UHD Blu-ray discs of a film and loads one as its source, downloaded by the server. The Italian flag and the video icon mark the role of each .torrent, as in Merge (#206).
+- **Missing films**: a fourth tab, *To improve*, lists the films you uploaded that exist in a better version on your indexers (type first, then resolution), with *To the plan* (#206).
+- **Missing films**: the import from bookrr now brings the plan too: its films, their .torrent files (kept as source .torrent files), the best versions found and the client the plan sends to. The pairs bookrr already planned in Merge are linked again by the hashes of their files, so the import can be repeated until the move (#206).
+
+### Upgrade notes
+
+- The plan needs the same settings as *Missing films*; the best versions and the full discs need `PROWLARR_URL` and `PROWLARR_API_KEY`. `PROWLARR_RECHECK` (default `7d`) says how often each film is searched again. All three can be set in `.env` or in the publishing settings (#206).
+- Import bookrr's export file again to bring its plan over, then switch on *Plan moved* in bookrr (#206).
+
 ## [0.69.0] - 2026-12-19
 
 ### New

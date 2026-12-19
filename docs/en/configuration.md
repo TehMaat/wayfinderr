@@ -109,24 +109,25 @@ All of them are in the Docker image; for a local run install them, or point thes
 
 ### Publishing
 
-The publishing module (the **Missing films** page): the series, sagas and collections you uploaded to a UNIT3D tracker, and the parts of them still missing there. See [Missing films](usage.md#missing-films). It runs inside the backend, in a thread of its own, on the same database.
+The publishing module (the **Missing films** and **Plan** pages): the series, sagas and collections you uploaded to a UNIT3D tracker and the parts of them still missing there, and the plan of the films to release. See [Missing films](usage.md#missing-films) and [Plan](usage.md#plan). It runs inside the backend, in a thread of its own, on the same database.
 
-Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Missing films** → the settings button, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
+Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Missing films** or **Plan** → the settings button, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
 
 | Variable | Default | Description |
 |---|---|---|
-| `PUBLISH_ENABLED` | `false` | Turns the module on: the **Missing films** page and its nightly check |
+| `PUBLISH_ENABLED` | `false` | Turns the module on: the **Missing films** and **Plan** pages, the nightly check and the searches on Prowlarr |
 | `UNIT3D_URL` | – | The tracker's address, e.g. `https://tracker.example.org` |
 | `UNIT3D_API_KEY` | – | Your API key on the tracker (its settings → API key): the torrents of a series, a saga, a film |
 | `BOOKRR_URL` | – | bookrr's address, e.g. `http://192.0.2.10:8080`: your uploads are read from it (`GET /api/releases`) |
 | `BOOKRR_USER` | – | bookrr's user, when it asks for one |
 | `BOOKRR_PASSWORD` | – | bookrr's password |
 | `MDBLIST_API_KEY` | – | mdblist.com key (account preferences): only for the collections from MDBList lists |
-| `PROWLARR_URL` | – | Prowlarr's address, for the plan (coming with issue #206) |
-| `PROWLARR_API_KEY` | – | Prowlarr's API key |
+| `PROWLARR_URL` | – | Prowlarr's address, e.g. `http://192.0.2.10:9696`: the best version of each film, and the full discs of the plan |
+| `PROWLARR_API_KEY` | – | Prowlarr's API key (Settings → General) |
+| `PROWLARR_RECHECK` | `7d` | How often each film is searched again on Prowlarr: days (`7d`) or hours (`36h`) |
 | `PUBLISH_CHECK_AT` | `04:00` | Time of the nightly check, in the backend's time zone: UTC in Docker, unless you add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment` |
 
-The check also needs `TMDB_API_KEY` (above): the seasons of a series, the films of a saga.
+The check also needs `TMDB_API_KEY` (above): the seasons of a series, the films of a saga, and the films added to the plan.
 
 ## Frontend (build time)
 
@@ -180,5 +181,6 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
 | **Missing films** → settings (administrators) | Tracker, bookrr, MDBList and Prowlarr settings (`UNIT3D_*`, `BOOKRR_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
 | **Missing films** | Minimum quality, banned release groups, lists followed on MDBList, the choices on each part |
+| **Plan** | The films to release, their version and .torrent files; in **Download**, the client, category, tags and folder the sources go to by default ([User guide](usage.md#plan)) |
 | Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |
 | Sidebar | Theme and accent color (kept in the browser) |

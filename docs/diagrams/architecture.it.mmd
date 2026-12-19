@@ -4,7 +4,7 @@ flowchart LR
   subgraph HOST["Host Docker (o questo PC, senza Docker)"]
     F["Frontend<br/><i>Next.js · porta 3000, HTTP o HTTPS</i><br/>pagine + proxy /api, /ws"]
     K["Backend<br/><i>Express · porta 3001</i><br/>osservatore, coda, ripper"]
-    PW["Thread della pubblicazione<br/><i>facoltativo · nel backend</i><br/>i film mancanti"]:::opt
+    PW["Thread della pubblicazione<br/><i>facoltativo · nel backend</i><br/>i film mancanti, le ricerche del piano"]:::opt
     DB[("SQLite<br/><i>Prisma · volume dei dati</i><br/>caricamenti, rip, server, utenti")]
     W["Cartella osservata<br/><i>i file .mkv</i><br/>+ file dei lavori in .wayfinderr/"]
     MK["Container MakeMKV<br/><i>facoltativo · fa il rip dei dischi</i><br/>interfaccia sulla porta 5800"]:::opt
@@ -18,6 +18,7 @@ flowchart LR
     UT["Tracker UNIT3D<br/><i>facoltativo · chiave API</i><br/>torrent di serie, saghe, film"]:::opt
     BK["bookrr<br/><i>facoltativo · gli upload dell'utente</i><br/>GET /api/releases"]:::opt
     ML["MDBList<br/><i>facoltativo · liste di film</i>"]:::opt
+    PR["Prowlarr<br/><i>facoltativo · i tuoi indexer</i><br/>la versione migliore, i Full Disc"]:::opt
     O["Provider OIDC<br/><i>facoltativo · Authentik, Keycloak…</i><br/>accesso degli utenti che l'hanno collegato"]:::opt
   end
   B -- "pagine, /api, /ws (HTTP o HTTPS)" --> F
@@ -29,6 +30,7 @@ flowchart LR
   PW -- "API HTTP" --> BK
   PW -- "API HTTP" --> ML
   PW -- "API HTTP" --> T
+  PW -- "API HTTP" --> PR
   K -- "osserva" --> W
   MK <-- "lavori" --> W
   DY <-- "lavori" --> W

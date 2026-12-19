@@ -21,6 +21,7 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 - [Release locally](#release-locally)
 - [Merge with Dyadrr](#merge-with-dyadrr)
 - [Missing films](#missing-films)
+- [Plan](#plan)
 - [Logs](#logs)
 - [Look and feel](#look-and-feel)
 
@@ -497,6 +498,14 @@ On the right the one chosen, part by part: its state, its best version on the tr
 
 ![A series by quality](../img/screenshot/en/publish-missing-series-dark.png)
 
+### To improve
+
+With Prowlarr set (`PROWLARR_URL`, `PROWLARR_API_KEY`), a fourth tab, **To improve**, lists the films you uploaded that exist in a better version: on the left the film, then **Yours** (your best upload of it) → **The best** found on your indexers, with the indexer and its seeders. The type counts first (Remux, Encode, WEB-DL, WEBRip, HDTV, a Full Disc counting as a Remux), then the resolution, in any language: the Italian you add with a merge. Upscales do not count. **To the plan** adds the film to the [Plan](#plan); a film already there says so. At the bottom, how many films you have in the best version found, how many Prowlarr did not find, and how many are not searched because nothing can beat them (2160p Remux or Full Disc).
+
+The search runs in the thread of the checks, once a day, 15 minutes after the start the first time: each film is searched again after `PROWLARR_RECHECK` (7 days by default), one request every 30 seconds, so the indexers are never flooded.
+
+![To improve: your films in a better version](../img/screenshot/en/publish-improve-dark.png)
+
 ### Collections from MDBList
 
 With an MDBList key (`MDBLIST_API_KEY`, from your account preferences on mdblist.com) the **Collections** tab follows lists of films: **Lists** → paste the link of a public list (`https://mdblist.com/lists/user/list-name`; an IMDb or Trakt list copied there works too) → **Follow**. A new list is checked at once, the others every night, one request to MDBList each. **Unfollow** removes the collection and the choices on its films; the list on MDBList does not change.
@@ -505,9 +514,39 @@ With an MDBList key (`MDBLIST_API_KEY`, from your account preferences on mdblist
 
 ### Moving from bookrr
 
-bookrr exports its missing films with **Settings → Plan → Export plan and missing films** (bookrr 0.46 or later). In Wayfinderr, the settings button of **Missing films** → **Import from bookrr** → **Choose the file**: the results, your choices, the minimum qualities, the banned groups and the lists followed replace those here, so the import can be repeated. The plan in the same file is not read yet (issue #206). Then switch on **Plan moved** in bookrr: it stops checking and its pages become read only.
+bookrr exports its missing films with **Settings → Plan → Export plan and missing films** (bookrr 0.46 or later). In Wayfinderr, the settings button of **Missing films** (or of **Plan**) → **Import from bookrr** → **Choose the file**: the results, your choices, the minimum qualities, the banned groups and the lists followed replace those here. The films of the plan come too, with their .torrent files (they become Wayfinderr's source .torrent files), the client they were sent to, the best version found of each and the client the plan sends to. The import can be repeated until the move: a film is found again by its id in bookrr (or its TMDB id), and the pairs bookrr already planned in Merge are linked again by the hashes of their two files, never planned twice. A .torrent file bookrr no longer had and Wayfinderr does not have either is listed as one to load again. Then switch on **Plan moved** in bookrr: it stops checking and its pages become read only.
 
 ![The publishing settings, with the import from bookrr](../img/screenshot/en/publish-settings-dark.png)
+
+## Plan
+
+The **Plan** page (under *Publishing*) holds the films you want to release, from the choice of the source to your release on the tracker. It came from bookrr with the missing films ([Moving from bookrr](#moving-from-bookrr)) and needs the same settings, plus `TMDB_API_KEY` to add films and Prowlarr for the best version of each.
+
+![The plan: two films in progress and three to do](../img/screenshot/en/publish-plan-dark.png)
+
+**Tabs.** **To release** (to do, in progress, downloaded), **Found better** (those whose best version found is better than yours on the tracker), **Finished** (on the tracker), **Dropped** and **All**. In *To release* the films in progress come first, then those to do.
+
+**A film to do.** Its card says where it comes from (a saga, a collection, your note), the best version found on Prowlarr (the badge; the tooltip names the release, its indexer and seeders), what you have on the tracker already and whether others uploaded it in a good quality. A film not out yet says when it comes out: it is searched once it is. **Load .torrent…** loads the source (the first is the video); a second .torrent makes it a merge, the Italian one. **Full Disc** lists the Blu-ray and UHD Blu-ray discs of the film on your indexers. **Download** sends its .torrent files to a client.
+
+**A film in progress.** With one source, four steps: **Downloaded** (the client and how far it is, read from the clients every minute), **Rip** (when the source is a disc), **Upload** (to the server with more free space) and **On the tracker**. With two sources (a merge), a card for each .torrent with its role and how far it is, and the planned pair in Merge: each file is held as it arrives until the other one has, then the pair is analysed and merged; **Open in Merge** goes there. A film whose .torrent files are complete on a client becomes *Downloaded* by itself; once your upload of it is on the tracker, *Finished* (Wayfinderr reads your uploads from bookrr every 15 minutes: if bookrr does not answer, the chip at the top says so and the last ones read are kept).
+
+**The … menu** of a film: **Version…**, **Search on Prowlarr now**, the tracker and the best version on its indexer, **Mark downloaded**, **Mark done**, **Drop it**, **Back to do**, **Remove from the plan** (its .torrent files stay in Wayfinderr; its pair still waiting in Merge goes). The … of a .torrent sets its role (**It is the video**, **It is the Italian**), downloads the file or removes it from the film.
+
+**Add a film.** **Add film…** takes a TMDB id, a themoviedb.org link or an IMDb id: the film is shown with its best version found and what you have on the tracker. You can load its sources at once (the video, and the Italian for a merge), choose its version and send it to a client. From **Missing films**, **To the plan** adds the missing films of a saga or a collection, those already there left out.
+
+![Add a film to the plan](../img/screenshot/en/publish-plan-add-dark.png)
+
+**Download the sources.** The .torrent files of the film, the clients with their free space (a client *search only* cannot be chosen) and, under **Advanced**, the category, the tags and the folder. **Always send to … without asking** makes that client the one of the Add dialog too. With two .torrent files the pair is planned in Merge at once.
+
+![Download the sources on a client](../img/screenshot/en/publish-plan-send-dark.png)
+
+**Full Disc.** The full discs of the film found with Prowlarr, the best first (2160p before 1080p, then the seeders); **As the video** loads the .torrent (downloaded by the server: the Prowlarr key never reaches the browser). A release Prowlarr has only as a magnet link cannot be loaded.
+
+![The full discs of a film](../img/screenshot/en/publish-plan-full-disc-dark.png)
+
+**The version.** Extended, Director's Cut… for the release name ([The version](#the-version-extended-directors-cut)): the version chosen goes to the film's .torrent files, to its pair in Merge and to the uploads made from them. A dashed chip next to the title is the version the names of the .torrent files say: click it to choose it.
+
+![The version of a film of the plan](../img/screenshot/en/publish-plan-version-dark.png)
 
 ## Logs
 

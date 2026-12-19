@@ -21,6 +21,7 @@ Cosa fa ogni pagina di Wayfinderr, e come si imposta ogni funzione. Per installa
 - [Pubblicazione locale](#pubblicazione-locale)
 - [Merge con Dyadrr](#merge-con-dyadrr)
 - [Mancanti](#mancanti)
+- [Piano](#piano)
 - [Log](#log)
 - [Aspetto](#aspetto)
 
@@ -498,6 +499,14 @@ A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul 
 
 ![Una serie per qualità](../img/screenshot/it/publish-missing-series-dark.png)
 
+### Da migliorare
+
+Con Prowlarr impostato (`PROWLARR_URL`, `PROWLARR_API_KEY`), una quarta scheda, **Da migliorare**, elenca i film che hai caricato e che esistono in una versione migliore: a sinistra il film, poi **La tua** (il tuo caricamento migliore) → **La migliore** trovata sui tuoi indexer, con l'indexer e i suoi seeder. Conta prima il tipo (Remux, Encode, WEB-DL, WEBRip, HDTV, un Full Disc vale come Remux), poi la risoluzione, in qualsiasi lingua: l'italiano lo aggiungi con un merge. Gli upscale non contano. **Al piano** aggiunge il film al [Piano](#piano); un film che c'è già lo dice. In fondo, quanti film hai nella versione migliore trovata, quanti Prowlarr non ne ha trovati e quanti non si cercano perché niente li batte (Remux 2160p o Full Disc).
+
+La ricerca gira nel thread dei controlli, una volta al giorno, la prima volta 15 minuti dopo l'avvio: ogni film si cerca di nuovo dopo `PROWLARR_RECHECK` (7 giorni se non lo imposti), una richiesta ogni 30 secondi, così gli indexer non vengono mai sommersi.
+
+![Da migliorare: i tuoi film in una versione migliore](../img/screenshot/it/publish-improve-dark.png)
+
 ### Collezioni da MDBList
 
 Con una chiave di MDBList (`MDBLIST_API_KEY`, dalle preferenze del tuo account su mdblist.com) la scheda **Collezioni** segue liste di film: **Liste** → incolla il link di una lista pubblica (`https://mdblist.com/lists/utente/nome-lista`; va bene anche una lista di IMDb o Trakt copiata lì) → **Segui**. Una lista nuova si controlla subito, le altre ogni notte, una richiesta a MDBList ciascuna. **Non seguire più** toglie la collezione e le scelte sui suoi film; la lista su MDBList non cambia.
@@ -506,9 +515,39 @@ Con una chiave di MDBList (`MDBLIST_API_KEY`, dalle preferenze del tuo account s
 
 ### Spostamento da bookrr
 
-bookrr esporta i suoi mancanti con **Impostazioni → Piano → Esporta piano e mancanti** (bookrr 0.46 o successivo). In Wayfinderr, il pulsante delle impostazioni di **Mancanti** → **Import da bookrr** → **Scegli il file**: i risultati, le tue scelte, le qualità minime, i gruppi bannati e le liste seguite sostituiscono quelli di qui, quindi l'import si può ripetere. Il piano nello stesso file non si legge ancora (issue #206). Poi accendi **Piano spostato** in bookrr: smette di controllare e le sue pagine diventano di sola lettura.
+bookrr esporta i suoi mancanti con **Impostazioni → Piano → Esporta piano e mancanti** (bookrr 0.46 o successivo). In Wayfinderr, il pulsante delle impostazioni di **Mancanti** (o di **Piano**) → **Import da bookrr** → **Scegli il file**: i risultati, le tue scelte, le qualità minime, i gruppi bannati e le liste seguite sostituiscono quelli di qui. Arrivano anche i film del piano, con i loro .torrent (diventano i .torrent sorgente di Wayfinderr), il client a cui erano stati mandati, la versione migliore trovata di ognuno e il client a cui il piano li manda. L'import si può ripetere fino allo spostamento: un film si ritrova dal suo id in bookrr (o dal suo id TMDB), e le coppie che bookrr aveva già pianificato in Merge si ricollegano dagli hash dei loro due file, mai pianificate due volte. Un .torrent che bookrr non aveva più e che Wayfinderr non ha nemmeno viene elencato come da caricare di nuovo. Poi accendi **Piano spostato** in bookrr: smette di controllare e le sue pagine diventano di sola lettura.
 
 ![Le impostazioni della pubblicazione, con l'import da bookrr](../img/screenshot/it/publish-settings-dark.png)
+
+## Piano
+
+La pagina **Piano** (sotto *Pubblicazione*) tiene i film che vuoi pubblicare, dalla scelta della sorgente alla tua release sul tracker. È arrivata da bookrr con i mancanti ([Spostamento da bookrr](#spostamento-da-bookrr)) e vuole le stesse impostazioni, più `TMDB_API_KEY` per aggiungere film e Prowlarr per la versione migliore di ognuno.
+
+![Il piano: due film in lavorazione e tre da fare](../img/screenshot/it/publish-plan-dark.png)
+
+**Schede.** **Da pubblicare** (da fare, in corso, scaricati), **Trovati meglio** (quelli la cui versione migliore trovata batte la tua sul tracker), **Fatti** (sul tracker), **Lasciati** e **Tutti**. In *Da pubblicare* vengono prima i film in lavorazione, poi quelli da fare.
+
+**Un film da fare.** La sua scheda dice da dove arriva (una saga, una collezione, la tua nota), la versione migliore trovata su Prowlarr (il badge; il tooltip dice la release, il suo indexer e i seeder), cosa hai già sul tracker e se altri l'hanno caricato in buona qualità. Un film non ancora uscito dice quando esce: si cerca quando è uscito. **Carica .torrent…** carica la sorgente (il primo è il video); un secondo .torrent ne fa un merge, quello italiano. **Full Disc** elenca i dischi Blu-ray e UHD Blu-ray del film sui tuoi indexer. **Scarica** manda i suoi .torrent a un client.
+
+**Un film in lavorazione.** Con una sorgente, quattro passi: **Scaricato** (il client e a che punto è, letto dai client ogni minuto), **Rip** (quando la sorgente è un disco), **Caricamento** (sul server con più spazio libero) e **Sul tracker**. Con due sorgenti (un merge), una scheda per ogni .torrent con il suo ruolo e a che punto è, e la coppia pianificata in Merge: ogni file resta in attesa quando arriva finché non arriva anche l'altro, poi la coppia si analizza e si unisce; **Apri in Merge** ci porta. Un film i cui .torrent sono completi su un client diventa *Scaricato* da solo; quando il tuo caricamento è sul tracker, *Fatto* (Wayfinderr legge i tuoi caricamenti da bookrr ogni 15 minuti: se bookrr non risponde, lo dice il chip in alto e restano gli ultimi letti).
+
+**Il menu …** di un film: **Versione…**, **Cerca ora su Prowlarr**, il tracker e la versione migliore sul suo indexer, **Segna come scaricato**, **Segna come fatto**, **Lascialo**, **Rimetti da fare**, **Togli dal piano** (i suoi .torrent restano in Wayfinderr; la sua coppia ancora in attesa in Merge se ne va). Il … di un .torrent ne sceglie il ruolo (**È il video**, **È l'italiano**), scarica il file o lo toglie dal film.
+
+**Aggiungere un film.** **Aggiungi film…** prende un id TMDB, un link di themoviedb.org o un id IMDb: il film si vede con la sua versione migliore trovata e cosa hai sul tracker. Puoi caricare subito le sue sorgenti (il video, e l'italiano per un merge), sceglierne la versione e mandarlo a un client. Da **Mancanti**, **Al piano** aggiunge i film mancanti di una saga o di una collezione, lasciando fuori quelli che ci sono già.
+
+![Aggiungere un film al piano](../img/screenshot/it/publish-plan-add-dark.png)
+
+**Scaricare le sorgenti.** I .torrent del film, i client con il loro spazio libero (un client *solo ricerca* non si può scegliere) e, sotto **Avanzate**, la categoria, i tag e la cartella. **Manda sempre a … senza chiedere** fa di quel client anche quello del dialogo Aggiungi. Con due .torrent la coppia si pianifica subito in Merge.
+
+![Scaricare le sorgenti su un client](../img/screenshot/it/publish-plan-send-dark.png)
+
+**Full Disc.** I dischi completi del film trovati con Prowlarr, prima i migliori (2160p prima di 1080p, poi i seeder); **Come video** carica il .torrent (lo scarica il server: la chiave di Prowlarr non arriva mai al browser). Una release che Prowlarr ha solo come link magnet non si può caricare.
+
+![I dischi completi di un film](../img/screenshot/it/publish-plan-full-disc-dark.png)
+
+**La versione.** Extended, Director's Cut… per il nome della release ([La versione](#la-versione-extended-directors-cut)): la versione scelta va ai .torrent del film, alla sua coppia in Merge e ai caricamenti fatti da lì. Un chip tratteggiato accanto al titolo è la versione che dicono i nomi dei .torrent: cliccalo per sceglierla.
+
+![La versione di un film del piano](../img/screenshot/it/publish-plan-version-dark.png)
 
 ## Log
 

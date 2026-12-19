@@ -51,8 +51,9 @@ services:
       # The release folder of a local release (SEEDING_DIR), read only: a film released
       # locally can still be merged where it seeds
       - LOCAL_RELEASE_DIR=/seeding
-      # Publishing: the missing films of what you uploaded to a UNIT3D tracker (Missing films
-      # page). Empty settings are taken from the GUI, set ones win and are locked there
+      # Publishing: the missing films of what you uploaded to a UNIT3D tracker, and the plan of
+      # the films to release (Missing films and Plan pages). Empty settings are taken from the
+      # GUI, set ones win and are locked there
       - PUBLISH_ENABLED=${PUBLISH_ENABLED:-false}
       - UNIT3D_URL=${UNIT3D_URL:-}
       - UNIT3D_API_KEY=${UNIT3D_API_KEY:-}
@@ -62,6 +63,7 @@ services:
       - MDBLIST_API_KEY=${MDBLIST_API_KEY:-}
       - PROWLARR_URL=${PROWLARR_URL:-}
       - PROWLARR_API_KEY=${PROWLARR_API_KEY:-}
+      - PROWLARR_RECHECK=${PROWLARR_RECHECK:-}
       - PUBLISH_CHECK_AT=${PUBLISH_CHECK_AT:-}
     # Lets the backend reach qBittorrent on this machine as http://host.docker.internal:8080
     # (built into Docker Desktop, needed on Linux)

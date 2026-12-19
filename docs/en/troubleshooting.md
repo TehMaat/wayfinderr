@@ -14,6 +14,7 @@ filters, without a terminal.
 - [Torrent cleanup and release](#torrent-cleanup-and-release)
 - [Merge](#merge)
 - [Missing films](#missing-films)
+- [Plan](#plan)
 - [Database](#database)
 - [Asking for help](#asking-for-help)
 
@@ -448,6 +449,32 @@ Its torrent on the tracker has no TMDB id (and no TVDB or IMDb id that leads to 
 ### "The worker thread stopped, starting it again" in the log
 
 The thread of the checks stopped (an error at start, the database not reachable): it is started again after 5 s, then 10 s, 20 s…, at most every 30 minutes. The line before it says why.
+
+## Plan
+
+### "A TMDB key is needed (TMDB_API_KEY) to add films"
+
+The films are added by their TMDB id: set `TMDB_API_KEY`, the same of the rips and of the check.
+
+### No best version, and the Prowlarr chip is grey
+
+Set `PROWLARR_URL` and `PROWLARR_API_KEY` (in `.env` or in the publishing settings). The first round runs 15 minutes after the start, then once a day; **Search on Prowlarr now** in the … of a film searches it at once. "Prowlarr rejected the key" is a wrong `PROWLARR_API_KEY`; the Logs page has every search (`module: publish`).
+
+### The chip says "bookrr does not answer"
+
+Your uploads are read from bookrr every 15 minutes: until it answers again the plan keeps the last ones read, and a film you uploaded in the meantime becomes *Finished* at the next reading. Check bookrr and its login, as for the [missing films](#bookrr-refused-the-login-or-bookrr-does-not-read-the-tracker).
+
+### A film stays in progress though its download is complete
+
+The downloads are read every minute from the enabled clients, by the info hash of the .torrent: a client that does not answer is named on the chip at the top. A film put back by hand is not made *Downloaded* again by itself until its .torrent files are sent again; **Mark downloaded** in its … does it.
+
+### "The .torrent file is no longer here: load it again"
+
+The source .torrent was deleted (on the source .torrent list), or the import from bookrr found a file bookrr had already dropped and Wayfinderr never received: load it again on the film.
+
+### "Prowlarr has only a magnet link of this release"
+
+Some indexers give no .torrent file: Wayfinderr does not take magnet links. Load the .torrent by hand if you have it, or choose another disc.
 
 ## Database
 

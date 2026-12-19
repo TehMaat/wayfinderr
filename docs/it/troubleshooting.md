@@ -14,6 +14,7 @@ senza terminale.
 - [Pulizia dei torrent e pubblicazione](#pulizia-dei-torrent-e-pubblicazione)
 - [Merge](#merge)
 - [Mancanti](#mancanti)
+- [Piano](#piano)
 - [Database](#database)
 - [Chiedere aiuto](#chiedere-aiuto)
 
@@ -467,6 +468,32 @@ Il suo torrent sul tracker non ha un id TMDB (né un id TVDB o IMDb che porti a 
 ### "The worker thread stopped, starting it again" nel log
 
 Il thread dei controlli si è fermato (un errore all'avvio, il database non raggiungibile): riparte dopo 5 s, poi 10 s, 20 s…, al massimo ogni 30 minuti. La riga prima dice perché.
+
+## Piano
+
+### "Per aggiungere film serve una chiave TMDB (TMDB_API_KEY)"
+
+I film si aggiungono dal loro id TMDB: imposta `TMDB_API_KEY`, la stessa dei rip e del controllo.
+
+### Nessuna versione migliore, e il chip di Prowlarr è grigio
+
+Imposta `PROWLARR_URL` e `PROWLARR_API_KEY` (in `.env` o nelle impostazioni della pubblicazione). Il primo giro parte 15 minuti dopo l'avvio, poi una volta al giorno; **Cerca ora su Prowlarr** nel … di un film lo cerca subito. "Prowlarr ha rifiutato la chiave" è una `PROWLARR_API_KEY` sbagliata; la pagina **Log** ha ogni ricerca (`module: publish`).
+
+### Il chip dice "bookrr non risponde"
+
+I tuoi upload si leggono da bookrr ogni 15 minuti: finché non risponde di nuovo il piano tiene gli ultimi letti, e un film che hai caricato nel frattempo diventa *Fatto* alla lettura successiva. Controlla bookrr e il suo accesso, come per i [mancanti](#bookrr-ha-rifiutato-laccesso-o-bookrr-non-legge-il-tracker).
+
+### Un film resta in lavorazione anche se il download è completo
+
+I download si leggono ogni minuto dai client attivi, dall'info hash del .torrent: un client che non risponde è nominato nel chip in alto. Un film rimesso indietro a mano non torna *Scaricato* da solo finché i suoi .torrent non vengono mandati di nuovo; **Segna come scaricato** nel suo … lo fa.
+
+### "Il .torrent non c'è più: caricalo di nuovo"
+
+Il .torrent sorgente è stato cancellato (dalla lista dei .torrent sorgente), o l'import da bookrr ha trovato un file che bookrr aveva già scartato e che Wayfinderr non ha mai ricevuto: caricalo di nuovo sul film.
+
+### "Prowlarr ha solo un link magnet di questa release"
+
+Alcuni indexer non danno un file .torrent: Wayfinderr non prende i link magnet. Carica il .torrent a mano se ce l'hai, o scegli un altro disco.
 
 ## Database
 

@@ -1403,7 +1403,7 @@ Ogni coppia ha `inputFiles`: i suoi due file, ciascuno con `uploadId`, `file`, `
 
 ## Publishing API
 
-I film mancanti di quello che hai caricato su un tracker UNIT3D (`PUBLISH_ENABLED=true`), vedi [Mancanti](usage.md#mancanti). `GET /api/publish` risponde sempre; col modulo spento ogni altro percorso risponde 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` è `sagas`, `lists` (le collezioni da MDBList) o `series`.
+I film mancanti di quello che hai caricato su un tracker UNIT3D e il piano dei film da pubblicare (`PUBLISH_ENABLED=true`), vedi [Mancanti](usage.md#mancanti) e [Piano](usage.md#piano). `GET /api/publish` risponde sempre; col modulo spento ogni altro percorso risponde 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` è `sagas`, `lists` (le collezioni da MDBList) o `series`.
 
 ### Stato della pubblicazione
 
@@ -1411,7 +1411,7 @@ I film mancanti di quello che hai caricato su un tracker UNIT3D (`PUBLISH_ENABLE
 GET /api/publish
 ```
 
-**Risposta:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: le impostazioni che servono ancora prima che il controllo possa girare (`UNIT3D_URL`, `UNIT3D_API_KEY`, `BOOKRR_URL`, `TMDB_API_KEY`); `lists`: è impostata una chiave di MDBList; `check`: `null` finché il thread del worker non dice come sta. Mentre gira, `phase` (`series`, `movies`, `sagas`, `lists`), `done` e `total` dicono a che punto è.
+**Risposta:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: le impostazioni che servono ancora prima che il controllo possa girare (`UNIT3D_URL`, `UNIT3D_API_KEY`, `BOOKRR_URL`, `TMDB_API_KEY`); `lists`: è impostata una chiave di MDBList; `check`: `null` finché il thread del worker non dice come sta. Mentre gira, `phase` (`series`, `movies`, `sagas`, `lists`), `done` e `total` dicono a che punto è. Poi `prowlarr` (Prowlarr è impostato) e `search`, le ricerche delle versioni migliori: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` senza Prowlarr).
 
 ### Impostazioni della pubblicazione
 
@@ -1506,7 +1506,118 @@ DELETE /api/publish/missing/lists/sources/:id
 POST /api/publish/missing/import
 ```
 
-Solo amministratori. **Body:** il file che esporta bookrr (`GET /api/export/plan` lì, `format: 1`), fino a 64 MB. I suoi risultati, scelte, liste, qualità minime e gruppi bannati sostituiscono quelli di qui, in una sola transazione; il piano che contiene non si legge ancora. **Risposta:** 200 OK `{ "groups": 12, "marks": 30, "lists": 2 }`; 400 per un file che non è l'export di bookrr, o di un altro formato.
+Solo amministratori. **Body:** il file che esporta bookrr (`GET /api/export/plan` lì, `format: 1`), fino a 64 MB. I suoi risultati, scelte, liste, qualità minime e gruppi bannati sostituiscono quelli di qui, in una sola transazione; il piano nello stesso file va a `POST /api/publish/plan/import`. **Risposta:** 200 OK `{ "groups": 12, "marks": 30, "lists": 2 }`; 400 per un file che non è l'export di bookrr, o di un altro formato.
+
+### Piano
+
+```
+GET /api/publish/plan
+```
+
+**Risposta:** 200 OK:
+
+```json
+{
+  "enabled": true,
+  "disabledReason": "",
+  "searchEnabled": true,
+  "searchDisabledReason": "",
+  "mergeEnabled": true,
+  "search": { "running": false, "recheck": "7d", "...": "..." },
+  "tracker": { "readAt": "2026-12-19T08:45:00.000Z", "error": "", "errorAt": null, "uploads": 48 },
+  "downloads": { "readAt": "2026-12-19T09:00:00.000Z", "problems": [] },
+  "send": { "clientId": "client123", "category": "plan", "tags": [], "savePath": "", "always": false },
+  "entries": [
+    {
+      "id": "plan123",
+      "tmdbId": 900901,
+      "title": "Lantern Bay",
+      "releaseDate": "2019-04-12",
+      "status": "doing",
+      "version": "Extended",
+      "note": "",
+      "source": "saga",
+      "sourceTitle": "Lantern Collection",
+      "released": true,
+      "best": { "resolution": "1080p", "type": "Remux", "name": "Lantern.Bay.2019…-EXAMPLE", "indexer": "Indexer One", "seeders": 21, "mine": "", "better": true, "...": "..." },
+      "searching": false,
+      "torrents": [
+        {
+          "position": 1,
+          "infoHash": "0123456789abcdef0123456789abcdef01234567",
+          "name": "Lantern.Bay.2019.Extended.Cut.1080p.BluRay.REMUX-EXAMPLE",
+          "size": 33500000000,
+          "label": "video",
+          "missing": false,
+          "sentClientId": "client123",
+          "sentAt": "2026-12-19T04:00:00.000Z",
+          "downloads": [{ "clientId": "client123", "clientName": "qBittorrent", "state": "downloading", "progress": 0.37, "speed": 2202009 }],
+          "rip": null,
+          "upload": null
+        }
+      ],
+      "merge": { "id": "mergeplan123", "status": "WAITING", "arrived": [false, true], "pair": null, "output": null, "error": null },
+      "uploads": [],
+      "others": [],
+      "trackerUrl": "https://tracker.example.org/torrents?tmdbId=900901",
+      "suggestedVersion": ""
+    }
+  ]
+}
+```
+
+
+`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti da bookrr ogni 15 minuti, restano gli ultimi quando bookrr non risponde: `tracker.error`); `others`: i torrent di altri sul tracker, dall'ultimo controllo di saghe e liste.
+
+```
+GET    /api/publish/plan/lookup?q=900901
+POST   /api/publish/plan
+POST   /api/publish/plan/bulk
+PUT    /api/publish/plan/:id
+DELETE /api/publish/plan/:id
+POST   /api/publish/plan/:id/search
+```
+
+`lookup`: un film prima di aggiungerlo, `q` un id TMDB, un link di themoviedb.org o un id IMDb (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 per una serie o un film che TMDB non conosce. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created con il film, 409 quando c'è già; un film già uscito si cerca subito su Prowlarr. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, da 1 a 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, ognuno facoltativo; `version` `null` è non scelta, `""` nessuna: va ai .torrent del film, alla sua coppia e ai caricamenti fatti da lì. DELETE: 204, i suoi .torrent restano; la sua coppia ancora in attesa in Merge se ne va. `search`: 202, il film cercato su Prowlarr adesso; 400 senza Prowlarr.
+
+```
+POST   /api/publish/plan/:id/torrents?position=&name=&label=
+PUT    /api/publish/plan/:id/torrents/:position
+DELETE /api/publish/plan/:id/torrents/:position
+GET    /api/publish/plan/:id/torrents/:position/file
+POST   /api/publish/plan/:id/merge
+```
+
+POST: il body è il file .torrent (`Content-Type: application/x-bittorrent`, fino a 10 MB), tenuto come .torrent sorgente; `position` 1 o 2 (senza, la prima libera), `label` il suo ruolo (`video`, `ITA`; senza, il secondo è `ITA`). Un film con due .torrent ha la sua coppia pianificata subito in Merge (con il merge acceso). **Risposta:** 201 `{ "position": 1, "infoHash": "…" }`; 409 quando il film ne ha già due. **Body (PUT):** `{ "label": "ITA" }`. DELETE lo stacca dal film (il .torrent sorgente resta). `merge`: pianifica di nuovo la coppia dopo un errore.
+
+```
+GET  /api/publish/plan/clients
+PUT  /api/publish/plan/send-defaults
+POST /api/publish/plan/:id/send
+POST /api/publish/plan/refresh
+```
+
+`clients`: i client attivi con il loro spazio libero (`free`, byte, `null` quando non si sa) e i predefiniti: `{ "clients": [{ "id": "client123", "name": "qBittorrent", "searchOnly": false, "localRelease": true, "category": "rip", "free": 1979120929996 }], "defaults": { "clientId": "client123", "category": "plan", "tags": ["plan"], "savePath": "", "always": false } }`. **Body (send-defaults):** i predefiniti, `always` per mandare a `clientId` senza chiedere. **Body (send):** `{ "clientId": "client123", "positions": [1, 2], "category": "plan", "tags": ["plan"], "savePath": "" }`, ognuno facoltativo (i predefiniti); un torrent che il client ha già viene solo segnato come mandato. **Risposta:** `{ "client": "qBittorrent", "results": [{ "position": 1, "name": "…", "ok": true, "already": false, "error": "" }] }`; 400 per un client spento o solo di ricerca, 502 quando non è partito niente. `refresh`: legge i download e chiede al thread del worker di rileggere i tuoi caricamenti, 202.
+
+```
+GET  /api/publish/plan/:id/discs
+POST /api/publish/plan/:id/discs
+POST /api/publish/plan/:id/discs/:disc
+```
+
+I dischi completi del film su Prowlarr: `{ "searching": false, "checkedAt": "…", "error": "", "discs": [{ "id": "1a2b3c4d5e6f7a8b", "title": "…COMPLETE.UHD.BLURAY-EXAMPLE", "indexer": "Indexer One", "url": "…", "size": 94918594560, "seeders": 21, "resolution": "2160p", "quality": "2160p Full Disc", "loadable": true }] }`. POST cerca di nuovo (202, nel thread del worker); POST `/:disc` carica il suo .torrent sul film, scaricato dal server (`{ "label": "video" }`): 201 come un .torrent caricato, 400 per un solo magnet.
+
+```
+GET /api/publish/improve
+```
+
+I tuoi film sul tracker che esistono in una versione migliore: `{ "enabled": true, "search": { ... }, "tracker": { "readAt": "…", "error": "" }, "films": [{ "tmdbId": 901017, "title": "Quiet Meridian", "year": "2017", "mine": "1080p WEB-DL", "resolution": "2160p", "type": "Remux", "indexer": "Indexer One", "seeders": 41, "upload": { "id": 7017, "name": "…", "detailsLink": "…" }, "plan": null, "done": false, "...": "..." }], "counts": { "best": 41, "notFound": 2, "top": 5 } }`.
+
+```
+POST /api/publish/plan/import
+```
+
+Solo amministratori. **Body:** lo stesso file di `POST /api/publish/missing/import`, fino a 256 MB. I film del piano si riscrivono (ritrovati dal loro id in bookrr, altrimenti dall'id TMDB), i loro .torrent tenuti come .torrent sorgente, le coppie che bookrr aveva pianificato in Merge ricollegate dall'id del piano o dagli hash dei loro due file; un film con due file e nessuna coppia la ha pianificata adesso. Si può ripetere. **Risposta:** 200 OK `{ "films": 10, "torrents": 7, "merges": 1, "best": 48, "missingFiles": 0, "toPair": 0 }`: `missingFiles` sono i .torrent che bookrr non aveva più e che Wayfinderr non ha nemmeno.
 
 ## Logs API
 
@@ -1636,6 +1747,9 @@ Una coppia è cambiata (`{ "type": "merge-pair-updated", "pairId": "pair123", "s
 
 #### publish-status
 È cambiato lo stato del modulo della pubblicazione: le sue impostazioni, o il controllo dei mancanti (partito, andato avanti, finito). `{ "type": "publish-status", "status": { ... } }`, lo stesso di `GET /api/publish`.
+
+#### publish-plan
+È cambiato il piano (un film aggiunto o cambiato, un .torrent caricato, un download completo, un tuo caricamento sul tracker): `{ "type": "publish-plan" }`; rileggilo con `GET /api/publish/plan`.
 
 #### upload-skipped
 Caricamento saltato (niente contenuto italiano).
