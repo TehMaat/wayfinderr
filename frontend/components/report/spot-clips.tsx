@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Download, Scissors } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { SourceRole } from '@/components/source-role';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
@@ -113,14 +114,15 @@ function SpotFrames({ report, spot, files }: { report: DyadrrReport; spot: Spot;
   // A deleted Italian file would only repeat its notice under every frame
   const donorGone = files.donor !== undefined && !files.donor?.localFile;
   const columns = [
-    { key: 'video', label: t('Video'), tone: 'info' as const, upload: video, at: (x: (typeof f.frames)[number]) => x.videoMs },
-    ...(donorGone ? [] : [{ key: 'offset', label: t('Italian at the offset S'), tone: 'success' as const, upload: files.donor, at: (x: (typeof f.frames)[number]) => x.atOffsetMs }]),
+    { key: 'video', label: t('Video'), role: 'video' as const, tone: undefined, upload: video, at: (x: (typeof f.frames)[number]) => x.videoMs },
+    ...(donorGone ? [] : [{ key: 'offset', label: t('Italian at the offset S'), role: 'italian' as const, tone: undefined, upload: files.donor, at: (x: (typeof f.frames)[number]) => x.atOffsetMs }]),
     ...(f.matchedMs === null || donorGone
       ? []
       : [
           {
             key: 'matched',
             label: t('Italian where this point matched'),
+            role: 'italian' as const,
             tone: 'warning' as const,
             upload: files.donor,
             at: (x: (typeof f.frames)[number]) => x.whereMatchedMs!,
@@ -138,9 +140,9 @@ function SpotFrames({ report, spot, files }: { report: DyadrrReport; spot: Spot;
         {columns.map((c) => (
           // Only the better video: its label over its three frames in a row
           <div key={c.key} className={cn('min-w-0', columns.length === 1 && 'col-span-3')}>
-            <Badge variant={c.tone} className="max-w-full truncate">
+            <SourceRole role={c.role} variant={c.tone} className="max-w-full">
               {c.label}
-            </Badge>
+            </SourceRole>
           </div>
         ))}
         {f.frames.map((x) =>
@@ -206,9 +208,13 @@ export function SpotClipDialog({ report, spot, files, onClose }: { report: Dyadr
             {sides.map((s) => (
               <div key={s.role} className="space-y-0.5">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Badge variant={s.tone} className={cn('shrink-0 justify-center', merged ? 'w-20' : 'w-14')}>
-                    {s.label}
-                  </Badge>
+                  {s.role === 'merged' ? (
+                    <Badge variant="default" className="w-[6.5rem] shrink-0 justify-center">
+                      {s.label}
+                    </Badge>
+                  ) : (
+                    <SourceRole role={s.role === 'reference' ? 'video' : 'italian'} className={cn('shrink-0', merged ? 'w-[6.5rem]' : 'w-[5.5rem]')} />
+                  )}
                   <span className="truncate text-xs" title={s.upload?.filename}>
                     {s.upload?.filename ?? (s.upload === null && s.role !== 'merged' ? pathName(report, s.role) : '…')}
                   </span>

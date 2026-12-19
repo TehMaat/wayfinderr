@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { ArrowLeft, Braces, Download, Loader2, Merge, ScrollText } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { SourceRole } from '@/components/source-role';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -46,7 +47,7 @@ export function MergePairShell({ id, tab, actions, children }: { id: string; tab
   const { pair, missing } = usePair(id);
   const status = pair ? PAIR_STATUS[pair.status] ?? PAIR_STATUS.ERROR : null;
   const role = (index: 0 | 1) =>
-    pair?.summary?.roles ? (pair.summary.roles.reference === index ? t('Video') : t('Italian')) : null;
+    pair?.summary?.roles ? (pair.summary.roles.reference === index ? ('video' as const) : ('italian' as const)) : null;
   const tabs: { value: PairTab; label: string; shown: boolean }[] = [
     { value: 'report', label: t('Analysis report'), shown: true },
     { value: 'merge-report', label: t('Merge report'), shown: pair ? hasMergeReport(pair) : false },
@@ -71,9 +72,7 @@ export function MergePairShell({ id, tab, actions, children }: { id: string; tab
               return (
                 <div key={i} className="flex min-w-0 items-center gap-2">
                   {r && (
-                    <Badge variant={r === 'Video' ? 'info' : 'success'} className="w-14 shrink-0 justify-center">
-                      {r}
-                    </Badge>
+                    <SourceRole role={r} className="w-[5.5rem] shrink-0" />
                   )}
                   <span className="truncate text-sm font-medium" title={file}>
                     {fileName(file)}

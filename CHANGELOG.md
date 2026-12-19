@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-19
+
+### New
+
+- **Merge**: the two files of a pair are marked at a glance, on the card, the pair's page and the report: **Video** with a screen icon on blue, **Italian** with the Italian flag on grey instead of green, so it no longer looks like a finished state (#204).
+
 ## [0.67.3] - 2026-12-16
 
 ### Fixed
