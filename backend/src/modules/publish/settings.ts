@@ -13,6 +13,9 @@ export const PUBLISH_SETTINGS = [
   { key: 'BOOKRR_URL', secret: false, default: '' },
   { key: 'BOOKRR_USER', secret: false, default: '' },
   { key: 'BOOKRR_PASSWORD', secret: true, default: '' },
+  // Read by the plan (issue #206)
+  { key: 'PROWLARR_URL', secret: false, default: '' },
+  { key: 'PROWLARR_API_KEY', secret: true, default: '' },
   { key: 'PUBLISH_CHECK_AT', secret: false, default: '04:00' },
 ] as const;
 
@@ -80,6 +83,7 @@ const normalize = (key: PublishSettingKey, raw: string): string => {
   switch (key) {
     case 'UNIT3D_URL':
     case 'BOOKRR_URL':
+    case 'PROWLARR_URL':
       if (!validUrl(v)) throw new SettingsError(`${key}: not an http(s) address`);
       return v.replace(/\/+$/, '');
     case 'PUBLISH_CHECK_AT':

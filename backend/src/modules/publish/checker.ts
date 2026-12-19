@@ -873,7 +873,7 @@ const fillMineQuality = (g: Group, items: Item[]) => {
 };
 
 /** A group as stored: without what is set when read. */
-const stored = (g: Group) => {
+export const stored = (g: Group) => {
   const { hidden: _h, completed: _c, threshold: _t, customThreshold: _ct, parts: _p, partTotals: _pt, stale: _s, ...rest } = g;
   return rest;
 };

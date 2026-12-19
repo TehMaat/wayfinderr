@@ -89,6 +89,68 @@ export const shots = [
       await page.waitForTimeout(400);
     },
   },
+  // The missing films of the publishing module (issue #205)
+  {
+    name: 'publish-missing',
+    path: '/publish/missing?tab=sagas',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: /Starfall: Ashfall/ }).first().click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'publish-missing',
+    path: '/publish/missing?tab=sagas',
+    theme: 'light',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: /Starfall: Ashfall/ }).first().click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'publish-missing-series',
+    path: '/publish/missing?tab=series',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('By quality') }).click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'publish-minimum-quality',
+    path: '/publish/missing?tab=sagas',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Minimum quality'), exact: true }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    name: 'publish-banned-groups',
+    path: '/publish/missing?tab=sagas',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Banned groups'), exact: true }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    name: 'publish-lists',
+    path: '/publish/missing?tab=lists',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Lists'), exact: true }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    name: 'publish-settings',
+    path: '/publish/missing?tab=sagas',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Publishing settings') }).click();
+      await page.getByRole('dialog').getByLabel(tx('bookrr address')).waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
   { name: 'clients', path: '/clients' },
   {
     // A client of another machine, only searched for twins (issue #85)

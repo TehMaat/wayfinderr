@@ -66,8 +66,39 @@ export const liveMessages = async (api) => {
 };
 
 /** A fixed answer for a request, or undefined to ask the backend */
+/** The nightly check of the missing films (issue #205): it ran six hours ago, nothing missing to set up. */
+const publishCheck = () => ({
+  running: false,
+  lastRunAt: new Date(Date.now() - 6 * 3600_000).toISOString(),
+  lastResult: '',
+  lastError: '',
+  nextRunAt: null,
+  phase: '',
+  done: 0,
+  total: 0,
+});
+
 export const fixedResponse = (url, method) => {
   if (method !== 'GET') return undefined;
+  // The demo has no tracker, bookrr or TMDB to check with: the module looks set up
+  if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck() };
+  if (url.pathname === '/api/publish/settings') {
+    const setting = (key, value, { secret = false, locked = false } = {}) => ({ key, value: secret ? '' : value, secret, set: value !== '', locked });
+    return {
+      tmdb: true,
+      settings: [
+        setting('UNIT3D_URL', 'https://tracker.example.invalid', { locked: true }),
+        setting('UNIT3D_API_KEY', 'set', { secret: true, locked: true }),
+        setting('MDBLIST_API_KEY', 'set', { secret: true }),
+        setting('BOOKRR_URL', 'http://192.0.2.10:8080'),
+        setting('BOOKRR_USER', 'demo'),
+        setting('BOOKRR_PASSWORD', 'set', { secret: true }),
+        setting('PROWLARR_URL', ''),
+        setting('PROWLARR_API_KEY', '', { secret: true }),
+        setting('PUBLISH_CHECK_AT', '03:00'),
+      ],
+    };
+  }
   if (url.pathname === '/api/system/disks') {
     return {
       sameDisk: false,
@@ -130,6 +161,9 @@ export const patchResponse = (url, body) => {
     });
   }
 
+  if (p.startsWith('/api/publish/missing/') && json.groups) {
+    return { ...json, ready: true, missingSettings: [], state: publishCheck(), checkAt: '03:00', listsDisabledReason: json.sources ? '' : undefined };
+  }
   if (p === '/api/uploads') return { ...json, uploads: json.uploads.map(runningUpload) };
   if (/^\/api\/uploads\/[^/]+$/.test(p) && json.filename) return runningUpload(json);
   if (p === '/api/uploads/stats') {
