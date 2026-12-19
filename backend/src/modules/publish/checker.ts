@@ -4,7 +4,6 @@
  * (checker.go, series.go, sagas.go, lists.go). It runs in the worker thread of the publishing
  * module (see worker.ts), so the web server never waits on the tracker or TMDB.
  */
-import logger from '../../config/logger.js';
 import { TrackerUpload } from './bookrr.js';
 import {
   FORMAT,
@@ -56,7 +55,14 @@ export interface CheckerDeps {
   startDelayMs?: number;
   /** Tells the state to whoever shows it (the main thread). */
   onState?: (s: CheckState) => void;
+  /** Where the outcome goes: the main thread's log (the worker has no log files of its own). */
+  log?: Log;
 }
+
+/** The levels of the log the checker writes to. */
+export type Log = Record<'debug' | 'info' | 'warn', (obj: Record<string, unknown>, msg: string) => void>;
+
+const NO_LOG: Log = { debug: () => undefined, info: () => undefined, warn: () => undefined };
 
 /** The date of a time, local, as TMDB writes dates. */
 const ymd = (d: Date) =>
@@ -154,6 +160,7 @@ export class Checker {
   now: () => Date;
   startDelayMs: number;
   private onState?: (s: CheckState) => void;
+  private log: Log;
   private uploadsSource: (signal?: AbortSignal) => Promise<TrackerUpload[]>;
 
   private state: CheckState = { running: false, lastRunAt: null, lastResult: '', lastError: '', nextRunAt: null, phase: '', done: 0, total: 0 };
@@ -182,6 +189,7 @@ export class Checker {
     this.now = d.now ?? (() => new Date());
     this.startDelayMs = d.startDelayMs ?? 10 * 60_000;
     this.onState = d.onState;
+    this.log = d.log ?? NO_LOG;
   }
 
   getState(): CheckState {
@@ -306,12 +314,12 @@ export class Checker {
         const res = await ch.run(this, signal);
         if (res) {
           this.results.set(ch.kind, res);
-          logger.info({ result: res }, `Check of ${ch.name}`);
+          this.log.info({ result: res }, `Check of ${ch.name}`);
         }
         this.errs.delete(ch.kind);
       } catch (err) {
         if (!signal.aborted) {
-          logger.warn({ err: msg(err) }, `Check of ${ch.name}`);
+          this.log.warn({ err: msg(err) }, `Check of ${ch.name}`);
           this.errs.set(ch.kind, msg(err));
         }
       }
@@ -732,7 +740,7 @@ export class Checker {
       listed = await withRetry(() => this.tracker.byCollection(id, user, check, signal), signal);
     } catch (err) {
       if (!(err instanceof NoCollectionFilterError)) throw new Error(`torrents of saga ${id} on the tracker: ${msg(err)}`);
-      logger.debug({ saga: id }, 'Search by saga ignored by the tracker, searching film by film');
+      this.log.debug({ saga: id }, 'Search by saga ignored by the tracker, searching film by film');
       listed = [];
     }
     if (listed.length > 0) return listed;

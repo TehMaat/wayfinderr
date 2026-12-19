@@ -12,7 +12,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:generate": "prisma generate",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/services/*.test.ts src/services/ripper/*.test.ts src/services/release/*.test.ts src/services/merge/*.test.ts src/services/logs/*.test.ts",
+    "test": "tsx --test src/services/*.test.ts src/services/ripper/*.test.ts src/services/release/*.test.ts src/services/merge/*.test.ts src/services/logs/*.test.ts src/modules/publish/*.test.ts",
     "reset-auth": "node dist/cli.js reset-auth"
   },
   "dependencies": {

@@ -16,6 +16,20 @@ export class DatabaseService {
     });
   }
 
+  /**
+   * The database shared with the worker thread of the publishing module (issue #205): in WAL
+   * mode readers do not wait for a writer, and a writer waits for the other (Prisma's busy
+   * timeout, 5 seconds) instead of failing. The mode stays in the file.
+   */
+  async enableWal(): Promise<void> {
+    await this.prisma.$queryRawUnsafe('PRAGMA journal_mode = WAL');
+  }
+
+  /** The client, for the modules that keep their own tables (modules/publish) */
+  get client(): PrismaClient {
+    return this.prisma;
+  }
+
   // Server queries
   async getServers(): Promise<Server[]> {
     return this.prisma.server.findMany();

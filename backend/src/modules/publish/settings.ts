@@ -1,0 +1,112 @@
+/**
+ * The settings of the publishing module (issue #205): each one is read from its environment
+ * variable when set, and then it is locked in the GUI; otherwise from the value saved in the GUI
+ * (the Setting table, "publish_setting_" keys), else its default. The keys never go back to the
+ * browser: only whether they are set.
+ */
+import { PrismaClient } from '@prisma/client';
+
+export const PUBLISH_SETTINGS = [
+  { key: 'UNIT3D_URL', secret: false, default: '' },
+  { key: 'UNIT3D_API_KEY', secret: true, default: '' },
+  { key: 'MDBLIST_API_KEY', secret: true, default: '' },
+  { key: 'BOOKRR_URL', secret: false, default: '' },
+  { key: 'BOOKRR_USER', secret: false, default: '' },
+  { key: 'BOOKRR_PASSWORD', secret: true, default: '' },
+  { key: 'PUBLISH_CHECK_AT', secret: false, default: '04:00' },
+] as const;
+
+export type PublishSettingKey = (typeof PUBLISH_SETTINGS)[number]['key'];
+export type PublishSettings = Record<PublishSettingKey, string>;
+
+/** A setting as the GUI sees it. */
+export interface SettingView {
+  key: PublishSettingKey;
+  /** The value, "" for a key (secret). */
+  value: string;
+  secret: boolean;
+  /** Whether it has a value (for keys: whether one is saved or in the environment). */
+  set: boolean;
+  /** Set by its environment variable: the GUI cannot change it. */
+  locked: boolean;
+}
+
+const storeKey = (key: string) => `publish_setting_${key}`;
+const envValue = (key: string, env: NodeJS.ProcessEnv) => (env[key] ?? '').trim();
+
+/** The settings in effect. */
+export const readSettings = async (prisma: PrismaClient, env: NodeJS.ProcessEnv = process.env): Promise<PublishSettings> => {
+  const rows = await prisma.setting.findMany({ where: { key: { startsWith: storeKey('') } } });
+  const saved = new Map(rows.map((r) => [r.key, r.value]));
+  const out = {} as PublishSettings;
+  for (const s of PUBLISH_SETTINGS) out[s.key] = envValue(s.key, env) || saved.get(storeKey(s.key)) || s.default;
+  return out;
+};
+
+/** The settings for the GUI. */
+export const settingsView = async (prisma: PrismaClient, env: NodeJS.ProcessEnv = process.env): Promise<SettingView[]> => {
+  const values = await readSettings(prisma, env);
+  return PUBLISH_SETTINGS.map((s) => ({
+    key: s.key,
+    value: s.secret ? '' : values[s.key],
+    secret: s.secret,
+    set: values[s.key] !== '',
+    locked: envValue(s.key, env) !== '',
+  }));
+};
+
+export class SettingsError extends Error {}
+
+/** The minutes after midnight of a time of day ("04:00"), or null if it is not one. */
+export const minutesOf = (at: string): number | null => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(at.trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+};
+
+const validUrl = (v: string) => {
+  try {
+    const u = new URL(v);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/** Checks a value and writes it the usual way; throws SettingsError with the reason. */
+const normalize = (key: PublishSettingKey, raw: string): string => {
+  const v = raw.trim();
+  if (v === '') return '';
+  switch (key) {
+    case 'UNIT3D_URL':
+    case 'BOOKRR_URL':
+      if (!validUrl(v)) throw new SettingsError(`${key}: not an http(s) address`);
+      return v.replace(/\/+$/, '');
+    case 'PUBLISH_CHECK_AT':
+      if (minutesOf(v) === null) throw new SettingsError(`${key}: not a time of day (e.g. 04:00)`);
+      return v.padStart(5, '0');
+    default:
+      return v;
+  }
+};
+
+/**
+ * Saves the values the GUI sent: a key left out stays as it is, "" removes the saved value. A
+ * setting locked by its environment variable is refused.
+ */
+export const saveSettings = async (prisma: PrismaClient, changes: Record<string, unknown>, env: NodeJS.ProcessEnv = process.env) => {
+  const ops = [];
+  for (const [key, raw] of Object.entries(changes)) {
+    const s = PUBLISH_SETTINGS.find((x) => x.key === key);
+    if (!s) throw new SettingsError(`unknown setting: ${key}`);
+    if (typeof raw !== 'string') throw new SettingsError(`${key}: not a text`);
+    if (envValue(key, env) !== '') throw new SettingsError(`${key} is set in the environment: change it there`);
+    const value = normalize(s.key, raw);
+    ops.push(
+      value === ''
+        ? prisma.setting.deleteMany({ where: { key: storeKey(key) } })
+        : prisma.setting.upsert({ where: { key: storeKey(key) }, create: { key: storeKey(key), value }, update: { value } })
+    );
+  }
+  await prisma.$transaction(ops);
+};
