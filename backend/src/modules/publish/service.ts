@@ -10,6 +10,7 @@ import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../../services/database.js';
 import type { CheckState } from './checker.js';
+import { parseRecheck, type FinderState } from './finder.js';
 import type { FromWorker, ToWorker, WorkerData } from './protocol.js';
 import { minutesOf, readSettings, type PublishSettings } from './settings.js';
 
@@ -23,6 +24,10 @@ export interface PublishStatus {
   /** Whether the lists of films are checked (an MDBList key is set). */
   lists: boolean;
   check: CheckState | null;
+  /** Whether Prowlarr is set: the plan searches the best versions and the full discs (issue #206). */
+  prowlarr: boolean;
+  /** The searches on Prowlarr, null until the worker tells them. */
+  search: FinderState | null;
 }
 
 /** What the service runs and reads; the tests give their own (service.test.ts). */
@@ -54,6 +59,8 @@ export class PublishService extends EventEmitter {
   private missing: string[] = [];
   private lists = false;
   private check: CheckState | null = null;
+  private prowlarr = false;
+  private search: FinderState | null = null;
   private stopping = false;
   private restarts = 0;
   private restartTimer: NodeJS.Timeout | null = null;
@@ -68,7 +75,7 @@ export class PublishService extends EventEmitter {
   }
 
   status(): PublishStatus {
-    return { enabled: this.enabled(), missing: this.missing, lists: this.lists, check: this.check };
+    return { enabled: this.enabled(), missing: this.missing, lists: this.lists, check: this.check, prowlarr: this.prowlarr, search: this.search };
   }
 
   /** Whether the checks can run. */
@@ -98,6 +105,27 @@ export class PublishService extends EventEmitter {
     return true;
   }
 
+  /** The plan (issue #206): reads the user's uploads from bookrr now. */
+  readTracker(): boolean {
+    if (!this.worker) return false;
+    this.post({ type: 'plan-tracker' });
+    return true;
+  }
+
+  /** Searches films of the plan on Prowlarr now. False if the searches cannot run. */
+  searchPlan(planIds: string[]): boolean {
+    if (!this.worker || !this.prowlarr || planIds.length === 0) return false;
+    this.post({ type: 'plan-search', planIds });
+    return true;
+  }
+
+  /** Searches the full discs of a film of the plan on Prowlarr. */
+  searchDiscs(planId: string): boolean {
+    if (!this.worker || !this.prowlarr) return false;
+    this.post({ type: 'plan-discs', planId });
+    return true;
+  }
+
   async stop() {
     this.stopping = true;
     await this.stopWorker();
@@ -116,6 +144,10 @@ export class PublishService extends EventEmitter {
     const tmdb = this.opts.tmdb();
     this.missing = [...REQUIRED.filter((k) => !settings[k]), ...(tmdb.key ? [] : ['TMDB_API_KEY'])];
     this.lists = settings.MDBLIST_API_KEY !== '';
+    const recheckMs = parseRecheck(settings.PROWLARR_RECHECK ?? '');
+    if (recheckMs === null && settings.PROWLARR_URL) logger.warn({ value: settings.PROWLARR_RECHECK }, 'PROWLARR_RECHECK is not a duration: films are searched again every 7 days');
+    this.prowlarr = settings.PROWLARR_URL !== '' && settings.PROWLARR_API_KEY !== '';
+    if (!this.prowlarr) this.search = null;
     if (this.missing.length > 0) {
       logger.warn({ missing: this.missing }, 'Publishing: the check of the missing films waits for its settings');
       this.emitStatus();
@@ -126,7 +158,10 @@ export class PublishService extends EventEmitter {
       logger.warn({ value: settings.PUBLISH_CHECK_AT }, 'PUBLISH_CHECK_AT is not a time of day: the check runs at 04:00');
       at = 4 * 60;
     }
-    const workerData: WorkerData = { settings, at, tmdb };
+    const prowlarr = this.prowlarr
+      ? { url: settings.PROWLARR_URL, key: settings.PROWLARR_API_KEY, recheckMs: recheckMs ?? 7 * 24 * 60 * 60_000 }
+      : null;
+    const workerData: WorkerData = { settings, at, tmdb, prowlarr };
     const worker = new Worker(this.opts.workerFile, { workerData, execArgv: this.opts.execArgv });
     this.worker = worker;
     worker.on('message', (m: FromWorker) => {
@@ -135,6 +170,11 @@ export class PublishService extends EventEmitter {
         // Working again: the next stop starts it at once
         this.restarts = 0;
         this.emitStatus();
+      } else if (m.type === 'prowlarr') {
+        this.search = m.state;
+        this.emitStatus();
+      } else if (m.type === 'plan-changed') {
+        this.emit('plan');
       } else if (m.type === 'log') {
         logger[m.level]({ module: 'publish', ...m.obj }, m.msg);
       }

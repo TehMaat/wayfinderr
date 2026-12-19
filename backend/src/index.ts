@@ -29,8 +29,9 @@ import systemRoutes from './routes/system.js';
 import clientRoutes from './routes/clients.js';
 import releaseRoutes from './routes/release.js';
 import mergeRoutes from './routes/merge.js';
-import publishRoutes, { IMPORT_PATH } from './routes/publish.js';
+import publishRoutes, { IMPORT_PATHS } from './routes/publish.js';
 import { publish } from './modules/publish/service.js';
+import { planService } from './modules/publish/planService.js';
 import sourceTorrentRoutes from './routes/sourceTorrents.js';
 import logRoutes from './routes/logs.js';
 import { logs } from './services/logs/index.js';
@@ -67,9 +68,9 @@ app.use((req, res, next) => {
 
 // Middleware: cross-site requests are refused before their body is even read
 app.use(securityMiddleware);
-// The import of bookrr's missing films (issue #205) reads a larger body, after the login
+// The imports of bookrr's missing films and plan (issues #205, #206) read a larger body, after the login
 const jsonBody = express.json();
-app.use((req, res, next) => (req.path === IMPORT_PATH ? next() : jsonBody(req, res, next)));
+app.use((req, res, next) => (IMPORT_PATHS.includes(req.path) ? next() : jsonBody(req, res, next)));
 
 // Routes: everything under /api needs a login, except /api/auth itself
 app.use('/api/auth', authRoutes);
@@ -304,6 +305,8 @@ twinFetcher.on('twin-fetch', (state) => broadcast({ type: 'twin-fetch', ...state
 mergePlans.on('plan-updated', ({ planId, status }) => broadcast({ type: 'merge-plan-updated', planId, status }));
 // The publishing module: whether its check runs, and how far it is (issue #205)
 publish.on('status', (status) => broadcast({ type: 'publish-status', status }));
+// The release plan changed (issue #206): the page reads it again
+planService.on('changed', () => broadcast({ type: 'publish-plan' }));
 mergePlans.on('plan-removed', ({ planId }) => broadcast({ type: 'merge-plan-removed', planId }));
 
 // Ripper events: the page refetches the rip, progress updates it in place
@@ -544,6 +547,7 @@ const shutdown = async (signal: string) => {
     releaseManager.shutdown();
     spaceGuard.stop();
     // The check of the missing films stops; it catches up at the next start
+    planService.stop();
     await publish.stop();
     logs.stop();
     // Close the browsers' WebSockets, or the HTTP server would wait for them
@@ -619,6 +623,8 @@ const startServer = async () => {
 
     // The publishing module (PUBLISH_ENABLED): the check of the missing films, in its worker thread
     await publish.start().catch((error) => logger.error({ error }, 'Publishing module failed to start'));
+    // and the release plan, whose downloads are read from the clients
+    if (publish.enabled()) planService.start();
 
     // Start HTTP server
     httpServer.listen(config.PORT, () => {

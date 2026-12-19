@@ -2,7 +2,7 @@
  * The import of the missing films from bookrr (issue #205): the file bookrr exports at
  * GET /api/export/plan (format 1). The results of the checks, the user's choices on them, the
  * lists they follow and the options (minimum qualities, banned groups) replace those here, so the
- * import can be repeated until the move. The plan in the same file is read by phase 3 (issue #206).
+ * import can be repeated until the move. The plan in the same file is read by planImport.ts (issue #206).
  */
 import { PrismaClient } from '@prisma/client';
 
@@ -35,15 +35,30 @@ const rows = (tables: Record<string, unknown>, name: string): Row[] => {
   return t.filter((r): r is Row => typeof r === 'object' && r !== null);
 };
 
-/** Reads the missing films out of bookrr's export; throws ImportError if it is not one. */
-export const parseMissingExport = (input: unknown): MissingImport => {
+export interface BookrrExport {
+  format: number;
+  tables: Record<string, unknown>;
+  settings?: unknown;
+  clients?: unknown;
+  bookrrVersion?: unknown;
+  exportedAt?: unknown;
+}
+
+/** Whether it is bookrr's export in the format read here; throws ImportError if not. */
+export const checkExport = (input: unknown): BookrrExport => {
   if (typeof input !== 'object' || input === null) throw new ImportError('not an export of bookrr');
-  const e = input as { format?: unknown; tables?: unknown; settings?: unknown; bookrrVersion?: unknown; exportedAt?: unknown };
+  const e = input as { format?: unknown; tables?: unknown };
   if (e.format !== BOOKRR_EXPORT_FORMAT) {
     throw new ImportError(`export format ${str(e.format) || 'unknown'}: this Wayfinderr reads format ${BOOKRR_EXPORT_FORMAT}`);
   }
   if (typeof e.tables !== 'object' || e.tables === null) throw new ImportError('the export has no tables');
-  const tables = e.tables as Record<string, unknown>;
+  return input as BookrrExport;
+};
+
+/** Reads the missing films out of bookrr's export; throws ImportError if it is not one. */
+export const parseMissingExport = (input: unknown): MissingImport => {
+  const e = checkExport(input);
+  const tables = e.tables;
 
   const groups = rows(tables, 'gap_groups').map((r) => {
     const data = str(r.data) || '{}';

@@ -1,7 +1,7 @@
 /**
  * The publishing module (issue #205): GET /api/publish says whether it is on, the rest answers
  * 404 while PUBLISH_ENABLED is off. The missing films are read here and checked in the worker
- * thread (modules/publish/service.ts).
+ * thread (modules/publish/service.ts); the plan of releases (issue #206) is in planService.ts.
  */
 import express, { NextFunction, Request, Response, Router } from 'express';
 import logger from '../config/logger.js';
@@ -28,6 +28,9 @@ import {
   validThreshold,
 } from '../modules/publish/gaps.js';
 import { ImportError, importMissing, parseMissingExport } from '../modules/publish/import.js';
+import { PlanError } from '../modules/publish/plan.js';
+import { parsePlanExport } from '../modules/publish/planImport.js';
+import { labelOf, MAX_TORRENT_FILE, planService } from '../modules/publish/planService.js';
 import { ListNotFoundError, MdbListClient, listPageUrl, parseListUrl } from '../modules/publish/mdblist.js';
 import { publish } from '../modules/publish/service.js';
 import { ListExistsError, PrismaGapStore } from '../modules/publish/store.js';
@@ -36,8 +39,8 @@ import { SettingsError, readSettings, saveSettings, settingsView } from '../modu
 const router = Router();
 const store = () => new PrismaGapStore(db.client);
 
-/** The path of the import, which takes a larger body than the rest of the API. */
-export const IMPORT_PATH = '/api/publish/missing/import';
+/** The paths of the imports, which take a larger body than the rest of the API. */
+export const IMPORT_PATHS = ['/api/publish/missing/import', '/api/publish/plan/import'];
 
 const fail = (res: Response, error: unknown, what: string) => {
   logger.error({ err: error instanceof Error ? error.message : error }, `Failed to ${what}`);
@@ -352,6 +355,242 @@ router.post('/missing/import', requireAdmin, express.json({ limit: '64mb' }), as
     res.json(counts);
   } catch (error) {
     fail(res, error, 'import the missing films');
+  }
+});
+
+// The release plan (issue #206)
+
+/** Answers an error of the plan: its own message for a PlanError, else 500. */
+const planFail = (res: Response, error: unknown, what: string) => {
+  if (error instanceof PlanError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  fail(res, error, what);
+};
+
+const position = (req: Request, res: Response): number | null => {
+  const p = Number(req.params.position);
+  if (p !== 1 && p !== 2) {
+    res.status(404).json({ error: 'No .torrent at this position' });
+    return null;
+  }
+  return p;
+};
+
+router.get('/plan', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.list());
+  } catch (error) {
+    planFail(res, error, 'read the plan');
+  }
+});
+
+// GET a film before adding it: ?q= a TMDB id or link, or an IMDb id
+router.get('/plan/lookup', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.lookup(typeof req.query.q === 'string' ? req.query.q : ''));
+  } catch (error) {
+    planFail(res, error, 'look up the film');
+  }
+});
+
+router.post('/plan', async (req: Request, res: Response) => {
+  try {
+    res.status(201).json(await planService.add(req.body ?? {}));
+  } catch (error) {
+    planFail(res, error, 'add the film');
+  }
+});
+
+// POST the missing films of a saga or of a list: { tmdbIds, source, sourceTitle }
+router.post('/plan/bulk', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.addBulk(req.body ?? {}));
+  } catch (error) {
+    planFail(res, error, 'add the films');
+  }
+});
+
+// GET the clients the sources can go to, with their free space; GET/PUT where they go by default
+router.get('/plan/clients', async (req: Request, res: Response) => {
+  try {
+    res.json({ clients: await planService.clients(), defaults: await planService.sendDefaults() });
+  } catch (error) {
+    planFail(res, error, 'read the clients');
+  }
+});
+
+router.put('/plan/send-defaults', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.setSendDefaults((req.body ?? {}) as Record<string, unknown>));
+  } catch (error) {
+    planFail(res, error, 'save where the sources go');
+  }
+});
+
+// POST read the user's uploads from bookrr now, and where the downloads are on the clients
+router.post('/plan/refresh', async (req: Request, res: Response) => {
+  publish.readTracker();
+  try {
+    await planService.readDownloads();
+    res.status(202).json({ ok: true });
+  } catch (error) {
+    planFail(res, error, 'read the downloads');
+  }
+});
+
+// The import of bookrr's plan (GET /api/export/plan there): it can be done again until the move
+router.post('/plan/import', requireAdmin, express.json({ limit: '256mb' }), async (req: Request, res: Response) => {
+  let data;
+  try {
+    data = parsePlanExport(req.body);
+  } catch (error) {
+    if (error instanceof ImportError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+  try {
+    const counts = await planService.importFromBookrr(data);
+    logger.info({ ...counts, toPair: counts.toPair.length }, 'Plan imported from bookrr');
+    res.json({ ...counts, toPair: counts.toPair.length });
+  } catch (error) {
+    planFail(res, error, 'import the plan');
+  }
+});
+
+router.put('/plan/:id', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.update(req.params.id, req.body ?? {}));
+  } catch (error) {
+    planFail(res, error, 'change the film');
+  }
+});
+
+router.delete('/plan/:id', async (req: Request, res: Response) => {
+  try {
+    await planService.remove(req.params.id);
+    res.status(204).end();
+  } catch (error) {
+    planFail(res, error, 'remove the film');
+  }
+});
+
+// POST search the best version of the film on Prowlarr now
+router.post('/plan/:id/search', async (req: Request, res: Response) => {
+  try {
+    await planService.searchNow(req.params.id);
+    res.status(202).json({ status: publish.status() });
+  } catch (error) {
+    planFail(res, error, 'search the film');
+  }
+});
+
+// POST a .torrent on a film: the body is the file; ?position= 1 or 2 (the first free one if none),
+// ?name= its file name, ?label= its role in a merge
+router.post('/plan/:id/torrents', express.raw({ type: 'application/x-bittorrent', limit: MAX_TORRENT_FILE }), async (req: Request, res: Response) => {
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    res.status(415).json({ error: 'Send the .torrent file as application/x-bittorrent' });
+    return;
+  }
+  const p = req.query.position === undefined ? 0 : Number(req.query.position);
+  if (p !== 0 && p !== 1 && p !== 2) {
+    res.status(400).json({ error: 'The position is 1 or 2' });
+    return;
+  }
+  try {
+    const name = typeof req.query.name === 'string' ? req.query.name : undefined;
+    res.status(201).json(await planService.loadTorrent(req.params.id, p, req.body, name, labelOf(req.query.label)));
+  } catch (error) {
+    planFail(res, error, 'load the .torrent');
+  }
+});
+
+router.put('/plan/:id/torrents/:position', async (req: Request, res: Response) => {
+  const p = position(req, res);
+  if (!p) return;
+  try {
+    await planService.setLabel(req.params.id, p, req.body?.label);
+    res.status(204).end();
+  } catch (error) {
+    planFail(res, error, 'change the .torrent');
+  }
+});
+
+router.delete('/plan/:id/torrents/:position', async (req: Request, res: Response) => {
+  const p = position(req, res);
+  if (!p) return;
+  try {
+    await planService.removeTorrent(req.params.id, p);
+    res.status(204).end();
+  } catch (error) {
+    planFail(res, error, 'remove the .torrent');
+  }
+});
+
+router.get('/plan/:id/torrents/:position/file', async (req: Request, res: Response) => {
+  const p = position(req, res);
+  if (!p) return;
+  try {
+    const file = await planService.torrentFile(req.params.id, p);
+    res.attachment(file.name).type('application/x-bittorrent').send(file.data);
+  } catch (error) {
+    planFail(res, error, 'send the .torrent');
+  }
+});
+
+// POST send the .torrent files to a client: { clientId, positions, category, tags, savePath }
+router.post('/plan/:id/send', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.send(req.params.id, req.body ?? {}));
+  } catch (error) {
+    planFail(res, error, 'send the sources');
+  }
+});
+
+// POST plan the pair of the film in Merge again (after an error)
+router.post('/plan/:id/merge', async (req: Request, res: Response) => {
+  try {
+    await planService.planMerge(req.params.id);
+    res.status(204).end();
+  } catch (error) {
+    planFail(res, error, 'plan the pair');
+  }
+});
+
+// The full discs of a film on Prowlarr: GET the last search, POST search again, POST /:disc load one
+router.get('/plan/:id/discs', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.discs(req.params.id));
+  } catch (error) {
+    planFail(res, error, 'read the full discs');
+  }
+});
+
+router.post('/plan/:id/discs', async (req: Request, res: Response) => {
+  try {
+    res.status(202).json(await planService.searchDiscs(req.params.id));
+  } catch (error) {
+    planFail(res, error, 'search the full discs');
+  }
+});
+
+router.post('/plan/:id/discs/:disc', async (req: Request, res: Response) => {
+  try {
+    res.status(201).json(await planService.loadDisc(req.params.id, req.params.disc, req.body?.label));
+  } catch (error) {
+    planFail(res, error, 'load the full disc');
+  }
+});
+
+// The user's films that exist in a better version: the tab "To improve" of the missing films
+router.get('/improve', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.improve());
+  } catch (error) {
+    planFail(res, error, 'read the films to improve');
   }
 });
 
