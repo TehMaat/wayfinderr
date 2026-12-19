@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
+import { SourceRole, type SourceRoleKind } from '@/components/source-role';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { InfoHint } from '@/components/ui/info-hint';
@@ -65,7 +66,7 @@ function Fact({ label, children, hint }: { label: string; children: React.ReactN
 
 /** Which file is which: the better video (reference) and the Italian one (donor); opens the pair's page */
 function Files({ pair, summary }: { pair: MergePair; summary: MergeSummary | null }) {
-  const role = (index: 0 | 1) => (summary?.roles ? (summary.roles.reference === index ? t('Video') : t('Italian')) : null);
+  const role = (index: 0 | 1): SourceRoleKind | null => (summary?.roles ? (summary.roles.reference === index ? 'video' : 'italian') : null);
   return (
     <Link href={`/merge/pairs/${pair.id}/report`} className="group min-w-0 space-y-1">
       {[pair.fileA, pair.fileB].map((file, i) => {
@@ -73,9 +74,7 @@ function Files({ pair, summary }: { pair: MergePair; summary: MergeSummary | nul
         return (
           <div key={i} className="flex min-w-0 items-center gap-2 text-sm">
             {r && (
-              <Badge variant={r === 'Video' ? 'info' : 'success'} className="w-14 shrink-0 justify-center">
-                {r}
-              </Badge>
+              <SourceRole role={r} className="w-[5.5rem] shrink-0" />
             )}
             <span className="truncate group-hover:underline" title={file}>
               {fileName(file)}
