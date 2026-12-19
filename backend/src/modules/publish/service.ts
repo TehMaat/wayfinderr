@@ -11,7 +11,7 @@ import logger from '../../config/logger.js';
 import { db } from '../../services/database.js';
 import type { CheckState } from './checker.js';
 import type { FromWorker, ToWorker, WorkerData } from './protocol.js';
-import { minutesOf, readSettings } from './settings.js';
+import { minutesOf, readSettings, type PublishSettings } from './settings.js';
 
 /** The settings a check cannot do without; the MDBList key only adds the lists. */
 const REQUIRED = ['UNIT3D_URL', 'UNIT3D_API_KEY', 'BOOKRR_URL'] as const;
@@ -25,11 +25,31 @@ export interface PublishStatus {
   check: CheckState | null;
 }
 
-/** In development the worker is TypeScript, run by tsx like the backend. */
-const workerFile = path.join(__dirname, `worker${path.extname(__filename)}`);
-const execArgv = path.extname(__filename) === '.ts' ? ['--import', 'tsx'] : [];
+/** What the service runs and reads; the tests give their own (service.test.ts). */
+export interface ServiceOptions {
+  workerFile: string;
+  execArgv: string[];
+  /** The wait before the first restart of a worker that stopped, doubled at each one after. */
+  restartBaseMs: number;
+  enabled: () => boolean;
+  settings: () => Promise<PublishSettings>;
+  tmdb: () => WorkerData['tmdb'];
+  enableWal: () => Promise<void>;
+}
 
-class PublishService extends EventEmitter {
+/** In development the worker is TypeScript, run by tsx like the backend. */
+const defaults = (): ServiceOptions => ({
+  workerFile: path.join(__dirname, `worker${path.extname(__filename)}`),
+  execArgv: path.extname(__filename) === '.ts' ? ['--import', 'tsx'] : [],
+  restartBaseMs: 5_000,
+  enabled: () => config.PUBLISH.ENABLED,
+  settings: () => readSettings(db.client),
+  tmdb: () => ({ key: config.RIP.TMDB_API_KEY ?? '', url: config.RIP.TMDB_API_URL, language: config.RIP.TMDB_LANGUAGE }),
+  enableWal: () => db.enableWal(),
+});
+
+export class PublishService extends EventEmitter {
+  private readonly opts: ServiceOptions;
   private worker: Worker | null = null;
   private missing: string[] = [];
   private lists = false;
@@ -38,8 +58,13 @@ class PublishService extends EventEmitter {
   private restarts = 0;
   private restartTimer: NodeJS.Timeout | null = null;
 
+  constructor(opts: Partial<ServiceOptions> = {}) {
+    super();
+    this.opts = { ...defaults(), ...opts };
+  }
+
   enabled() {
-    return config.PUBLISH.ENABLED;
+    return this.opts.enabled();
   }
 
   status(): PublishStatus {
@@ -54,7 +79,7 @@ class PublishService extends EventEmitter {
   async start() {
     if (!this.enabled()) return;
     this.stopping = false;
-    await db.enableWal().catch((err: Error) => logger.warn({ err: err.message }, 'Could not switch the database to WAL'));
+    await this.opts.enableWal().catch((err: Error) => logger.warn({ err: err.message }, 'Could not switch the database to WAL'));
     await this.spawn();
   }
 
@@ -87,9 +112,9 @@ class PublishService extends EventEmitter {
   }
 
   private async spawn() {
-    const settings = await readSettings(db.client);
-    const tmdbKey = config.RIP.TMDB_API_KEY ?? '';
-    this.missing = [...REQUIRED.filter((k) => !settings[k]), ...(tmdbKey ? [] : ['TMDB_API_KEY'])];
+    const settings = await this.opts.settings();
+    const tmdb = this.opts.tmdb();
+    this.missing = [...REQUIRED.filter((k) => !settings[k]), ...(tmdb.key ? [] : ['TMDB_API_KEY'])];
     this.lists = settings.MDBLIST_API_KEY !== '';
     if (this.missing.length > 0) {
       logger.warn({ missing: this.missing }, 'Publishing: the check of the missing films waits for its settings');
@@ -101,12 +126,8 @@ class PublishService extends EventEmitter {
       logger.warn({ value: settings.PUBLISH_CHECK_AT }, 'PUBLISH_CHECK_AT is not a time of day: the check runs at 04:00');
       at = 4 * 60;
     }
-    const workerData: WorkerData = {
-      settings,
-      at,
-      tmdb: { key: tmdbKey, url: config.RIP.TMDB_API_URL, language: config.RIP.TMDB_LANGUAGE },
-    };
-    const worker = new Worker(workerFile, { workerData, execArgv });
+    const workerData: WorkerData = { settings, at, tmdb };
+    const worker = new Worker(this.opts.workerFile, { workerData, execArgv: this.opts.execArgv });
     this.worker = worker;
     worker.on('message', (m: FromWorker) => {
       if (m.type === 'state') {
@@ -123,7 +144,7 @@ class PublishService extends EventEmitter {
       if (this.worker === worker) this.worker = null;
       if (this.stopping) return;
       // Started again, waiting longer each time it stops at once (at most 30 minutes)
-      const delay = Math.min(30 * 60_000, 5_000 * 2 ** this.restarts++);
+      const delay = Math.min(30 * 60_000, this.opts.restartBaseMs * 2 ** this.restarts++);
       logger.warn({ code, restartInMs: delay }, 'Publishing: the worker thread stopped, starting it again');
       this.restartTimer = setTimeout(() => {
         this.restartTimer = null;
