@@ -78,10 +78,240 @@ const publishCheck = () => ({
   total: 0,
 });
 
+/** The searches on Prowlarr (issue #206): the last one 28 minutes ago. */
+const publishSearch = () => ({
+  running: false,
+  lastRunAt: new Date(Date.now() - 28 * 60_000).toISOString(),
+  lastResult: '48 films searched, 4 in a better version than yours, 6 of the release plan',
+  lastError: '',
+  nextRunAt: new Date(Date.now() + 20 * 3600_000).toISOString(),
+  done: 0,
+  total: 0,
+  recheck: '7d',
+  searching: [],
+});
+
+const TRACKER = 'https://tracker.example.invalid';
+const hours = (h) => new Date(Date.now() - h * 3600_000).toISOString();
+const best = (resolution, type, better, extra = {}) => ({
+  film: '',
+  resolution,
+  type,
+  name: '',
+  indexer: 'Indexer One',
+  url: 'https://indexer.example.invalid/details/1',
+  seeders: 21,
+  results: 12,
+  checkedAt: hours(0.5),
+  mine: '',
+  mineType: '',
+  better,
+  ...extra,
+});
+const torrent = (position, name, label, size, extra = {}) => ({
+  position,
+  infoHash: String(position).repeat(40),
+  name,
+  fileName: `${name}.torrent`,
+  size: size * GB,
+  label,
+  missing: false,
+  sentClientId: 'client-local',
+  sentClientName: 'qBittorrent',
+  sentAt: hours(5),
+  downloads: [],
+  rip: null,
+  upload: null,
+  ...extra,
+});
+const film = (id, title, year, status, extra = {}) => ({
+  id,
+  tmdbId: 900900 + Number(id.replace(/\D/g, '')),
+  imdbId: 0,
+  title,
+  originalTitle: title,
+  releaseDate: `${year}-04-12`,
+  posterPath: '',
+  status,
+  source: '',
+  sourceTitle: '',
+  note: '',
+  releaseId: null,
+  version: null,
+  mergePlanId: null,
+  createdAt: hours(240),
+  doneAt: null,
+  downloadedAt: null,
+  torrents: [],
+  released: true,
+  best: null,
+  searching: false,
+  uploads: [],
+  others: [],
+  trackerUrl: `${TRACKER}/torrents?tmdbId=900900`,
+  merge: null,
+  suggestedVersion: '',
+  ...extra,
+});
+
+/** The release plan of the demo: two films in progress (a merge and one source), three to do, two done, one dropped. */
+const planFixture = () => ({
+  enabled: true,
+  disabledReason: '',
+  searchEnabled: true,
+  searchDisabledReason: '',
+  mergeEnabled: true,
+  search: publishSearch(),
+  tracker: { readAt: hours(0.2), error: '', errorAt: null, uploads: 48 },
+  downloads: { readAt: hours(0.01), problems: [] },
+  send: { clientId: 'client-local', category: 'plan', tags: [], savePath: '', always: false },
+  entries: [
+    film('p1', 'Lantern Bay', 2019, 'doing', {
+      version: 'Extended',
+      note: 'Italian audio from the 2011 DVD, forced subtitles from the Blu-ray',
+      best: best('1080p', 'Remux', true, { name: 'Lantern.Bay.2019.Extended.Cut.1080p.BluRay.REMUX.AVC-EXAMPLE' }),
+      torrents: [
+        torrent(1, 'Lantern.Bay.2019.Extended.Cut.1080p.BluRay.REMUX-EXAMPLE', 'video', 31.2, {
+          downloads: [{ clientId: 'client-local', clientName: 'qBittorrent', state: 'downloading', progress: 0.37, speed: 2.1 * 1024 ** 2 }],
+        }),
+        torrent(2, 'Lantern.Bay.2019.DVD9.ITA-OLDIES', 'ITA', 7.9, {
+          downloads: [{ clientId: 'client-local', clientName: 'qBittorrent', state: 'uploading', progress: 1, speed: 0 }],
+          rip: { id: 'rip-1', status: 'DONE', progress: 100, reason: null },
+        }),
+      ],
+      mergePlanId: 'mp-1',
+      merge: { id: 'mp-1', status: 'WAITING', message: null, arrived: [false, true], pair: null, output: null, error: null },
+    }),
+    film('p2', 'Copper Lighthouse', 2016, 'downloaded', {
+      source: 'saga',
+      sourceTitle: 'Lighthouse Collection',
+      best: best('2160p', 'Remux', false),
+      torrents: [
+        torrent(1, 'Copper.Lighthouse.2016.COMPLETE.UHD.BLURAY-EXAMPLE', 'video', 58.2, {
+          downloads: [{ clientId: 'client-local', clientName: 'qBittorrent', state: 'uploading', progress: 1, speed: 0 }],
+          rip: { id: 'rip-2', status: 'RIPPING', progress: 42, reason: null },
+        }),
+      ],
+    }),
+    film('p3', 'Starfall: Courier II', 2021, 'todo', {
+      source: 'saga',
+      sourceTitle: 'Starfall Collection',
+      best: best('2160p', 'Remux', true, { name: 'Starfall.Courier.II.2021.2160p.UHD.BluRay.REMUX.HDR.HEVC-EXAMPLE' }),
+      others: [{ id: 7003, name: 'Starfall.Courier.II.2021.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-EXAMPLE', url: `${TRACKER}/torrents/7003`, quality: '2160p Remux', mine: false }],
+      createdAt: hours(20),
+    }),
+    film('p4', 'Iron Tide: Low Water', 2019, 'todo', {
+      source: 'saga',
+      sourceTitle: 'Iron Tide Collection',
+      suggestedVersion: "Director's Cut",
+      best: best('2160p', 'WEB-DL', true, { name: "Iron.Tide.Low.Water.2019.Directors.Cut.2160p.WEB-DL.DV-EXAMPLE" }),
+      createdAt: hours(30),
+    }),
+    film('p5', 'The Long Thaw', 2027, 'todo', {
+      releaseDate: '2027-02-12',
+      released: false,
+      source: 'list',
+      sourceTitle: 'Long winters',
+      createdAt: hours(40),
+    }),
+    film('p6', 'Harbor Bells', 2017, 'done', {
+      doneAt: hours(72),
+      releaseId: 7311,
+      best: best('2160p', 'Remux', false),
+      uploads: [{ id: 7311, name: 'Harbor.Bells.2017.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-NOVALUX', url: `${TRACKER}/torrents/7311`, quality: '2160p Remux · ITA ENG' }],
+    }),
+    film('p7', 'Paper Comet', 2020, 'done', {
+      doneAt: hours(200),
+      releaseId: 7299,
+      best: best('1080p', 'Remux', false),
+      uploads: [{ id: 7299, name: 'Paper.Comet.2020.1080p.BluRay.REMUX.AVC.ITA.ENG-NOVALUX', url: `${TRACKER}/torrents/7299`, quality: '1080p Remux · ITA ENG' }],
+    }),
+    film('p8', 'Northern Signal', 2018, 'dropped', { note: 'No Italian track anywhere' }),
+  ],
+});
+
+/** The films to improve: four in a better version, one of them in the plan already. */
+const improveFixture = () => {
+  const row = (title, year, mine, mineType, resolution, type, indexer, seeders, plan = null) => ({
+    ...best(resolution, type, true, { indexer, seeders, film: `tmdb:${year}` }),
+    mine,
+    mineType,
+    tmdbId: 901000 + year,
+    imdbId: 0,
+    title,
+    year: String(year),
+    upload: { id: 7000 + year, name: `${title.replace(/ /g, '.')}.${year}.${mine.replace(' ', '.')}-NOVALUX`, detailsLink: `${TRACKER}/torrents/${7000 + year}` },
+    plan,
+    done: false,
+  });
+  return {
+    enabled: true,
+    search: publishSearch(),
+    tracker: { readAt: hours(0.2), error: '' },
+    films: [
+      row('Quiet Meridian', 2017, '1080p WEB-DL', 'WEB-DL', '2160p', 'Remux', 'Indexer One', 41),
+      row('Velvet Static', 2020, '2160p WEB-DL', 'WEB-DL', '1080p', 'Remux', 'Indexer Two', 17),
+      row('Glass Orchard', 2019, '1080p Remux', 'Remux', '2160p', 'Remux', 'Indexer One', 26, { id: 'p9', status: 'todo' }),
+      row('Cinder Bridge', 2018, '1080p Encode', 'Encode', '1080p', 'Remux', 'Indexer Three', 8),
+    ],
+    counts: { best: 41, notFound: 2, top: 5 },
+  };
+};
+
+/** The clients the sources can go to, with their free space. */
+const planClientsFixture = () => ({
+  clients: [
+    { id: 'client-local', name: 'qBittorrent', searchOnly: false, localRelease: true, category: 'rip', free: 1.8 * TB },
+    { id: 'client-host-b', name: 'Host B', searchOnly: true, localRelease: false, category: null, free: null },
+  ],
+  defaults: { clientId: 'client-local', category: 'plan', tags: ['plan'], savePath: '', always: false },
+});
+
+/** The full discs of a film, found four minutes ago. */
+const discsFixture = () => {
+  const disc = (n, title, indexer, size, seeders, resolution, loadable = true) => ({
+    id: `disc${n}`,
+    title,
+    indexer,
+    url: `https://indexer.example.invalid/details/${n}`,
+    size: size * GB,
+    seeders,
+    resolution,
+    quality: `${resolution} Full Disc`,
+    loadable,
+  });
+  return {
+    searching: false,
+    checkedAt: hours(4 / 60),
+    error: '',
+    discs: [
+      disc(1, 'Iron.Tide.Low.Water.2019.COMPLETE.UHD.BLURAY-EXAMPLE', 'Indexer One', 88.4, 21, '2160p'),
+      disc(2, 'Iron.Tide.Low.Water.2019.2160p.UHD.BluRay.HEVC.DTS-HD.MA-EXAMPLE', 'Indexer Two', 61.0, 9, '2160p'),
+      disc(3, 'Iron.Tide.Low.Water.2019.BD50.1080p.AVC-EXAMPLE', 'Indexer One', 44.7, 32, '1080p'),
+      disc(4, 'Iron.Tide.Low.Water.2019.ITA.BD25-EXAMPLE', 'Indexer Three', 23.1, 5, '1080p'),
+      disc(5, 'Iron.Tide.Low.Water.2019.COMPLETE.BLURAY-EXAMPLE', 'Indexer Two', 45.2, 2, '1080p', false),
+    ],
+  };
+};
+
+/** A film looked up before adding it. */
+const lookupFixture = () => ({
+  movie: { tmdbId: 900901, imdbId: 0, title: 'Lantern Bay', originalTitle: 'Lantern Bay', releaseDate: '2019-04-12', posterPath: '' },
+  inPlan: null,
+  best: best('1080p', 'Remux', true),
+  uploads: [],
+});
+
 export const fixedResponse = (url, method) => {
   if (method !== 'GET') return undefined;
-  // The demo has no tracker, bookrr or TMDB to check with: the module looks set up
-  if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck() };
+  // The demo has no tracker, bookrr, TMDB or Prowlarr to check with: the module looks set up
+  if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck(), prowlarr: true, search: publishSearch() };
+  // The plan (issue #206): downloads, rips and searches the demo cannot have
+  if (url.pathname === '/api/publish/plan') return planFixture();
+  if (url.pathname === '/api/publish/improve') return improveFixture();
+  if (url.pathname === '/api/publish/plan/clients') return planClientsFixture();
+  if (url.pathname === '/api/publish/plan/lookup') return lookupFixture();
+  if (/^\/api\/publish\/plan\/[^/]+\/discs$/.test(url.pathname)) return discsFixture();
   if (url.pathname === '/api/publish/settings') {
     const setting = (key, value, { secret = false, locked = false } = {}) => ({ key, value: secret ? '' : value, secret, set: value !== '', locked });
     return {
@@ -93,8 +323,9 @@ export const fixedResponse = (url, method) => {
         setting('BOOKRR_URL', 'http://192.0.2.10:8080'),
         setting('BOOKRR_USER', 'demo'),
         setting('BOOKRR_PASSWORD', 'set', { secret: true }),
-        setting('PROWLARR_URL', ''),
-        setting('PROWLARR_API_KEY', '', { secret: true }),
+        setting('PROWLARR_URL', 'http://192.0.2.10:9696'),
+        setting('PROWLARR_API_KEY', 'set', { secret: true }),
+        setting('PROWLARR_RECHECK', '7d'),
         setting('PUBLISH_CHECK_AT', '03:00'),
       ],
     };

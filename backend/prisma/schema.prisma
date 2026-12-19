@@ -432,3 +432,71 @@ model PublishGapList {
 
   @@unique([source, path])
 }
+
+// The release plan (issue #206): the films the user wants to release. Its .torrent files are
+// SourceTorrent rows (PublishPlanTorrent links them), the pair of a merge is a MergePlan; the
+// phases (download, rip, merge, upload, tracker) are read from the tables that already have them
+model PublishPlanEntry {
+  id            String    @id @default(cuid())
+  tmdbId        Int       @unique
+  imdbId        Int       @default(0)
+  title         String
+  originalTitle String    @default("")
+  releaseDate   String    @default("") // "1999-03-31", "" unknown
+  posterPath    String    @default("")
+  status        String    @default("todo") // todo | doing | downloaded | done | dropped
+  // Where it was added from: "" by hand, "saga:collection:119", "list:mdblist:user/slug"
+  source        String    @default("")
+  sourceTitle   String    @default("")
+  note          String    @default("")
+  releaseId     Int?      // the upload on the tracker (bookrr's id) that made it done
+  version       String?   // the film's version for the release name: null not chosen, "" none
+  mergePlanId   String?   // the pair of its two .torrent files
+  bookrrId      Int?      @unique // its id in bookrr, for an import done again
+  doneAt        DateTime?
+  downloadedAt  DateTime? // when its .torrent files were complete on a client
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  torrents      PublishPlanTorrent[]
+}
+
+// A .torrent of a film of the plan (two for a merge): a SourceTorrent, by its info hash
+model PublishPlanTorrent {
+  planId       String
+  position     Int       // 1 or 2
+  infoHash     String
+  sentClientId String?   // the client it was last sent to
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  plan         PublishPlanEntry @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@id([planId, position])
+  @@index([infoHash])
+}
+
+// The best release of a film found with Prowlarr, by film ("tmdb:603", "imdb:133093")
+model PublishBestResolution {
+  film       String @id
+  resolution String @default("")
+  type       String @default("")
+  name       String @default("")
+  indexer    String @default("")
+  url        String @default("")
+  seeders    Int    @default(0)
+  results    Int    @default(0)
+  ranking    Int    @default(0)
+  checkedAt  String // RFC 3339
+}
+
+// The last search of the full discs of a film. discs is JSON with the download addresses of
+// Prowlarr (they hold its key): never sent to the browser as they are
+model PublishDiscSearch {
+  film      String    @id
+  searching Boolean   @default(false)
+  checkedAt DateTime?
+  error     String    @default("")
+  discs     String    @default("[]")
+  updatedAt DateTime  @updatedAt
+}

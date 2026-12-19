@@ -14,6 +14,14 @@ export interface QbitTorrent {
   size: number;
   completion_on: number;
   tracker: string; // the current working tracker's URL ('' when none works)
+  dlspeed?: number; // bytes per second
+}
+
+/** Where a torrent added goes (issue #206): blank values are the client's own */
+export interface AddOptions {
+  category?: string;
+  tags?: string[];
+  savePath?: string;
 }
 
 export interface QbitFile {
@@ -184,6 +192,25 @@ export class QbitClient {
     }
     await this.post('/api/v2/torrents/deleteTags', { tags: tag });
     return hashes.length;
+  }
+
+  /** Adds a .torrent file (issue #206: the sources of the plan), started at once */
+  async addTorrent(fileName: string, data: Buffer, options: AddOptions = {}): Promise<void> {
+    const body = new FormData();
+    body.append('torrents', new Blob([new Uint8Array(data)], { type: 'application/x-bittorrent' }), fileName);
+    if (options.category) body.append('category', options.category);
+    if (options.tags?.length) body.append('tags', options.tags.join(','));
+    if (options.savePath) body.append('savepath', options.savePath);
+    const answer = await this.request<string>({ method: 'POST', url: '/api/v2/torrents/add', data: body, responseType: 'text' });
+    // qBittorrent answers 200 "Fails." for a file it refuses
+    if (String(answer).trim() === 'Fails.') throw new Error('qBittorrent refused the .torrent file');
+  }
+
+  /** Free space where the client downloads, in bytes (null when it does not say) */
+  async freeSpace(): Promise<number | null> {
+    const state = await this.request<{ server_state?: { free_space_on_disk?: number } }>({ method: 'GET', url: '/api/v2/sync/maindata' });
+    const free = state?.server_state?.free_space_on_disk;
+    return typeof free === 'number' && free >= 0 ? free : null;
   }
 
   async deleteTorrent(hash: string, deleteFiles: boolean): Promise<void> {

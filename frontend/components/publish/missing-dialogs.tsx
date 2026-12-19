@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { planApi } from '@/lib/plan';
 import { publishApi, thresholdLabel, type Group, type ListSource, type SettingView, type Threshold } from '@/lib/publish';
 import { useAppStore } from '@/lib/store';
 import { errorMessage } from '@/lib/utils';
@@ -414,6 +415,7 @@ const FIELDS: { key: string; label: string; hint?: string; placeholder?: string 
   { key: 'MDBLIST_API_KEY', label: tk('MDBList API key'), hint: tk('Only for the collections from MDBList') },
   { key: 'PROWLARR_URL', label: tk('Prowlarr address'), hint: tk('Used by the plan'), placeholder: 'http://192.0.2.10:9696' },
   { key: 'PROWLARR_API_KEY', label: tk('Prowlarr API key') },
+  { key: 'PROWLARR_RECHECK', label: tk('Search each film again every'), hint: tk('7d, or 36h'), placeholder: '7d' },
   { key: 'PUBLISH_CHECK_AT', label: tk('Nightly check time'), placeholder: '04:00' },
 ];
 const LABELS: Record<string, string> = Object.fromEntries(FIELDS.map((f) => [f.key, f.label]));
@@ -463,9 +465,22 @@ export function PublishSettingsDialog({ open, onOpenChange, onSaved }: { open: b
     try {
       const data = JSON.parse(await f.text());
       const { data: counts } = await publishApi.importBookrr(data);
+      const { data: plan } = await planApi.importBookrr(data);
       toast.success(t('Imported from bookrr'), {
-        description: t('{groups} collections, {marks} choices, {lists} lists', { groups: counts.groups, marks: counts.marks, lists: counts.lists }),
+        description: [
+          t('{groups} collections, {marks} choices, {lists} lists', { groups: counts.groups, marks: counts.marks, lists: counts.lists }),
+          tn(plan.films, '{n} film in the plan', '{n} films in the plan'),
+          plan.merges > 0 && tn(plan.merges, '{n} pair linked again', '{n} pairs linked again'),
+        ]
+          .filter(Boolean)
+          .join(' · '),
       });
+      if (plan.missingFiles > 0) {
+        toast.warning(tn(plan.missingFiles, '{n} .torrent file to load again', '{n} .torrent files to load again'), {
+          description: t('bookrr no longer had them and they are not in Wayfinderr: load them on their films in the plan.'),
+        });
+      }
+      useAppStore.getState().bumpPlan();
       onSaved();
     } catch (err) {
       toast.error(t('Import failed'), { description: err instanceof SyntaxError ? t('The file is not JSON') : errorMessage(err) });
@@ -528,7 +543,7 @@ export function PublishSettingsDialog({ open, onOpenChange, onSaved }: { open: b
         <div className="space-y-2 rounded-md border p-3">
           <p className="text-sm font-medium">{t('Import from bookrr')}</p>
           <p className="text-xs text-muted-foreground">
-            {t('The file bookrr exports in its settings (Plan tab, "Export plan and missing films"). The missing films, the choices on them, the lists and the options replace those here: the import can be repeated.')}
+            {t('The file bookrr exports in its settings (Plan tab, "Export plan and missing films"). The missing films, the choices on them, the lists and the options replace those here; the films of the plan are matched again with their .torrent files and their pairs in Merge: the import can be repeated.')}
           </p>
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
           <Button variant="outline" size="sm" onClick={() => file.current?.click()} disabled={importing}>

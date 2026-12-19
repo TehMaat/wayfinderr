@@ -16,6 +16,7 @@ import {
   Eye,
   EyeOff,
   Gauge,
+  ListPlus,
   ListVideo,
   Loader2,
   RefreshCw,
@@ -46,8 +47,11 @@ import {
   type ThresholdTarget,
 } from '@/components/publish/missing-dialogs';
 import { useIsAdmin } from '@/lib/auth';
+import { ImprovePanel } from '@/components/publish/improve-panel';
+import { planApi } from '@/lib/plan';
 import {
   KINDS,
+  missingParts,
   publishApi,
   thresholdLabel,
   yearOf,
@@ -597,6 +601,34 @@ function CellDialog({
 }
 
 /** The group chosen: its parts, or the grid by quality, and the choices on the whole group. */
+/** Adds the missing films of a saga or of a collection to the plan (issue #206): those already there are left out. */
+function ToPlanButton({ g, kind }: { g: Group; kind: Kind }) {
+  const [busy, setBusy] = useState(false);
+  const ids = [...new Set(missingParts(g).map((p) => g.units.find((u) => u.number === p.unit)?.tmdbId ?? 0).filter((id) => id > 0))];
+  if (g.completed || ids.length === 0) return null;
+  const add = async () => {
+    setBusy(true);
+    try {
+      const { data } = await planApi.addBulk({ tmdbIds: ids, source: kind === 'sagas' ? 'saga' : 'list', sourceTitle: g.title });
+      toast.success(tn(data.added, '{n} film added to the plan', '{n} films added to the plan'), {
+        description: [data.skipped > 0 && tn(data.skipped, '{n} was there already', '{n} were there already'), ...data.errors.map(tr)].filter(Boolean).join(' · ') || undefined,
+      });
+    } catch (err) {
+      toast.error(t('Not added to the plan'), { description: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Tooltip content={t('Add the missing films to the plan: those already there are left out')}>
+      <Button variant="outline" size="sm" disabled={busy} onClick={add}>
+        {busy ? <Loader2 className="animate-spin" /> : <ListPlus />}
+        {t('To the plan ({n})', { n: ids.length })}
+      </Button>
+    </Tooltip>
+  );
+}
+
 function Detail({
   g,
   kind,
@@ -692,6 +724,7 @@ function Detail({
               ))}
             </div>
           )}
+          {kind !== 'series' && <ToPlanButton g={g} kind={kind} />}
           {g.completed ? (
             <Button variant="outline" size="sm" onClick={() => onMark({ group: g.key, action: 'complete' }, true)}>
               <Undo2 />
@@ -814,17 +847,28 @@ export function MissingPage() {
   const [listsOpen, setListsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+  // The tab "To improve" (issue #206): the user's films that exist in a better version
+  const [improving, setImproving] = useState(false);
+  const [toImprove, setToImprove] = useState<number | null>(null);
 
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get('tab');
     if (isKind(asked)) setTab(asked);
+    if (asked === 'improve') setImproving(true);
     setLayouts({ sagas: readLayout('sagas'), lists: readLayout('lists'), series: readLayout('series') });
   }, []);
 
   const openTab = (k: Kind) => {
     setTab(k);
+    setImproving(false);
     setQuery('');
     window.history.replaceState(null, '', `/publish/missing?tab=${k}`);
+  };
+
+  const openImprove = () => {
+    setImproving(true);
+    setQuery('');
+    window.history.replaceState(null, '', '/publish/missing?tab=improve');
   };
 
   const setLayout = (k: Kind, l: Layout) => {
@@ -853,6 +897,16 @@ export function MissingPage() {
   useEffect(() => {
     if (enabled) loadAll();
   }, [enabled, lastRunAt, loadAll]);
+
+  const prowlarr = status?.prowlarr ?? false;
+  const searchRun = status?.search?.lastRunAt ?? null;
+  useEffect(() => {
+    if (!enabled || !prowlarr) return setToImprove(null);
+    planApi
+      .improve()
+      .then(({ data }) => setToImprove(data.films.filter((f) => !f.plan).length))
+      .catch(() => setToImprove(null));
+  }, [enabled, prowlarr, searchRun]);
 
   const result = results[tab] ?? null;
   const layout = layouts[tab];
@@ -954,6 +1008,7 @@ export function MissingPage() {
             <Button
               variant="outline"
               size="sm"
+              className={cn(improving && 'hidden')}
               disabled={!prefs}
               onClick={() => prefs && setThreshold({ scope: 'kind', kindLabel: t(text.noun).toLowerCase(), othersCount: prefs.othersCount })}
             >
@@ -964,7 +1019,7 @@ export function MissingPage() {
               <Ban />
               {t('Banned groups')}
             </Button>
-            {tab === 'lists' && (
+            {tab === 'lists' && !improving && (
               <Button variant="outline" size="sm" onClick={() => setListsOpen(true)}>
                 <ListVideo />
                 {t('Lists')}
@@ -1011,7 +1066,7 @@ export function MissingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label={t('Missing films')} className="flex gap-1 overflow-x-auto scrollbar-thin">
           {KINDS.map((k) => {
-            const active = k === tab;
+            const active = k === tab && !improving;
             return (
               <button
                 key={k}
@@ -1031,6 +1086,23 @@ export function MissingPage() {
               </button>
             );
           })}
+          {prowlarr && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={improving}
+              onClick={openImprove}
+              className={cn(
+                'flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] transition-colors',
+                improving ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              )}
+            >
+              {t('To improve')}
+              {toImprove !== null && (
+                <span className={cn('text-xs tabular opacity-80', toImprove > 0 && !improving && 'font-semibold text-warning opacity-100')}>{toImprove}</span>
+              )}
+            </button>
+          )}
         </div>
         <label className="flex h-9 w-full max-w-sm items-center gap-2 rounded-md border px-3 text-muted-foreground">
           <Search className="h-4 w-4 shrink-0" />
@@ -1038,14 +1110,16 @@ export function MissingPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t(text.search)}
-            aria-label={t(text.search)}
+            placeholder={improving ? t('Search a film…') : t(text.search)}
+            aria-label={improving ? t('Search a film…') : t(text.search)}
             className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
           />
         </label>
       </div>
 
-      {!result ? (
+      {improving ? (
+        <ImprovePanel query={query} />
+      ) : !result ? (
         <Skeleton className="h-96" />
       ) : result.groups.length === 0 ? (
         <Card>

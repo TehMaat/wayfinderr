@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpFromLine, Disc3, LayoutDashboard, Loader2, Magnet, Merge, Plus, ScrollText, SearchX, Server as ServerIcon, ShieldCheck, UploadCloud, Users } from 'lucide-react';
+import { ArrowUpFromLine, Disc3, LayoutDashboard, ListChecks, Loader2, Magnet, Merge, Plus, ScrollText, SearchX, Server as ServerIcon, ShieldCheck, UploadCloud, Users } from 'lucide-react';
 import { useIsAdmin } from '@/lib/auth';
 import { unpairedHeld } from '@/lib/merge';
 import { useAppStore } from '@/lib/store';
@@ -32,8 +32,11 @@ const ADMIN_NAV = [
   { href: '/access', label: t('Access'), icon: ShieldCheck },
 ];
 
-// The publishing module, only when it is on (PUBLISH_ENABLED, issue #205)
-const PUBLISH_NAV = [{ href: '/publish/missing', label: t('Missing films'), icon: SearchX }];
+// The publishing module, only when it is on (PUBLISH_ENABLED, issues #205 and #206)
+const PUBLISH_NAV = [
+  { href: '/publish/missing', label: t('Missing films'), icon: SearchX },
+  { href: '/publish/plan', label: t('Plan'), icon: ListChecks },
+];
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
 const APP_COMMIT = process.env.NEXT_PUBLIC_APP_COMMIT;
@@ -84,6 +87,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         )}
         {href === '/publish/missing' && publish?.check?.running && (
           <Tooltip content={t('Checking the missing films')} side="right">
+            <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-muted-foreground" />
+          </Tooltip>
+        )}
+        {href === '/publish/plan' && publish?.search?.running && (
+          <Tooltip content={t('Searching the best versions on Prowlarr')} side="right">
             <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-muted-foreground" />
           </Tooltip>
         )}

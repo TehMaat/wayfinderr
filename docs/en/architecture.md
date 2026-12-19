@@ -17,7 +17,7 @@ For the HTTP API see [API.md](api.md).
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | The web UI, and a same-origin proxy: `/api`, `/health` and the `/ws` WebSocket go to the backend (`next.config.js` rewrites, `BACKEND_URL` compiled in). The only container with published ports |
 | **Built-in HTTPS** (optional) | Node.js `https`, in the frontend container (`server.js`, `https/`) | With `HTTPS_DOMAIN`: the app's port (3000) speaks HTTPS only, with the certificate copied by hand into the `wayfinderr-certs` volume (reloaded when it changes); requests and the WebSocket go to Next.js on 3100 (`127.0.0.1`) with `X-Forwarded-*` set from the connection ([Deployment](deployment.md#built-in-https)) |
 | **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Watches the watch folder, reads the tracks (ffprobe), queues and runs the uploads (SFTP), rips, merges, torrent cleanup, releases; REST API and live events |
-| **Publishing module** (optional) | A `worker_threads` worker in the backend (`modules/publish`) | With `PUBLISH_ENABLED`: the missing films of what was uploaded to a UNIT3D tracker. The checks (bookrr, TMDB, the tracker, MDBList) run in a thread of their own with its own Prisma client, so the uploads and the API never wait for them; the routes read the results from the database ([Missing films](usage.md#missing-films)) |
+| **Publishing module** (optional) | A `worker_threads` worker in the backend (`modules/publish`) | With `PUBLISH_ENABLED`: the missing films of what was uploaded to a UNIT3D tracker, and the plan of the films to release. The checks (bookrr, TMDB, the tracker, MDBList) and the searches on Prowlarr run in a thread of their own with its own Prisma client, so the uploads and the API never wait for them; the routes read the results from the database. The plan reads its phases from what Wayfinderr already has: source .torrent files, the clients, the rips, the planned pairs, the uploads ([Missing films](usage.md#missing-films), [Plan](usage.md#plan)) |
 | **Database** | SQLite (Prisma, migrations in `backend/prisma/migrations`) | Servers, uploads, rips, clients, merge pairs, settings, the users. In the `wayfinderr-data` volume |
 | **MakeMKV container** (optional) | jlesage/makemkv + a shell runner | Rips the discs. Shares the watch folder with the backend: the backend writes a job file in `<watch folder>/.wayfinderr`, the runner claims it, runs `makemkvcon` and writes back its progress and result |
 | **Dyadrr container** (optional) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analyzes and merges two rips of a film. Same file-job protocol, in `<watch folder>/.wayfinderr/dyadrr/jobs` ([Dyadrr's CONTAINER.md](https://github.com/TehMaat/dyadrr/blob/main/docs/en/container.md)) |
@@ -70,6 +70,10 @@ Every step broadcasts an event on the WebSocket (`upload-started`, `progress`, `
   file as the main thread: the database is in WAL mode (switched on at start) and a write waits up to
   5 seconds for the other (Prisma's busy timeout). A worker that stops is started again after 5 s,
   10 s, 20 s… (at most 30 minutes), back to 5 s once it works.
+- One round of searches on Prowlarr at a time, in the same thread: one request every 30 seconds
+  (also for a film searched by hand or its full discs), so the indexers are never flooded. Your
+  uploads are read from bookrr every 15 minutes there too; the main thread reads the downloads of
+  the plan from the clients every minute.
 
 ## Code layout
 
@@ -85,7 +89,9 @@ backend/
     │                         source-torrents, rips, merge, system, logs, publish
     ├── modules/publish/      the publishing module: service.ts (main thread) starts worker.ts (the
     │                         checks: checker.ts, gaps.ts; clients bookrr.ts, tmdb.ts, unit3d.ts,
-    │                         mdblist.ts), store.ts, settings.ts, import.ts (from bookrr)
+    │                         mdblist.ts), store.ts, settings.ts, import.ts (from bookrr); the
+    │                         plan: plan.ts, planService.ts (main thread), finder.ts, prowlarr.ts,
+    │                         best.ts, planData.ts, planImport.ts
     └── services/
         ├── fileWatcher.ts    the watch folder
         ├── mediaInfo.ts      ffprobe
@@ -112,7 +118,7 @@ frontend/
 ├── https/                    built-in HTTPS: settings, certificate checks, the proxy to Next.js,
 │                             reload on change (tests: node --test)
 ├── app/                      pages: dashboard, uploads (+ details), servers, rips, clients,
-│                             merge (+ pair, report, logs), logs
+│                             merge (+ pair, report, logs), logs, publish (missing, plan)
 ├── components/               UI pieces (dialogs, tables, cards; ui/ = base components)
 └── lib/                      API client, Zustand store, WebSocket hook, helpers
 
@@ -132,6 +138,8 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `MergePair` / `MergePlan` | Two files merged with Dyadrr (analysis, report, merge), and pairs planned before their files arrive |
 | `User` | A local user: username, scrypt hash, role (`ADMIN`, `USER`), token version (its sessions), API key, disabled, must change password, the OIDC account linked (issuer + subject, unique, and its name) |
 | `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | The missing films: the result of each series, saga and collection (JSON, as in bookrr), the choices on them, the lists followed on MDBList |
+| `PublishPlanEntry` / `PublishPlanTorrent` | The plan: a film to release (TMDB id, status, version, note, its id in bookrr) and its .torrent files, by position (1 video, 2 Italian), each a `SourceTorrent` by info hash; its pair is a `MergePlan` |
+| `PublishBestResolution` / `PublishDiscSearch` | The best version found on Prowlarr of each film, and the last search of the full discs of a film |
 | `Setting` | Key/value: the session key, the access settings saved on the Access page, rip exclusions, merge choices, the publishing settings and options (`publish_*`) |
 
 Full schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).

@@ -16,6 +16,7 @@ export const PUBLISH_SETTINGS = [
   // Read by the plan (issue #206)
   { key: 'PROWLARR_URL', secret: false, default: '' },
   { key: 'PROWLARR_API_KEY', secret: true, default: '' },
+  { key: 'PROWLARR_RECHECK', secret: false, default: '7d' },
   { key: 'PUBLISH_CHECK_AT', secret: false, default: '04:00' },
 ] as const;
 
@@ -86,6 +87,9 @@ const normalize = (key: PublishSettingKey, raw: string): string => {
     case 'PROWLARR_URL':
       if (!validUrl(v)) throw new SettingsError(`${key}: not an http(s) address`);
       return v.replace(/\/+$/, '');
+    case 'PROWLARR_RECHECK':
+      if (!/^\d+\s*[dh]$/i.test(v) || Number.parseInt(v, 10) <= 0) throw new SettingsError(`${key}: not a duration (e.g. 7d or 36h)`);
+      return v.replace(/\s+/g, '').toLowerCase();
     case 'PUBLISH_CHECK_AT':
       if (minutesOf(v) === null) throw new SettingsError(`${key}: not a time of day (e.g. 04:00)`);
       return v.padStart(5, '0');

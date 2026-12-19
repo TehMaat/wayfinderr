@@ -17,7 +17,7 @@ HTTP vedi [API](api.md).
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | L'interfaccia web, e un proxy sulla stessa origine: `/api`, `/health` e il WebSocket `/ws` vanno al backend (rewrite di `next.config.js`, `BACKEND_URL` compilato dentro). L'unico container con porte pubblicate |
 | **HTTPS integrato** (facoltativo) | `https` di Node.js, nel container del frontend (`server.js`, `https/`) | Con `HTTPS_DOMAIN`: la porta dell'app (3000) parla solo HTTPS, con il certificato copiato a mano nel volume `wayfinderr-certs` (ricaricato quando cambia); le richieste e il WebSocket vanno a Next.js sulla 3100 (`127.0.0.1`) con gli `X-Forwarded-*` presi dalla connessione ([Messa in servizio](deployment.md#https-integrato)) |
 | **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Osserva la cartella, legge le tracce (ffprobe), mette in coda e fa i caricamenti (SFTP), i rip, i merge, la pulizia dei torrent, le pubblicazioni; API REST ed eventi dal vivo |
-| **Modulo della pubblicazione** (facoltativo) | Un worker `worker_threads` nel backend (`modules/publish`) | Con `PUBLISH_ENABLED`: i film mancanti di quello che è stato caricato su un tracker UNIT3D. I controlli (bookrr, TMDB, il tracker, MDBList) girano in un loro thread con un suo client Prisma, così i caricamenti e l'API non li aspettano mai; le route leggono i risultati dal database ([Mancanti](usage.md#mancanti)) |
+| **Modulo della pubblicazione** (facoltativo) | Un worker `worker_threads` nel backend (`modules/publish`) | Con `PUBLISH_ENABLED`: i film mancanti di quello che è stato caricato su un tracker UNIT3D, e il piano dei film da pubblicare. I controlli (bookrr, TMDB, il tracker, MDBList) e le ricerche su Prowlarr girano in un loro thread con un suo client Prisma, così i caricamenti e l'API non li aspettano mai; le route leggono i risultati dal database. Il piano legge le sue fasi da quello che Wayfinderr ha già: i .torrent sorgente, i client, i rip, le coppie previste, i caricamenti ([Mancanti](usage.md#mancanti), [Piano](usage.md#piano)) |
 | **Database** | SQLite (Prisma, migrazioni in `backend/prisma/migrations`) | Server, caricamenti, rip, client, coppie da unire, impostazioni, gli utenti. Nel volume `wayfinderr-data` |
 | **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide la cartella osservata con il backend: il backend scrive un file di lavoro in `<cartella osservata>/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
 | **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `<cartella osservata>/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
@@ -73,6 +73,10 @@ Ogni passo manda un evento sul WebSocket (`upload-started`, `progress`, `upload-
   file SQLite del thread principale: il database è in modalità WAL (accesa all'avvio) e una scrittura
   aspetta l'altra fino a 5 secondi (il busy timeout di Prisma). Un worker che si ferma riparte dopo
   5 s, 10 s, 20 s… (al massimo 30 minuti), di nuovo 5 s quando funziona.
+- Un giro di ricerche su Prowlarr alla volta, nello stesso thread: una richiesta ogni 30 secondi
+  (anche per un film cercato a mano o per i suoi dischi completi), così gli indexer non vengono mai
+  sommersi. Lì si leggono anche i tuoi upload da bookrr, ogni 15 minuti; il thread principale legge
+  dai client i download del piano ogni minuto.
 
 ## Struttura del codice
 
@@ -88,7 +92,9 @@ backend/
     │                         source-torrents, rips, merge, system, logs, publish
     ├── modules/publish/      il modulo della pubblicazione: service.ts (thread principale) avvia worker.ts
     │                         (i controlli: checker.ts, gaps.ts; i client bookrr.ts, tmdb.ts, unit3d.ts,
-    │                         mdblist.ts), store.ts, settings.ts, import.ts (da bookrr)
+    │                         mdblist.ts), store.ts, settings.ts, import.ts (da bookrr); il piano:
+    │                         plan.ts, planService.ts (thread principale), finder.ts, prowlarr.ts,
+    │                         best.ts, planData.ts, planImport.ts
     └── services/
         ├── fileWatcher.ts    la cartella osservata
         ├── mediaInfo.ts      ffprobe
@@ -115,7 +121,7 @@ frontend/
 ├── https/                    HTTPS integrato: impostazioni, controlli del certificato, proxy verso
 │                             Next.js, ricarica quando cambia (test: node --test)
 ├── app/                      pagine: dashboard, uploads (+ dettagli), servers, rips, clients,
-│                             merge (+ coppia, report, log), logs
+│                             merge (+ coppia, report, log), logs, publish (missing, plan)
 ├── components/               pezzi dell'interfaccia (dialoghi, tabelle, schede; ui/ = componenti di base)
 └── lib/                      client dell'API, store Zustand, hook del WebSocket, funzioni di supporto
 
@@ -135,6 +141,8 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `MergePair` / `MergePlan` | Due file uniti con Dyadrr (analisi, report, merge), e coppie previste prima che arrivino i loro file |
 | `User` | Un utente locale: nome utente, hash scrypt, ruolo (`ADMIN`, `USER`), versione dei token (le sue sessioni), chiave API, disattivato, password da cambiare, l'account OIDC collegato (issuer + subject, unico, e il suo nome) |
 | `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | I mancanti: il risultato di ogni serie, saga e collezione (JSON, come in bookrr), le scelte fatte, le liste seguite su MDBList |
+| `PublishPlanEntry` / `PublishPlanTorrent` | Il piano: un film da pubblicare (id TMDB, stato, versione, nota, il suo id in bookrr) e i suoi .torrent, per posizione (1 video, 2 italiano), ognuno un `SourceTorrent` dall'info hash; la sua coppia è un `MergePlan` |
+| `PublishBestResolution` / `PublishDiscSearch` | La versione migliore trovata su Prowlarr di ogni film, e l'ultima ricerca dei dischi completi di un film |
 | `Setting` | Chiave/valore: la chiave delle sessioni, le impostazioni di accesso salvate nella pagina Accesso, le esclusioni dei rip, le scelte del merge, le impostazioni e le opzioni della pubblicazione (`publish_*`) |
 
 Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).

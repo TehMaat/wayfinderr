@@ -42,6 +42,7 @@ const SETTINGS = {
   BOOKRR_PASSWORD: 'example',
   PROWLARR_URL: '',
   PROWLARR_API_KEY: '',
+  PROWLARR_RECHECK: '7d',
   PUBLISH_CHECK_AT: '04:00',
 } as PublishSettings;
 
