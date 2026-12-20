@@ -334,6 +334,11 @@ export const fixedResponse = (url, method) => {
         setting('PROWLARR_API_KEY', 'set', { secret: true }),
         setting('PROWLARR_RECHECK', '7d'),
         setting('PUBLISH_CHECK_AT', '03:00'),
+        // The plan's webhook (issue #218)
+        setting('PLAN_WEBHOOK_URL', 'https://list.example.invalid/api/entries'),
+        setting('PLAN_WEBHOOK_METHOD', 'POST'),
+        setting('PLAN_WEBHOOK_HEADERS', 'set', { secret: true }),
+        setting('PLAN_WEBHOOK_BODY', '{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}'),
       ],
     };
   }

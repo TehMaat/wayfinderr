@@ -123,6 +123,10 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 | `PROWLARR_API_KEY` | – | Prowlarr's API key (Settings → General) |
 | `PROWLARR_RECHECK` | `7d` | How often each film is searched again on Prowlarr: days (`7d`) or hours (`36h`) |
 | `PUBLISH_CHECK_AT` | `04:00` | Time of the nightly check, in the backend's time zone: UTC in Docker, unless you add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment` |
+| `PLAN_WEBHOOK_URL` | – | Address called when a film is added to the plan ([Plan webhook](usage.md#plan-webhook)); empty: no call |
+| `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` or `GET` (sent without a body) |
+| `PLAN_WEBHOOK_HEADERS` | – | Headers of the call, one `Name: value` a line (in `.env`, split them with `\n`), e.g. `Authorization: Bearer …`; kept like a key, never shown back |
+| `PLAN_WEBHOOK_BODY` | – | Model of the body with placeholders, e.g. `{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}`; empty: every value as JSON |
 
 The check also needs `TMDB_API_KEY` (above): the seasons of a series, the films of a saga, and the films added to the plan.
 
@@ -176,7 +180,7 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Merge** → *Choices* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
-| **Missing films** → settings (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
+| **Missing films** → settings (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
 | **Missing films** | Minimum quality, banned release groups, lists followed on MDBList, the choices on each part |
 | **Plan** | The films to release, their version and .torrent files; in **Download**, the client, category, tags and folder the sources go to by default ([User guide](usage.md#plan)) |
 | Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |

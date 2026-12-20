@@ -35,6 +35,7 @@ import { ListNotFoundError, MdbListClient, listPageUrl, parseListUrl } from '../
 import { publish } from '../modules/publish/service.js';
 import { ListExistsError, PrismaGapStore } from '../modules/publish/store.js';
 import { SettingsError, readSettings, saveSettings, settingsView } from '../modules/publish/settings.js';
+import { planWebhook } from '../modules/publish/webhook.js';
 
 const router = Router();
 const store = () => new PrismaGapStore(db.client);
@@ -82,6 +83,15 @@ router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
       return;
     }
     fail(res, error, 'save the publishing settings');
+  }
+});
+
+// POST a call of the plan's webhook with a made-up film, with the saved settings (issue #218)
+router.post('/settings/webhook/test', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    res.json(await planWebhook.test());
+  } catch (error) {
+    fail(res, error, 'try the webhook');
   }
 });
 

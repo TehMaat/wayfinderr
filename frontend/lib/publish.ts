@@ -192,6 +192,8 @@ export const publishApi = {
   settings: () => apiClient.get<{ settings: SettingView[]; tmdb: boolean }>('/api/publish/settings'),
   saveSettings: (changes: Record<string, string>) =>
     apiClient.put<{ settings: SettingView[]; status: PublishStatus }>('/api/publish/settings', changes),
+  // A call of the plan's webhook with a made-up film (issue #218)
+  testWebhook: () => apiClient.post<{ ok: boolean; status: number; error: string }>('/api/publish/settings/webhook/test'),
   missing: (kind: Kind) => apiClient.get<MissingResult>(`/api/publish/missing/${kind}`),
   check: (kinds?: Kind[]) => apiClient.post('/api/publish/missing/check', { kinds }),
   savePrefs: (kind: Kind, prefs: GapPrefs) => apiClient.put<GapPrefs>(`/api/publish/missing/${kind}/prefs`, prefs),

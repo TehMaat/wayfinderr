@@ -62,6 +62,10 @@ services:
       - PROWLARR_API_KEY=${PROWLARR_API_KEY:-}
       - PROWLARR_RECHECK=${PROWLARR_RECHECK:-}
       - PUBLISH_CHECK_AT=${PUBLISH_CHECK_AT:-}
+      - PLAN_WEBHOOK_URL=${PLAN_WEBHOOK_URL:-}
+      - PLAN_WEBHOOK_METHOD=${PLAN_WEBHOOK_METHOD:-}
+      - PLAN_WEBHOOK_HEADERS=${PLAN_WEBHOOK_HEADERS:-}
+      - PLAN_WEBHOOK_BODY=${PLAN_WEBHOOK_BODY:-}
     # Lets the backend reach qBittorrent on this machine as http://host.docker.internal:8080
     # (built into Docker Desktop, needed on Linux)
     extra_hosts:

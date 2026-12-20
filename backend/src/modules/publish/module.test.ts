@@ -48,6 +48,16 @@ test('settings: the environment wins and locks, else the GUI, else the default; 
   await saveSettings(prisma, { UNIT3D_API_KEY: '' }, env);
   assert.equal(rows.has('publish_setting_UNIT3D_API_KEY'), false);
 
+  // The plan's webhook (issue #218): checked when saved, the headers never shown
+  await saveSettings(prisma, { PLAN_WEBHOOK_URL: 'https://list.example.org/api/entries', PLAN_WEBHOOK_METHOD: 'put', PLAN_WEBHOOK_HEADERS: 'Authorization: Bearer x' }, env);
+  assert.equal(rows.get('publish_setting_PLAN_WEBHOOK_METHOD'), 'PUT');
+  assert.equal(new Map((await settingsView(prisma, env)).map((v) => [v.key, v])).get('PLAN_WEBHOOK_HEADERS')!.value, '');
+  assert.equal((await readSettings(prisma, {})).PLAN_WEBHOOK_BODY, '');
+  await assert.rejects(saveSettings(prisma, { PLAN_WEBHOOK_URL: 'list.example.org' }, env), SettingsError);
+  await assert.rejects(saveSettings(prisma, { PLAN_WEBHOOK_METHOD: 'DELETE' }, env), SettingsError);
+  await assert.rejects(saveSettings(prisma, { PLAN_WEBHOOK_HEADERS: 'Bearer x' }, env), SettingsError);
+  await assert.rejects(saveSettings(prisma, { PLAN_WEBHOOK_BODY: '{"tmdb_id":{{tmdb_id}}' }, env), /PLAN_WEBHOOK_BODY: the body starts like JSON/);
+
   assert.deepEqual([minutesOf('04:00'), minutesOf('23:59'), minutesOf('24:00'), minutesOf('4'), minutesOf('')], [240, 1439, null, null, null]);
 });
 

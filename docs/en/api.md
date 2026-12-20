@@ -1422,7 +1422,13 @@ PUT /api/publish/settings
 
 Administrators only. **Response (GET):** `{ "settings": [{ "key": "UNIT3D_URL", "value": "https://tracker.example.org", "secret": false, "set": true, "locked": true }, …], "tmdb": true }`. A key (`secret`) is never sent back: `value` is `""`, `set` says whether there is one. `locked`: given by its environment variable, which wins: it cannot be changed here. `tmdb`: `TMDB_API_KEY` is set.
 
-**Body (PUT):** the settings to change, `{ "PROWLARR_URL": "http://192.0.2.10:9696", "MDBLIST_API_KEY": "…" }`; `""` removes the saved value. Addresses must be `http(s)`, `PUBLISH_CHECK_AT` a time of day (`03:00`). The worker thread starts again with them. **Response:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 for an unknown or locked setting, or an invalid value.
+**Body (PUT):** the settings to change, `{ "PROWLARR_URL": "http://192.0.2.10:9696", "MDBLIST_API_KEY": "…" }`; `""` removes the saved value. Addresses must be `http(s)`, `PUBLISH_CHECK_AT` a time of day (`03:00`). The worker thread starts again with them. **Response:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 for an unknown or locked setting, or an invalid value. `PLAN_WEBHOOK_URL` must be `http(s)`, `PLAN_WEBHOOK_METHOD` one of `POST`, `PUT`, `PATCH`, `GET`, `PLAN_WEBHOOK_HEADERS` one `Name: value` a line; a `PLAN_WEBHOOK_BODY` that starts with `{` or `[` must be valid JSON once filled, and every placeholder must be known.
+
+```
+POST /api/publish/settings/webhook/test
+```
+
+Administrators only (issue #218). Calls the plan's webhook, with the saved settings, for a made-up film. **Response:** 200 OK `{ "ok": true, "status": 201, "error": "" }`: `status` is the HTTP status of the answer (`0` without one), `error` why it failed (`HTTP 401`, `no answer in time`, `Set the webhook address first`).
 
 ### Missing Films
 
