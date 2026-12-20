@@ -487,6 +487,8 @@ On the right the one chosen, part by part: its state, its best version on the tr
 
 **Choices.** On a part: **Accept as is** on a torrent of others (that one is fine: the part is not missing), **Ignore** (it does not count), each with its undo. On the whole: **Mark complete** (nothing is missing as it is now; a part out later counts again) and **Hide** (out of the list; **Show the hidden ones** at the bottom brings it back).
 
+**To the plan.** In sagas and collections, **To the plan (N)** at the top adds to the [Plan](#plan) every missing film not there yet; the list icon on the row of a missing film adds that one only. Either way the film keeps the saga or the collection it came from. A film already in the plan has a grey tick instead.
+
 **Banned groups.** A release of a banned group does not count: a part found only from them stays missing as *Banned groups only*. **Banned groups** at the top lists them; the shield next to a torrent bans its group, or lets it back. The group is the part after the last dash of the name, whatever the case, for series, sagas and collections alike.
 
 ![Banned groups](../img/screenshot/en/publish-banned-groups-dark.png)
@@ -533,7 +535,7 @@ The **Plan** page (under *Publishing*) holds the films you want to release, from
 
 **The … menu** of a film: **Version…**, **Search on Prowlarr now**, the tracker and the best version on its indexer, **Mark downloaded**, **Mark done**, **Drop it**, **Back to do**, **Remove from the plan** (its .torrent files stay in Wayfinderr; its pair still waiting in Merge goes). The … of a .torrent sets its role (**It is the video**, **It is the Italian**), downloads the file or removes it from the film.
 
-**Add a film.** **Add film…** takes a TMDB id, a themoviedb.org link or an IMDb id: the film is shown with its best version found and what you have on the tracker. You can load its sources at once (the video, and the Italian for a merge), choose its version and send it to a client. From **Missing films**, **To the plan** adds the missing films of a saga or a collection, those already there left out.
+**Add a film.** **Add film…** takes a TMDB id, a themoviedb.org link or an IMDb id: the film is shown with its best version found and what you have on the tracker. You can load its sources at once (the video, and the Italian for a merge), choose its version and send it to a client. From **Missing films**, **To the plan** adds the missing films of a saga or a collection, or one of them only ([how](#missing-films)).
 
 ![Add a film to the plan](../img/screenshot/en/publish-plan-add-dark.png)
 

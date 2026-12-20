@@ -1569,6 +1569,7 @@ GET /api/publish/plan
 `status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the torrents of others on the tracker, from the last check of sagas and lists.
 
 ```
+GET    /api/publish/plan/films
 GET    /api/publish/plan/lookup?q=900901
 POST   /api/publish/plan
 POST   /api/publish/plan/bulk
@@ -1577,7 +1578,7 @@ DELETE /api/publish/plan/:id
 POST   /api/publish/plan/:id/search
 ```
 
-`lookup`: a film before adding it, `q` a TMDB id, a themoviedb.org link or an IMDb id (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 for a series or a film TMDB does not know. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created with the film, 409 when it is there already; a film out already is searched on Prowlarr at once. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, 1 to 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, each optional; `version` `null` is not chosen, `""` none: it goes to the film's .torrent files, its pair and the uploads made from them. DELETE: 204, its .torrent files stay; its pair still waiting in Merge goes. `search`: 202, the film searched on Prowlarr now; 400 without Prowlarr.
+`films`: the TMDB ids of the films in the plan, whatever their status: `{ "tmdbIds": [900101, 900901] }`. `lookup`: a film before adding it, `q` a TMDB id, a themoviedb.org link or an IMDb id (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 for a series or a film TMDB does not know. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created with the film, 409 when it is there already; a film out already is searched on Prowlarr at once. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, 1 to 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, each optional; `version` `null` is not chosen, `""` none: it goes to the film's .torrent files, its pair and the uploads made from them. DELETE: 204, its .torrent files stay; its pair still waiting in Merge goes. `search`: 202, the film searched on Prowlarr now; 400 without Prowlarr.
 
 ```
 POST   /api/publish/plan/:id/torrents?position=&name=&label=

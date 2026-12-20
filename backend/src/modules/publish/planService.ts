@@ -170,6 +170,11 @@ class PlanService extends EventEmitter {
     return entry;
   }
 
+  /** The TMDB ids of the films in the plan, without reading the rest (issue #215). */
+  async films() {
+    return { tmdbIds: await this.store.tmdbIds() };
+  }
+
   /** Adds films by TMDB id (the missing films of a saga or of a list), leaving out those already there. */
   async addBulk(input: { tmdbIds?: unknown; source?: unknown; sourceTitle?: unknown }) {
     const ids = Array.isArray(input.tmdbIds) ? [...new Set(input.tmdbIds.filter((x): x is number => Number.isInteger(x) && x > 0))] : [];

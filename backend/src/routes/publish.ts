@@ -395,6 +395,15 @@ router.get('/plan/lookup', async (req: Request, res: Response) => {
   }
 });
 
+// GET the TMDB ids of the films in the plan, for the Missing films page (issue #215)
+router.get('/plan/films', async (req: Request, res: Response) => {
+  try {
+    res.json(await planService.films());
+  } catch (error) {
+    planFail(res, error, 'read the plan');
+  }
+});
+
 router.post('/plan', async (req: Request, res: Response) => {
   try {
     res.status(201).json(await planService.add(req.body ?? {}));

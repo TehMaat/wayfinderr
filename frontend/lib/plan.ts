@@ -184,6 +184,8 @@ export const planApi = {
   lookup: (q: string) => apiClient.get<Lookup>('/api/publish/plan/lookup', { params: { q }, timeout: 30000 }),
   add: (body: { tmdb: string | number; source?: string; sourceTitle?: string; note?: string }) =>
     apiClient.post<PlanEntry>('/api/publish/plan', body, { timeout: 30000 }),
+  /** The TMDB ids of the films in the plan, whatever their status (issue #215). */
+  films: () => apiClient.get<{ tmdbIds: number[] }>('/api/publish/plan/films'),
   addBulk: (body: { tmdbIds: number[]; source?: string; sourceTitle?: string }) =>
     apiClient.post<{ added: number; skipped: number; errors: string[] }>('/api/publish/plan/bulk', body, { timeout: 120000 }),
   update: (id: string, body: { status?: PlanStatus; note?: string; version?: string | null }) => apiClient.put<PlanEntry>(`/api/publish/plan/${enc(id)}`, body),

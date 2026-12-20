@@ -356,6 +356,8 @@ function PartItem({
   onMark,
   onBan,
   onThreshold,
+  planned,
+  onPlanned,
 }: {
   g: Group;
   kind: Kind;
@@ -365,6 +367,8 @@ function PartItem({
   onMark: (m: MarkInput, remove?: boolean) => void;
   onBan: (group: string, ban: boolean) => void;
   onThreshold: (u: Unit, own: Threshold | null) => void;
+  planned: Set<number> | null;
+  onPlanned: () => void;
 }) {
   const u = g.units.find((x) => x.number === p.unit);
   if (!u) return null;
@@ -396,6 +400,9 @@ function PartItem({
         </button>
         <span className="flex items-center gap-1.5">
           {p.threshold && <Gauge className="h-3.5 w-3.5 text-primary" aria-label={t('Minimum quality of its own')} />}
+          {kind !== 'series' && u.tmdbId > 0 && p.state !== 'mine' && !p.mark && (
+            <FilmToPlanButton g={g} kind={kind} u={u} planned={planned?.has(u.tmdbId) ?? false} onPlanned={onPlanned} />
+          )}
           {tmdb && (
             <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
               <a href={tmdb} target="_blank" rel="noreferrer" aria-label={t('Open on TMDB')}>
@@ -601,18 +608,55 @@ function CellDialog({
 }
 
 /** The group chosen: its parts, or the grid by quality, and the choices on the whole group. */
-/** Adds the missing films of a saga or of a collection to the plan (issue #206): those already there are left out. */
-function ToPlanButton({ g, kind }: { g: Group; kind: Kind }) {
+/** Adds films of a saga or of a collection to the plan, with the group as where they come from. */
+const addToPlan = (g: Group, kind: Kind, tmdbIds: number[]) =>
+  planApi.addBulk({ tmdbIds, source: kind === 'sagas' ? 'saga' : 'list', sourceTitle: g.title }).then(({ data }) => data);
+
+/** Adds one missing film of a saga or of a collection to the plan (issue #215); greyed out once it is there. */
+function FilmToPlanButton({ g, kind, u, planned, onPlanned }: { g: Group; kind: Kind; u: Unit; planned: boolean; onPlanned: () => void }) {
   const [busy, setBusy] = useState(false);
-  const ids = [...new Set(missingParts(g).map((p) => g.units.find((u) => u.number === p.unit)?.tmdbId ?? 0).filter((id) => id > 0))];
+  const title = unitTitle(u, kind);
+  const add = async () => {
+    setBusy(true);
+    try {
+      const data = await addToPlan(g, kind, [u.tmdbId]);
+      if (data.errors.length > 0) toast.error(t('Not added to the plan'), { description: data.errors.map(tr).join(' · ') });
+      else if (data.added > 0) toast.success(t('{title} added to the plan', { title }));
+      else toast.info(t('{title} was in the plan already', { title }));
+      onPlanned();
+    } catch (err) {
+      toast.error(t('Not added to the plan'), { description: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Tooltip content={planned ? t('Already in the plan') : t('Add this film to the plan')}>
+      {/* The span keeps the tooltip on the button greyed out */}
+      <span>
+        <Button variant="ghost" size="icon" className="h-8 w-8" disabled={busy || planned} onClick={add} aria-label={planned ? t('Already in the plan') : t('To the plan')}>
+          {busy ? <Loader2 className="animate-spin" /> : planned ? <Check /> : <ListPlus />}
+        </Button>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** Adds the missing films of a saga or of a collection to the plan (issue #206): those already there are left out. */
+function ToPlanButton({ g, kind, planned, onPlanned }: { g: Group; kind: Kind; planned: Set<number> | null; onPlanned: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const ids = [
+    ...new Set(missingParts(g).map((p) => g.units.find((u) => u.number === p.unit)?.tmdbId ?? 0).filter((id) => id > 0 && !planned?.has(id))),
+  ];
   if (g.completed || ids.length === 0) return null;
   const add = async () => {
     setBusy(true);
     try {
-      const { data } = await planApi.addBulk({ tmdbIds: ids, source: kind === 'sagas' ? 'saga' : 'list', sourceTitle: g.title });
+      const data = await addToPlan(g, kind, ids);
       toast.success(tn(data.added, '{n} film added to the plan', '{n} films added to the plan'), {
         description: [data.skipped > 0 && tn(data.skipped, '{n} was there already', '{n} were there already'), ...data.errors.map(tr)].filter(Boolean).join(' · ') || undefined,
       });
+      onPlanned();
     } catch (err) {
       toast.error(t('Not added to the plan'), { description: errorMessage(err) });
     } finally {
@@ -637,6 +681,8 @@ function Detail({
   onMark,
   onBan,
   onThreshold,
+  planned,
+  onPlanned,
 }: {
   g: Group;
   kind: Kind;
@@ -645,6 +691,8 @@ function Detail({
   onMark: (m: MarkInput, remove?: boolean) => void;
   onBan: (group: string, ban: boolean) => void;
   onThreshold: (target: ThresholdTarget) => void;
+  planned: Set<number> | null;
+  onPlanned: () => void;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const [cell, setCell] = useState<Opened | null>(null);
@@ -724,7 +772,7 @@ function Detail({
               ))}
             </div>
           )}
-          {kind !== 'series' && <ToPlanButton g={g} kind={kind} />}
+          {kind !== 'series' && <ToPlanButton g={g} kind={kind} planned={planned} onPlanned={onPlanned} />}
           {g.completed ? (
             <Button variant="outline" size="sm" onClick={() => onMark({ group: g.key, action: 'complete' }, true)}>
               <Undo2 />
@@ -775,6 +823,8 @@ function Detail({
               onMark={onMark}
               onBan={onBan}
               onThreshold={(u, own) => onThreshold({ scope: 'part', group: g, unit: u.id, unitName: unitTitle(u, kind), own })}
+              planned={planned}
+              onPlanned={onPlanned}
             />
           ))}
         </ul>
@@ -894,6 +944,18 @@ export function MissingPage() {
   useEffect(() => {
     if (enabled) loadAll();
   }, [enabled, lastRunAt, loadAll]);
+
+  // The films already in the plan: their "To the plan" is greyed out (issue #215)
+  const [planned, setPlanned] = useState<Set<number> | null>(null);
+  const loadPlanned = useCallback(() => {
+    planApi
+      .films()
+      .then(({ data }) => setPlanned(new Set(data.tmdbIds)))
+      .catch(() => setPlanned(null));
+  }, []);
+  useEffect(() => {
+    if (enabled) loadPlanned();
+  }, [enabled, loadPlanned]);
 
   const prowlarr = status?.prowlarr ?? false;
   const searchRun = status?.search?.lastRunAt ?? null;
@@ -1200,6 +1262,8 @@ export function MissingPage() {
                 onMark={mark}
                 onBan={ban}
                 onThreshold={setThreshold}
+                planned={planned}
+                onPlanned={loadPlanned}
               />
             ) : (
               <EmptyState icon={SearchX} title={t('Choose one on the left')} />
