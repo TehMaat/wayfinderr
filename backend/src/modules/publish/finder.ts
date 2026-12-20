@@ -28,6 +28,9 @@ export interface FinderStore {
   sourcingPlan(): Promise<PlanFilm[]>;
 }
 
+/** The title of a film on TMDB, by TMDB id. */
+export type TitleOf = (tmdbId: number, signal?: AbortSignal) => Promise<string>;
+
 export interface Searcher {
   searchMovie(imdbId: number, tmdbId: number, limit?: number, signal?: AbortSignal): Promise<ProwlarrRelease[]>;
 }
@@ -74,7 +77,9 @@ export class Finder {
     private store: FinderStore,
     private client: Searcher,
     private recheckMs: number,
-    private onState: (s: FinderState) => void = () => undefined
+    private onState: (s: FinderState) => void = () => undefined,
+    /** Where the title of a film comes from, to show it (issue #221); null without a TMDB key. */
+    private titleOf: TitleOf | null = null
   ) {
     this.state = { running: false, lastRunAt: null, lastResult: '', lastError: '', nextRunAt: null, done: 0, total: 0, recheck: recheckLabel(recheckMs), searching: [] };
   }
@@ -118,6 +123,12 @@ export class Finder {
     const now = this.now();
     const all = filmsOf(uploads);
     const known = new Set(all.map((f) => f.key));
+    // The titles known already: the one saved, else the plan's, so TMDB is asked once per film
+    const titles = new Map([...prev.values()].filter((b) => b.title).map((b) => [b.film, b.title]));
+    for (const e of plan) {
+      const k = filmKey(e.tmdbId, e.imdbId);
+      if (k && e.title && !titles.has(k)) titles.set(k, e.title);
+    }
     // The films of the plan still to source, once out; those uploaded already are among the uploads
     for (const e of plan) {
       const fm = planFilm(e);
@@ -133,18 +144,29 @@ export class Finder {
     for (const [i, fm] of due.entries()) {
       if (!fm.uploaded) planned++;
       partial(summary(i, betterCount, planned));
-      const b = await this.search(fm.imdb, fm.tmdb, fm, signal);
+      const b = await this.search(fm.imdb, fm.tmdb, fm, signal, titles.get(fm.key) ?? '');
       if (fm.uploaded && foundBetter(fm, b)) betterCount++;
       this.update({ done: i + 1 });
     }
     return summary(due.length, betterCount, planned);
   }
 
-  private async search(imdb: number, tmdb: number, fm: ReturnType<typeof planFilm>, signal?: AbortSignal): Promise<BestResolution> {
+  private async search(imdb: number, tmdb: number, fm: ReturnType<typeof planFilm>, signal?: AbortSignal, title = ''): Promise<BestResolution> {
     const found = await this.client.searchMovie(imdb, tmdb, 100, signal);
-    const b = bestOf(fm, found, this.now().toISOString());
+    const b = { ...bestOf(fm, found, this.now().toISOString()), title: title || (await this.tmdbTitle(tmdb, signal)) };
     await this.store.saveBestResolution(b);
     return b;
+  }
+
+  /** The film's title on TMDB, asked once per film; "" when it cannot be known (the page shows the release's instead). */
+  private async tmdbTitle(tmdb: number, signal?: AbortSignal): Promise<string> {
+    if (!tmdb || !this.titleOf) return '';
+    try {
+      return await this.titleOf(tmdb, signal);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      return '';
+    }
   }
 
   /**
@@ -157,7 +179,8 @@ export class Finder {
     this.update({});
     try {
       for (const fm of films) {
-        await this.search(fm.imdb, fm.tmdb, fm, signal);
+        const e = entries.find((x) => filmKey(x.tmdbId, x.imdbId) === fm.key);
+        await this.search(fm.imdb, fm.tmdb, fm, signal, e?.title ?? '');
         this.searching.delete(fm.key);
         this.update({});
       }

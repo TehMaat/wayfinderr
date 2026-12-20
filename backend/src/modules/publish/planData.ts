@@ -45,7 +45,7 @@ export const saveTrackerError = async (prisma: PrismaClient, error: string, at =
   writeTracker(prisma, { ...(await readTracker(prisma)), error, errorAt: at.toISOString() });
 
 export const toBest = (r: {
-  film: string; resolution: string; type: string; name: string; indexer: string; url: string; seeders: number; results: number; ranking: number; checkedAt: string;
+  film: string; resolution: string; type: string; name: string; indexer: string; url: string; seeders: number; results: number; ranking: number; checkedAt: string; title: string;
 }): BestResolution => ({ ...r });
 
 export const bestResolutions = async (prisma: PrismaClient): Promise<Map<string, BestResolution>> =>
