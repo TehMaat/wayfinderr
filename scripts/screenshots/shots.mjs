@@ -163,6 +163,8 @@ export const shots = [
   // The release plan (issue #206)
   { name: 'publish-plan', path: '/publish/plan' },
   { name: 'publish-plan', path: '/publish/plan', theme: 'light' },
+  // A finished film ripped and uploaded here: links to its rip and its upload (issue #212)
+  { name: 'publish-plan-done', path: '/publish/plan?tab=done' },
   {
     name: 'publish-plan-add',
     path: '/publish/plan',

@@ -462,7 +462,7 @@ Set `PROWLARR_URL` and `PROWLARR_API_KEY` (in `.env` or in the publishing settin
 
 ### The chip says "The tracker does not answer"
 
-Your uploads are read from the tracker every hour, and with **Refresh**: until it answers again the plan keeps the last ones read, and a film you uploaded in the meantime becomes *Finished* at the next reading. Check the tracker and its key, as for the [missing films](#access-denied-by-the-tracker-or-the-tracker-did-not-give-the-username).
+Your uploads are read from the tracker every hour, and with the refresh button of the page: until it answers again the plan keeps the last ones read, and a film you uploaded in the meantime becomes *Finished* at the next reading. Check the tracker and its key, as for the [missing films](#access-denied-by-the-tracker-or-the-tracker-did-not-give-the-username).
 
 ### A film stays in progress though its download is complete
 

@@ -19,7 +19,6 @@ import { SourceTorrentError, sourceTorrents, torrentFileName } from '../../servi
 import { annotatePlan, AnnotatedBest, annotateUploads, Disc, filmKey } from './best.js';
 import type { Group, Ref } from './gaps.js';
 import {
-  isOpen,
   MAX_PLAN_BULK,
   mergeHashes,
   parseFilmQuery,
@@ -637,7 +636,8 @@ class PlanService extends EventEmitter {
   }
 
   /** A .torrent of a film with how it stands: on the clients, ripped, uploaded. */
-  private async torrentView(t: PublishPlanTorrent, st: SourceTorrent | null, phases: boolean, clientNames: Map<string, string>) {
+  /** A .torrent of the plan with where it went in Wayfinderr: its rip and its upload, for the open and the finished films (issue #212). */
+  private async torrentView(t: PublishPlanTorrent, st: SourceTorrent | null, clientNames: Map<string, string>) {
     const base = {
       position: t.position,
       infoHash: t.infoHash,
@@ -654,7 +654,6 @@ class PlanService extends EventEmitter {
       rip: null as null | { id: string; status: string; progress: number; reason: string | null },
       upload: null as null | { id: string; filename: string; status: string; progress: number; server: string | null },
     };
-    if (!phases) return base;
     if (st) {
       const rip = (await db.getRipsByDownloadName(st.name)).filter((r) => !r.hidden).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
       if (rip) base.rip = { id: rip.id, status: rip.status, progress: rip.progress, reason: rip.reason };
@@ -702,7 +701,7 @@ class PlanService extends EventEmitter {
     const items = [];
     for (const e of entries) {
       const sources = await Promise.all(e.torrents.map((t) => db.getSourceTorrent(t.infoHash)));
-      const torrents = await Promise.all(e.torrents.map((t, i) => this.torrentView(t, sources[i], isOpen(e), clientNames)));
+      const torrents = await Promise.all(e.torrents.map((t, i) => this.torrentView(t, sources[i], clientNames)));
       const b: AnnotatedBest | null = best.get(e.tmdbId) ?? null;
       items.push({
         ...e,

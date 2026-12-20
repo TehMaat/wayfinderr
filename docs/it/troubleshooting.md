@@ -481,7 +481,7 @@ Imposta `PROWLARR_URL` e `PROWLARR_API_KEY` (in `.env` o nelle impostazioni dell
 
 ### Il chip dice "Il tracker non risponde"
 
-I tuoi upload si leggono dal tracker ogni ora, e con **Aggiorna**: finché non risponde di nuovo il piano tiene gli ultimi letti, e un film che hai caricato nel frattempo diventa *Fatto* alla lettura successiva. Controlla il tracker e la sua chiave, come per i [mancanti](#accesso-negato-dal-tracker-o-il-tracker-non-ha-dato-il-nome-utente).
+I tuoi upload si leggono dal tracker ogni ora, e con il pulsante per rileggere della pagina: finché non risponde di nuovo il piano tiene gli ultimi letti, e un film che hai caricato nel frattempo diventa *Fatto* alla lettura successiva. Controlla il tracker e la sua chiave, come per i [mancanti](#accesso-negato-dal-tracker-o-il-tracker-non-ha-dato-il-nome-utente).
 
 ### Un film resta in lavorazione anche se il download è completo
 

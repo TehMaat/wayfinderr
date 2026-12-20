@@ -217,6 +217,13 @@ const planFixture = () => ({
     film('p6', 'Harbor Bells', 2017, 'done', {
       doneAt: hours(72),
       releaseId: 7311,
+      // Ripped and uploaded here: the card links to both (issue #212)
+      torrents: [
+        torrent(1, 'Harbor.Bells.2017.COMPLETE.UHD.BLURAY-EXAMPLE', 'video', 61.4, {
+          rip: { id: 'rip-3', status: 'DONE', progress: 100, reason: null },
+          upload: { id: 'upload-3', filename: 'Harbor.Bells.2017.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-NOVALUX.mkv', status: 'COMPLETED', progress: 100, server: 'Seedbox A' },
+        }),
+      ],
       best: best('2160p', 'Remux', false),
       uploads: [{ id: 7311, name: 'Harbor.Bells.2017.2160p.UHD.BluRay.REMUX.HDR.HEVC.ITA.ENG-NOVALUX', url: `${TRACKER}/torrents/7311`, quality: '2160p Remux · ITA ENG' }],
     }),
