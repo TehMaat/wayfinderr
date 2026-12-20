@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { PrismaClient } from '@prisma/client';
-import type { TrackerUpload } from './bookrr.js';
+import type { TrackerUpload } from './unit3d.js';
 import { completions, mergeHashes, parseFilmQuery, PLAN_DOING, PLAN_DONE, PLAN_DOWNLOADED, PLAN_TODO, PlanError, PlanStore, suggestedVersion } from './plan.js';
 import { importPlan, parsePlanExport } from './planImport.js';
 
@@ -28,7 +28,6 @@ const upload = (over: Partial<TrackerUpload>): TrackerUpload => ({
   personalRelease: false,
   createdAt: '2026-12-10T10:00:00Z',
   detailsLink: 'https://tracker.example.invalid/torrents/1',
-  removedAt: null,
   ...over,
 });
 

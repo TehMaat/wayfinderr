@@ -304,7 +304,7 @@ const lookupFixture = () => ({
 
 export const fixedResponse = (url, method) => {
   if (method !== 'GET') return undefined;
-  // The demo has no tracker, bookrr, TMDB or Prowlarr to check with: the module looks set up
+  // The demo has no tracker, TMDB or Prowlarr to check with: the module looks set up
   if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck(), prowlarr: true, search: publishSearch() };
   // The plan (issue #206): downloads, rips and searches the demo cannot have
   if (url.pathname === '/api/publish/plan') return planFixture();
@@ -320,9 +320,6 @@ export const fixedResponse = (url, method) => {
         setting('UNIT3D_URL', 'https://tracker.example.invalid', { locked: true }),
         setting('UNIT3D_API_KEY', 'set', { secret: true, locked: true }),
         setting('MDBLIST_API_KEY', 'set', { secret: true }),
-        setting('BOOKRR_URL', 'http://192.0.2.10:8080'),
-        setting('BOOKRR_USER', 'demo'),
-        setting('BOOKRR_PASSWORD', 'set', { secret: true }),
         setting('PROWLARR_URL', 'http://192.0.2.10:9696'),
         setting('PROWLARR_API_KEY', 'set', { secret: true }),
         setting('PROWLARR_RECHECK', '7d'),

@@ -8,7 +8,6 @@ import { ListNotFoundError, MdbListClient, imdbNumber, parseListUrl } from './md
 import { TmdbClient, TmdbNotFoundError } from './tmdb.js';
 import { Unit3dClient } from './unit3d.js';
 import { RateLimitError, withRetry } from './http.js';
-import { BookrrClient } from './bookrr.js';
 
 type Handler = (req: http.IncomingMessage, url: URL, res: http.ServerResponse) => void;
 
@@ -216,28 +215,41 @@ test('UNIT3D: username and the torrents of a film across the pages, without foll
   );
 });
 
-test('bookrr: the uploads still on the tracker, with its Basic auth', async (t) => {
-  let enabled = true;
+test('UNIT3D: the uploads of the user, across the pages, oldest first and once each (issue #211)', async (t) => {
+  const asked: URLSearchParams[] = [];
   const base = await serve(t, (req, url, res) => {
-    if (url.pathname !== '/api/releases') return json(res, {}, 404);
-    if (req.headers.authorization !== `Basic ${Buffer.from('utente:segreta').toString('base64')}`) return json(res, {}, 401);
-    json(res, {
-      enabled,
-      syncedAt: '2026-10-11T03:00:00Z',
-      releases: [
-        { id: 42, name: 'Le Vele di Corallo 1994 2160p UHD BluRay REMUX-GRUPPO', category: 'Movie', type: 'Remux', resolution: '2160p',
-          tmdbId: 900001, imdbId: 9000010, tvdbId: 0, personalRelease: true, createdAt: '2026-01-02T03:04:05Z',
-          detailsLink: 'https://tracker.example.invalid/torrents/42', removedAt: null },
-        { id: 7, name: 'Tolto', category: 'Movie', type: 'Encode', resolution: '1080p', tmdbId: 1, imdbId: 0, tvdbId: 0,
-          personalRelease: false, createdAt: '', detailsLink: '', removedAt: '2026-05-01T00:00:00Z' },
-        { id: 41, name: 'Serie di Prova S01', category: 'TV', type: 'WEB-DL', resolution: '1080p', tmdbId: null, imdbId: null, tvdbId: 77,
-          personalRelease: false, createdAt: '', detailsLink: '', removedAt: null },
+    if (req.headers.authorization !== 'Bearer KEY') return json(res, {}, 401);
+    if (url.pathname === '/api/user') return json(res, { username: 'utente-demo' });
+    if (url.pathname !== '/api/torrents/filter') return json(res, {}, 404);
+    const q = url.searchParams;
+    asked.push(q);
+    const torrent = (id: number, name: string, attrs: Record<string, unknown> = {}) => ({ type: 'torrent', id, attributes: { name, ...attrs } });
+    if (q.get('page') === '2') {
+      // The same upload again on the next page (an upload moved during the read): kept once
+      return json(res, { data: [torrent(41, 'Serie di Prova S01', { category: 'TV', tvdb_id: 77 }), torrent(42, 'Le Vele di Corallo')], links: { next: null } });
+    }
+    return json(res, {
+      data: [
+        torrent(42, 'Le Vele di Corallo 1994 2160p UHD BluRay REMUX-GRUPPO', {
+          category: 'Movie', type: 'Remux', resolution: '2160p', tmdb_id: 900001, imdb_id: 'tt9000010', personal_release: 1,
+          created_at: '2026-01-02T03:04:05.000000Z', details_link: 'https://tracker.example.invalid/torrents/42',
+        }),
       ],
+      links: { next: `${base}/api/torrents/filter?page=2` },
     });
   });
-  const ups = await new BookrrClient(`${base}/`, 'utente', 'segreta').activeUploads();
+  const c = new Unit3dClient(base, 'KEY');
+  c.pacer.minIntervalMs = 0;
+  const ups = await c.uploads();
+  assert.deepEqual(asked.map((q) => [q.get('uploader'), q.get('wayfinderr_user'), q.get('perPage')]), [
+    ['utente-demo', 'utente-demo', '100'],
+    ['utente-demo', 'utente-demo', '100'],
+  ]);
   assert.deepEqual(ups.map((u) => [u.id, u.tmdbId, u.tvdbId, u.personalRelease]), [[41, 0, 77, false], [42, 900001, 0, true]]);
-  await assert.rejects(new BookrrClient(base, 'utente', 'sbagliata').activeUploads(), /BOOKRR_USER/);
-  enabled = false;
-  await assert.rejects(new BookrrClient(base, 'utente', 'segreta').activeUploads(), /does not read the tracker/);
+  assert.deepEqual(ups[1], {
+    id: 42, name: 'Le Vele di Corallo 1994 2160p UHD BluRay REMUX-GRUPPO', category: 'Movie', type: 'Remux', resolution: '2160p',
+    tmdbId: 900001, imdbId: 9000010, tvdbId: 0, personalRelease: true, createdAt: '2026-01-02T03:04:05Z',
+    detailsLink: 'https://tracker.example.invalid/torrents/42',
+  });
+  await assert.rejects(new Unit3dClient(base, 'WRONG').uploads(), /UNIT3D_API_KEY/);
 });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, IncomingMessage, Server } from 'http';
 import { AddressInfo } from 'net';
-import type { TrackerUpload } from './bookrr.js';
+import type { TrackerUpload } from './unit3d.js';
 import { annotatePlan, annotateUploads, bestOf, better, BestResolution, discsOf, filmsOf, planFilm, PlanFilm, RANKING, top } from './best.js';
 import { Finder, FinderStore, parseRecheck } from './finder.js';
 import { ProwlarrClient, ProwlarrRelease } from './prowlarr.js';
@@ -16,7 +16,7 @@ const serve = async (handler: (req: IncomingMessage, res: import('http').ServerR
 
 const upload = (u: Partial<TrackerUpload>): TrackerUpload => ({
   id: 1, name: '', category: 'Movie', type: '', resolution: '', tmdbId: 0, imdbId: 0, tvdbId: 0,
-  personalRelease: false, createdAt: '2026-01-01T00:00:00Z', detailsLink: '', removedAt: null, ...u,
+  personalRelease: false, createdAt: '2026-01-01T00:00:00Z', detailsLink: '', ...u,
 });
 
 const rel = (r: Partial<ProwlarrRelease>): ProwlarrRelease => ({

@@ -575,14 +575,14 @@ function SetupStrip({ plan }: { plan: PlanResult }) {
           <span>
             <Chip icon={TriangleAlert} tone="warning">
               {plan.tracker.readAt
-                ? t('bookrr does not answer: uploads of {ago}', { ago: timeAgo(plan.tracker.readAt) })
-                : t('bookrr does not answer: uploads not read yet')}
+                ? t('The tracker does not answer: uploads of {ago}', { ago: timeAgo(plan.tracker.readAt) })
+                : t('The tracker does not answer: uploads not read yet')}
             </Chip>
           </span>
         </Tooltip>
       ) : (
         <Chip icon={Server} tone={plan.tracker.readAt ? 'ok' : 'neutral'}>
-          {plan.tracker.readAt ? t('Your uploads from bookrr, {ago}', { ago: timeAgo(plan.tracker.readAt) }) : t('Your uploads from bookrr: not read yet')}
+          {plan.tracker.readAt ? t('Your uploads on the tracker, {ago}', { ago: timeAgo(plan.tracker.readAt) }) : t('Your uploads on the tracker: not read yet')}
         </Chip>
       )}
       {plan.downloads.problems.length > 0 && (

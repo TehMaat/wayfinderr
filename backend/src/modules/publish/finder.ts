@@ -4,7 +4,7 @@
  * films of the plan searched now when added or asked; the full discs of a film on demand. Ported
  * from bookrr's internal/prowlarr Finder.
  */
-import type { TrackerUpload } from './bookrr.js';
+import type { TrackerUpload } from './unit3d.js';
 import {
   bestOf,
   BestResolution,

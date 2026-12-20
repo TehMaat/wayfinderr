@@ -1,11 +1,11 @@
 /**
  * The best release that exists of each film, found with Prowlarr (issue #206): the films the user
- * uploaded (from bookrr) and the films of the plan still to source, searched once a day when their
+ * uploaded (from the tracker) and the films of the plan still to source, searched once a day when their
  * last search is older than PROWLARR_RECHECK; and the full discs of a film of the plan, searched on
  * demand. Ported from bookrr's internal/prowlarr/best.go and discs.go, with the same rules.
  */
 import { createHash } from 'crypto';
-import type { TrackerUpload } from './bookrr.js';
+import type { TrackerUpload } from './unit3d.js';
 import { discQuality } from './fulldisc.js';
 import { isFullDisc, type ProwlarrRelease } from './prowlarr.js';
 import { isMovie, qualityOf, releaseTitle, releaseYear, resolutionRank, typeRank } from './release.js';

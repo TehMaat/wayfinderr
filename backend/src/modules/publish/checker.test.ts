@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
-import { TrackerUpload } from './bookrr.js';
+import { TrackerUpload } from './unit3d.js';
 import { Checker } from './checker.js';
 import { ACTION_HIDE, Group, KIND_LIST, KIND_SAGA, KIND_SERIES, NO_PREFS, STATE_ABSENT, STATE_AVAILABLE, STATE_MINE, STATE_OTHER_QUALITY, STATUS_OK, STATUS_UNVERIFIABLE, apply } from './gaps.js';
 import { MdbListClient } from './mdblist.js';
@@ -44,7 +44,6 @@ const upload = (u: Partial<TrackerUpload> & Pick<TrackerUpload, 'id' | 'name'>):
   personalRelease: false,
   createdAt: '',
   detailsLink: '',
-  removedAt: null,
   ...u,
 });
 

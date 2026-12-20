@@ -6,7 +6,7 @@
  * Ported from bookrr's internal/store/plan.go and plantorrents.go.
  */
 import { Prisma, PrismaClient, PublishPlanEntry, PublishPlanTorrent } from '@prisma/client';
-import type { TrackerUpload } from './bookrr.js';
+import type { TrackerUpload } from './unit3d.js';
 import { editionOf } from './edition.js';
 import { isMovie } from './release.js';
 

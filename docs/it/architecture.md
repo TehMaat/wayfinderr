@@ -75,7 +75,7 @@ Ogni passo manda un evento sul WebSocket (`upload-started`, `progress`, `upload-
   5 s, 10 s, 20 s… (al massimo 30 minuti), di nuovo 5 s quando funziona.
 - Un giro di ricerche su Prowlarr alla volta, nello stesso thread: una richiesta ogni 30 secondi
   (anche per un film cercato a mano o per i suoi dischi completi), così gli indexer non vengono mai
-  sommersi. Lì si leggono anche i tuoi upload da bookrr, ogni 15 minuti; il thread principale legge
+  sommersi. Lì si leggono anche i tuoi upload dal tracker, ogni ora; il thread principale legge
   dai client i download del piano ogni minuto.
 
 ## Struttura del codice
@@ -91,7 +91,7 @@ backend/
     ├── routes/               API REST: auth (e il suo oidc), users, access, servers, space, uploads, release, clients,
     │                         source-torrents, rips, merge, system, logs, publish
     ├── modules/publish/      il modulo della pubblicazione: service.ts (thread principale) avvia worker.ts
-    │                         (i controlli: checker.ts, gaps.ts; i client bookrr.ts, tmdb.ts, unit3d.ts,
+    │                         (i controlli: checker.ts, gaps.ts; i client tmdb.ts, unit3d.ts,
     │                         mdblist.ts), store.ts, settings.ts, import.ts (da bookrr); il piano:
     │                         plan.ts, planService.ts (thread principale), finder.ts, prowlarr.ts,
     │                         best.ts, planData.ts, planImport.ts

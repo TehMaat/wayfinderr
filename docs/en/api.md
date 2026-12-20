@@ -1411,7 +1411,7 @@ The missing films of what you uploaded to a UNIT3D tracker and the plan of the f
 GET /api/publish
 ```
 
-**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `BOOKRR_URL`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr).
+**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr).
 
 ### Publishing Settings
 
@@ -1422,7 +1422,7 @@ PUT /api/publish/settings
 
 Administrators only. **Response (GET):** `{ "settings": [{ "key": "UNIT3D_URL", "value": "https://tracker.example.org", "secret": false, "set": true, "locked": true }, …], "tmdb": true }`. A key (`secret`) is never sent back: `value` is `""`, `set` says whether there is one. `locked`: given by its environment variable, which wins: it cannot be changed here. `tmdb`: `TMDB_API_KEY` is set.
 
-**Body (PUT):** the settings to change, `{ "BOOKRR_URL": "http://192.0.2.10:8080", "MDBLIST_API_KEY": "…" }`; `""` removes the saved value. Addresses must be `http(s)`, `PUBLISH_CHECK_AT` a time of day (`03:00`). The worker thread starts again with them. **Response:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 for an unknown or locked setting, or an invalid value.
+**Body (PUT):** the settings to change, `{ "PROWLARR_URL": "http://192.0.2.10:9696", "MDBLIST_API_KEY": "…" }`; `""` removes the saved value. Addresses must be `http(s)`, `PUBLISH_CHECK_AT` a time of day (`03:00`). The worker thread starts again with them. **Response:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 for an unknown or locked setting, or an invalid value.
 
 ### Missing Films
 

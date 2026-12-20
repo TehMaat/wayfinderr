@@ -1,19 +1,18 @@
 /**
  * What the worker thread keeps for the plan (issue #206), read by the main thread: the user's
- * uploads on the tracker as bookrr last gave them (with the last error, when bookrr did not
- * answer), the best releases found with Prowlarr, and the last search of the full discs.
+ * uploads on the tracker as last read (with the last error, when the tracker did not answer), the best releases found with Prowlarr, and the last search of the full discs.
  */
 import { PrismaClient } from '@prisma/client';
 import type { BestResolution, Disc } from './best.js';
-import type { TrackerUpload } from './bookrr.js';
+import type { TrackerUpload } from './unit3d.js';
 import type { FinderStore } from './finder.js';
 import { PLAN_DOING, PLAN_TODO } from './plan.js';
 
 const TRACKER_KEY = 'publish_tracker_uploads';
 
-/** The user's uploads as bookrr last gave them. */
+/** The user's uploads as last read from the tracker. */
 export interface TrackerSnapshot {
-  /** When bookrr last answered, null never. */
+  /** When the tracker last answered, null never. */
   readAt: string | null;
   uploads: TrackerUpload[];
   /** Why the last read failed, "" when it did not. */
@@ -41,7 +40,7 @@ const writeTracker = (prisma: PrismaClient, s: TrackerSnapshot) => {
 export const saveTracker = (prisma: PrismaClient, uploads: TrackerUpload[], at = new Date()) =>
   writeTracker(prisma, { readAt: at.toISOString(), uploads, error: '', errorAt: null });
 
-/** bookrr did not answer: the last uploads stay, with why. */
+/** The tracker did not answer: the last uploads stay, with why. */
 export const saveTrackerError = async (prisma: PrismaClient, error: string, at = new Date()) =>
   writeTracker(prisma, { ...(await readTracker(prisma)), error, errorAt: at.toISOString() });
 

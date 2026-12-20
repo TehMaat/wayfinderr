@@ -451,11 +451,11 @@ Il file tenuto dice perché, dopo *it cannot be fetched:*; **Recupera gemello…
 
 ### La pagina dice cosa serve al controllo, e **Controlla ora** è grigio
 
-Il controllo parte solo quando sono impostati il tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`), bookrr (`BOOKRR_URL`) e `TMDB_API_KEY`: in `.env` o nelle impostazioni della pagina ([Configurazione](configuration.md#pubblicazione)). Una variabile impostata nell'ambiente vince sull'interfaccia, dove il suo campo è bloccato: cambiala in `.env` e ricrea il backend.
+Il controllo parte solo quando sono impostati il tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) e `TMDB_API_KEY`: in `.env` o nelle impostazioni della pagina ([Configurazione](configuration.md#pubblicazione)). Una variabile impostata nell'ambiente vince sull'interfaccia, dove il suo campo è bloccato: cambiala in `.env` e ricrea il backend.
 
-### "bookrr ha rifiutato l'accesso" o "bookrr non legge il tracker"
+### "accesso negato dal tracker" o "il tracker non ha dato il nome utente"
 
-Gli upload si leggono da `GET /api/releases` di bookrr: controlla `BOOKRR_USER` e `BOOKRR_PASSWORD` con l'accesso di bookrr, e che bookrr abbia il suo tracker impostato (è bookrr a seguirlo). Il chip *L'ultimo controllo non è riuscito* in alto mostra il messaggio; la pagina **Log** ha ogni passo (`module: publish`).
+I tuoi upload e i torrent di ogni film si leggono dal tracker con `UNIT3D_API_KEY`: controlla la chiave nelle tue impostazioni sul tracker, e che `UNIT3D_URL` sia il suo indirizzo. `BOOKRR_URL`, `BOOKRR_USER` e `BOOKRR_PASSWORD` non servono più dalla 0.71.0: toglile da `.env`. Il chip *L'ultimo controllo non è riuscito* in alto mostra il messaggio; la pagina **Log** ha ogni passo (`module: publish`).
 
 ### Una serie o un film è in *Non controllabili*
 
@@ -479,9 +479,9 @@ I film si aggiungono dal loro id TMDB: imposta `TMDB_API_KEY`, la stessa dei rip
 
 Imposta `PROWLARR_URL` e `PROWLARR_API_KEY` (in `.env` o nelle impostazioni della pubblicazione). Il primo giro parte 15 minuti dopo l'avvio, poi una volta al giorno; **Cerca ora su Prowlarr** nel … di un film lo cerca subito. "Prowlarr ha rifiutato la chiave" è una `PROWLARR_API_KEY` sbagliata; la pagina **Log** ha ogni ricerca (`module: publish`).
 
-### Il chip dice "bookrr non risponde"
+### Il chip dice "Il tracker non risponde"
 
-I tuoi upload si leggono da bookrr ogni 15 minuti: finché non risponde di nuovo il piano tiene gli ultimi letti, e un film che hai caricato nel frattempo diventa *Fatto* alla lettura successiva. Controlla bookrr e il suo accesso, come per i [mancanti](#bookrr-ha-rifiutato-laccesso-o-bookrr-non-legge-il-tracker).
+I tuoi upload si leggono dal tracker ogni ora, e con **Aggiorna**: finché non risponde di nuovo il piano tiene gli ultimi letti, e un film che hai caricato nel frattempo diventa *Fatto* alla lettura successiva. Controlla il tracker e la sua chiave, come per i [mancanti](#accesso-negato-dal-tracker-o-il-tracker-non-ha-dato-il-nome-utente).
 
 ### Un film resta in lavorazione anche se il download è completo
 

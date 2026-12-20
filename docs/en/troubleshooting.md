@@ -432,11 +432,11 @@ The held file says why, after *it cannot be fetched:*; **Fetch twin…** looks a
 
 ### The page says what the check needs, and **Check now** is greyed out
 
-The check runs only once the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`), bookrr (`BOOKRR_URL`) and `TMDB_API_KEY` are set: in `.env` or in the settings of the page ([Configuration](configuration.md#publishing)). A variable set in the environment wins over the GUI, where its field is locked: change it in `.env` and recreate the backend.
+The check runs only once the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) and `TMDB_API_KEY` are set: in `.env` or in the settings of the page ([Configuration](configuration.md#publishing)). A variable set in the environment wins over the GUI, where its field is locked: change it in `.env` and recreate the backend.
 
-### "bookrr refused the login" or "bookrr does not read the tracker"
+### "access denied by the tracker" or "the tracker did not give the username"
 
-The uploads are read from bookrr's `GET /api/releases`: check `BOOKRR_USER` and `BOOKRR_PASSWORD` against bookrr's own login, and that bookrr has its tracker set (it is bookrr that follows it). The *The last check failed* chip at the top of the page shows the message; the **Logs** page has every step (`module: publish`).
+Your uploads and the torrents of each film are read from the tracker with `UNIT3D_API_KEY`: check the key in your settings on the tracker, and that `UNIT3D_URL` is its address. `BOOKRR_URL`, `BOOKRR_USER` and `BOOKRR_PASSWORD` are no longer used since 0.71.0: remove them from `.env`. The *The last check failed* chip at the top of the page shows the message; the **Logs** page has every step (`module: publish`).
 
 ### A series or a film is under *Not checkable*
 
@@ -460,9 +460,9 @@ The films are added by their TMDB id: set `TMDB_API_KEY`, the same of the rips a
 
 Set `PROWLARR_URL` and `PROWLARR_API_KEY` (in `.env` or in the publishing settings). The first round runs 15 minutes after the start, then once a day; **Search on Prowlarr now** in the … of a film searches it at once. "Prowlarr rejected the key" is a wrong `PROWLARR_API_KEY`; the Logs page has every search (`module: publish`).
 
-### The chip says "bookrr does not answer"
+### The chip says "The tracker does not answer"
 
-Your uploads are read from bookrr every 15 minutes: until it answers again the plan keeps the last ones read, and a film you uploaded in the meantime becomes *Finished* at the next reading. Check bookrr and its login, as for the [missing films](#bookrr-refused-the-login-or-bookrr-does-not-read-the-tracker).
+Your uploads are read from the tracker every hour, and with **Refresh**: until it answers again the plan keeps the last ones read, and a film you uploaded in the meantime becomes *Finished* at the next reading. Check the tracker and its key, as for the [missing films](#access-denied-by-the-tracker-or-the-tracker-did-not-give-the-username).
 
 ### A film stays in progress though its download is complete
 

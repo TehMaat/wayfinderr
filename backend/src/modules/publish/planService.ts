@@ -3,7 +3,7 @@
  * phases come from the tables that already hold them, never copied: its .torrent files are
  * SourceTorrent rows, their downloads are read from the clients, the rips by download name, the
  * pair of a merge is a MergePlan, the uploads carry the info hash, and the tracker is the user's
- * uploads as bookrr gave them to the worker thread. The searches on Prowlarr run in the worker.
+ * uploads as the worker thread last read them from the tracker. The searches on Prowlarr run in the worker.
  */
 import { EventEmitter } from 'events';
 import { MergePlan, PublishPlanTorrent, SourceTorrent, TorrentClient } from '@prisma/client';

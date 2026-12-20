@@ -88,7 +88,7 @@ export function ImprovePanel({ query }: { query: string }) {
               {[
                 s && t('Searched on Prowlarr once a day, each film every {every}', { every: s.recheck }),
                 s?.lastRunAt && t('last {ago}', { ago: timeAgo(s.lastRunAt) }),
-                data.tracker.error && t('bookrr does not answer: your uploads of {ago}', { ago: timeAgo(data.tracker.readAt) }),
+                data.tracker.error && t('The tracker does not answer: your uploads of {ago}', { ago: timeAgo(data.tracker.readAt) }),
               ]
                 .filter(Boolean)
                 .join(' · ')}

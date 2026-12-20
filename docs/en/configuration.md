@@ -117,10 +117,7 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 |---|---|---|
 | `PUBLISH_ENABLED` | `false` | Turns the module on: the **Missing films** and **Plan** pages, the nightly check and the searches on Prowlarr |
 | `UNIT3D_URL` | – | The tracker's address, e.g. `https://tracker.example.org` |
-| `UNIT3D_API_KEY` | – | Your API key on the tracker (its settings → API key): the torrents of a series, a saga, a film |
-| `BOOKRR_URL` | – | bookrr's address, e.g. `http://192.0.2.10:8080`: your uploads are read from it (`GET /api/releases`) |
-| `BOOKRR_USER` | – | bookrr's user, when it asks for one |
-| `BOOKRR_PASSWORD` | – | bookrr's password |
+| `UNIT3D_API_KEY` | – | Your API key on the tracker (its settings → API key): your uploads and the torrents of a series, a saga, a film |
 | `MDBLIST_API_KEY` | – | mdblist.com key (account preferences): only for the collections from MDBList lists |
 | `PROWLARR_URL` | – | Prowlarr's address, e.g. `http://192.0.2.10:9696`: the best version of each film, and the full discs of the plan |
 | `PROWLARR_API_KEY` | – | Prowlarr's API key (Settings → General) |
@@ -179,7 +176,7 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Merge** → *Choices* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
-| **Missing films** → settings (administrators) | Tracker, bookrr, MDBList and Prowlarr settings (`UNIT3D_*`, `BOOKRR_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
+| **Missing films** → settings (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
 | **Missing films** | Minimum quality, banned release groups, lists followed on MDBList, the choices on each part |
 | **Plan** | The films to release, their version and .torrent files; in **Download**, the client, category, tags and folder the sources go to by default ([User guide](usage.md#plan)) |
 | Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |
