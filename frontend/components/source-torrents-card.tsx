@@ -16,8 +16,8 @@ import { errorMessage, formatBytes, timeAgo } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
 /**
- * Source torrents' .torrent files sent before their upload exists: by bookrr once the
- * download is complete, or added here by hand. Each one is copied into its upload as soon
+ * Source torrents' .torrent files sent before their upload exists: by the release plan, by a
+ * script through the API, or added here by hand. Each one is copied into its upload as soon
  * as the rip of its download is done (or the upload is matched to its hash), and kept here.
  */
 export function SourceTorrentsCard() {
@@ -81,7 +81,7 @@ export function SourceTorrentsCard() {
               )}
             </p>
             <p className="text-xs text-muted-foreground">
-              {t('Sent before their upload exists: by bookrr once the download is complete (with the API key, from the account menu), or added here. Each one is copied into its upload as soon as the rip of its download is done, the torrent removal then knows the source for sure. They are kept here for good.')}</p>
+              {t('Sent before their upload exists: by the Plan, by a script (with the API key, from the account menu), or added here. Each one is copied into its upload as soon as the rip of its download is done, the torrent removal then knows the source for sure. They are kept here for good.')}</p>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -117,7 +117,7 @@ export function SourceTorrentsCard() {
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   {tt.label && <Badge variant="outline">{tt.label}</Badge>}
                   {tt.version !== null && <Badge variant="secondary">{t('Version {versionLabel}', { versionLabel: versionLabel(tt.version) })}</Badge>}
-                  <Badge variant="secondary">{tt.origin ?? t('by hand')}</Badge>
+                  <Badge variant="secondary">{tt.origin === 'plan' ? t('Plan') : (tt.origin ?? t('by hand'))}</Badge>
                   <span className="tabular">{formatBytes(tt.size)}</span>
                   <span>· {tt.tracker}</span>
                   <span>· {timeAgo(tt.createdAt)}</span>
@@ -156,9 +156,11 @@ export function SourceTorrentsCard() {
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={t('Delete this .torrent?')}
-        description={`"${deleting?.name}" is forgotten here${
-          deleting?.uploadIds.length ? t('; the copy in its upload stays') : t(': its upload will not get it')
-        }. bookrr may have deleted its own copy already.`}
+        description={
+          deleting?.uploadIds.length
+            ? t('"{name}" is forgotten here; the copy in its upload stays.', { name: deleting?.name ?? '' })
+            : t('"{name}" is forgotten here: its upload will not get it.', { name: deleting?.name ?? '' })
+        }
         confirmLabel={t('Delete')}
         onConfirm={async () => {
           if (deleting) await remove(deleting);

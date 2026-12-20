@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { keepsChoice, parseVersion, resolveVersion, VersionSource } from './version.js';
 
 const rip = (version: string): VersionSource => ({ origin: 'rip', version, from: 'Orbita.Silenziosa.2010.BluRay' });
-const torrent = (version: string): VersionSource => ({ origin: 'torrent', version, from: 'bookrr' });
+const torrent = (version: string): VersionSource => ({ origin: 'torrent', version, from: 'plan' });
 
 test('resolveVersion: nothing chosen anywhere', () => {
   assert.deepEqual(resolveVersion(null, []), { version: null, origin: null, from: null, toChoose: false, sources: [] });
@@ -13,7 +13,7 @@ test('resolveVersion: one source gives the version', () => {
   const r = resolveVersion(null, [torrent('Extended')]);
   assert.equal(r.version, 'Extended');
   assert.equal(r.origin, 'torrent');
-  assert.equal(r.from, 'bookrr');
+  assert.equal(r.from, 'plan');
   assert.equal(r.toChoose, false);
 });
 

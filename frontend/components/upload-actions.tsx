@@ -112,7 +112,7 @@ export function UploadVersionDialog({
       onOpenChange={onOpenChange}
       name={uploadName(upload)}
       current={upload.version}
-      unsetLabel={v?.sources.length ? t('From its rip, bookrr or merge plan') : t('Not chosen')}
+      unsetLabel={v?.sources.length ? t('From its rip, the Plan or the merge plan') : t('Not chosen')}
       sources={v?.sources}
       toChoose={v?.toChoose}
       onSave={(version) => setUploadVersion(upload.id, version)}

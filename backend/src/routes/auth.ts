@@ -190,7 +190,7 @@ router.delete(
   })
 );
 
-// The user's own API key, for other services (bookrr, scripts): sent as X-Api-Key it works like their login
+// The user's own API key, for scripts and other services: sent as X-Api-Key it works like their login
 router.get(
   '/api-key',
   requireAuth,

@@ -107,7 +107,7 @@ export const authApi = {
   logoutEverywhere: () => trackSessionChange(apiClient.post('/api/auth/logout-everywhere')),
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
     trackSessionChange(apiClient.post('/api/auth/change-password', data)),
-  // The user's own API key, for other services (bookrr, scripts) as X-Api-Key
+  // The user's own API key, for scripts and other services as X-Api-Key
   getApiKey: () => apiClient.get<{ apiKey: string }>('/api/auth/api-key'),
   regenerateApiKey: () => apiClient.post<{ apiKey: string }>('/api/auth/api-key'),
   // OIDC (issue #185): the browser opens these pages, the backend answers with redirects
@@ -262,7 +262,7 @@ export const clientsApi = {
   testClient: (id: string) => apiClient.post(`/api/clients/${id}/test`, null, { timeout: 45000 }),
 };
 
-// Source torrents' .torrent files sent before their upload exists (bookrr, by hand)
+// Source torrents' .torrent files sent before their upload exists (the plan, scripts, by hand)
 export const sourceTorrentsApi = {
   list: () => apiClient.get<SourceTorrent[]>('/api/source-torrents'),
   add: (file: File) =>
@@ -329,7 +329,7 @@ export const mergeApi = {
     holdAll?: boolean;
   }) =>
     apiClient.put<MergeSettings>('/api/merge/settings', settings),
-  // Pairs planned before their files arrive (also bookrr's, through the API)
+  // Pairs planned before their files arrive (also the plan's and scripts', through the API)
   listPlans: () => apiClient.get<MergePlan[]>('/api/merge/plans'),
   // Asks every download client for its torrents
   planCandidates: () => apiClient.get<MergePlanCandidates>('/api/merge/plans/candidates', { timeout: 45000 }),

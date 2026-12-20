@@ -16,7 +16,7 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 - [Servers](#servers)
 - [Automatic ripping](#automatic-ripping)
 - [Remove the source torrent](#remove-the-source-torrent)
-- [Source .torrent files from bookrr](#source-torrent-files-from-bookrr)
+- [Source .torrent files](#source-torrent-files)
 - [Release on the tracker](#release-on-the-tracker)
 - [Release locally](#release-locally)
 - [Merge with Dyadrr](#merge-with-dyadrr)
@@ -46,7 +46,7 @@ Wayfinderr stays closed until its first user, the administrator, exists.
 
 Anyone with the setup code can create the administrator: treat that log line as a secret, and create it before exposing the app outside the LAN. Then add the other users on the **Users** page ([Users](#users)).
 
-A sign-in lasts 7 days, renewed while you use Wayfinderr (HttpOnly cookie; the **Access** page changes both). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out your other devices), **API key** (yours, for bookrr and scripts, sent as `X-Api-Key`), **Link to …** your OIDC account when an administrator set it up ([Sign-in with OIDC](#sign-in-with-oidc)), **Sign out** and **Sign out everywhere** (your devices only). After 5 failed attempts in 15 minutes, a client has to wait before trying again.
+A sign-in lasts 7 days, renewed while you use Wayfinderr (HttpOnly cookie; the **Access** page changes both). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out your other devices), **API key** (yours, for scripts and other services, sent as `X-Api-Key`), **Link to …** your OIDC account when an administrator set it up ([Sign-in with OIDC](#sign-in-with-oidc)), **Sign out** and **Sign out everywhere** (your devices only). After 5 failed attempts in 15 minutes, a client has to wait before trying again.
 
 ![Sign-in screen](../img/screenshot/en/login-dark.png)
 
@@ -325,21 +325,18 @@ If the films come from qBittorrent, Wayfinderr can remove each torrent once its 
 
 How a torrent is matched and removed:
 
-- **Its .torrent sent beforehand** (by [bookrr](https://github.com/TehMaat/bookrr), or added in **Clients** → *Source .torrent files*): copied into the upload as soon as the rip of its download is done, the torrent is the one with that very info hash, whatever client it is in. See below
+- **Its .torrent sent beforehand** (by the [Plan](#plan), by a script, or added in **Clients** → *Source .torrent files*): copied into the upload as soon as the rip of its download is done, the torrent is the one with that very info hash, whatever client it is in. See below
 - **Ripped by Wayfinderr** (automatic ripping above): the torrent is the one whose folder or file is the rip's download, an exact match whatever the names. With several discs in one download, it waits for all of them
 - **Any other MKV**: the MKV name and its folders inside the watch folder (`_t00`, `DISC_1`, release tags and the leading article are ignored) are compared with every finished torrent's name, content folder and TMDB titles. Generic names such as `title_t00.mkv` never match: rename the file or rip into a folder named after the movie
 - **Automatic** only when it is 100% the torrent: the rip's download, or for a name match the very same title (score 100) with a year in both the MKV name (file or folder, e.g. `La città sommersa (2019)`) and the torrent (its name, or its TMDB film) that agrees, and no other torrent matching at all. Anything less (`Sunken City` vs `Sunken City 2`, `LA_CITTA_SOMMERSA_t00.mkv` with no year, the title spelled differently, two torrents of the same movie) only shows a suggestion and a **Remove torrent now** button on the upload page
 - The removal waits 5 minutes, then until no other rip or upload of the same download is still running (for an MKV matched by name: no other MKV of the same film queued or uploading, and no MKV in the watch folder written in the last 2 minutes, since MakeMKV may still be ripping the other titles from that ISO)
 - Only finished torrents are ever considered. Note that removing a torrent stops seeding: on private trackers check your ratio rules, or leave **When matched** on "Only suggest"
 
-## Source .torrent files from bookrr
+## Source .torrent files
 
-[bookrr](https://github.com/TehMaat/bookrr) can send the source torrent's .torrent of a film it downloaded, so that the upload keeps it (to download it again) without adding it by hand:
+The upload of a film keeps the .torrent of its source (to download it again) without adding it by hand. It comes from the [Plan](#plan), which keeps the .torrent files of each film and sends them to the client; or from a script, with `POST /api/source-torrents` and your API key (account menu, your username at the bottom of the sidebar → **API key**); or by hand.
 
-1. Account menu (your username at the bottom of the sidebar) → **API key** → copy it
-2. In bookrr, give that client the address of Wayfinderr and the key
-
-Once the download is complete bookrr sends the .torrent (`POST /api/source-torrents`); Wayfinderr keeps it and copies it into the upload as soon as the rip of that download is done (the rip's download has the torrent's name), or when a file in the watch folder sits under that name. **Clients** → *Source .torrent files* lists them (with the ones still waiting for their rip), downloads and deletes them, and takes .torrent files by hand too. They are kept for good. With a merge, each of the two files gets its own; the merged file's page shows both. The film's version (*Extended*, *Director's Cut*…) chosen in bookrr comes with it and prefills the rename (see [The version](#the-version-extended-directors-cut)).
+Wayfinderr keeps it and copies it into the upload as soon as the rip of that download is done (the rip's download has the torrent's name), or when a file in the watch folder sits under that name. **Clients** → *Source .torrent files* lists them (with the ones still waiting for their rip), downloads and deletes them, and takes .torrent files by hand too. They are kept for good. With a merge, each of the two files gets its own; the merged file's page shows both. The film's version (*Extended*, *Director's Cut*…) chosen in the Plan comes with it and prefills the rename (see [The version](#the-version-extended-directors-cut)).
 
 The API key works for every API: keep it secret, and regenerate it from the same dialog if it leaks.
 
@@ -357,11 +354,11 @@ The release name has the film's version after the year (`NAME.YEAR.EXTENDED…`)
 
 - on the rip: **Version…** in its menu, or *Version* in its *Choose…* dialog (handy when the disc has several cuts of the same length), any time, also once it is done; it shows as a badge next to the disc;
 - on the file: **Version…** in the upload's menu, or *Change…* on its **Tracker** card;
-- from [bookrr](#source-torrent-files-from-bookrr): the version chosen on the film in its release plan comes with the source .torrent and with the merge plan.
+- from the [Plan](#plan): the version chosen on the film comes with the source .torrent and with the merge plan.
 
 Each choice (the rip's menu and *Choose…* dialog, the upload, the rename dialog) offers the usual versions, *None (standard version)* and *Other…* for any text up to 60 characters: `US Version` gives `….1997.US.VERSION.…`. The upload list shows the version that will be used as a badge, with where it comes from in its tooltip.
 
-When those places do not agree (the rip says *Extended*, bookrr says *Theatrical*), none of them wins: the upload shows **Version to choose**, and the rename dialog opens with no version selected, says what each one says, and cannot rename until you pick one. The one you pick stays on the file. Changing the version of a rip, or bookrr sending another one, later is followed by its file (unless the file is already renamed: the new version is for the next rename).
+When those places do not agree (the rip says *Extended*, the Plan says *Theatrical*), none of them wins: the upload shows **Version to choose**, and the rename dialog opens with no version selected, says what each one says, and cannot rename until you pick one. The one you pick stays on the file. Changing the version of a rip, or of the film in the Plan, later is followed by its file (unless the file is already renamed: the new version is for the next rename).
 
 What the file name says (`…Extended.Cut…`, `…Directors.Cut…`) is only offered: *The file name says Extended: use it* under the version, never chosen on its own.
 
@@ -407,7 +404,7 @@ A twin torrent that is the **release of a film Wayfinderr already sent** (by its
 - **Hold for merge** in an upload's menu, or on its page, for a file not on a server yet (pending, queued, failed, skipped or stopped): it leaves the upload queue and is held (*Held by hand*). Once it is uploading, stop it first;
 - **Hold for merge** in a rip's menu, at any time before it is done (also while the torrent is still downloading): its file is held as it arrives, without looking for a twin, every part of a join and the `.mkv` of an archive included. The rip shows a *Hold* badge;
 - **Hold every new file**, the switch on the **Merge** page: while on, everything that arrives is held. Rough, but handy while many films to merge come in;
-- **Plan a pair…** on the **Merge** page: two downloads, among the rips not finished, the torrents of the clients and the files not uploaded yet, that will become a pair. Each file is held as it arrives (*Planned pair*); once both are there the pair is created and analyzed on its own. The confirmation before the merge stays. The rip of a planned download arrives already named after what it brings (see *File names* below): `Le Vele di Corallo (1994) ITA.mkv` when it has Italian audio, else its resolution, `Le Vele di Corallo (1994) 2160p.mkv`, never `Le Vele di Corallo (1994).mkv`, which stays free for the merged file. When the ripper cannot read its tracks, it gets the usual name and is renamed when paired. bookrr does the same through the API when it sends the two torrents of a merge (`POST /api/merge/plans`, with the API key, see [API.md](api.md#planned-pairs)), by their info hashes.
+- **Plan a pair…** on the **Merge** page: two downloads, among the rips not finished, the torrents of the clients and the files not uploaded yet, that will become a pair. Each file is held as it arrives (*Planned pair*); once both are there the pair is created and analyzed on its own. The confirmation before the merge stays. The rip of a planned download arrives already named after what it brings (see *File names* below): `Le Vele di Corallo (1994) ITA.mkv` when it has Italian audio, else its resolution, `Le Vele di Corallo (1994) 2160p.mkv`, never `Le Vele di Corallo (1994).mkv`, which stays free for the merged file. When the ripper cannot read its tracks, it gets the usual name and is renamed when paired. The [Plan](#plan) does the same when it sends the two torrents of a merge, and a script can through the API (`POST /api/merge/plans`, with the API key, see [API.md](api.md#planned-pairs)), by their info hashes.
 
 A held file is never uploaded, deleted, released locally, cleaned up with its archive or its torrent, until you choose on the **Merge** page, or on its upload page: **Pair…**, **Upload as it is** (the server's media policy still applies) or **Delete file…**. Leaving it there waits for the twin, with no time limit. The page and the upload say why it was held, and which twin was found. **Held for a merge** (and the count next to **Merge** in the sidebar) lists only the held files not in a pair: once paired, a file is followed on its pair's card, and comes back to the list when the pair is removed (trash icon). The held files of a refused, failed or stopped pair are on its card in the **Refused** tab (see *The page* below). Deleting a held file removes its pairs too, except a merged one.
 

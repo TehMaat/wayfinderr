@@ -28,7 +28,7 @@ Configurazione e accesso impostano il cookie di sessione `wayfinderr_session`: H
 | 403 | `auth_password_change_required` | L'utente deve prima scegliere una password nuova (creato o reimpostato da un amministratore): fino ad allora funziona solo `/api/auth/*` |
 | 403 | `auth_admin_required` | Una rotta solo per gli amministratori (`/api/users`, `/api/access`) |
 
-**Chiave API.** Ogni utente ha la sua chiave API. Gli altri servizi (bookrr) e gli script la mandano nell'header `X-Api-Key` invece del cookie: vale come un accesso di quell'utente su ogni rotta `/api` e sul WebSocket, e non scade mai. L'utente la vede nel menu dell'account (**API key**) e lì la rigenera; un amministratore può rigenerarla dalla pagina Utenti senza vederla. La chiave vecchia smette subito di funzionare, e così quella di un utente disattivato o eliminato. Quando l'header c'è decide solo lui: una chiave sbagliata viene rifiutata anche con un cookie valido. `reset-auth` cancella tutte le chiavi.
+**Chiave API.** Ogni utente ha la sua chiave API. Gli script e gli altri servizi la mandano nell'header `X-Api-Key` invece del cookie: vale come un accesso di quell'utente su ogni rotta `/api` e sul WebSocket, e non scade mai. L'utente la vede nel menu dell'account (**API key**) e lì la rigenera; un amministratore può rigenerarla dalla pagina Utenti senza vederla. La chiave vecchia smette subito di funzionare, e così quella di un utente disattivato o eliminato. Quando l'header c'è decide solo lui: una chiave sbagliata viene rifiutata anche con un cookie valido. `reset-auth` cancella tutte le chiavi.
 
 ```bash
 curl -H "X-Api-Key: $WAYFINDERR_API_KEY" http://localhost:3001/api/source-torrents
@@ -577,7 +577,7 @@ La versione (*Extended*, *Director's Cut*…) da cui parte il nome della pubblic
   "toChoose": true,
   "sources": [
     { "origin": "rip", "version": "Extended", "from": "Orbita.Silenziosa.2010.COMPLETE.BLURAY-XYZ" },
-    { "origin": "torrent", "version": "Theatrical", "from": "bookrr" }
+    { "origin": "torrent", "version": "Theatrical", "from": "plan" }
   ]
 }
 ```
@@ -747,7 +747,7 @@ Il .torrent d'origine tenuto, da scaricare (`application/x-bittorrent`); `404` q
 
 ### File .torrent d'origine mandati prima
 
-Il .torrent del torrent d'origine, mandato prima che esista il suo caricamento: da [bookrr](https://github.com/TehMaat/bookrr) quando il download è completo, o a mano (pagina **Clients**, *Source .torrent files*). Ciascuno si tiene per sempre e si copia nel suo caricamento (`torrentFileName`, più `torrentHash`, `torrentName` e `torrentTracker` quando il caricamento non li ha ancora):
+Il .torrent del torrent d'origine, mandato prima che esista il suo caricamento: dal piano di pubblicazione (`origin: "plan"`) quando manda il film a un client, da uno script, o a mano (pagina **Clients**, *Source .torrent files*). Ciascuno si tiene per sempre e si copia nel suo caricamento (`torrentFileName`, più `torrentHash`, `torrentName` e `torrentTracker` quando il caricamento non li ha ancora):
 
 - appena finisce il rip del suo download: il caricamento di un rip il cui download (`downloadName`, la cartella o il file del torrent nei download) ha il nome del torrent, la stessa corrispondenza esatta che fa la pulizia dei torrent con i torrent dei client;
 - per un file nella cartella osservata che non arriva da un rip: quando la cartella (o il file, con o senza `.mkv`) in cui sta, in cima alla cartella osservata, ha il nome del torrent;
@@ -756,7 +756,7 @@ Il .torrent del torrent d'origine, mandato prima che esista il suo caricamento: 
 I nomi si confrontano esattamente; due torrent tenuti con lo stesso nome non ne copiano nessuno. La pulizia dei torrent cerca poi proprio quell'hash in ogni client: trovato, una corrispondenza certa (punteggio 100, tolto come al solito quando il caricamento è su un server); in nessuno, `REMOVED`.
 
 ```
-POST /api/source-torrents?name=Orbita.Silenziosa.torrent&tmdbId=900002&label=video&origin=bookrr
+POST /api/source-torrents?name=Orbita.Silenziosa.torrent&tmdbId=900002&label=video&origin=plan
 Content-Type: application/x-bittorrent
 ```
 
@@ -779,7 +779,7 @@ Ogni torrent tenuto, dall'ultimo, o uno per il suo info hash v1 (`404` quando no
   "tmdbId": 438631,
   "label": "video",
   "version": "Extended",
-  "origin": "bookrr",
+  "origin": "plan",
   "attachedAt": "2026-11-08T10:47:00.364Z",
   "createdAt": "2026-11-08T10:46:30.226Z",
   "updatedAt": "2026-11-08T10:47:00.364Z",
@@ -832,7 +832,7 @@ L'analisi delle tracce (video, il codec audio migliore di ogni lingua, sottotito
   },
   "defaults": { "title": "La città sommersa", "year": "2019", "version": "Extended", "remux": true },
   "versions": ["Theatrical", "Extended", "Director's Cut", ...],
-  "version": { "version": "Extended", "origin": "torrent", "from": "bookrr", "toChoose": false, "sources": [...] },
+  "version": { "version": "Extended", "origin": "torrent", "from": "plan", "toChoose": false, "sources": [...] },
   "suggestedVersion": null,
   "rip": { "tmdbId": 900001, "title": "La città sommersa", "year": 2019 },
   "remotePath": "/home/user/uploads/La Città Sommersa (2019).mkv",
@@ -1294,7 +1294,7 @@ Una coppia:
 
 ### Coppie previste
 
-Una coppia prevista prima che arrivino i suoi due file: a mano (*Plan a pair…* nella pagina Merge), o da [bookrr](https://github.com/TehMaat/bookrr) quando manda al client i due torrent di un merge. Ogni file viene tenuto appena arriva (`holdKind: "PLANNED"`), senza cercare un gemello; quando ci sono tutti e due la coppia si crea e si analizza come con `POST /api/merge/pairs`. Il merge vero e proprio aspetta comunque una conferma.
+Una coppia prevista prima che arrivino i suoi due file: a mano (*Plan a pair…* nella pagina Merge), dal piano di pubblicazione (`origin: "plan"`) quando manda al client i due torrent di un merge, o da uno script. Ogni file viene tenuto appena arriva (`holdKind: "PLANNED"`), senza cercare un gemello; quando ci sono tutti e due la coppia si crea e si analizza come con `POST /api/merge/pairs`. Il merge vero e proprio aspetta comunque una conferma.
 
 ```
 POST /api/merge/plans
@@ -1311,7 +1311,7 @@ X-Api-Key: <the API key>
   "tmdbId": 438631,
   "originalLanguage": "en",
   "version": "Extended",
-  "origin": "bookrr"
+  "origin": "plan"
 }
 ```
 
@@ -1331,9 +1331,9 @@ Un file nuovo è un lato di un piano quando:
 - il suo caricamento ha l'info hash del lato: il suo .torrent d'origine è stato mandato prima (`POST /api/source-torrents`), quindi l'hash si copia nel caricamento appena arriva;
 - oppure il download da cui arriva ha il `name` del lato, o il nome che il torrent con l'`infoHash` del lato ha in un client (la sua cartella, o il suo file) o come .torrent mandato prima. Il download da cui arriva un file è il download del suo rip (`downloadName`), altrimenti la cartella (o il file, con o senza `.mkv`) in cui sta in cima alla cartella osservata. I nomi si confrontano esattamente.
 
-Così bookrr può mandare solo i due info hash mentre aggiunge i torrent: i nomi si leggono dai client quando arrivano i file. I file che ci sono già quando si fa il piano (per hash o per nome) vengono tenuti subito, e messi in coppia appena ci sono tutti e due.
+Così uno script può mandare solo i due info hash mentre aggiunge i torrent: i nomi si leggono dai client quando arrivano i file. I file che ci sono già quando si fa il piano (per hash o per nome) vengono tenuti subito, e messi in coppia appena ci sono tutti e due.
 
-**Risposta:** `201` il piano, `200` il piano che c'era già quando si prevedono di nuovo gli stessi due download (bookrr che manda due volte); `400` per un corpo sbagliato (non due file, un lato senza hash, nome, rip o caricamento, un hash o una lingua sbagliati, lo stesso download due volte); `404` un rip o un caricamento sconosciuti; `409` con il merge spento, un download già in un altro piano aperto, o un file dato che non può aspettare (in caricamento, su un server, in una coppia in analisi).
+**Risposta:** `201` il piano, `200` il piano che c'era già quando si prevedono di nuovo gli stessi due download (mandati due volte); `400` per un corpo sbagliato (non due file, un lato senza hash, nome, rip o caricamento, un hash o una lingua sbagliati, lo stesso download due volte); `404` un rip o un caricamento sconosciuti; `409` con il merge spento, un download già in un altro piano aperto, o un file dato che non può aspettare (in caricamento, su un server, in una coppia in analisi).
 
 ```
 GET /api/merge/plans
@@ -1369,7 +1369,7 @@ Un piano:
   ],
   "tmdbId": 438631,
   "originalLanguage": "en",
-  "origin": "bookrr",
+  "origin": "plan",
   "pairId": null,
   "message": null,
   "createdAt": "2026-11-11T10:55:13.695Z",
@@ -1567,7 +1567,7 @@ GET /api/publish/plan
 ```
 
 
-`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti da bookrr ogni 15 minuti, restano gli ultimi quando bookrr non risponde: `tracker.error`); `others`: i torrent di altri sul tracker, dall'ultimo controllo di saghe e liste.
+`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: i torrent di altri sul tracker, dall'ultimo controllo di saghe e liste.
 
 ```
 GET    /api/publish/plan/lookup?q=900901

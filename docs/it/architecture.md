@@ -17,7 +17,7 @@ HTTP vedi [API](api.md).
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | L'interfaccia web, e un proxy sulla stessa origine: `/api`, `/health` e il WebSocket `/ws` vanno al backend (rewrite di `next.config.js`, `BACKEND_URL` compilato dentro). L'unico container con porte pubblicate |
 | **HTTPS integrato** (facoltativo) | `https` di Node.js, nel container del frontend (`server.js`, `https/`) | Con `HTTPS_DOMAIN`: la porta dell'app (3000) parla solo HTTPS, con il certificato copiato a mano nel volume `wayfinderr-certs` (ricaricato quando cambia); le richieste e il WebSocket vanno a Next.js sulla 3100 (`127.0.0.1`) con gli `X-Forwarded-*` presi dalla connessione ([Messa in servizio](deployment.md#https-integrato)) |
 | **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Osserva la cartella, legge le tracce (ffprobe), mette in coda e fa i caricamenti (SFTP), i rip, i merge, la pulizia dei torrent, le pubblicazioni; API REST ed eventi dal vivo |
-| **Modulo della pubblicazione** (facoltativo) | Un worker `worker_threads` nel backend (`modules/publish`) | Con `PUBLISH_ENABLED`: i film mancanti di quello che è stato caricato su un tracker UNIT3D, e il piano dei film da pubblicare. I controlli (bookrr, TMDB, il tracker, MDBList) e le ricerche su Prowlarr girano in un loro thread con un suo client Prisma, così i caricamenti e l'API non li aspettano mai; le route leggono i risultati dal database. Il piano legge le sue fasi da quello che Wayfinderr ha già: i .torrent sorgente, i client, i rip, le coppie previste, i caricamenti ([Mancanti](usage.md#mancanti), [Piano](usage.md#piano)) |
+| **Modulo della pubblicazione** (facoltativo) | Un worker `worker_threads` nel backend (`modules/publish`) | Con `PUBLISH_ENABLED`: i film mancanti di quello che è stato caricato su un tracker UNIT3D, e il piano dei film da pubblicare. I controlli (TMDB, il tracker, MDBList) e le ricerche su Prowlarr girano in un loro thread con un suo client Prisma, così i caricamenti e l'API non li aspettano mai; le route leggono i risultati dal database. Il piano legge le sue fasi da quello che Wayfinderr ha già: i .torrent sorgente, i client, i rip, le coppie previste, i caricamenti ([Mancanti](usage.md#mancanti), [Piano](usage.md#piano)) |
 | **Database** | SQLite (Prisma, migrazioni in `backend/prisma/migrations`) | Server, caricamenti, rip, client, coppie da unire, impostazioni, gli utenti. Nel volume `wayfinderr-data` |
 | **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide la cartella osservata con il backend: il backend scrive un file di lavoro in `<cartella osservata>/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
 | **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `<cartella osservata>/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
@@ -102,7 +102,7 @@ backend/
         ├── jobQueue.ts       la coda dei caricamenti
         ├── uploadManager.ts  caricamento SFTP, nuovi tentativi
         ├── torrentCleanup.ts riconoscimento e rimozione in qBittorrent (qbittorrent.ts, nameMatch.ts)
-        ├── sourceTorrents.ts file .torrent mandati prima (bookrr)
+        ├── sourceTorrents.ts file .torrent mandati prima (il piano, gli script)
         ├── seeding.ts        film pubblicati: dove sono in seeding, i loro torrent mai tolti
         ├── spaceGuard.ts     mette in pausa i torrent quando questa macchina resta senza spazio
         ├── diskUsage.ts      i dischi di questa macchina
@@ -164,7 +164,7 @@ Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.pr
   firmato per 10 minuti; l'ID token lo controlla `openid-client`. Fa entrare solo un utente che ha
   collegato quell'account (issuer + `sub`) dalla sua sessione; il provider non crea mai utenti, e la
   password funziona sempre. La sua sessione è lo stesso token, segnato `oidc`.
-- **Chiavi API** (`X-Api-Key`), una per utente, per gli script e per bookrr, rigenerabili dal menu
+- **Chiavi API** (`X-Api-Key`), una per utente, per gli script e gli altri servizi, rigenerabili dal menu
   dell'account o da un amministratore; non scadono e si fermano con un utente disattivato.
 - **Chi ha fatto cosa**: ogni riga del log scritta mentre si gestisce una richiesta ha l'utente in `user`.
 - Serve una sessione o la chiave per ogni rotta `/api` tranne `/api/auth`, e per `/ws`.

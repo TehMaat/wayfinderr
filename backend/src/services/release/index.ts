@@ -120,7 +120,7 @@ export interface Proposal {
   analysis: ReleaseAnalysis;
   defaults: ReleaseFlags;
   versions: string[];
-  // Chosen beforehand (on the upload, its rip, by bookrr), or to choose when those disagree
+  // Chosen beforehand (on the upload, its rip, in the release plan), or to choose when those disagree
   version: ReleaseVersion;
   // What the names (file, download, source torrent) say: only offered, never prefilled
   suggestedVersion: string | null;

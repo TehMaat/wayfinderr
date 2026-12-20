@@ -16,7 +16,7 @@ Cosa fa ogni pagina di Wayfinderr, e come si imposta ogni funzione. Per installa
 - [Server](#server)
 - [Rip automatico](#rip-automatico)
 - [Togliere il torrent d'origine](#togliere-il-torrent-dorigine)
-- [File .torrent d'origine da bookrr](#file-torrent-dorigine-da-bookrr)
+- [File .torrent d'origine](#file-torrent-dorigine)
 - [Pubblicazione sul tracker](#pubblicazione-sul-tracker)
 - [Pubblicazione locale](#pubblicazione-locale)
 - [Merge con Dyadrr](#merge-con-dyadrr)
@@ -46,7 +46,7 @@ Wayfinderr resta chiuso finché non esiste il suo primo utente, l'amministratore
 
 Chiunque abbia il codice può creare l'amministratore: tratta quella riga del log come un segreto, e crealo prima di rendere l'app raggiungibile da fuori della LAN. Poi aggiungi gli altri utenti nella pagina **Utenti** ([Utenti](#utenti)).
 
-Un accesso dura 7 giorni, rinnovati mentre usi Wayfinderr (cookie HttpOnly; la pagina **Accesso** cambia l'uno e l'altro). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce dai tuoi altri dispositivi), **Chiave API** (la tua, per bookrr e gli script, mandata come `X-Api-Key`), **Collega a …** il tuo account OIDC quando un amministratore l'ha configurato ([Accesso con OIDC](#accesso-con-oidc)), **Esci** e **Esci da tutti i dispositivi** (solo i tuoi). Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
+Un accesso dura 7 giorni, rinnovati mentre usi Wayfinderr (cookie HttpOnly; la pagina **Accesso** cambia l'uno e l'altro). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce dai tuoi altri dispositivi), **Chiave API** (la tua, per gli script e gli altri servizi, mandata come `X-Api-Key`), **Collega a …** il tuo account OIDC quando un amministratore l'ha configurato ([Accesso con OIDC](#accesso-con-oidc)), **Esci** e **Esci da tutti i dispositivi** (solo i tuoi). Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
 
 ![Schermata di accesso](../img/screenshot/it/login-dark.png)
 
@@ -325,21 +325,18 @@ Se i film arrivano da qBittorrent, Wayfinderr può togliere ogni torrent quando 
 
 Come si riconosce e si toglie un torrent:
 
-- **Il suo .torrent mandato prima** (da [bookrr](https://github.com/TehMaat/bookrr), o aggiunto in **Client** → *File .torrent d'origine*): copiato nel caricamento appena finisce il rip del suo download, il torrent è quello con proprio quell'info hash, in qualsiasi client sia. Vedi sotto
+- **Il suo .torrent mandato prima** (dal [Piano](#piano), da uno script, o aggiunto in **Client** → *File .torrent d'origine*): copiato nel caricamento appena finisce il rip del suo download, il torrent è quello con proprio quell'info hash, in qualsiasi client sia. Vedi sotto
 - **Rip fatto da Wayfinderr** (rip automatico, sopra): il torrent è quello la cui cartella o il cui file è il download del rip, una corrispondenza esatta qualunque siano i nomi. Con più dischi in un download, aspetta tutti
 - **Ogni altro MKV**: il nome dell'MKV e le sue cartelle dentro la cartella osservata (`_t00`, `DISC_1`, i tag delle release e l'articolo iniziale si ignorano) si confrontano con il nome, la cartella dei contenuti e i titoli TMDB di ogni torrent finito. I nomi generici come `title_t00.mkv` non corrispondono mai: rinomina il file o fai il rip in una cartella con il nome del film
 - **Automatico** solo quando è al 100% quel torrent: il download del rip, o per una corrispondenza di nome proprio lo stesso titolo (punteggio 100) con un anno sia nel nome dell'MKV (file o cartella, per esempio `La città sommersa (2019)`) sia nel torrent (il suo nome, o il suo film TMDB) che coincide, e nessun altro torrent che corrisponda in qualche modo. Tutto il resto (`Sunken City` contro `Sunken City 2`, `LA_CITTA_SOMMERSA_t00.mkv` senza anno, il titolo scritto diversamente, due torrent dello stesso film) mostra solo un suggerimento e un pulsante **Togli il torrent adesso** nella pagina del caricamento
 - La rimozione aspetta 5 minuti, poi finché non c'è più nessun altro rip o caricamento dello stesso download in corso (per un MKV riconosciuto dal nome: nessun altro MKV dello stesso film in coda o in caricamento, e nessun MKV nella cartella osservata scritto negli ultimi 2 minuti, perché MakeMKV potrebbe ancora fare il rip degli altri titoli di quella ISO)
 - Si considerano solo i torrent finiti. Ricorda che togliere un torrent ferma il seeding: sui tracker privati controlla le regole sul rapporto, o lascia **Quando corrisponde** su "Only suggest"
 
-## File .torrent d'origine da bookrr
+## File .torrent d'origine
 
-[bookrr](https://github.com/TehMaat/bookrr) può mandare il .torrent del torrent d'origine di un film che ha scaricato, così il caricamento lo tiene (per scaricarlo di nuovo) senza aggiungerlo a mano:
+Il caricamento di un film tiene il .torrent della sua sorgente (per scaricarlo di nuovo) senza aggiungerlo a mano. Arriva dal [Piano](#piano), che tiene i .torrent di ogni film e li manda al client; oppure da uno script, con `POST /api/source-torrents` e la tua chiave API (menu dell'account, il tuo nome utente in fondo alla barra laterale → **Chiave API**); oppure a mano.
 
-1. Menu dell'account (il tuo nome utente in fondo alla barra laterale) → **Chiave API** → copiala
-2. In bookrr, dai a quel client l'indirizzo di Wayfinderr e la chiave
-
-Quando il download è completo bookrr manda il .torrent (`POST /api/source-torrents`); Wayfinderr lo tiene e lo copia nel caricamento appena finisce il rip di quel download (il download del rip ha il nome del torrent), o quando un file nella cartella osservata sta sotto quel nome. **Client** → *File .torrent d'origine* li elenca (con quelli che aspettano ancora il loro rip), li scarica e li cancella, e prende anche file .torrent a mano. Si tengono per sempre. Con un merge, ognuno dei due file ha il suo; la pagina del file unito li mostra tutti e due. La versione del film (*Extended*, *Director's Cut*…) scelta in bookrr arriva con lui e precompila la rinomina (vedi [La versione](#la-versione-extended-directors-cut)).
+Wayfinderr lo tiene e lo copia nel caricamento appena finisce il rip di quel download (il download del rip ha il nome del torrent), o quando un file nella cartella osservata sta sotto quel nome. **Client** → *File .torrent d'origine* li elenca (con quelli che aspettano ancora il loro rip), li scarica e li cancella, e prende anche file .torrent a mano. Si tengono per sempre. Con un merge, ognuno dei due file ha il suo; la pagina del file unito li mostra tutti e due. La versione del film (*Extended*, *Director's Cut*…) scelta nel Piano arriva con lui e precompila la rinomina (vedi [La versione](#la-versione-extended-directors-cut)).
 
 La chiave API vale per tutte le API: tienila segreta, e rigenerala dallo stesso dialogo se finisce in giro.
 
@@ -357,11 +354,11 @@ Il nome della pubblicazione ha la versione del film dopo l'anno (`NOME.ANNO.EXTE
 
 - sul rip: **Versione…** nel suo menu, o *Versione* nel suo dialogo *Scegli…* (comodo quando il disco ha più versioni della stessa durata), in qualsiasi momento, anche dopo che è finito; compare come etichetta accanto al disco;
 - sul file: **Versione…** nel menu del caricamento, o *Cambia…* nella sua scheda **Tracker**;
-- da [bookrr](#file-torrent-dorigine-da-bookrr): la versione scelta sul film nel suo piano di pubblicazione arriva con il .torrent d'origine e con il piano di merge.
+- dal [Piano](#piano): la versione scelta sul film arriva con il .torrent d'origine e con il piano di merge.
 
 Ogni scelta (menu del rip e dialogo *Scegli…*, il caricamento, il dialogo di rinomina) propone le versioni solite, *Nessuna (versione standard)* e *Altra…* per un testo qualsiasi fino a 60 caratteri: `US Version` dà `….1997.US.VERSION.…`. L'elenco dei caricamenti mostra come etichetta la versione che verrà usata, con da dove arriva nel suo suggerimento.
 
-Quando questi posti non sono d'accordo (il rip dice *Extended*, bookrr dice *Theatrical*), nessuno vince: il caricamento mostra **Versione da scegliere**, e il dialogo di rinomina si apre senza versione scelta, dice cosa dice ciascuno, e non rinomina finché non ne scegli una. Quella scelta resta sul file. Se più tardi cambia la versione di un rip, o bookrr ne manda un'altra, il suo file la segue (a meno che il file non sia già rinominato: la versione nuova vale per la rinomina successiva).
+Quando questi posti non sono d'accordo (il rip dice *Extended*, il Piano dice *Theatrical*), nessuno vince: il caricamento mostra **Versione da scegliere**, e il dialogo di rinomina si apre senza versione scelta, dice cosa dice ciascuno, e non rinomina finché non ne scegli una. Quella scelta resta sul file. Se più tardi cambia la versione di un rip, o quella del film nel Piano, il suo file la segue (a meno che il file non sia già rinominato: la versione nuova vale per la rinomina successiva).
 
 Quello che dice il nome del file (`…Extended.Cut…`, `…Directors.Cut…`) viene solo proposto: *The file name says Extended: use it* sotto la versione, mai scelto da solo.
 
@@ -407,7 +404,7 @@ Un torrent gemello che è la **pubblicazione di un film che Wayfinderr ha già m
 - **Tieni per un merge** nel menu di un caricamento, o nella sua pagina, per un file non ancora su un server (in attesa, in coda, fallito, saltato o fermato): esce dalla coda dei caricamenti e viene tenuto (*Tenuto a mano*). Se è già in caricamento, prima fermalo;
 - **Tieni per un merge** nel menu di un rip, in qualsiasi momento prima che finisca (anche mentre il torrent sta ancora scaricando): il suo file viene tenuto appena arriva, senza cercare un gemello, comprese tutte le parti di un'unione e il `.mkv` di un archivio. Il rip mostra l'etichetta *Tieni*;
 - **Tieni ogni file nuovo**, l'interruttore nella pagina **Merge**: finché è acceso, tutto quello che arriva viene tenuto. Grossolano, ma comodo mentre arrivano tanti film da unire;
-- **Prevedi una coppia…** nella pagina **Merge**: due download, tra i rip non finiti, i torrent dei client e i file non ancora caricati, che diventeranno una coppia. Ogni file viene tenuto appena arriva (*Coppia prevista*); quando ci sono tutti e due la coppia si crea e si analizza da sola. La conferma prima del merge resta. Il rip di un download previsto arriva già con un nome che dice cosa porta (vedi *Nomi dei file* sotto): `Le Vele di Corallo (1994) ITA.mkv` quando ha l'audio italiano, altrimenti la sua risoluzione, `Le Vele di Corallo (1994) 2160p.mkv`, mai `Le Vele di Corallo (1994).mkv`, che resta libero per il file unito. Quando il ripper non riesce a leggerne le tracce, prende il nome solito e si rinomina quando va in coppia. bookrr fa lo stesso tramite l'API quando manda i due torrent di un merge (`POST /api/merge/plans`, con la chiave API, vedi [API](api.md#coppie-previste)), con i loro info hash.
+- **Prevedi una coppia…** nella pagina **Merge**: due download, tra i rip non finiti, i torrent dei client e i file non ancora caricati, che diventeranno una coppia. Ogni file viene tenuto appena arriva (*Coppia prevista*); quando ci sono tutti e due la coppia si crea e si analizza da sola. La conferma prima del merge resta. Il rip di un download previsto arriva già con un nome che dice cosa porta (vedi *Nomi dei file* sotto): `Le Vele di Corallo (1994) ITA.mkv` quando ha l'audio italiano, altrimenti la sua risoluzione, `Le Vele di Corallo (1994) 2160p.mkv`, mai `Le Vele di Corallo (1994).mkv`, che resta libero per il file unito. Quando il ripper non riesce a leggerne le tracce, prende il nome solito e si rinomina quando va in coppia. Il [Piano](#piano) fa lo stesso quando manda i due torrent di un merge, e uno script può farlo tramite l'API (`POST /api/merge/plans`, con la chiave API, vedi [API](api.md#coppie-previste)), con i loro info hash.
 
 Un file tenuto non viene mai caricato, cancellato, pubblicato in locale, pulito con il suo archivio o il suo torrent, finché non scegli nella pagina **Merge**, o nella sua pagina del caricamento: **In coppia…**, **Carica così com'è** (la regola sulle tracce del server vale comunque) o **Cancella il file…**. Lasciarlo lì vuol dire aspettare il gemello, senza limiti di tempo. La pagina e il caricamento dicono perché è stato tenuto, e quale gemello è stato trovato. **Tenuto per un merge** (e il numero accanto a **Merge** nella barra laterale) elenca solo i file tenuti che non sono in una coppia: una volta in coppia, un file si segue nella scheda della sua coppia, e torna nella lista quando si toglie la coppia (icona del cestino). I file tenuti di una coppia rifiutata, fallita o fermata sono nella sua scheda nella scheda **Rifiutata** (vedi *La pagina* sotto). Cancellare un file tenuto toglie anche le sue coppie, tranne una già unita.
 

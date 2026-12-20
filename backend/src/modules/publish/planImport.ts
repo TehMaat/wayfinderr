@@ -201,14 +201,14 @@ export const importPlan = async (prisma: PrismaClient, data: PlanImport, deps: P
     }
     await prisma.publishPlanTorrent.deleteMany({ where: { planId: entry.id, position: { notIn: torrents.map((t) => t.position) } } });
 
-    // The pair bookrr planned here: by the plan's id, else by the two hashes
+    // The pair bookrr planned here (now the plan's, issue #207): by the plan's id, else by the two hashes
     let mergePlanId = entry.mergePlanId && mergePlans.some((m) => m.id === entry.mergePlanId) ? entry.mergePlanId : null;
     if (linked.length === 2) {
       const want = linked.map((l) => l.infoHash).sort().join(',');
       const byHashes = (m: (typeof mergePlans)[number]) => [m.hashA, m.hashB].filter(Boolean).sort().join(',') === want;
       const found =
         mergePlans.find((m) => merge?.remoteId && m.id === merge.remoteId && byHashes(m)) ??
-        mergePlans.find((m) => m.origin === 'bookrr' && byHashes(m)) ??
+        mergePlans.find((m) => (m.origin === 'plan' || m.origin === 'bookrr') && byHashes(m)) ??
         mergePlans.find(byHashes);
       if (found) {
         mergePlanId = found.id;

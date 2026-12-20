@@ -251,7 +251,7 @@ torrentCleanup.on('torrent-updated', ({ uploadId, torrentStatus, byHand }) => {
     byHand,
   });
 });
-// A .torrent sent beforehand (bookrr) copied into its upload: nothing removed
+// A .torrent sent beforehand (the plan, a script, by hand) copied into its upload: nothing removed
 sourceTorrents.on('torrent-updated', ({ uploadId, torrentStatus }) => {
   broadcast({ type: 'torrent-updated', uploadId, torrentStatus, byHand: true });
 });

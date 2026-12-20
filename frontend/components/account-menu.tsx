@@ -165,7 +165,7 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
     try {
       const { data } = await authApi.regenerateApiKey();
       setApiKey(data.apiKey);
-      toast.success(t('New API key'), { description: t('The old one no longer works: update it in bookrr and your scripts') });
+      toast.success(t('New API key'), { description: t('The old one no longer works: update it in your scripts') });
     } catch (err) {
       toast.error(t('Could not regenerate the API key'), { description: errorMessage(err) });
     }
@@ -178,7 +178,7 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           <DialogHeader>
             <DialogTitle>{t('API key')}</DialogTitle>
             <DialogDescription>
-              {t('For other services, such as bookrr, and scripts: sent in the')}{' '}<code className="font-mono">X-Api-Key</code> {' '}{t('header it works like your login on every API. Each user has their own. Keep it secret.')}</DialogDescription>
+              {t('For scripts and other services: sent in the')}{' '}<code className="font-mono">X-Api-Key</code> {' '}{t('header it works like your login on every API. Each user has their own. Keep it secret.')}</DialogDescription>
           </DialogHeader>
           {error ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>
@@ -203,7 +203,7 @@ function ApiKeyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
         open={confirmRegenerate}
         onOpenChange={setConfirmRegenerate}
         title={t('Regenerate the API key?')}
-        description={t('The current key stops working at once: bookrr and every script using it must be given the new one.')}
+        description={t('The current key stops working at once: every script using it must be given the new one.')}
         confirmLabel={t('Regenerate')}
         onConfirm={regenerate}
       />

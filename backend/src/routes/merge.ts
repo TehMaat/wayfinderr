@@ -235,8 +235,8 @@ router.delete('/pairs/:id', async (req: Request, res: Response) => {
   }
 });
 
-// Pairs planned before their files arrive (services/merge/plans.ts): by hand, or by bookrr
-// when it sends the two torrents
+// Pairs planned before their files arrive (services/merge/plans.ts): by hand, by the release
+// plan when it sends the two torrents, or by a script
 
 // GET what a pair can be planned with: rips not finished, torrents of the clients, files not uploaded
 router.get('/plans/candidates', async (req: Request, res: Response) => {

@@ -587,7 +587,7 @@ class PlanService extends EventEmitter {
     const counts = await importPlan(db.client, data, {
       addTorrent: async (file, o) => {
         try {
-          return (await sourceTorrents.add(file, { ...o, origin: 'bookrr' })).torrent.infoHash;
+          return (await sourceTorrents.add(file, { ...o, origin: 'plan' })).torrent.infoHash;
         } catch (err) {
           if (err instanceof SourceTorrentError) throw new PlanError(`${o.fileName}: ${err.message}`, 400);
           throw err;

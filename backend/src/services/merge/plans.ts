@@ -17,8 +17,8 @@ import { followSource } from '../release/versionSources.js';
 /**
  * Pairs planned before their two files arrive (issue #53, step 3): by hand on the Merge
  * page ("Plan a pair…", two downloads among the rips not finished and the torrents of
- * the clients), or by bookrr through the API, when it sends the two torrents of a merge
- * to the client.
+ * the clients), by the release plan when it sends the two torrents of a merge to the
+ * client, or by a script through the API.
  *
  * Each side is a download, known by its torrent's info hash and/or its name (the
  * download's folder or file, as the rip and the torrent cleanup know it), or a file
@@ -152,7 +152,7 @@ class MergePlans extends EventEmitter {
 
   /**
    * Plans a pair: { files: [side, side], tmdbId?, originalLanguage?, origin? }. The same
-   * two downloads planned again (bookrr sending twice) give the plan already there.
+   * two downloads planned again (sent twice) give the plan already there.
    * Files already there are held for it at once, and paired when both are.
    */
   async create(body: Record<string, unknown>): Promise<{ created: boolean; plan: Awaited<ReturnType<MergePlans['toPublic']>> }> {

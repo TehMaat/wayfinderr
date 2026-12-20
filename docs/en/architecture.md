@@ -17,7 +17,7 @@ For the HTTP API see [API.md](api.md).
 | **Frontend** | Next.js 14, React, Tailwind, Zustand | The web UI, and a same-origin proxy: `/api`, `/health` and the `/ws` WebSocket go to the backend (`next.config.js` rewrites, `BACKEND_URL` compiled in). The only container with published ports |
 | **Built-in HTTPS** (optional) | Node.js `https`, in the frontend container (`server.js`, `https/`) | With `HTTPS_DOMAIN`: the app's port (3000) speaks HTTPS only, with the certificate copied by hand into the `wayfinderr-certs` volume (reloaded when it changes); requests and the WebSocket go to Next.js on 3100 (`127.0.0.1`) with `X-Forwarded-*` set from the connection ([Deployment](deployment.md#built-in-https)) |
 | **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Watches the watch folder, reads the tracks (ffprobe), queues and runs the uploads (SFTP), rips, merges, torrent cleanup, releases; REST API and live events |
-| **Publishing module** (optional) | A `worker_threads` worker in the backend (`modules/publish`) | With `PUBLISH_ENABLED`: the missing films of what was uploaded to a UNIT3D tracker, and the plan of the films to release. The checks (bookrr, TMDB, the tracker, MDBList) and the searches on Prowlarr run in a thread of their own with its own Prisma client, so the uploads and the API never wait for them; the routes read the results from the database. The plan reads its phases from what Wayfinderr already has: source .torrent files, the clients, the rips, the planned pairs, the uploads ([Missing films](usage.md#missing-films), [Plan](usage.md#plan)) |
+| **Publishing module** (optional) | A `worker_threads` worker in the backend (`modules/publish`) | With `PUBLISH_ENABLED`: the missing films of what was uploaded to a UNIT3D tracker, and the plan of the films to release. The checks (TMDB, the tracker, MDBList) and the searches on Prowlarr run in a thread of their own with its own Prisma client, so the uploads and the API never wait for them; the routes read the results from the database. The plan reads its phases from what Wayfinderr already has: source .torrent files, the clients, the rips, the planned pairs, the uploads ([Missing films](usage.md#missing-films), [Plan](usage.md#plan)) |
 | **Database** | SQLite (Prisma, migrations in `backend/prisma/migrations`) | Servers, uploads, rips, clients, merge pairs, settings, the users. In the `wayfinderr-data` volume |
 | **MakeMKV container** (optional) | jlesage/makemkv + a shell runner | Rips the discs. Shares the watch folder with the backend: the backend writes a job file in `<watch folder>/.wayfinderr`, the runner claims it, runs `makemkvcon` and writes back its progress and result |
 | **Dyadrr container** (optional) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analyzes and merges two rips of a film. Same file-job protocol, in `<watch folder>/.wayfinderr/dyadrr/jobs` ([Dyadrr's CONTAINER.md](https://github.com/TehMaat/dyadrr/blob/main/docs/en/container.md)) |
@@ -99,7 +99,7 @@ backend/
         ├── jobQueue.ts       the upload queue
         ├── uploadManager.ts  SFTP upload, retries
         ├── torrentCleanup.ts qBittorrent matching and removal (qbittorrent.ts, nameMatch.ts)
-        ├── sourceTorrents.ts .torrent files sent beforehand (bookrr)
+        ├── sourceTorrents.ts .torrent files sent beforehand (the plan, scripts)
         ├── seeding.ts        released films: where they seed, their torrents never removed
         ├── spaceGuard.ts     pauses the torrents when this machine runs out of space
         ├── diskUsage.ts      the disks of this machine
@@ -161,7 +161,7 @@ Full schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma
   cookie for 10 minutes; the ID token is checked by `openid-client`. It only signs in a user who linked
   that account (issuer + `sub`) from their own session; the provider never creates users, and the
   password always works. Its session is the same token, marked `oidc`.
-- **API keys** (`X-Api-Key`), one per user, for scripts and bookrr, regenerated from the account menu
+- **API keys** (`X-Api-Key`), one per user, for scripts and other services, regenerated from the account menu
   or by an administrator; they never expire and stop with a disabled user.
 - **Who did what**: every log line written while handling a request has the user in `user`.
 - A session or the key is needed for every `/api` route except `/api/auth`, and for `/ws`.
