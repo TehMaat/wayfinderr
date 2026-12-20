@@ -1034,7 +1034,7 @@ async function main() {
       { index: 2, name: 'Extras', durationSec: 1260, sizeBytes: Math.round(2.4 * GB), chapters: 4, streams: [{ type: 'video', forced: false, commentary: false }] },
     ]);
   await rip(orbita, { status: 'DONE', titles: titles(orbita), titleIndex: 0, progress: 100, outputFile: orbitaUpload.filepath, startedAt: ago(110), completedAt: ago(75) });
-  // Its version disagrees with bookrr's (below): the rename waits for a choice
+  // Its version disagrees with the plan's (below): the rename waits for a choice
   await rip(aurora, { status: 'DONE', titles: titles(aurora), titleIndex: 1, progress: 100, outputFile: watch(fileOf(aurora)), startedAt: ago(520), completedAt: ago(470), version: 'Extended' });
   await rip(faro, { status: 'DONE', titles: titles(faro), titleIndex: 0, progress: 100, outputFile: watch(fileOf(faro)), startedAt: ago(30), completedAt: ago(3), version: "Director's Cut" });
   await rip(vele, { status: 'DONE', titles: titles(vele), titleIndex: 0, progress: 100, outputFile: veleUhd.filepath, startedAt: ago(80), completedAt: ago(35) });
@@ -1072,7 +1072,7 @@ async function main() {
     },
   });
 
-  // .torrent files sent by bookrr, with the film's version
+  // .torrent files sent by the plan, with the film's version
   const versions = ['', 'Extended', 'Theatrical'];
   for (const [i, f] of [orbita, lago, aurora].entries()) {
     await prisma.sourceTorrent.create({
@@ -1086,7 +1086,7 @@ async function main() {
         tmdbId: 900000 + f.year,
         label: i === 1 ? 'audio ITA' : null,
         version: versions[i],
-        origin: 'bookrr',
+        origin: 'plan',
         attachedAt: i === 1 ? null : ago(75),
       },
     });

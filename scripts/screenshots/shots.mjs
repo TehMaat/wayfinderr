@@ -27,7 +27,7 @@ export const shots = [
     },
   },
   {
-    // A version to choose: the rip says Extended, bookrr Theatrical
+    // A version to choose: the rip says Extended, the Plan Theatrical
     name: 'release-version',
     path: async (api) => {
       const { uploads } = await api('/api/uploads?limit=50');
@@ -147,7 +147,7 @@ export const shots = [
     path: '/publish/missing?tab=sagas',
     prepare: async (page, tx) => {
       await page.getByRole('button', { name: tx('Publishing settings') }).click();
-      await page.getByRole('dialog').getByLabel(tx('bookrr address')).waitFor();
+      await page.getByRole('dialog').getByLabel(tx('Tracker address')).waitFor();
       await page.waitForTimeout(600);
     },
   },
