@@ -27,7 +27,6 @@ import {
   Search,
   Send,
   Server,
-  Settings2,
   Tag,
   Trash2,
   TriangleAlert,
@@ -47,9 +46,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SourceRole } from '@/components/source-role';
 import { Tooltip } from '@/components/ui/tooltip';
 import { VersionDialog } from '@/components/version-dialog';
-import { PublishSettingsDialog } from '@/components/publish/missing-dialogs';
 import { AddFilmDialog, BestBadge, DiscsDialog, SendDialog } from '@/components/publish/plan-dialogs';
-import { useIsAdmin } from '@/lib/auth';
 import { downloadOf, isOpen, planApi, roleOf, yearOf, type PlanEntry, type PlanResult, type PlanStatus, type PlanTorrent } from '@/lib/plan';
 import { versionLabel } from '@/lib/release';
 import { useAppStore } from '@/lib/store';
@@ -670,7 +667,6 @@ function SetupStrip({ plan }: { plan: PlanResult }) {
 export function PlanPage() {
   const status = useAppStore((s) => s.publishStatus);
   const tick = useAppStore((s) => s.planTick);
-  const admin = useIsAdmin();
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [failed, setFailed] = useState('');
   const [tab, setTab] = useState<Tab>('open');
@@ -680,7 +676,6 @@ export function PlanPage() {
   const [discs, setDiscs] = useState<PlanEntry | null>(null);
   const [versionOf, setVersionOf] = useState<PlanEntry | null>(null);
   const [removing, setRemoving] = useState<PlanEntry | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -785,13 +780,6 @@ export function PlanPage() {
         )}
         actions={
           <>
-            {admin && (
-              <Tooltip content={t('Publishing settings')}>
-                <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t('Publishing settings')} onClick={() => setSettingsOpen(true)}>
-                  <Settings2 />
-                </Button>
-              </Tooltip>
-            )}
             <Button size="sm" onClick={() => setAdding(true)} disabled={!plan}>
               <Plus />
               {t('Add film…')}
@@ -921,7 +909,6 @@ export function PlanPage() {
           }
         }}
       />
-      {admin && <PublishSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={load} />}
     </div>
   );
 }

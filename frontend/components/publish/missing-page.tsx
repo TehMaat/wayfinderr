@@ -4,6 +4,7 @@
 // collections with a bar that tells how they stand at a glance, on the right the one chosen, part
 // by part, with the torrents found on the tracker and the choices on them.
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   Ban,
@@ -41,11 +42,10 @@ import { Tooltip } from '@/components/ui/tooltip';
 import {
   BannedGroupsDialog,
   ListsDialog,
-  PublishSettingsDialog,
   ThresholdDialog,
-  settingLabel,
   type ThresholdTarget,
 } from '@/components/publish/missing-dialogs';
+import { settingLabel } from '@/components/settings/publish-panels';
 import { useIsAdmin } from '@/lib/auth';
 import { ImprovePanel } from '@/components/publish/improve-panel';
 import { planApi } from '@/lib/plan';
@@ -892,7 +892,6 @@ export function MissingPage() {
   const [threshold, setThreshold] = useState<ThresholdTarget | null>(null);
   const [bannedOpen, setBannedOpen] = useState(false);
   const [listsOpen, setListsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   // The tab "To improve" (issue #206): the user's films that exist in a better version
   const [improving, setImproving] = useState(false);
@@ -1084,13 +1083,6 @@ export function MissingPage() {
                 {t('Lists')}
               </Button>
             )}
-            {admin && (
-              <Tooltip content={t('Publishing settings')}>
-                <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t('Publishing settings')} onClick={() => setSettingsOpen(true)}>
-                  <Settings2 />
-                </Button>
-              </Tooltip>
-            )}
             <Button size="sm" onClick={checkNow} disabled={asking || running || status.missing.length > 0}>
               {running || asking ? <Loader2 className="animate-spin" /> : <RefreshCw />}
               {t('Check now')}
@@ -1108,9 +1100,11 @@ export function MissingPage() {
             {t('The check needs: {list}', { list: status.missing.map(settingLabel).join(', ') })}
           </span>
           {admin ? (
-            <Button size="sm" variant="outline" onClick={() => setSettingsOpen(true)}>
-              <Settings2 />
-              {t('Open the settings')}
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/settings?tab=publish">
+                <Settings2 />
+                {t('Open the settings')}
+              </Link>
             </Button>
           ) : (
             <span className="text-xs text-muted-foreground">{t('Ask an administrator to complete the publishing settings.')}</span>
@@ -1290,7 +1284,6 @@ export function MissingPage() {
         disabledReason={results.lists?.listsDisabledReason ?? ''}
         onChanged={() => load('lists')}
       />
-      {admin && <PublishSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={loadAll} />}
     </div>
   );
 }

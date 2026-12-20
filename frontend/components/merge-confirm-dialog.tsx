@@ -105,7 +105,7 @@ export function MergeConfirmDialog({
         <DialogHeader>
           <DialogTitle>{t('Merge')}</DialogTitle>
           <DialogDescription>
-            {t('Dyadrr checks that nothing changed since the analysis, adds the Italian audio and subtitles to the better video without re-encoding, and verifies the result. The merged file is then held until you upload it, or goes to the upload queue, as Choices say.')}</DialogDescription>
+            {t('Dyadrr checks that nothing changed since the analysis, adds the Italian audio and subtitles to the better video without re-encoding, and verifies the result. The merged file is then held until you upload it, or goes to the upload queue, as the merge settings say.')}</DialogDescription>
         </DialogHeader>
         {pair.marksPending && (
           <p className="rounded-md border border-info/40 bg-info/10 p-2 text-xs">
@@ -160,7 +160,7 @@ export function MergeConfirmDialog({
 
             {decided.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                {t('Set in Choices:')}{' '}
+                {t('Set in the merge settings:')}{' '}
                 {decided
                   .map((c) => `${MERGE_CHOICES[c.name]?.label ?? c.name}: ${choiceValueLabel(c.name, c.value)}`)
                   .join(' · ')}
