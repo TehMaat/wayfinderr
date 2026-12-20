@@ -4,11 +4,21 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
-## [0.73.1] - 2026-12-20
+## [0.74.1] - 2026-12-20
 
 ### Fixed
 
 - **Missing films**: in *To improve*, the films not in the plan show their title on TMDB (in `TMDB_LANGUAGE`) instead of the title of the release all in lower case. The title is asked to TMDB when the film is searched on Prowlarr; until then, the title of your upload, with its capitals (#221).
+
+## [0.74.0] - 2026-12-20
+
+### New
+
+- **Settings**: a new *Settings* page in the sidebar holds the settings that were in dialogs on several pages, a tab each: *Publishing* (tracker, MDBList, Prowlarr, nightly check, import from bookrr) and *Webhook* for administrators, *Merge* (the merge choices) and *Rips* (the rip exclusions). A red dot on the tab and on *Settings* in the sidebar says when something must be set; a tab opens from a link (`/settings?tab=webhook`). *Access* stays a page of its own (#223).
+
+### Upgrade notes
+
+- The settings buttons are gone from *Missing films*, *Plan*, *Merge* (*Choices*) and *Rips* (*Exclusions*): the same settings are in *Settings* (#223).
 
 ## [0.73.0] - 2026-12-20
 

@@ -1,14 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarPlus, Cpu, Languages, Link2, Merge, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { CalendarPlus, Cpu, Languages, Link2, Merge, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { HeldNotice } from '@/components/held-notice';
-import { MergeChoicesDialog } from '@/components/merge-choices-dialog';
 import { MergePairCard } from '@/components/merge-pair-card';
 import { MergePairDialog } from '@/components/merge-pair-dialog';
 import { MergedTable } from '@/components/merge-table';
@@ -133,7 +132,7 @@ const GROUPS: { key: string; title: string; hint: string; statuses: MergePairSta
   { key: 'active', title: t('In progress'), hint: t('Dyadrr is analyzing or merging them, or they wait their turn'), statuses: ['ANALYZING', 'MERGING'] },
   { key: 'ready', title: t('Ready to merge'), hint: t('The analysis passed: merge them, after the choices left to make'), statuses: ['ELIGIBLE'] },
   { key: 'stuck', title: t('Refused, errors and stopped'), hint: t('Open the report to see why; analyze again once sorted out'), statuses: ['REFUSED', 'ERROR', 'CANCELLED'] },
-  { key: 'merged', title: t('Merged'), hint: t('The merged file is uploaded by hand or at once, as Choices say'), statuses: ['MERGED'] },
+  { key: 'merged', title: t('Merged'), hint: t('The merged file is uploaded by hand or at once, as the merge settings say'), statuses: ['MERGED'] },
 ];
 
 function GroupTitle({ title, count, hint, action }: { title: string; count: number; hint: string; action?: React.ReactNode }) {
@@ -234,7 +233,7 @@ function TabContent({
     return (
       <section className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">
-          {t('Newest first; a row opens the pair, with its reports and logs. The merged file is held until you upload it, unless Choices say to upload it at once.')}</p>
+          {t('Newest first; a row opens the pair, with its reports and logs. The merged file is held until you upload it, unless the merge settings say to upload it at once.')}</p>
         <Card className="overflow-hidden">
           <MergedTable pairs={list} />
         </Card>
@@ -287,7 +286,6 @@ export default function MergePage() {
   const [pairOpen, setPairOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [pairFirst, setPairFirst] = useState<string | null>(null);
-  const [choicesOpen, setChoicesOpen] = useState(false);
   const [tab, setTab] = useState<MergeTab>('active');
   const counts: Record<MergeTab, number> = {
     active: inGroup(pairs, 'active').length + inGroup(pairs, 'ready').length + plans.length + held.length,
@@ -352,11 +350,6 @@ export default function MergePage() {
           <>
             {status?.enabled && (
               <>
-                <Tooltip content="What to do when a pair needs a decision">
-                  <Button variant="outline" size="sm" onClick={() => setChoicesOpen(true)}>
-                    <SlidersHorizontal />
-                    {t('Choices')}</Button>
-                </Tooltip>
                 <Tooltip content="Two downloads that will become a pair: each file is held as it arrives">
                   <Button variant="outline" size="sm" onClick={() => setPlanOpen(true)} disabled={!status.languageSupported}>
                     <CalendarPlus />
@@ -429,7 +422,6 @@ export default function MergePage() {
       )}
 
       <MergePairDialog open={pairOpen} onOpenChange={setPairOpen} firstId={pairFirst} />
-      <MergeChoicesDialog open={choicesOpen} onOpenChange={setChoicesOpen} />
       <MergePlanDialog open={planOpen} onOpenChange={setPlanOpen} />
     </div>
   );

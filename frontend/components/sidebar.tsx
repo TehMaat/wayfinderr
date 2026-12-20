@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpFromLine, Disc3, LayoutDashboard, ListChecks, Loader2, Magnet, Merge, Plus, ScrollText, SearchX, Server as ServerIcon, ShieldCheck, UploadCloud, Users } from 'lucide-react';
+import { ArrowUpFromLine, Disc3, LayoutDashboard, ListChecks, Loader2, Magnet, Merge, Plus, ScrollText, SearchX, Server as ServerIcon, Settings, ShieldCheck, UploadCloud, Users } from 'lucide-react';
 import { useIsAdmin } from '@/lib/auth';
+import { useSettingsTabs } from '@/lib/settings';
 import { unpairedHeld } from '@/lib/merge';
 import { useAppStore } from '@/lib/store';
 import { SERVER_STATES, serverState } from '@/lib/server-status';
@@ -24,6 +25,7 @@ const NAV = [
   { href: '/servers', label: t('Servers'), icon: ServerIcon },
   { href: '/clients', label: t('Clients'), icon: Magnet },
   { href: '/logs', label: t('Logs'), icon: ScrollText },
+  { href: '/settings', label: t('Settings'), icon: Settings },
 ];
 
 // Only for administrators (issue #183)
@@ -53,6 +55,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const heldForMerge = useAppStore((s) => unpairedHeld(s.uploads, s.mergePairs).length);
   const admin = useIsAdmin();
   const publish = useAppStore((s) => s.publishStatus);
+  // A red dot on Settings while a module waits for its settings (issue #223)
+  const toSetUp = useSettingsTabs().tabs.filter((x) => x.needsSetup).length;
 
   const activeServerIds = new Set(uploads.filter((u) => u.status === 'UPLOADING').map((u) => u.serverId));
 
@@ -93,6 +97,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {href === '/publish/plan' && publish?.search?.running && (
           <Tooltip content={t('Searching the best versions on Prowlarr')} side="right">
             <Loader2 className="ml-auto h-3.5 w-3.5 animate-spin text-muted-foreground" />
+          </Tooltip>
+        )}
+        {href === '/settings' && toSetUp > 0 && (
+          <Tooltip content={t('Something must be set up')} side="right">
+            <span className="ml-auto h-2 w-2 rounded-full bg-destructive" aria-label={t('To set up')} />
           </Tooltip>
         )}
         {href === '/merge' && heldForMerge > 0 && (

@@ -46,6 +46,7 @@ film.
 - ⬇️ **Download from the browser**: a rip still on the disk, whole or a clip of a few minutes (the first, the last, or from a time) cut without re-encoding, to look at it before a merge when Wayfinderr runs in the cloud; in a pair's report, the points Dyadrr flags (`SUBFRAME_JUMPS`, `MANY_INCONCLUSIVE`…) from both files with a click, and from the merged file after the merge; the end of the film, with frames where the Italian stops and where the end credits start
 - 🔐 **Login**: local users created by an administrator (everyone sees everything), sessions of a duration you choose, an API key per user for scripts, sign-in with OIDC for the users who link their account; one reverse proxy entry is enough
 - 🔒 **Built-in HTTPS**: with a certificate you copy in, the app's own port speaks HTTPS, no other container or port; a new certificate is taken up without a restart
+- ⚙️ **Settings in one place**: publishing, the plan's webhook, merge and rip exclusions, a tab each; a red dot says what still has to be set
 - 🌗 **Dark and light theme**, five accent colors
 - 🌍 **English and Italian**: the browser's language, or the one chosen at the bottom of the sidebar
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Clapperboard, Cpu, Disc3, FolderSearch, Languages, ListX, PackageOpen, RefreshCw, Timer, Trash2, Wrench } from 'lucide-react';
+import { Clapperboard, Cpu, Disc3, FolderSearch, Languages, PackageOpen, RefreshCw, Timer, Trash2, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -11,7 +11,6 @@ import { Chip } from '@/components/chip';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { RipChooseDialog } from '@/components/rip-choose-dialog';
-import { RipExclusionsDialog } from '@/components/rip-exclusions-dialog';
 import { RipTable } from '@/components/rip-table';
 import { SelectionBar } from '@/components/selection';
 import { clearSkippedRips, removeRips } from '@/lib/actions';
@@ -141,7 +140,6 @@ export default function RipsPage() {
   const [choosingId, setChoosingId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [exclusionsOpen, setExclusionsOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
 
@@ -209,18 +207,6 @@ export default function RipsPage() {
         description={t('Film discs (ISO, Blu-ray, DVD) downloaded by qBittorrent are ripped with MakeMKV into the watch folder. RAR archives are unpacked first: the disc inside is ripped, an .mkv is uploaded.')}
         actions={
           <>
-            {status && (
-              <Tooltip content="Folders never searched and discs never ripped">
-                <Button variant="outline" size="sm" onClick={() => setExclusionsOpen(true)}>
-                  <ListX />
-                  {t('Exclusions')}{status.exclusions.length + (status.ignoredFolders?.length ?? 0) > 0 && (
-                    <span className="text-xs tabular text-muted-foreground">
-                      {status.exclusions.length + (status.ignoredFolders?.length ?? 0)}
-                    </span>
-                  )}
-                </Button>
-              </Tooltip>
-            )}
             <Tooltip content="Refresh">
               <Button variant="ghost" size="icon" onClick={refresh} aria-label={t('Refresh')}>
                 <RefreshCw className={cn(refreshing && 'animate-spin')} />
@@ -328,7 +314,6 @@ export default function RipsPage() {
       )}
 
       <RipChooseDialog rip={choosing} open={dialogOpen && Boolean(choosing)} onOpenChange={setDialogOpen} />
-      <RipExclusionsDialog open={exclusionsOpen} onOpenChange={setExclusionsOpen} />
       <ConfirmDialog
         open={clearOpen}
         onOpenChange={setClearOpen}

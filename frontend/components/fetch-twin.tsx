@@ -196,7 +196,7 @@ export function FetchTwinDialog({ upload, onClose }: { upload: Upload; onClose: 
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              {t('The file on the other machine is only read: never moved, renamed or deleted, and its torrent keeps seeding. After the merge the copy is deleted, or kept, like the other inputs (Choices).')}
+              {t('The file on the other machine is only read: never moved, renamed or deleted, and its torrent keeps seeding. After the merge the copy is deleted, or kept, like the other inputs (merge settings).')}
             </p>
             {plan.state?.status === 'FAILED' && plan.state.message && (
               <p className="text-xs text-warning">{t('The last copy failed: {reason}', { reason: tr(plan.state.message) })}</p>
