@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.74.1] - 2026-12-20
+
+### Fixed
+
+- **Missing films**: in *To improve*, the films not in the plan show their title on TMDB (in `TMDB_LANGUAGE`) instead of the title of the release all in lower case. The title is asked to TMDB when the film is searched on Prowlarr; until then, the title of your upload, with its capitals (#221).
+
 ## [0.74.0] - 2026-12-20
 
 ### New

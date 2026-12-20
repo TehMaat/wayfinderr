@@ -488,6 +488,7 @@ model PublishBestResolution {
   results    Int    @default(0)
   ranking    Int    @default(0)
   checkedAt  String // RFC 3339
+  title      String @default("") // the film's title on TMDB, "" when not known (issue #221)
 }
 
 // The last search of the full discs of a film. discs is JSON with the download addresses of

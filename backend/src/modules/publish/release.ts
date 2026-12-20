@@ -306,6 +306,18 @@ export const episodic = (name: string): boolean => {
 /** The title a release name starts with, in lower case. */
 export const releaseTitle = (name: string): string => parseRelease(name).title;
 
+/**
+ * The title a release name starts with, to show: its words as the name writes them ("Lantern Bay"),
+ * each one with a capital letter when the name is all in lower case ("lantern_bay_2019…").
+ */
+export const releaseShownTitle = (name: string): string => {
+  const n = parseRelease(name).title.split(' ').filter(Boolean).length;
+  const words = name.trim().split(/[^\p{L}\p{Nd}]+/u).filter(Boolean).slice(0, n);
+  if (words.length === 0) return name.trim();
+  if (words.some((w) => w !== w.toLowerCase())) return words.join(' ');
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+};
+
 /** The year a release name gives after the title, "" if none. */
 export const releaseYear = (name: string): string => parseRelease(name).year;
 
