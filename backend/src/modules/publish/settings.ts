@@ -5,6 +5,7 @@
  * browser: only whether they are set.
  */
 import { PrismaClient } from '@prisma/client';
+import { checkBody, checkHeaders, checkPlaceholders, WEBHOOK_METHODS, WebhookTemplateError } from './webhookTemplate.js';
 
 export const PUBLISH_SETTINGS = [
   { key: 'UNIT3D_URL', secret: false, default: '' },
@@ -15,6 +16,11 @@ export const PUBLISH_SETTINGS = [
   { key: 'PROWLARR_API_KEY', secret: true, default: '' },
   { key: 'PROWLARR_RECHECK', secret: false, default: '7d' },
   { key: 'PUBLISH_CHECK_AT', secret: false, default: '04:00' },
+  // The call made when a film is added to the plan (issue #218): off while the address is empty
+  { key: 'PLAN_WEBHOOK_URL', secret: false, default: '' },
+  { key: 'PLAN_WEBHOOK_METHOD', secret: false, default: 'POST' },
+  { key: 'PLAN_WEBHOOK_HEADERS', secret: true, default: '' },
+  { key: 'PLAN_WEBHOOK_BODY', secret: false, default: '' },
 ] as const;
 
 export type PublishSettingKey = (typeof PUBLISH_SETTINGS)[number]['key'];
@@ -76,6 +82,15 @@ const validUrl = (v: string) => {
 
 /** Checks a value and writes it the usual way; throws SettingsError with the reason. */
 const normalize = (key: PublishSettingKey, raw: string): string => {
+  try {
+    return normalizeValue(key, raw);
+  } catch (err) {
+    if (err instanceof WebhookTemplateError) throw new SettingsError(`${key}: ${err.message}`);
+    throw err;
+  }
+};
+
+const normalizeValue = (key: PublishSettingKey, raw: string): string => {
   const v = raw.trim();
   if (v === '') return '';
   switch (key) {
@@ -89,6 +104,21 @@ const normalize = (key: PublishSettingKey, raw: string): string => {
     case 'PUBLISH_CHECK_AT':
       if (minutesOf(v) === null) throw new SettingsError(`${key}: not a time of day (e.g. 04:00)`);
       return v.padStart(5, '0');
+    case 'PLAN_WEBHOOK_URL':
+      if (!validUrl(v)) throw new SettingsError(`${key}: not an http(s) address`);
+      checkPlaceholders(v);
+      return v;
+    case 'PLAN_WEBHOOK_METHOD': {
+      const m = v.toUpperCase();
+      if (!(WEBHOOK_METHODS as readonly string[]).includes(m)) throw new SettingsError(`${key}: one of ${WEBHOOK_METHODS.join(', ')}`);
+      return m;
+    }
+    case 'PLAN_WEBHOOK_HEADERS':
+      checkHeaders(v);
+      return v;
+    case 'PLAN_WEBHOOK_BODY':
+      checkBody(v);
+      return v;
     default:
       return v;
   }

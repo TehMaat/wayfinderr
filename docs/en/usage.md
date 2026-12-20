@@ -551,6 +551,23 @@ The **Plan** page (under *Publishing*) holds the films you want to release, from
 
 ![The version of a film of the plan](../img/screenshot/en/publish-plan-version-dark.png)
 
+### Plan webhook
+
+Wayfinderr can call an address of yours each time a film is added to the plan, by hand or in bulk from *Missing films*: to keep another list in step, or to be notified (ntfy, Gotify, Home Assistant…). The import from bookrr calls nothing. Set it in the publishing settings (administrators), section **Webhook when a film is added to the plan**, or in compose ([Configuration](configuration.md#publishing)): the address, the method, the headers (one `Name: value` a line, kept like a key) and the body. **Try it** saves and calls it with a made-up film.
+
+![The webhook of the plan in the publishing settings](../img/screenshot/en/publish-settings-webhook-dark.png)
+
+The placeholders `{{event}}` (`plan.added`), `{{tmdb_id}}`, `{{imdb_id}}` (`tt0123456`), `{{title}}`, `{{original_title}}`, `{{year}}`, `{{release_date}}`, `{{status}}`, `{{source}}` (the saga or the list it comes from) and `{{note}}` are filled in the address (URL-encoded), the headers and the body. A body that starts with `{` or `[` is JSON: inside a string a value is escaped, outside it becomes a JSON value (a number, a text in quotes, `null` when unknown). Any other body is plain text. An empty body sends every value as JSON. For example, to add the film to another list as to do:
+
+```
+POST https://list.example.org/api/entries
+Authorization: Bearer your-token
+
+{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}
+```
+
+One call per film, one after the other, after the film is saved: a webhook that is slow or down never holds up the plan. Without an answer in 10 seconds, or with a 5xx or 429, it is tried once more; the outcome goes to the backend log with the host, never the headers.
+
 ## Logs
 
 What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)). How long they are kept: `LOG_RETENTION_DAYS` and `LOG_MAX_SIZE_MB` ([Configuration](configuration.md#logs)).

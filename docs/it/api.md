@@ -1422,7 +1422,13 @@ PUT /api/publish/settings
 
 Solo amministratori. **Risposta (GET):** `{ "settings": [{ "key": "UNIT3D_URL", "value": "https://tracker.example.org", "secret": false, "set": true, "locked": true }, …], "tmdb": true }`. Una chiave (`secret`) non torna mai indietro: `value` è `""`, `set` dice se c'è. `locked`: data dalla sua variabile d'ambiente, che vince: qui non si cambia. `tmdb`: `TMDB_API_KEY` è impostata.
 
-**Body (PUT):** le impostazioni da cambiare, `{ "PROWLARR_URL": "http://192.0.2.10:9696", "MDBLIST_API_KEY": "…" }`; `""` toglie il valore salvato. Gli indirizzi devono essere `http(s)`, `PUBLISH_CHECK_AT` un'ora del giorno (`03:00`). Il thread del worker riparte con queste. **Risposta:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 per un'impostazione sconosciuta o bloccata, o un valore non valido.
+**Body (PUT):** le impostazioni da cambiare, `{ "PROWLARR_URL": "http://192.0.2.10:9696", "MDBLIST_API_KEY": "…" }`; `""` toglie il valore salvato. Gli indirizzi devono essere `http(s)`, `PUBLISH_CHECK_AT` un'ora del giorno (`03:00`). Il thread del worker riparte con queste. **Risposta:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 per un'impostazione sconosciuta o bloccata, o un valore non valido. `PLAN_WEBHOOK_URL` deve essere `http(s)`, `PLAN_WEBHOOK_METHOD` uno tra `POST`, `PUT`, `PATCH`, `GET`, `PLAN_WEBHOOK_HEADERS` una `Nome: valore` per riga; un `PLAN_WEBHOOK_BODY` che comincia con `{` o `[` deve essere un JSON valido una volta riempito, e ogni segnaposto deve essere conosciuto.
+
+```
+POST /api/publish/settings/webhook/test
+```
+
+Solo amministratori (issue #218). Chiama il webhook del piano, con le impostazioni salvate, per un film di fantasia. **Risposta:** 200 OK `{ "ok": true, "status": 201, "error": "" }`: `status` è lo stato HTTP della risposta (`0` se non c'è), `error` perché non è andata (`HTTP 401`, `no answer in time`, `Set the webhook address first`).
 
 ### Mancanti
 

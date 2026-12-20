@@ -4,7 +4,7 @@
 // MDBList, and the settings of the publishing module with the import from bookrr.
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ExternalLink, FileUp, Loader2, Lock, Plus, Trash2, X } from 'lucide-react';
+import { ExternalLink, FileUp, Loader2, Lock, Plus, Send, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -406,7 +406,16 @@ export function ListsDialog({
 }
 
 /** The fields of the settings, in the order shown, with their label and hint. */
-const FIELDS: { key: string; label: string; hint?: string; placeholder?: string }[] = [
+type Field = {
+  key: string;
+  label: string;
+  hint?: string;
+  placeholder?: string;
+  /** More lines: a text area across the dialog. */
+  lines?: boolean;
+  options?: readonly string[];
+};
+const FIELDS: Field[] = [
   { key: 'UNIT3D_URL', label: tk('Tracker address'), placeholder: 'https://tracker.example.invalid' },
   { key: 'UNIT3D_API_KEY', label: tk('Tracker API key') },
   { key: 'MDBLIST_API_KEY', label: tk('MDBList API key'), hint: tk('Only for the collections from MDBList') },
@@ -415,7 +424,21 @@ const FIELDS: { key: string; label: string; hint?: string; placeholder?: string 
   { key: 'PROWLARR_RECHECK', label: tk('Search each film again every'), hint: tk('7d, or 36h'), placeholder: '7d' },
   { key: 'PUBLISH_CHECK_AT', label: tk('Nightly check time'), placeholder: '04:00' },
 ];
-const LABELS: Record<string, string> = Object.fromEntries(FIELDS.map((f) => [f.key, f.label]));
+/** The webhook of the plan (issue #218), in a section of its own. */
+const WEBHOOK_FIELDS: Field[] = [
+  { key: 'PLAN_WEBHOOK_URL', label: tk('Webhook address'), hint: tk('Empty: no call'), placeholder: 'https://list.example.org/api/entries' },
+  { key: 'PLAN_WEBHOOK_METHOD', label: tk('Method'), options: ['POST', 'PUT', 'PATCH', 'GET'] },
+  { key: 'PLAN_WEBHOOK_HEADERS', label: tk('Headers'), hint: tk('One "Name: value" a line'), placeholder: 'Authorization: Bearer …', lines: true },
+  {
+    key: 'PLAN_WEBHOOK_BODY',
+    label: tk('Body'),
+    hint: tk('Empty: every value as JSON'),
+    placeholder: '{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}',
+    lines: true,
+  },
+];
+const PLACEHOLDERS = ['event', 'tmdb_id', 'imdb_id', 'title', 'original_title', 'year', 'release_date', 'status', 'source', 'note'];
+const LABELS: Record<string, string> = Object.fromEntries([...FIELDS, ...WEBHOOK_FIELDS].map((f) => [f.key, f.label]));
 
 /** The name of a setting for the user. */
 export const settingLabel = (key: string) => (LABELS[key] ? t(LABELS[key]) : key);
@@ -426,6 +449,7 @@ export function PublishSettingsDialog({ open, onOpenChange, onSaved }: { open: b
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [testing, setTesting] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const setPublishStatus = useAppStore((s) => s.setPublishStatus);
 
@@ -441,20 +465,86 @@ export function PublishSettingsDialog({ open, onOpenChange, onSaved }: { open: b
       .catch((err) => toast.error(t('Settings not read'), { description: errorMessage(err) }));
   }, [open]);
 
-  const save = async () => {
+  const save = async (quiet = false) => {
     setBusy(true);
     try {
       const { data } = await publishApi.saveSettings(values);
       setSettings(data.settings);
       setPublishStatus(data.status);
       setValues({});
-      toast.success(t('Settings saved'));
+      if (!quiet) toast.success(t('Settings saved'));
       onSaved();
+      return true;
     } catch (err) {
       toast.error(t('Not saved'), { description: errorMessage(err) });
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Saves what changed, then calls the webhook with a made-up film. */
+  const testWebhook = async () => {
+    if (Object.keys(values).length > 0 && !(await save(true))) return;
+    setTesting(true);
+    try {
+      const { data } = await publishApi.testWebhook();
+      if (data.ok) toast.success(t('Webhook answered'), { description: `HTTP ${data.status}` });
+      else toast.error(t('Webhook failed'), { description: tr(data.error) });
+    } catch (err) {
+      toast.error(t('Webhook failed'), { description: errorMessage(err) });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const field = (f: Field) => {
+    const s = byKey.get(f.key);
+    if (!s) return null;
+    const common = {
+      id: `setting-${f.key}`,
+      disabled: s.locked,
+      value: values[f.key] ?? (s.secret ? '' : s.value),
+      onChange: (e: { target: { value: string } }) => setValues((v) => ({ ...v, [f.key]: e.target.value })),
+    };
+    const placeholder = s.secret ? (s.set ? t('set: leave empty to keep it') : t('not set')) : f.placeholder;
+    return (
+      <div key={f.key} className={f.lines ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5'}>
+        <Label htmlFor={`setting-${f.key}`} className="flex items-center gap-1.5">
+          {t(f.label)}
+          {s.locked && (
+            <Badge variant="outline" className="gap-1">
+              <Lock />
+              {t('from the environment')}
+            </Badge>
+          )}
+        </Label>
+        {f.options ? (
+          <Select {...common}>
+            {f.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </Select>
+        ) : f.lines ? (
+          <textarea
+            {...common}
+            rows={3}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder={placeholder}
+            className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          />
+        ) : (
+          <Input {...common} type={s.secret ? 'password' : 'text'} autoComplete="off" placeholder={placeholder} />
+        )}
+        <p className="text-[11px] text-muted-foreground">
+          {f.key}
+          {f.hint ? ` · ${t(f.hint)}` : ''}
+        </p>
+      </div>
+    );
   };
 
   const importFile = async (f: File) => {
@@ -502,38 +592,28 @@ export function PublishSettingsDialog({ open, onOpenChange, onSaved }: { open: b
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {FIELDS.map((f) => {
-              const s = byKey.get(f.key);
-              if (!s) return null;
-              return (
-                <div key={f.key} className="space-y-1.5">
-                  <Label htmlFor={`setting-${f.key}`} className="flex items-center gap-1.5">
-                    {t(f.label)}
-                    {s.locked && (
-                      <Badge variant="outline" className="gap-1">
-                        <Lock />
-                        {t('from the environment')}
-                      </Badge>
-                    )}
-                  </Label>
-                  <Input
-                    id={`setting-${f.key}`}
-                    type={s.secret ? 'password' : 'text'}
-                    autoComplete="off"
-                    disabled={s.locked}
-                    value={values[f.key] ?? (s.secret ? '' : s.value)}
-                    placeholder={s.secret ? (s.set ? t('set: leave empty to keep it') : t('not set')) : f.placeholder}
-                    onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    {f.key}
-                    {f.hint ? ` · ${t(f.hint)}` : ''}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">{FIELDS.map(field)}</div>
+            <div className="space-y-3 rounded-md border p-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">{t('Webhook when a film is added to the plan')}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('A call for each film added by hand or in bulk, not by the import from bookrr. In the address, the headers and the body:')}{' '}
+                  {PLACEHOLDERS.map((p, i) => (
+                    <span key={p}>
+                      {i > 0 && ' '}
+                      <code className="rounded bg-muted px-1">{`{{${p}}}`}</code>
+                    </span>
+                  ))}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">{WEBHOOK_FIELDS.map(field)}</div>
+              <Button variant="outline" size="sm" onClick={testWebhook} disabled={testing || busy || !(values.PLAN_WEBHOOK_URL ?? byKey.get('PLAN_WEBHOOK_URL')?.value)}>
+                {testing ? <Loader2 className="animate-spin" /> : <Send />}
+                {t('Try it')}
+              </Button>
+            </div>
+          </>
         )}
         {!tmdb && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">{t('TMDB_API_KEY is not set: the check needs it (it is the same key of the rips).')}</p>}
 
@@ -553,7 +633,7 @@ export function PublishSettingsDialog({ open, onOpenChange, onSaved }: { open: b
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('Close')}
           </Button>
-          <Button onClick={save} disabled={busy || Object.keys(values).length === 0}>
+          <Button onClick={() => save()} disabled={busy || Object.keys(values).length === 0}>
             {busy && <Loader2 className="animate-spin" />}
             {t('Save')}
           </Button>

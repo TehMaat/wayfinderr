@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-20
+
+### New
+
+- **Plan**: a webhook called for each film added to the plan, by hand or in bulk (not by the import from bookrr), to keep another list in step or to get a notification. Address, method, headers and body are set in the publishing settings or with `PLAN_WEBHOOK_URL`, `PLAN_WEBHOOK_METHOD`, `PLAN_WEBHOOK_HEADERS` and `PLAN_WEBHOOK_BODY`, with placeholders such as `{{tmdb_id}}` and `{{title}}`; *Try it* calls it with a made-up film. New endpoint `POST /api/publish/settings/webhook/test` (#218).
+
 ## [0.72.1] - 2026-12-20
 
 ### Fixed

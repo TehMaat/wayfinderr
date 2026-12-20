@@ -152,6 +152,18 @@ export const shots = [
     },
   },
   {
+    // The webhook called for each film added to the plan (issue #218)
+    name: 'publish-settings-webhook',
+    path: '/publish/missing?tab=sagas',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Publishing settings') }).click();
+      const button = page.getByRole('dialog').getByRole('button', { name: tx('Try it') });
+      await button.waitFor();
+      await button.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
     // The films the user uploaded that exist in a better version (issue #206)
     name: 'publish-improve',
     path: '/publish/missing?tab=improve',

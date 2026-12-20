@@ -552,6 +552,23 @@ La pagina **Piano** (sotto *Pubblicazione*) tiene i film che vuoi pubblicare, da
 
 ![La versione di un film del piano](../img/screenshot/it/publish-plan-version-dark.png)
 
+### Webhook del Piano
+
+Wayfinderr può chiamare un tuo indirizzo ogni volta che un film entra nel piano, a mano o in blocco dai *Mancanti*: per tenere allineata un'altra lista o per ricevere una notifica (ntfy, Gotify, Home Assistant…). L'import da bookrr non chiama niente. Si imposta nelle impostazioni della pubblicazione (amministratori), sezione **Webhook quando un film entra nel Piano**, o nel compose ([Configurazione](configuration.md#pubblicazione)): l'indirizzo, il metodo, le intestazioni (una `Nome: valore` per riga, trattate come una chiave) e il corpo. **Prova** salva e la chiama con un film di fantasia.
+
+![Il webhook del piano nelle impostazioni della pubblicazione](../img/screenshot/it/publish-settings-webhook-dark.png)
+
+I segnaposto `{{event}}` (`plan.added`), `{{tmdb_id}}`, `{{imdb_id}}` (`tt0123456`), `{{title}}`, `{{original_title}}`, `{{year}}`, `{{release_date}}`, `{{status}}`, `{{source}}` (la saga o la lista da cui arriva) e `{{note}}` si riempiono nell'indirizzo (codificati per l'URL), nelle intestazioni e nel corpo. Un corpo che comincia con `{` o `[` è un JSON: dentro una stringa il valore viene escapato, fuori diventa un valore JSON (un numero, un testo tra virgolette, `null` se non si conosce). Ogni altro corpo è testo semplice. Un corpo vuoto manda tutti i valori in JSON. Per esempio, per aggiungere il film a un'altra lista come da fare:
+
+```
+POST https://list.example.org/api/entries
+Authorization: Bearer il-tuo-token
+
+{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}
+```
+
+Una chiamata per film, una dopo l'altra, dopo che il film è salvato: un webhook lento o giù non blocca mai il piano. Senza risposta in 10 secondi, o con un 5xx o un 429, si prova un'altra volta; l'esito va nel log del backend con l'host, mai con le intestazioni.
+
 ## Log
 
 Cosa hanno fatto Wayfinderr e Dyadrr, tenuto su disco nel volume dei dati (`/app/data/logs`, un file al giorno): il backend, il runner di Dyadrr, e ogni analisi e merge, fase per fase. Filtra per sorgente, livello, testo e giorno, e scarica quello che vedi. La pagina di una coppia mostra le sue righe. Con il merge acceso, il backend dice anche all'avvio se la cartella di pubblicazione delle pubblicazioni locali è montata e quanti film pubblicati in locale ci trova, e perché un film pubblicato in locale resta fuori da **In coppia…** (vedi [Problemi comuni](troubleshooting.md#pulizia-dei-torrent-e-pubblicazione)). Per quanto tempo si tengono: `LOG_RETENTION_DAYS` e `LOG_MAX_SIZE_MB` ([Configurazione](configuration.md#log)).

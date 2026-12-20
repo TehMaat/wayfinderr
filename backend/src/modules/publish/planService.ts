@@ -36,6 +36,7 @@ import { isMovie, qualityOf, releaseTitle, releaseYear } from './release.js';
 import { publish } from './service.js';
 import { readSettings } from './settings.js';
 import { movieImdb, TmdbClient, TmdbNotFoundError } from './tmdb.js';
+import { planWebhook } from './webhook.js';
 
 /** How often the downloads of the plan's .torrent files are read from the clients. */
 const DOWNLOADS_EVERY_MS = 60_000;
@@ -166,6 +167,7 @@ class PlanService extends EventEmitter {
       note: typeof input.note === 'string' ? input.note : '',
     });
     this.searchIfOut([entry]);
+    planWebhook.notify('plan.added', [entry]);
     this.changed();
     return entry;
   }
@@ -200,6 +202,7 @@ class PlanService extends EventEmitter {
       }
     }
     this.searchIfOut(added);
+    planWebhook.notify('plan.added', added);
     if (added.length > 0) this.changed();
     return { added: added.length, skipped, errors };
   }
