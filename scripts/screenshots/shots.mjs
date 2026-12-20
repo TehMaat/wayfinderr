@@ -143,23 +143,20 @@ export const shots = [
     },
   },
   {
+    // The Settings page (issue #223), on its Publishing tab
     name: 'publish-settings',
-    path: '/publish/missing?tab=sagas',
+    path: '/settings?tab=publish',
     prepare: async (page, tx) => {
-      await page.getByRole('button', { name: tx('Publishing settings') }).click();
-      await page.getByRole('dialog').getByLabel(tx('Tracker address')).waitFor();
+      await page.getByLabel(tx('Tracker address')).waitFor();
       await page.waitForTimeout(600);
     },
   },
   {
     // The webhook called for each film added to the plan (issue #218)
     name: 'publish-settings-webhook',
-    path: '/publish/missing?tab=sagas',
+    path: '/settings?tab=webhook',
     prepare: async (page, tx) => {
-      await page.getByRole('button', { name: tx('Publishing settings') }).click();
-      const button = page.getByRole('dialog').getByRole('button', { name: tx('Try it') });
-      await button.waitFor();
-      await button.scrollIntoViewIfNeeded();
+      await page.getByRole('button', { name: tx('Try it') }).waitFor();
       await page.waitForTimeout(600);
     },
   },
@@ -295,19 +292,26 @@ export const shots = [
     },
   },
   {
-    // The Choices dialog, with the (i) of a value open: what it does
+    // The merge choices on the Settings page (issue #223), with the (i) of a value open: what it does
     name: 'merge-choices',
-    path: '/merge',
+    path: '/settings?tab=merge',
     prepare: async (page, tx) => {
-      await page.getByRole('button', { name: tx('Choices') }).first().click();
-      await page.getByRole('dialog').waitFor();
       await page.getByRole('radiogroup', { name: tx('Italian audio over a different intro or ending') }).waitFor();
       // Opened as a tap or Enter does: the mouse leaves before the shot
       const what = tx('What “{label}” does').replace('{label}', tx('Leave it out'));
       await page.getByRole('button', { name: what }).focus();
       await page.keyboard.press('Enter');
-      await page.getByRole('dialog').getByText(tx('Where the two files differ (logos, credits), the Italian track is silent.')).waitFor();
+      await page.getByText(tx('Where the two files differ (logos, credits), the Italian track is silent.')).waitFor();
       await page.waitForTimeout(400);
+    },
+  },
+  {
+    // The rip exclusions on the Settings page (issue #223)
+    name: 'settings-rips',
+    path: '/settings?tab=rips',
+    prepare: async (page, tx) => {
+      await page.getByRole('heading', { name: tx('Rip exclusions') }).waitFor();
+      await page.waitForTimeout(600);
     },
   },
   {

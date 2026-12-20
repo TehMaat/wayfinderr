@@ -409,7 +409,7 @@ export function MergePairCard({
                 <Link href={`/uploads/${pair.outputUploadId}`} className="underline">
                   {t('Its upload')}</Link>
               ) : (
-                t('Once the watch folder picks it up, it is held until you upload it or goes to the upload queue, as Choices say.')
+                t('Once the watch folder picks it up, it is held until you upload it or goes to the upload queue, as the merge settings say.')
               )}
             </span>
           </p>
