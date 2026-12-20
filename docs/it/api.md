@@ -1570,6 +1570,7 @@ GET /api/publish/plan
 `status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: i torrent di altri sul tracker, dall'ultimo controllo di saghe e liste.
 
 ```
+GET    /api/publish/plan/films
 GET    /api/publish/plan/lookup?q=900901
 POST   /api/publish/plan
 POST   /api/publish/plan/bulk
@@ -1578,7 +1579,7 @@ DELETE /api/publish/plan/:id
 POST   /api/publish/plan/:id/search
 ```
 
-`lookup`: un film prima di aggiungerlo, `q` un id TMDB, un link di themoviedb.org o un id IMDb (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 per una serie o un film che TMDB non conosce. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created con il film, 409 quando c'è già; un film già uscito si cerca subito su Prowlarr. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, da 1 a 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, ognuno facoltativo; `version` `null` è non scelta, `""` nessuna: va ai .torrent del film, alla sua coppia e ai caricamenti fatti da lì. DELETE: 204, i suoi .torrent restano; la sua coppia ancora in attesa in Merge se ne va. `search`: 202, il film cercato su Prowlarr adesso; 400 senza Prowlarr.
+`films`: gli id TMDB dei film nel piano, in qualunque stato: `{ "tmdbIds": [900101, 900901] }`. `lookup`: un film prima di aggiungerlo, `q` un id TMDB, un link di themoviedb.org o un id IMDb (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 per una serie o un film che TMDB non conosce. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created con il film, 409 quando c'è già; un film già uscito si cerca subito su Prowlarr. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, da 1 a 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, ognuno facoltativo; `version` `null` è non scelta, `""` nessuna: va ai .torrent del film, alla sua coppia e ai caricamenti fatti da lì. DELETE: 204, i suoi .torrent restano; la sua coppia ancora in attesa in Merge se ne va. `search`: 202, il film cercato su Prowlarr adesso; 400 senza Prowlarr.
 
 ```
 POST   /api/publish/plan/:id/torrents?position=&name=&label=

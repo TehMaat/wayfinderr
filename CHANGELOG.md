@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-20
+
+### New
+
+- **Missing films**: each missing film of a saga or a collection has its own *To the plan* (the list icon on its row), to add that one only, with the saga or the collection it comes from. A film already in the plan shows a grey tick, and *To the plan (N)* counts only the films not there yet. New endpoint `GET /api/publish/plan/films` (#215).
+
 ## [0.71.0] - 2026-12-20
 
 ### New

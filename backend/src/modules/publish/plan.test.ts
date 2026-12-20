@@ -129,6 +129,13 @@ describe('the .torrent files of a film', () => {
     await store.add(movie(9002, 'Copper Lighthouse'));
     await assert.rejects(store.add(movie(9002, 'Copper Lighthouse')), /already in the plan/);
   });
+
+  it('gives the TMDB ids of every film, done ones too', async () => {
+    const store = new PlanStore(db.prisma);
+    const e = await store.add(movie(9003, 'Velvet Harbor'));
+    await store.update(e.id, { status: PLAN_DONE });
+    assert.deepEqual(await store.tmdbIds(), [9001, 9002, 9003]);
+  });
 });
 
 /** An export of bookrr with two films: one with the pair it planned here, one to do. */

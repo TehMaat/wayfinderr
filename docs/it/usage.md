@@ -488,6 +488,8 @@ A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul 
 
 **Scelte.** Su una parte: **Accetta così** su un torrent di altri (quello va bene: la parte non manca), **Ignora** (non conta), ognuna con il suo annulla. Sull'insieme: **Segna completa** (così com'è non manca niente; una parte uscita dopo torna a contare) e **Nascondi** (fuori dalla lista; **Mostra le nascoste** in fondo la riporta).
 
+**Al piano.** Nelle saghe e nelle collezioni, **Al piano (N)** in alto aggiunge al [Piano](#piano) ogni film mancante che non c'è ancora; l'icona della lista sulla riga di un film mancante aggiunge solo quello. In tutti e due i casi il film tiene la saga o la collezione da cui arriva. Un film già nel piano ha al suo posto una spunta grigia.
+
 **Gruppi bannati.** Una release di un gruppo bannato non conta: una parte trovata solo da loro resta mancante come *Solo bannati*. **Gruppi bannati** in alto li elenca; lo scudo accanto a un torrent banna il suo gruppo, o gli toglie il ban. Il gruppo è la parte dopo l'ultimo trattino del nome, maiuscole o minuscole, per serie, saghe e collezioni.
 
 ![Gruppi bannati](../img/screenshot/it/publish-banned-groups-dark.png)
@@ -534,7 +536,7 @@ La pagina **Piano** (sotto *Pubblicazione*) tiene i film che vuoi pubblicare, da
 
 **Il menu …** di un film: **Versione…**, **Cerca ora su Prowlarr**, il tracker e la versione migliore sul suo indexer, **Segna come scaricato**, **Segna come fatto**, **Lascialo**, **Rimetti da fare**, **Togli dal piano** (i suoi .torrent restano in Wayfinderr; la sua coppia ancora in attesa in Merge se ne va). Il … di un .torrent ne sceglie il ruolo (**È il video**, **È l'italiano**), scarica il file o lo toglie dal film.
 
-**Aggiungere un film.** **Aggiungi film…** prende un id TMDB, un link di themoviedb.org o un id IMDb: il film si vede con la sua versione migliore trovata e cosa hai sul tracker. Puoi caricare subito le sue sorgenti (il video, e l'italiano per un merge), sceglierne la versione e mandarlo a un client. Da **Mancanti**, **Al piano** aggiunge i film mancanti di una saga o di una collezione, lasciando fuori quelli che ci sono già.
+**Aggiungere un film.** **Aggiungi film…** prende un id TMDB, un link di themoviedb.org o un id IMDb: il film si vede con la sua versione migliore trovata e cosa hai sul tracker. Puoi caricare subito le sue sorgenti (il video, e l'italiano per un merge), sceglierne la versione e mandarlo a un client. Da **Mancanti**, **Al piano** aggiunge i film mancanti di una saga o di una collezione, oppure uno solo ([come](#mancanti)).
 
 ![Aggiungere un film al piano](../img/screenshot/it/publish-plan-add-dark.png)
 

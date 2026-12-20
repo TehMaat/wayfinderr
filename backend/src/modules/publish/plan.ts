@@ -127,6 +127,12 @@ export class PlanStore {
     return e;
   }
 
+  /** The TMDB ids of every film of the plan, whatever its status: the Missing films page greys out "To the plan" on them (issue #215). */
+  async tmdbIds(): Promise<number[]> {
+    const rows = await this.prisma.publishPlanEntry.findMany({ select: { tmdbId: true }, orderBy: { tmdbId: 'asc' } });
+    return rows.map((r) => r.tmdbId);
+  }
+
   byTmdb(tmdbId: number) {
     return this.prisma.publishPlanEntry.findUnique({ where: { tmdbId } });
   }

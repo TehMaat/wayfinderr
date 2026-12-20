@@ -194,6 +194,8 @@ const planFixture = () => ({
       ],
     }),
     film('p3', 'Starfall: Courier II', 2021, 'todo', {
+      // Its id in the Starfall Collection of the missing films: there its "To the plan" is greyed out (issue #215)
+      tmdbId: 900102,
       source: 'saga',
       sourceTitle: 'Starfall Collection',
       best: best('2160p', 'Remux', true, { name: 'Starfall.Courier.II.2021.2160p.UHD.BluRay.REMUX.HDR.HEVC-EXAMPLE' }),
@@ -315,6 +317,7 @@ export const fixedResponse = (url, method) => {
   if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck(), prowlarr: true, search: publishSearch() };
   // The plan (issue #206): downloads, rips and searches the demo cannot have
   if (url.pathname === '/api/publish/plan') return planFixture();
+  if (url.pathname === '/api/publish/plan/films') return { tmdbIds: planFixture().entries.map((e) => e.tmdbId) };
   if (url.pathname === '/api/publish/improve') return improveFixture();
   if (url.pathname === '/api/publish/plan/clients') return planClientsFixture();
   if (url.pathname === '/api/publish/plan/lookup') return lookupFixture();
