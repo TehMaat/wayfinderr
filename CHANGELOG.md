@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.72.1] - 2026-12-20
+
+### Fixed
+
+- **Rips**: in *Choose…* and *Rip again…*, the tracks kept above the disc's titles name the film's original language (for example *Italian and English tracks are kept*) instead of `original-language`, or say *original language* when the film is not recognized yet (#191).
+
 ## [0.72.0] - 2026-12-20
 
 ### New

@@ -464,7 +464,11 @@ export function RipChooseDialog({
                   <>
                     <span className="text-success">{keptName}</span> {' '}{t('and')}{' '}
                     <span className="text-info">
-                      {second ? others.find((o) => o.lang === second)?.name : 'original-language'}
+                      {second
+                        ? others.find((o) => o.lang === second)?.name
+                        : originalLanguage
+                          ? languageName(originalLanguage)
+                          : t('original language')}
                     </span>{' '}
                     {t('tracks are kept')}</>
                 )
