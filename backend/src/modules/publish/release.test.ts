@@ -1,7 +1,7 @@
 // Ported from bookrr's internal/unit3d/release_test.go and quality_test.go (issue #205), with made-up names.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRelease, parseSeasonPack, qualityGroup, qualityOf, releaseGroup, sameRelease } from './release.js';
+import { parseRelease, parseSeasonPack, qualityGroup, qualityOf, releaseGroup, releaseShownTitle, sameRelease } from './release.js';
 
 test('same release: a file name and the tracker title', () => {
   const lr = 'Lanterne Rosse S19 2160p UHD DSNP WEB-DL DD+ 5.1 ITA ENG SUBS DV HDR10+ H.265-MaRiNa';
@@ -120,4 +120,18 @@ test('season packs', () => {
   assert.equal(r.season, 's1-s5');
   assert.equal(r.resolution, '1080p');
   assert.equal(sameRelease('Serie.Test.S01-S05.1080p.WEB-DL-GRP', 'Serie Test S01 1080p WEB-DL-GRP'), false);
+});
+
+test('the title of a release, to show', () => {
+  const cases: [string, string][] = [
+    ['Lantern.Bay.2019.1080p.BluRay.REMUX-ME', 'Lantern Bay'],
+    ['Max.Furia.Strada.2015.2160p.WEB-DL', 'Max Furia Strada'],
+    // As the name writes it, when it has capitals
+    ['La.Comete.de.Papier.Machee.2001.2160p.UHD.BluRay.REMUX', 'La Comete de Papier Machee'],
+    ['2012.2009.1080p.WEB-DL', '2012'],
+    // All in lower case: each word with a capital
+    ['lantern_bay_2019_1080p_web-dl', 'Lantern Bay'],
+    ['città.aperta.1945.720p.hdtv', 'Città Aperta'],
+  ];
+  for (const [name, want] of cases) assert.equal(releaseShownTitle(name), want, name);
 });

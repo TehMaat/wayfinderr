@@ -33,7 +33,7 @@ import { bestResolutions, discsOfRow, discSearchView, readTracker, startDiscSear
 import { importPlan, PlanImport } from './planImport.js';
 import { laddersOf, ladderText } from './ladder.js';
 import { ProwlarrClient } from './prowlarr.js';
-import { isMovie, qualityOf, releaseTitle, releaseYear } from './release.js';
+import { isMovie, qualityOf, releaseShownTitle, releaseYear } from './release.js';
 import { publish } from './service.js';
 import { readSettings } from './settings.js';
 import { movieImdb, TmdbClient, TmdbNotFoundError } from './tmdb.js';
@@ -755,7 +755,7 @@ class PlanService extends EventEmitter {
         const p = b.tmdbId ? inPlan.get(b.tmdbId) : undefined;
         return {
           ...b,
-          title: p?.title || releaseTitle(b.upload.name),
+          title: p?.title || b.title || releaseShownTitle(b.upload.name),
           year: p?.releaseDate.slice(0, 4) || releaseYear(b.upload.name),
           plan: p ? { id: p.id, status: p.status } : null,
           done: p?.status === PLAN_DONE,

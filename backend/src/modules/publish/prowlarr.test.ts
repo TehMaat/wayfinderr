@@ -233,7 +233,7 @@ test('a film searched with an older ranking is searched again, even before the r
   const now = new Date('2026-10-01T12:00:00Z');
   const recent = new Date(now.getTime() - 3_600_000).toISOString();
   const store = new MemoryFinderStore();
-  const empty = { resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0 };
+  const empty = { resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, title: '' };
   store.found.set('tmdb:603', { ...empty, film: 'tmdb:603', resolution: '2160p', name: 'Lantern.Bay.2019.2160p.WEB-DL', checkedAt: recent, ranking: 0 });
   store.found.set('tmdb:949', { ...empty, film: 'tmdb:949', checkedAt: recent, ranking: rankingOf(MOVIES) });
   const p = await prowlarr(() => []);
@@ -246,6 +246,39 @@ test('a film searched with an older ranking is searched again, even before the r
   await f.check(uploads);
   await p.close();
   assert.equal(p.queries.join(' '), '{TmdbId:603} {TmdbId:949} {TmdbId:603}');
+});
+
+test('the title of a film is asked to TMDB once, the plan has its own', async () => {
+  const uploads = [
+    upload({ id: 1, name: 'lantern.bay.2019.1080p.web-dl-me', resolution: '1080p', tmdbId: 603 }),
+    upload({ id: 2, name: 'Harbor.Bells.2017.1080p.WEB-DL-ME', resolution: '1080p', tmdbId: 949 }),
+    upload({ id: 3, name: 'Copper.Bay.2015.1080p.WEB-DL-ME', resolution: '1080p', tmdbId: 777 }),
+  ];
+  const store = new MemoryFinderStore();
+  store.plan = [{ tmdbId: 949, imdbId: 0, title: 'Le campane del porto', originalTitle: 'Harbor Bells', releaseDate: '2017-05-01' }];
+  const p = await prowlarr(() => []);
+  const asked: number[] = [];
+  const titleOf = async (id: number) => {
+    asked.push(id);
+    if (id === 777) throw new Error('TMDB did not answer');
+    return 'Lantern Bay';
+  };
+  let now = new Date('2026-10-01T12:00:00Z');
+  const f = new Finder(store, p.client, 7 * 86_400_000, undefined, titleOf);
+  f.now = () => now;
+  await f.check(uploads);
+  assert.deepEqual(asked, [603, 777]);
+  assert.equal(store.found.get('tmdb:603')!.title, 'Lantern Bay');
+  assert.equal(store.found.get('tmdb:949')!.title, 'Le campane del porto');
+  // TMDB not answering does not stop the round: the page shows the release's title
+  assert.equal(store.found.get('tmdb:777')!.title, '');
+  assert.equal(f.getState().lastError, '');
+  // Searched again: the title saved stays, the missing one is asked again
+  now = new Date(now.getTime() + 8 * 86_400_000);
+  await f.check(uploads);
+  await p.close();
+  assert.deepEqual(asked, [603, 777, 777]);
+  assert.equal(store.found.get('tmdb:603')!.title, 'Lantern Bay');
 });
 
 test('the films of the plan still to source are searched with the uploads', async () => {

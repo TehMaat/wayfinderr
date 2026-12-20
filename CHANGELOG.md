@@ -14,6 +14,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 - With the default ladders, Encodes (even 2160p), WEBRips, HDTVs and Remuxes below 1080p no longer count, and the series count only 2160p and 1080p WEB-DL: some parts of the missing films become *below the minimum*. Add their steps to `QUALITY_LADDER_MOVIES` or `QUALITY_LADDER_SERIES` to keep them. Every film is searched again on Prowlarr with the ladder, the ones searched longest ago first (#219).
 
+## [0.74.1] - 2026-12-20
+
+### Fixed
+
+- **Missing films**: in *To improve*, the films not in the plan show their title on TMDB (in `TMDB_LANGUAGE`) instead of the title of the release all in lower case. The title is asked to TMDB when the film is searched on Prowlarr; until then, the title of your upload, with its capitals (#221).
+
 ## [0.74.0] - 2026-12-20
 
 ### New

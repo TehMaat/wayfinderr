@@ -37,6 +37,8 @@ export interface BestResolution {
   ranking: number;
   /** ISO time of the search; "" for a film not searched because the user has the best there is. */
   checkedAt: string;
+  /** The film's title on TMDB (in TMDB_LANGUAGE), "" when not known. */
+  title: string;
 }
 
 /** A best release as a film shows it: with the best of the user's uploads, and whether the one found is better. */
@@ -170,7 +172,7 @@ export const matches = (f: Film, r: ProwlarrRelease): boolean => {
  * releases of the film were found. Up to a Remux: the full discs are not counted.
  */
 export const bestOf = (f: Film, found: ProwlarrRelease[], checkedAt: string, ladder: Ladder): BestResolution => {
-  const b: BestResolution = { film: f.key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: rankingOf(ladder), checkedAt };
+  const b: BestResolution = { film: f.key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: rankingOf(ladder), checkedAt, title: '' };
   let topGrade = NONE;
   for (const r of found) {
     if (!matches(f, r) || UPSCALE.test(r.title) || isFullDisc(r)) continue;
@@ -196,7 +198,7 @@ const annotate = (fm: Film, b: BestResolution, ladder: Ladder): AnnotatedBest =>
 
 /** A film the user has in the best there is: not searched, it gets its own resolution and type. */
 const notSearched = (key: string, ladder: Ladder): BestResolution => ({
-  film: key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: rankingOf(ladder), checkedAt: '',
+  film: key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: rankingOf(ladder), checkedAt: '', title: '',
 });
 
 /**

@@ -41,6 +41,7 @@ const prisma = new PrismaClient();
 // One client for the checks and the uploads: they share its pace, the tracker's limit is per user
 const tracker = new Unit3dClient(s.UNIT3D_URL, s.UNIT3D_API_KEY);
 const plan = new PlanStore(prisma);
+const tmdb = new TmdbClient(data.tmdb.key, data.tmdb.url, data.tmdb.language);
 
 /** The user's uploads now, kept for the plan, whose films uploaded become done. */
 const fetchUploads = async (signal: AbortSignal): Promise<TrackerUpload[]> => {
@@ -56,7 +57,7 @@ const checker = new Checker({
   store: new PrismaGapStore(prisma),
   uploads: (signal) => fetchUploads(signal ?? stop.signal),
   tracker,
-  tmdb: new TmdbClient(data.tmdb.key, data.tmdb.url, data.tmdb.language),
+  tmdb,
   mdblist: s.MDBLIST_API_KEY ? new MdbListClient(s.MDBLIST_API_KEY) : null,
   site: s.UNIT3D_URL,
   at: data.at,
@@ -64,8 +65,13 @@ const checker = new Checker({
   log,
 });
 const finder = data.prowlarr
-  ? new Finder(new PrismaFinderStore(prisma), new ProwlarrClient(data.prowlarr.url, data.prowlarr.key), data.prowlarr.recheckMs, (state) =>
-      post({ type: 'prowlarr', state })
+  ? new Finder(
+      new PrismaFinderStore(prisma),
+      new ProwlarrClient(data.prowlarr.url, data.prowlarr.key),
+      data.prowlarr.recheckMs,
+      (state) => post({ type: 'prowlarr', state }),
+      // The title to show in "To improve" (issue #221), asked to TMDB once per film
+      data.tmdb.key ? async (id, signal) => (await tmdb.movie(id, signal)).title : null
     )
   : null;
 if (finder) finder.ladder = laddersOf(s).movies;
