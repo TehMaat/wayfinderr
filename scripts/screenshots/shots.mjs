@@ -27,7 +27,7 @@ export const shots = [
     },
   },
   {
-    // A version to choose: the rip says Extended, bookrr Theatrical
+    // A version to choose: the rip says Extended, the Plan Theatrical
     name: 'release-version',
     path: async (api) => {
       const { uploads } = await api('/api/uploads?limit=50');
@@ -147,7 +147,7 @@ export const shots = [
     path: '/publish/missing?tab=sagas',
     prepare: async (page, tx) => {
       await page.getByRole('button', { name: tx('Publishing settings') }).click();
-      await page.getByRole('dialog').getByLabel(tx('bookrr address')).waitFor();
+      await page.getByRole('dialog').getByLabel(tx('Tracker address')).waitFor();
       await page.waitForTimeout(600);
     },
   },
@@ -163,6 +163,8 @@ export const shots = [
   // The release plan (issue #206)
   { name: 'publish-plan', path: '/publish/plan' },
   { name: 'publish-plan', path: '/publish/plan', theme: 'light' },
+  // A finished film ripped and uploaded here: links to its rip and its upload (issue #212)
+  { name: 'publish-plan-done', path: '/publish/plan?tab=done' },
   {
     name: 'publish-plan-add',
     path: '/publish/plan',

@@ -27,7 +27,7 @@ Setup and login set the session cookie `wayfinderr_session`: HttpOnly, SameSite=
 | 403 | `auth_password_change_required` | The user must choose a new password first (created or reset by an administrator): only `/api/auth/*` works until then |
 | 403 | `auth_admin_required` | A route for administrators only (`/api/users`, `/api/access`) |
 
-**API key.** Each user has an API key of their own. Other services (bookrr) and scripts send it in the `X-Api-Key` header instead of the cookie: it works like a login of that user on every `/api` route and on the WebSocket, and never expires. The user sees it in the account menu (**API key**) and regenerates it there; an administrator can regenerate it from the Users page without seeing it. The old key stops working at once, and so does the key of a disabled or deleted user. When the header is sent it alone decides: a wrong key is refused even with a valid cookie. `reset-auth` deletes every key.
+**API key.** Each user has an API key of their own. Scripts and other services send it in the `X-Api-Key` header instead of the cookie: it works like a login of that user on every `/api` route and on the WebSocket, and never expires. The user sees it in the account menu (**API key**) and regenerates it there; an administrator can regenerate it from the Users page without seeing it. The old key stops working at once, and so does the key of a disabled or deleted user. When the header is sent it alone decides: a wrong key is refused even with a valid cookie. `reset-auth` deletes every key.
 
 ```bash
 curl -H "X-Api-Key: $WAYFINDERR_API_KEY" http://localhost:3001/api/source-torrents
@@ -576,7 +576,7 @@ The version (*Extended*, *Director's Cut*…) the release name starts from, chos
   "toChoose": true,
   "sources": [
     { "origin": "rip", "version": "Extended", "from": "Orbita.Silenziosa.2010.COMPLETE.BLURAY-XYZ" },
-    { "origin": "torrent", "version": "Theatrical", "from": "bookrr" }
+    { "origin": "torrent", "version": "Theatrical", "from": "plan" }
   ]
 }
 ```
@@ -747,7 +747,7 @@ The source .torrent kept, as a download (`application/x-bittorrent`); `404` when
 
 ### Source .torrent Files Sent Beforehand
 
-The source torrent's .torrent, sent before its upload exists: by [bookrr](https://github.com/TehMaat/bookrr) once the download is complete, or by hand (**Clients** page, *Source .torrent files*). Each one is kept for good and copied into its upload (`torrentFileName`, plus `torrentHash`, `torrentName` and `torrentTracker` when the upload has none yet):
+The source torrent's .torrent, sent before its upload exists: by the release plan (`origin: "plan"`) when it sends the film to a client, by a script, or by hand (**Clients** page, *Source .torrent files*). Each one is kept for good and copied into its upload (`torrentFileName`, plus `torrentHash`, `torrentName` and `torrentTracker` when the upload has none yet):
 
 - as soon as the rip of its download is done: the upload of a rip whose download (`downloadName`, the torrent's folder or file in the downloads) has the torrent's name, the same exact match the torrent cleanup makes with the torrents in the clients;
 - for a file in the watch folder that comes from no rip: when the folder (or the file, with or without `.mkv`) it sits in at the top of the watch folder has the torrent's name;
@@ -756,7 +756,7 @@ The source torrent's .torrent, sent before its upload exists: by [bookrr](https:
 Names are compared exactly; two stored torrents with the same name copy neither. The torrent cleanup then looks for that very hash in every client: found, a certain match (score 100, removed as usual once the upload is on a server); in none, `REMOVED`.
 
 ```
-POST /api/source-torrents?name=Orbita.Silenziosa.torrent&tmdbId=900002&label=video&origin=bookrr
+POST /api/source-torrents?name=Orbita.Silenziosa.torrent&tmdbId=900002&label=video&origin=plan
 Content-Type: application/x-bittorrent
 ```
 
@@ -779,7 +779,7 @@ Every stored torrent, the last first, or one by its v1 info hash (`404` when it 
   "tmdbId": 438631,
   "label": "video",
   "version": "Extended",
-  "origin": "bookrr",
+  "origin": "plan",
   "attachedAt": "2026-11-08T10:47:00.364Z",
   "createdAt": "2026-11-08T10:46:30.226Z",
   "updatedAt": "2026-11-08T10:47:00.364Z",
@@ -832,7 +832,7 @@ The media analysis (video, the best audio codec of each language, subtitles, lan
   },
   "defaults": { "title": "La città sommersa", "year": "2019", "version": "Extended", "remux": true },
   "versions": ["Theatrical", "Extended", "Director's Cut", ...],
-  "version": { "version": "Extended", "origin": "torrent", "from": "bookrr", "toChoose": false, "sources": [...] },
+  "version": { "version": "Extended", "origin": "torrent", "from": "plan", "toChoose": false, "sources": [...] },
   "suggestedVersion": null,
   "rip": { "tmdbId": 900001, "title": "La città sommersa", "year": 2019 },
   "remotePath": "/home/user/uploads/La Città Sommersa (2019).mkv",
@@ -1294,7 +1294,7 @@ A pair:
 
 ### Planned Pairs
 
-A pair planned before its two files arrive: by hand (*Plan a pair…* on the Merge page), or by [bookrr](https://github.com/TehMaat/bookrr) when it sends the two torrents of a merge to the client. Each file is held as it arrives (`holdKind: "PLANNED"`), without looking for a twin; once both are there the pair is created and analyzed as with `POST /api/merge/pairs`. The merge itself still waits for a confirmation.
+A pair planned before its two files arrive: by hand (*Plan a pair…* on the Merge page), by the release plan (`origin: "plan"`) when it sends the two torrents of a merge to the client, or by a script. Each file is held as it arrives (`holdKind: "PLANNED"`), without looking for a twin; once both are there the pair is created and analyzed as with `POST /api/merge/pairs`. The merge itself still waits for a confirmation.
 
 ```
 POST /api/merge/plans
@@ -1311,7 +1311,7 @@ X-Api-Key: <the API key>
   "tmdbId": 438631,
   "originalLanguage": "en",
   "version": "Extended",
-  "origin": "bookrr"
+  "origin": "plan"
 }
 ```
 
@@ -1331,9 +1331,9 @@ A new file is a side of a plan when:
 - its upload has the side's info hash: its source .torrent was sent beforehand (`POST /api/source-torrents`), so the hash is copied into the upload as it arrives;
 - or the download it comes from has the side's `name`, or the name the torrent with the side's `infoHash` has in a client (its folder, or its file) or as a .torrent sent beforehand. The download a file comes from is its rip's download (`downloadName`), else the folder (or the file, with or without `.mkv`) it sits in at the top of the watch folder. Names are compared exactly.
 
-So bookrr can send just the two info hashes as it adds the torrents: the names are read from the clients when the files arrive. Files already there when the plan is made (by hash or by name) are held for it at once, and paired right away when both are.
+So a script can send just the two info hashes as it adds the torrents: the names are read from the clients when the files arrive. Files already there when the plan is made (by hash or by name) are held for it at once, and paired right away when both are.
 
-**Response:** `201` the plan, `200` the plan already there when the same two downloads are planned again (bookrr sending twice); `400` for a bad body (not two files, a side without hash, name, rip or upload, a bad hash or language, the same download twice); `404` an unknown rip or upload; `409` with merging off, a download already in another open plan, or a file given that cannot wait (uploading, on a server, in a pair being analyzed).
+**Response:** `201` the plan, `200` the plan already there when the same two downloads are planned again (sent twice); `400` for a bad body (not two files, a side without hash, name, rip or upload, a bad hash or language, the same download twice); `404` an unknown rip or upload; `409` with merging off, a download already in another open plan, or a file given that cannot wait (uploading, on a server, in a pair being analyzed).
 
 ```
 GET /api/merge/plans
@@ -1369,7 +1369,7 @@ A plan:
   ],
   "tmdbId": 438631,
   "originalLanguage": "en",
-  "origin": "bookrr",
+  "origin": "plan",
   "pairId": null,
   "message": null,
   "createdAt": "2026-11-11T10:55:13.695Z",
@@ -1411,7 +1411,7 @@ The missing films of what you uploaded to a UNIT3D tracker and the plan of the f
 GET /api/publish
 ```
 
-**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `BOOKRR_URL`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr).
+**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr).
 
 ### Publishing Settings
 
@@ -1422,7 +1422,7 @@ PUT /api/publish/settings
 
 Administrators only. **Response (GET):** `{ "settings": [{ "key": "UNIT3D_URL", "value": "https://tracker.example.org", "secret": false, "set": true, "locked": true }, …], "tmdb": true }`. A key (`secret`) is never sent back: `value` is `""`, `set` says whether there is one. `locked`: given by its environment variable, which wins: it cannot be changed here. `tmdb`: `TMDB_API_KEY` is set.
 
-**Body (PUT):** the settings to change, `{ "BOOKRR_URL": "http://192.0.2.10:8080", "MDBLIST_API_KEY": "…" }`; `""` removes the saved value. Addresses must be `http(s)`, `PUBLISH_CHECK_AT` a time of day (`03:00`). The worker thread starts again with them. **Response:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 for an unknown or locked setting, or an invalid value.
+**Body (PUT):** the settings to change, `{ "PROWLARR_URL": "http://192.0.2.10:9696", "MDBLIST_API_KEY": "…" }`; `""` removes the saved value. Addresses must be `http(s)`, `PUBLISH_CHECK_AT` a time of day (`03:00`). The worker thread starts again with them. **Response:** 200 OK `{ "settings": [...], "status": { ... } }`; 400 for an unknown or locked setting, or an invalid value.
 
 ### Missing Films
 
@@ -1566,7 +1566,7 @@ GET /api/publish/plan
 }
 ```
 
-`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from bookrr every 15 minutes, the last ones kept when bookrr does not answer: `tracker.error`); `others`: the torrents of others on the tracker, from the last check of sagas and lists.
+`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the torrents of others on the tracker, from the last check of sagas and lists.
 
 ```
 GET    /api/publish/plan/lookup?q=900901

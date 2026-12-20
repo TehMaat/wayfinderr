@@ -4,7 +4,7 @@
  * (checker.go, series.go, sagas.go, lists.go). It runs in the worker thread of the publishing
  * module (see worker.ts), so the web server never waits on the tracker or TMDB.
  */
-import { TrackerUpload } from './bookrr.js';
+import { TrackerUpload } from './unit3d.js';
 import {
   FORMAT,
   Group,
@@ -40,7 +40,7 @@ export interface CheckState {
 
 export interface CheckerDeps {
   store: GapStore;
-  /** The user's uploads still on the tracker (from bookrr). */
+  /** The user's uploads on the tracker. */
   uploads: (signal?: AbortSignal) => Promise<TrackerUpload[]>;
   tracker: Unit3dClient;
   tmdb: TmdbClient;

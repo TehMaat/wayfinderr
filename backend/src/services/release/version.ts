@@ -5,8 +5,8 @@
  *
  * - the upload itself, by hand (or the last name confirmed in the rename dialog): it wins;
  * - its rip, chosen on the Rips page;
- * - its source .torrent, sent by bookrr with the film's version;
- * - its merge plan (sent by bookrr), and for a merged file the versions of its two files.
+ * - its source .torrent, sent by the release plan with the film's version;
+ * - its merge plan (made by the release plan), and for a merged file the versions of its two files.
  *
  * When those agree the version is theirs; when they disagree nothing wins: the
  * upload has a version to choose, and the rename waits for it. What the file

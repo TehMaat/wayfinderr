@@ -1,8 +1,7 @@
 /**
- * The UNIT3D tracker for the publishing module (issue #205): who the API key belongs to and every
- * torrent of a film, a series or a saga, to know what is already there. Ported from bookrr's
- * internal/unit3d (uploads.go and the requests of unit3d.go). The user's own uploads are not read
- * here: they come from bookrr (GET /api/releases), which keeps the release history.
+ * The UNIT3D tracker for the publishing module (issue #205): who the API key belongs to, the user's
+ * own uploads (issue #211) and every torrent of a film, a series or a saga, to know what is already
+ * there. Ported from bookrr's internal/unit3d (uploads.go and the requests of unit3d.go).
  */
 import { Pacer, RateLimitError, networkError, requestSignal, retryAfter } from './http.js';
 
@@ -24,6 +23,21 @@ export interface TrackerTorrent {
   createdAt: string; // ISO 8601 when the tracker's format is understood
   detailsLink: string;
   mediaInfo: string; // MediaInfo report, when the uploader gave one
+}
+
+/** An upload of the user on the tracker. */
+export interface TrackerUpload {
+  id: number;
+  name: string;
+  category: string;
+  type: string;
+  resolution: string;
+  tmdbId: number;
+  imdbId: number;
+  tvdbId: number;
+  personalRelease: boolean;
+  createdAt: string;
+  detailsLink: string;
 }
 
 /** A number, a numeric string ("12", "tt0111161"), null or "": 0 when unknown. */
@@ -124,6 +138,33 @@ export class Unit3dClient {
     const name = (res.username || res.data?.username || res.data?.attributes?.username || '').trim();
     if (!name) throw new Error('the tracker did not give the username (/api/user)');
     return name;
+  }
+
+  /**
+   * Every torrent the user uploaded, anonymous ones included (the tracker shows them because the
+   * request comes from their uploader), oldest first.
+   */
+  async uploads(signal?: AbortSignal): Promise<TrackerUpload[]> {
+    const username = await this.username(signal);
+    const torrents = await this.filter({ uploader: username }, username, undefined, signal);
+    const byId = new Map<number, TrackerUpload>();
+    for (const t of torrents) {
+      if (byId.has(t.id)) continue;
+      byId.set(t.id, {
+        id: t.id,
+        name: t.name,
+        category: t.category,
+        type: t.type,
+        resolution: t.resolution,
+        tmdbId: t.tmdbId,
+        imdbId: t.imdbId,
+        tvdbId: t.tvdbId,
+        personalRelease: t.personalRelease,
+        createdAt: t.createdAt,
+        detailsLink: t.detailsLink,
+      });
+    }
+    return [...byId.values()].sort((a, b) => a.id - b.id);
   }
 
   /** Every torrent with this TMDB id (a film or a series: the caller tells them apart by category). */

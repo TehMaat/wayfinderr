@@ -29,7 +29,7 @@ afterEach(() => mock.restoreAll());
 test('the rip and bookrr agree: their version', async () => {
   fakeDb({
     rips: { '/watch/Orbita.Silenziosa.mkv': [{ version: 'Extended', downloadName: 'Orbita.Silenziosa.2010' }] },
-    torrents: { abc: { version: 'extended', origin: 'bookrr', fileName: 'Orbita.torrent' } },
+    torrents: { abc: { version: 'extended', origin: 'plan', fileName: 'Orbita.torrent' } },
   });
   const v = await releaseVersionOf(upload({ torrentHash: 'ABC' }));
   assert.equal(v.version, 'Extended');
@@ -41,7 +41,7 @@ test('the rip and bookrr agree: their version', async () => {
 test('the rip and bookrr disagree: to choose, unless chosen on the upload', async () => {
   fakeDb({
     rips: { '/watch/Orbita.Silenziosa.mkv': [{ version: 'Extended', downloadName: 'Orbita.Silenziosa.2010' }] },
-    torrents: { abc: { version: 'Theatrical', origin: 'bookrr', fileName: 'Orbita.torrent' } },
+    torrents: { abc: { version: 'Theatrical', origin: 'plan', fileName: 'Orbita.torrent' } },
   });
   assert.equal((await releaseVersionOf(upload({ torrentHash: 'abc' }))).toChoose, true);
   const chosen = await releaseVersionOf(upload({ torrentHash: 'abc', version: 'Extended' }));
@@ -53,9 +53,9 @@ test("a merged file: its plan's version and its two files'", async () => {
   const a = upload({ id: 'a', filepath: '/watch/a.mkv', torrentHash: 'aaa' });
   const b = upload({ id: 'b', filepath: '/watch/b.mkv' });
   fakeDb({
-    torrents: { aaa: { version: "Director's Cut", origin: 'bookrr', fileName: 'a.torrent' } },
+    torrents: { aaa: { version: "Director's Cut", origin: 'plan', fileName: 'a.torrent' } },
     pairs: { out: [{ id: 'p1', uploadAId: 'a', uploadBId: 'b' }] },
-    planOfPair: { p1: { version: "Director's Cut", origin: 'bookrr' } },
+    planOfPair: { p1: { version: "Director's Cut", origin: 'plan' } },
     uploads: { a, b },
   });
   const v = await releaseVersionOf(upload({ id: 'out', filepath: '/watch/out.mkv' }));

@@ -96,7 +96,7 @@ function HoldAllSwitch() {
   );
 }
 
-/** Pairs planned before their files arrive (by hand or by bookrr), still waiting or not paired */
+/** Pairs planned before their files arrive (by hand, by the plan or a script), still waiting or not paired */
 function PlannedPairs({ plans }: { plans: MergePlan[] }) {
   return (
     <section className="flex flex-col gap-3">

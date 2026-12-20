@@ -269,7 +269,7 @@ export class TorrentCleanup extends EventEmitter {
   }
 
   private async matchAndSchedule(upload: Upload, clients: TorrentClient[]): Promise<void> {
-    // Its .torrent was sent beforehand (bookrr): the source is that very torrent
+    // Its .torrent was sent beforehand (the plan, a script, by hand): the source is that very torrent
     const sent = upload.torrentFileName ? await sourceTorrents.has(upload.torrentHash) : null;
     if (sent) {
       await this.matchSentTorrent(upload, clients, sent.infoHash, sent.origin);

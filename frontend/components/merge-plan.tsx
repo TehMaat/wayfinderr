@@ -97,7 +97,9 @@ export function MergePlanCard({ plan }: { plan: MergePlan }) {
         <Badge variant={plan.status === 'ERROR' ? 'destructive' : 'info'}>
           {plan.status === 'ERROR' ? t('Not paired') : t('Waiting for its files')}
         </Badge>
-        {plan.origin && <span className="text-xs text-muted-foreground">{t('from {origin}', { origin: plan.origin })}</span>}
+        {plan.origin && (
+          <span className="text-xs text-muted-foreground">{plan.origin === 'plan' ? t('from the Plan') : t('from {origin}', { origin: plan.origin })}</span>
+        )}
         {plan.version !== null && (
           <Badge variant="secondary">{t('Version {versionLabel}', { versionLabel: versionLabel(plan.version) })}</Badge>
         )}

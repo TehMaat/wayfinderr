@@ -117,10 +117,7 @@ Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni so
 |---|---|---|
 | `PUBLISH_ENABLED` | `false` | Accende il modulo: le pagine **Mancanti** e **Piano**, il controllo notturno e le ricerche su Prowlarr |
 | `UNIT3D_URL` | – | L'indirizzo del tracker, es. `https://tracker.example.org` |
-| `UNIT3D_API_KEY` | – | La tua chiave API sul tracker (impostazioni → chiave API): i torrent di una serie, di una saga, di un film |
-| `BOOKRR_URL` | – | L'indirizzo di bookrr, es. `http://192.0.2.10:8080`: i tuoi upload si leggono da lì (`GET /api/releases`) |
-| `BOOKRR_USER` | – | L'utente di bookrr, se ne chiede uno |
-| `BOOKRR_PASSWORD` | – | La password di bookrr |
+| `UNIT3D_API_KEY` | – | La tua chiave API sul tracker (impostazioni → chiave API): i tuoi upload e i torrent di una serie, di una saga, di un film |
 | `MDBLIST_API_KEY` | – | Chiave di mdblist.com (preferenze dell'account): solo per le collezioni dalle liste di MDBList |
 | `PROWLARR_URL` | – | L'indirizzo di Prowlarr, es. `http://192.0.2.10:9696`: la versione migliore di ogni film, e i dischi completi del piano |
 | `PROWLARR_API_KEY` | – | La chiave API di Prowlarr (Settings → General) |
@@ -180,7 +177,7 @@ osservata.
 | **Merge** → *Scelte* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
 | **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |
-| **Mancanti** → impostazioni (amministratori) | Impostazioni di tracker, bookrr, MDBList e Prowlarr (`UNIT3D_*`, `BOOKRR_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
+| **Mancanti** → impostazioni (amministratori) | Impostazioni di tracker, MDBList e Prowlarr (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
 | **Mancanti** | Qualità minima, gruppi di release bannati, liste seguite su MDBList, le scelte su ogni parte |
 | **Piano** | I film da pubblicare, la loro versione e i loro .torrent; in **Scarica**, il client, la categoria, i tag e la cartella dove vanno le sorgenti di solito ([Guida](usage.md#piano)) |
 | Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), collega o scollega il tuo account OIDC, uscita da tutti i dispositivi (i tuoi) |

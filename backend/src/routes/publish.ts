@@ -429,7 +429,7 @@ router.put('/plan/send-defaults', async (req: Request, res: Response) => {
   }
 });
 
-// POST read the user's uploads from bookrr now, and where the downloads are on the clients
+// POST read the user's uploads from the tracker now, and where the downloads are on the clients
 router.post('/plan/refresh', async (req: Request, res: Response) => {
   publish.readTracker();
   try {

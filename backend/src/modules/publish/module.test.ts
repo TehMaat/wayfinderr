@@ -21,15 +21,15 @@ const fakePrisma = () => {
 test('settings: the environment wins and locks, else the GUI, else the default; keys never shown', async () => {
   const { rows, prisma } = fakePrisma();
   const env = { UNIT3D_URL: 'https://tracker.example.invalid', UNIT3D_API_KEY: '' };
-  await saveSettings(prisma, { BOOKRR_URL: 'http://192.0.2.10:8080/', UNIT3D_API_KEY: 'segreta', PUBLISH_CHECK_AT: '3:30' }, env);
-  assert.equal(rows.get('publish_setting_BOOKRR_URL'), 'http://192.0.2.10:8080');
+  await saveSettings(prisma, { PROWLARR_URL: 'http://192.0.2.10:9696/', UNIT3D_API_KEY: 'segreta', PUBLISH_CHECK_AT: '3:30' }, env);
+  assert.equal(rows.get('publish_setting_PROWLARR_URL'), 'http://192.0.2.10:9696');
   assert.equal(rows.get('publish_setting_PUBLISH_CHECK_AT'), '03:30');
 
   const s = await readSettings(prisma, env);
-  assert.deepEqual([s.UNIT3D_URL, s.UNIT3D_API_KEY, s.BOOKRR_URL, s.MDBLIST_API_KEY, s.PUBLISH_CHECK_AT], [
+  assert.deepEqual([s.UNIT3D_URL, s.UNIT3D_API_KEY, s.PROWLARR_URL, s.MDBLIST_API_KEY, s.PUBLISH_CHECK_AT], [
     'https://tracker.example.invalid',
     'segreta',
-    'http://192.0.2.10:8080',
+    'http://192.0.2.10:9696',
     '',
     '03:30',
   ]);
@@ -41,7 +41,9 @@ test('settings: the environment wins and locks, else the GUI, else the default; 
   // Locked by the environment, unknown, invalid: refused; "" removes the saved value
   await assert.rejects(saveSettings(prisma, { UNIT3D_URL: 'https://other.example.invalid' }, env), SettingsError);
   await assert.rejects(saveSettings(prisma, { NOPE: 'x' }, env), SettingsError);
-  await assert.rejects(saveSettings(prisma, { BOOKRR_URL: 'ftp://192.0.2.10' }, env), SettingsError);
+  await assert.rejects(saveSettings(prisma, { PROWLARR_URL: 'ftp://192.0.2.10' }, env), SettingsError);
+  // bookrr is no longer a setting: the uploads come from the tracker (issue #211)
+  await assert.rejects(saveSettings(prisma, { BOOKRR_URL: 'http://192.0.2.10:8080' }, env), SettingsError);
   await assert.rejects(saveSettings(prisma, { PUBLISH_CHECK_AT: '25:00' }, env), SettingsError);
   await saveSettings(prisma, { UNIT3D_API_KEY: '' }, env);
   assert.equal(rows.has('publish_setting_UNIT3D_API_KEY'), false);

@@ -228,11 +228,14 @@ export function RipTable({
   rips,
   onChoose,
   selection,
+  highlight = null,
 }: {
   rips: Rip[];
   onChoose: (rip: Rip) => void;
   /** Checkboxes to pick rows for removing many at once */
   selection?: Selection;
+  /** A rip opened from elsewhere (/rips?rip=…, issue #212): shown out of the others */
+  highlight?: string | null;
 }) {
   const layout = useColumnLayout(selection ? COLUMNS : COLUMNS_NO_SELECT, {
     storageKey: 'rips',
@@ -266,10 +269,12 @@ export function RipTable({
             {rips.map((rip) => (
               <tr
                 key={rip.id}
+                data-rip={rip.id}
                 className={cn(
                   'border-b border-border/60 transition-colors last:border-0 hover:bg-accent/50 [&>td]:h-14 [&>td]:px-3',
                   rip.status === 'NEEDS_ATTENTION' && 'bg-warning/[0.04]',
-                  selection?.has(rip.id) && 'bg-primary/[0.06]'
+                  selection?.has(rip.id) && 'bg-primary/[0.06]',
+                  highlight === rip.id && 'bg-primary/10 ring-2 ring-inset ring-primary'
                 )}
               >
                 {selection && (
@@ -309,10 +314,12 @@ export function RipTable({
         {rips.map((rip) => (
           <div
             key={rip.id}
+            data-rip={rip.id}
             className={cn(
               'space-y-2.5 p-3',
               rip.status === 'NEEDS_ATTENTION' && 'bg-warning/[0.04]',
-              selection?.has(rip.id) && 'bg-primary/[0.06]'
+              selection?.has(rip.id) && 'bg-primary/[0.06]',
+              highlight === rip.id && 'bg-primary/10 ring-2 ring-inset ring-primary'
             )}
           >
             <div className="flex items-start justify-between gap-3">

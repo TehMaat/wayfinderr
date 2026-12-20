@@ -351,7 +351,7 @@ model SourceTorrent {
   tmdbId     Int?
   label      String?   // what it is for, e.g. "video", "audio ITA" (a merge's two sources)
   version    String?   // the film's version for the release name (Extended...): null not given, "" none
-  origin     String?   // who sent it: "bookrr", or null by hand
+  origin     String?   // who sent it: "plan" (the release plan), a script's name, or null by hand
   attachedAt DateTime? // last copied into an upload
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -379,7 +379,7 @@ model MergePlan {
   tmdbId           Int?
   originalLanguage String?   // passed to the pair (else from the rip or TMDB)
   version          String?   // the film's version for the release name of the merged file: null not given, "" none
-  origin           String?   // who planned it: "bookrr", or null by hand
+  origin           String?   // who planned it: "plan" (the release plan), a script's name, or null by hand
   pairId           String?   // the pair, once created
   message          String?   // why the pair could not be created
   createdAt        DateTime  @default(now())

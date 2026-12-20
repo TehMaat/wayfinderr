@@ -118,7 +118,7 @@ function TrackerTorrent({ upload }: { upload: Upload }) {
 
 /**
  * The version the rename starts from, chosen beforehand (issue #108): on the file, its
- * rip, by bookrr; to choose when those disagree. Not shown once nothing was chosen.
+ * rip, in the plan; to choose when those disagree. Not shown once nothing was chosen.
  */
 function VersionLine({ upload }: { upload: Upload }) {
   const [open, setOpen] = useState(false);

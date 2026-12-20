@@ -15,7 +15,10 @@ import type { FromWorker, ToWorker, WorkerData } from './protocol.js';
 import { minutesOf, readSettings, type PublishSettings } from './settings.js';
 
 /** The settings a check cannot do without; the MDBList key only adds the lists. */
-const REQUIRED = ['UNIT3D_URL', 'UNIT3D_API_KEY', 'BOOKRR_URL'] as const;
+const REQUIRED = ['UNIT3D_URL', 'UNIT3D_API_KEY'] as const;
+
+/** Settings no longer used: the uploads come from the tracker (issue #211). */
+export const REMOVED_SETTINGS = ['BOOKRR_URL', 'BOOKRR_USER', 'BOOKRR_PASSWORD'] as const;
 
 export interface PublishStatus {
   enabled: boolean;
@@ -84,6 +87,9 @@ export class PublishService extends EventEmitter {
   }
 
   async start() {
+    for (const key of REMOVED_SETTINGS) {
+      if ((process.env[key] ?? '').trim()) logger.warn({ var: key }, 'Variable no longer used: your uploads are read from the tracker, remove it');
+    }
     if (!this.enabled()) return;
     this.stopping = false;
     await this.opts.enableWal().catch((err: Error) => logger.warn({ err: err.message }, 'Could not switch the database to WAL'));
@@ -105,7 +111,7 @@ export class PublishService extends EventEmitter {
     return true;
   }
 
-  /** The plan (issue #206): reads the user's uploads from bookrr now. */
+  /** The plan (issue #206): reads the user's uploads from the tracker now. */
   readTracker(): boolean {
     if (!this.worker) return false;
     this.post({ type: 'plan-tracker' });

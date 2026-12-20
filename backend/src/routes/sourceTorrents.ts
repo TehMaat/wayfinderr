@@ -3,7 +3,7 @@ import { parseTmdbId, SourceTorrentError, sourceTorrents } from '../services/sou
 import logger from '../config/logger.js';
 
 /**
- * Source torrents' .torrent files sent before their upload exists (bookrr, by hand):
+ * Source torrents' .torrent files sent before their upload exists (the plan, scripts, by hand):
  * see services/sourceTorrents.ts. Login or API key, like every /api route.
  */
 const router = Router();

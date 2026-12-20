@@ -455,7 +455,7 @@ export type MergeChoiceSettings = Record<MergeSettingChoiceName, string>;
 // Dyadrr's video check (--video-check): off, a diagnosis of a refusal, or the offset of the merge
 export type MergeVideoCheck = 'off' | 'diagnose' | 'merge';
 
-// A source torrent's .torrent sent before its upload exists (bookrr, by hand): copied
+// A source torrent's .torrent sent before its upload exists (the plan, a script, by hand): copied
 // into its upload once the rip of its download is done (GET /api/source-torrents)
 export interface SourceTorrent {
   infoHash: string;
@@ -466,13 +466,13 @@ export interface SourceTorrent {
   tmdbId: number | null;
   label: string | null;
   version: string | null; // the film's version for the release name: null not given, "" none
-  origin: string | null; // "bookrr", null by hand
+  origin: string | null; // "plan", a script's name, null by hand
   attachedAt: string | null;
   createdAt: string;
   uploadIds: string[]; // the uploads it was copied into
 }
 
-// A pair planned before its files arrive (by hand, or by bookrr): each side is a download,
+// A pair planned before its files arrive (by hand, by the plan or a script): each side is a download,
 // by its torrent's info hash and/or its name, held as it arrives; paired once both are there
 export type MergePlanStatus = 'WAITING' | 'PAIRED' | 'ERROR';
 
@@ -492,7 +492,7 @@ export interface MergePlan {
   tmdbId: number | null;
   originalLanguage: string | null;
   version: string | null; // the film's version for the merged file's release name: null not given, "" none
-  origin: string | null; // "bookrr", null by hand
+  origin: string | null; // "plan", a script's name, null by hand
   pairId: string | null;
   message: string | null;
   createdAt: string;

@@ -25,7 +25,7 @@ const KEYS = {
 export const ROLES = ['ADMIN', 'USER'] as const;
 export type Role = (typeof ROLES)[number];
 
-// Header other services (bookrr, scripts) send the API key in
+// Header scripts and other services send the API key in
 export const API_KEY_HEADER = 'x-api-key';
 
 export const SESSION_COOKIE = 'wayfinderr_session';

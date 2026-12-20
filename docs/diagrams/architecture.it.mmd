@@ -15,8 +15,7 @@ flowchart LR
     Q["qBittorrent<br/><i>API della WebUI · download</i><br/>pulizia dei torrent, pubblicazione locale"]
     T["TMDB<br/><i>titoli dei film in ogni lingua</i><br/>nomi dei file, confronto dei nomi"]
     Q2["qBittorrent di un'altra macchina<br/><i>facoltativo · solo ricerca, mai modificato</i><br/>gemelli per un merge, copiati via SSH"]:::opt
-    UT["Tracker UNIT3D<br/><i>facoltativo · chiave API</i><br/>torrent di serie, saghe, film"]:::opt
-    BK["bookrr<br/><i>facoltativo · gli upload dell'utente</i><br/>GET /api/releases"]:::opt
+    UT["Tracker UNIT3D<br/><i>facoltativo · chiave API</i><br/>i tuoi upload, torrent di serie, saghe, film"]:::opt
     ML["MDBList<br/><i>facoltativo · liste di film</i>"]:::opt
     PR["Prowlarr<br/><i>facoltativo · i tuoi indexer</i><br/>la versione migliore, i Full Disc"]:::opt
     O["Provider OIDC<br/><i>facoltativo · Authentik, Keycloak…</i><br/>accesso degli utenti che l'hanno collegato"]:::opt
@@ -27,7 +26,6 @@ flowchart LR
   K -- "avvia, messaggi" --> PW
   PW --> DB
   PW -- "API HTTP" --> UT
-  PW -- "API HTTP" --> BK
   PW -- "API HTTP" --> ML
   PW -- "API HTTP" --> T
   PW -- "API HTTP" --> PR

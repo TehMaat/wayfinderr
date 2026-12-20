@@ -409,9 +409,6 @@ export function ListsDialog({
 const FIELDS: { key: string; label: string; hint?: string; placeholder?: string }[] = [
   { key: 'UNIT3D_URL', label: tk('Tracker address'), placeholder: 'https://tracker.example.invalid' },
   { key: 'UNIT3D_API_KEY', label: tk('Tracker API key') },
-  { key: 'BOOKRR_URL', label: tk('bookrr address'), hint: tk('Your uploads are read from bookrr'), placeholder: 'http://192.0.2.10:8080' },
-  { key: 'BOOKRR_USER', label: tk('bookrr user') },
-  { key: 'BOOKRR_PASSWORD', label: tk('bookrr password') },
   { key: 'MDBLIST_API_KEY', label: tk('MDBList API key'), hint: tk('Only for the collections from MDBList') },
   { key: 'PROWLARR_URL', label: tk('Prowlarr address'), hint: tk('Used by the plan'), placeholder: 'http://192.0.2.10:9696' },
   { key: 'PROWLARR_API_KEY', label: tk('Prowlarr API key') },

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import {
   ArrowRight,
+  ArrowUpRight,
   CalendarClock,
   CheckCircle2,
   Circle,
@@ -31,6 +32,7 @@ import {
   Trash2,
   TriangleAlert,
   Undo2,
+  Upload as UploadIcon,
 } from 'lucide-react';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -73,6 +75,8 @@ const STATUS: Record<PlanStatus, { label: string; variant: NonNullable<BadgeProp
 };
 
 /** Where its sources stand: sent to a client, or downloaded. */
+/** Whether a film went through Wayfinderr: a rip, an upload or a pair of its .torrent files. */
+const passedHere = (e: PlanEntry) => e.torrents.some((x) => x.rip || x.upload) || Boolean(e.merge?.pair || e.merge?.output);
 const working = (e: PlanEntry) => e.status === 'downloaded' || (e.status === 'doing' && e.torrents.length > 0) || e.torrents.some((x) => x.sentAt);
 
 /** The source of a film in words: "Saga: Harbor Collection". */
@@ -89,7 +93,13 @@ interface Phase {
   /** 0 to 100, for the active one. */
   progress: number;
   detail: string;
+  /** Where it is in Wayfinderr: the rip or the upload (issue #212). */
+  href?: string;
 }
+
+/** The page of a rip, on its row of the list. */
+const ripHref = (id: string) => `/rips?rip=${encodeURIComponent(id)}`;
+const uploadHref = (id: string) => `/uploads/${id}`;
 
 const UPLOAD_ACTIVE = ['UPLOADING', 'QUEUED', 'PENDING', 'HELD'];
 const RIP_ACTIVE = ['QUEUED', 'UNPACKING', 'SCANNING', 'RIPPING', 'JOINING'];
@@ -112,14 +122,15 @@ function phasesOf(e: PlanEntry, x: PlanTorrent): Phase[] {
   let rip: Phase;
   if (x.rip) {
     const r = x.rip;
+    const href = ripHref(r.id);
     rip =
       r.status === 'DONE'
-        ? { label: t('Rip'), state: 'done', progress: 100, detail: t('done') }
+        ? { label: t('Rip'), state: 'done', progress: 100, detail: t('done'), href }
         : r.status === 'FAILED' || r.status === 'NEEDS_ATTENTION'
-          ? { label: t('Rip'), state: 'error', progress: 0, detail: tr(r.reason) || (r.status === 'FAILED' ? t('failed') : t('needs a choice')) }
+          ? { label: t('Rip'), state: 'error', progress: 0, detail: tr(r.reason) || (r.status === 'FAILED' ? t('failed') : t('needs a choice')), href }
           : RIP_ACTIVE.includes(r.status)
-            ? { label: t('Rip · {pct}%', { pct: r.progress }), state: 'active', progress: r.progress, detail: t('MakeMKV') }
-            : { label: t('Rip'), state: 'waiting', progress: 0, detail: t('waits for the download') };
+            ? { label: t('Rip · {pct}%', { pct: r.progress }), state: 'active', progress: r.progress, detail: t('MakeMKV'), href }
+            : { label: t('Rip'), state: 'waiting', progress: 0, detail: t('waits for the download'), href };
   } else {
     rip = x.upload
       ? { label: t('Rip'), state: 'skipped', progress: 0, detail: t('not needed') }
@@ -129,14 +140,15 @@ function phasesOf(e: PlanEntry, x: PlanTorrent): Phase[] {
   let upload: Phase;
   if (x.upload) {
     const u = x.upload;
+    const href = uploadHref(u.id);
     upload =
       u.status === 'COMPLETED' || u.status === 'MERGED'
-        ? { label: t('Upload'), state: 'done', progress: 100, detail: u.server ?? '' }
+        ? { label: t('Upload'), state: 'done', progress: 100, detail: u.server ?? '', href }
         : u.status === 'FAILED'
-          ? { label: t('Upload'), state: 'error', progress: 0, detail: t('failed') }
+          ? { label: t('Upload'), state: 'error', progress: 0, detail: t('failed'), href }
           : UPLOAD_ACTIVE.includes(u.status)
-            ? { label: u.status === 'UPLOADING' ? t('Upload · {pct}%', { pct: u.progress }) : t('Upload'), state: 'active', progress: u.progress, detail: u.server ?? t('queued') }
-            : { label: t('Upload'), state: 'waiting', progress: 0, detail: u.status.toLowerCase() };
+            ? { label: u.status === 'UPLOADING' ? t('Upload · {pct}%', { pct: u.progress }) : t('Upload'), state: 'active', progress: u.progress, detail: u.server ?? t('queued'), href }
+            : { label: t('Upload'), state: 'waiting', progress: 0, detail: u.status.toLowerCase(), href };
   } else {
     upload = { label: t('Upload'), state: 'waiting', progress: 0, detail: t('to the server with more free space') };
   }
@@ -175,7 +187,14 @@ function Pipeline({ phases }: { phases: Phase[] }) {
             {p.state === 'done' && <CheckCircle2 className="h-3.5 w-3.5 text-success" />}
             {p.state === 'active' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {p.state === 'error' && <TriangleAlert className="h-3.5 w-3.5" />}
-            {p.label}
+            {p.href ? (
+              <Link href={p.href} className="inline-flex items-center gap-1 hover:underline">
+                {p.label}
+                <ArrowUpRight className="h-3 w-3 opacity-60" />
+              </Link>
+            ) : (
+              p.label
+            )}
           </p>
           <p className="truncate text-xs text-muted-foreground" title={p.detail}>
             {p.detail}
@@ -183,6 +202,35 @@ function Pipeline({ phases }: { phases: Phase[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/**
+ * Where a film went in Wayfinderr (issue #212): the rip and the upload of each .torrent and the pair
+ * in Merge, each a link. Nothing when it did not pass from here.
+ */
+function WayfinderrLinks({ e, torrents, pair = true }: { e: PlanEntry; torrents: PlanTorrent[]; pair?: boolean }) {
+  const links: { href: string; label: string; title: string; icon: React.ReactNode }[] = [];
+  const role = (x: PlanTorrent) => (torrents.length > 1 && x.label ? ` (${x.label})` : '');
+  for (const x of torrents) {
+    if (x.rip) links.push({ href: ripHref(x.rip.id), label: t('Rip') + role(x), title: x.name, icon: <Disc3 className="h-3.5 w-3.5" /> });
+    if (x.upload) links.push({ href: uploadHref(x.upload.id), label: t('Upload') + role(x), title: x.upload.filename, icon: <UploadIcon className="h-3.5 w-3.5" /> });
+  }
+  const m = e.merge;
+  if (pair && m?.pair) links.push({ href: `/merge/pairs/${m.pair.id}`, label: t('Merge'), title: t('The pair in Merge'), icon: <Merge className="h-3.5 w-3.5" /> });
+  if (pair && m?.output) links.push({ href: uploadHref(m.output.id), label: t('Merged upload'), title: m.output.filename, icon: <UploadIcon className="h-3.5 w-3.5" /> });
+  if (links.length === 0) return null;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {links.map((l) => (
+        <Tooltip key={l.href + l.label} content={l.title}>
+          <Link href={l.href} className="inline-flex items-center gap-1 text-primary hover:underline">
+            {l.icon}
+            {l.label}
+          </Link>
+        </Tooltip>
+      ))}
+    </span>
   );
 }
 
@@ -215,6 +263,11 @@ function TorrentCard({ e, x, onMenu }: { e: PlanEntry; x: PlanTorrent; onMenu: R
         </span>
         <span className="shrink-0 tabular">{Math.floor(value)}%</span>
       </div>
+      {(x.rip || x.upload) && (
+        <div className="text-xs">
+          <WayfinderrLinks e={e} torrents={[x]} pair={false} />
+        </div>
+      )}
     </div>
   );
 }
@@ -251,6 +304,12 @@ function MergeBanner({ e, onRetry }: { e: PlanEntry; onRetry: () => void }) {
           <RefreshCw />
           {t('Plan it again')}
         </Button>
+      )}
+      {m.output && (
+        <Link href={uploadHref(m.output.id)} className="flex shrink-0 items-center gap-1 text-primary hover:underline">
+          {t('Open the upload')}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       )}
       {m.id && (
         <Link href={href} className="flex shrink-0 items-center gap-1 text-primary hover:underline">
@@ -538,10 +597,13 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
         </div>
       )}
 
-      {!open && (e.doneAt || e.uploads.length > 0) && (
-        <p className="text-xs text-muted-foreground">
-          {[e.doneAt && t('done {ago}', { ago: timeAgo(e.doneAt) }), e.releaseId && t('upload #{id} on the tracker', { id: e.releaseId })].filter(Boolean).join(' · ')}
-        </p>
+      {!open && (e.doneAt || e.uploads.length > 0 || passedHere(e)) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {[e.doneAt && t('done {ago}', { ago: timeAgo(e.doneAt) }), e.releaseId && t('upload #{id} on the tracker', { id: e.releaseId })].filter(Boolean).join(' · ')}
+          </span>
+          <WayfinderrLinks e={e} torrents={e.torrents} />
+        </div>
       )}
     </Card>
   );
@@ -575,14 +637,14 @@ function SetupStrip({ plan }: { plan: PlanResult }) {
           <span>
             <Chip icon={TriangleAlert} tone="warning">
               {plan.tracker.readAt
-                ? t('bookrr does not answer: uploads of {ago}', { ago: timeAgo(plan.tracker.readAt) })
-                : t('bookrr does not answer: uploads not read yet')}
+                ? t('The tracker does not answer: uploads of {ago}', { ago: timeAgo(plan.tracker.readAt) })
+                : t('The tracker does not answer: uploads not read yet')}
             </Chip>
           </span>
         </Tooltip>
       ) : (
         <Chip icon={Server} tone={plan.tracker.readAt ? 'ok' : 'neutral'}>
-          {plan.tracker.readAt ? t('Your uploads from bookrr, {ago}', { ago: timeAgo(plan.tracker.readAt) }) : t('Your uploads from bookrr: not read yet')}
+          {plan.tracker.readAt ? t('Your uploads on the tracker, {ago}', { ago: timeAgo(plan.tracker.readAt) }) : t('Your uploads on the tracker: not read yet')}
         </Chip>
       )}
       {plan.downloads.problems.length > 0 && (

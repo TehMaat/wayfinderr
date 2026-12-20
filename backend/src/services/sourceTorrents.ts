@@ -9,8 +9,8 @@ import { parseVersion } from './release/version.js';
 import { followSource } from './release/versionSources.js';
 
 /**
- * Source torrents' .torrent files sent before their upload exists: by bookrr, through
- * the API, once the download is complete, or by hand from the Clients page. Each one is
+ * Source torrents' .torrent files sent before their upload exists: by the release plan
+ * (modules/publish), by a script through the API, or by hand from the Clients page. Each one is
  * kept for good, and copied into its upload (torrentFileName, torrentFileData, and the
  * hash, name and tracker of the source torrent when the upload has none yet):
  *
@@ -202,7 +202,7 @@ class SourceTorrents extends EventEmitter {
     return true;
   }
 
-  /** Whether this hash was sent beforehand (by bookrr or by hand): the source for sure. */
+  /** Whether this hash was sent beforehand (by the plan, a script or by hand): the source for sure. */
   async has(infoHash: string | null | undefined): Promise<SourceTorrent | null> {
     return infoHash ? db.getSourceTorrent(infoHash.toLowerCase()) : null;
   }

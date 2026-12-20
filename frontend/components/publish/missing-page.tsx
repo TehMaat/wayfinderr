@@ -801,9 +801,6 @@ function SetupStrip({ result, running }: { result: MissingResult | null; running
       <Chip icon={Server} tone={has('UNIT3D_URL', 'UNIT3D_API_KEY') ? 'ok' : 'error'}>
         {t('Tracker')}
       </Chip>
-      <Chip icon={Server} tone={has('BOOKRR_URL') ? 'ok' : 'error'}>
-        bookrr
-      </Chip>
       <Chip icon={ListVideo} tone={status?.lists ? 'ok' : 'neutral'}>
         MDBList
       </Chip>

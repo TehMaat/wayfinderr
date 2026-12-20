@@ -4,6 +4,19 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-20
+
+### New
+
+- **Missing films** and **Plan**: your uploads are read straight from the tracker (UNIT3D API, every hour and with *Read again*), so bookrr is no longer needed. When the tracker does not answer, the last uploads read stay (#211).
+- **Plan**: the phases of a film link to where it is in Wayfinderr: *Rip* opens the Rips page on its rip, *Upload* its upload, *Merge* the pair in Merge, and the finished films keep these links. The merge banner opens the merged upload (#212).
+- **Source .torrent files**, **Merge** and **Release**: what the plan sends shows as *Plan* (*from the Plan*) instead of bookrr (#207).
+
+### Upgrade notes
+
+- `BOOKRR_URL`, `BOOKRR_USER` and `BOOKRR_PASSWORD` are no longer used: remove them from `.env` and the compose file (the backend warns at start while one is set). The ones saved in the publishing settings are deleted at start. The import of bookrr's export file stays (#211).
+- Source .torrent files, planned pairs and versions sent with origin `bookrr` become `plan`; the API takes `origin=plan` (#207).
+
 ## [0.70.0] - 2026-12-19
 
 ### New

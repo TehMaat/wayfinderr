@@ -20,6 +20,7 @@ import { languageName, matchesRipFilter, RIP_FILTERS, UNPACK_DISKS, type RipFilt
 import { useAppStore, type Rip, type RipperStatus } from '@/lib/store';
 import { cn, formatBytes } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { toast } from 'sonner';
 
 // The runner and the TMDB key change outside Wayfinderr: refresh while the page is open
 const STATUS_REFRESH_MS = 30_000;
@@ -144,13 +145,30 @@ export default function RipsPage() {
   const [clearOpen, setClearOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
 
-  // /rips?filter=attention (dashboard callout) opens that list
+  // /rips?filter=attention (dashboard callout) opens that list; /rips?rip=<id> (a film of the
+  // plan, issue #212) shows that rip among all of them, highlighted for a few seconds
+  const [highlight, setHighlight] = useState<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('filter') === 'attention') {
-      setFilter('ATTENTION');
-      window.history.replaceState(null, '', '/rips');
-    }
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('filter') === 'attention') setFilter('ATTENTION');
+    if (q.get('rip')) setHighlight(q.get('rip'));
+    if (q.has('filter') || q.has('rip')) window.history.replaceState(null, '', '/rips');
   }, []);
+  useEffect(() => {
+    if (!highlight || !loaded) return;
+    if (!rips.some((r) => r.id === highlight)) {
+      toast.info(t('This rip is no longer in the list'));
+      setHighlight(null);
+      return;
+    }
+    // The table and the cards are both in the page, one hidden: scroll to the one shown
+    const row = [...document.querySelectorAll<HTMLElement>(`[data-rip="${CSS.escape(highlight)}"]`)].find((el) => el.offsetParent !== null);
+    row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const timer = setTimeout(() => setHighlight(null), 4000);
+    return () => clearTimeout(timer);
+    // Once, when the list is there
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlight, loaded]);
 
   useEffect(() => {
     const load = () => useAppStore.getState().loadRips();
@@ -303,7 +321,7 @@ export default function RipsPage() {
                   onClear={selection.clear}
                 />
               )}
-              <RipTable rips={filtered} onChoose={openChoose} selection={selection} />
+              <RipTable rips={filtered} onChoose={openChoose} selection={selection} highlight={highlight} />
             </>
           )}
         </Card>

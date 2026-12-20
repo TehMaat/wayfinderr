@@ -1,13 +1,12 @@
 /**
  * The worker thread of the publishing module (issues #205, #206): the check of the missing films,
- * the reading of the user's uploads from bookrr for the plan, and the searches on Prowlarr run
+ * the reading of the user's uploads from the tracker (issue #211), and the searches on Prowlarr run
  * here, with a database client of their own, so the web server never waits on the tracker, TMDB,
- * MDBList, bookrr or Prowlarr. Started and stopped by service.ts.
+ * MDBList or Prowlarr. Started and stopped by service.ts.
  */
 import { parentPort, workerData } from 'worker_threads';
 import { PrismaClient } from '@prisma/client';
 import { filmKey } from './best.js';
-import { BookrrClient, TrackerUpload } from './bookrr.js';
 import { Checker, Log } from './checker.js';
 import { Finder } from './finder.js';
 import { MdbListClient } from './mdblist.js';
@@ -17,7 +16,7 @@ import { FromWorker, ToWorker, WorkerData } from './protocol.js';
 import { ProwlarrClient } from './prowlarr.js';
 import { PrismaGapStore } from './store.js';
 import { TmdbClient } from './tmdb.js';
-import { Unit3dClient } from './unit3d.js';
+import { TrackerUpload, Unit3dClient } from './unit3d.js';
 
 const data = workerData as WorkerData;
 const post = (m: FromWorker) => parentPort!.postMessage(m);
@@ -27,20 +26,35 @@ const logAt =
     post({ type: 'log', level, obj, msg });
 const log: Log = { debug: logAt('debug'), info: logAt('info'), warn: logAt('warn') };
 
-/** How often the plan reads the user's uploads from bookrr: a film uploaded becomes done. */
-const TRACKER_EVERY_MS = 15 * 60_000;
+/**
+ * How often the plan reads the user's uploads from the tracker (a film uploaded becomes done): one
+ * request every 100 uploads, so not too often; "Refresh" of the plan and every check read them now.
+ */
+const TRACKER_EVERY_MS = 60 * 60_000;
 /** The first round of Prowlarr after start (the uploads are read first), then one a day. */
 const FINDER_START_DELAY_MS = 15 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
 const s = data.settings;
 const prisma = new PrismaClient();
-const bookrr = new BookrrClient(s.BOOKRR_URL, s.BOOKRR_USER, s.BOOKRR_PASSWORD);
+// One client for the checks and the uploads: they share its pace, the tracker's limit is per user
+const tracker = new Unit3dClient(s.UNIT3D_URL, s.UNIT3D_API_KEY);
 const plan = new PlanStore(prisma);
+
+/** The user's uploads now, kept for the plan, whose films uploaded become done. */
+const fetchUploads = async (signal: AbortSignal): Promise<TrackerUpload[]> => {
+  const uploads = await tracker.uploads(signal);
+  await saveTracker(prisma, uploads);
+  const done = await plan.completeUploaded(uploads);
+  if (done > 0) log.info({ done }, 'Films of the plan done: uploaded on the tracker');
+  post({ type: 'plan-changed' });
+  return uploads;
+};
+
 const checker = new Checker({
   store: new PrismaGapStore(prisma),
-  uploads: (signal) => bookrr.activeUploads(signal),
-  tracker: new Unit3dClient(s.UNIT3D_URL, s.UNIT3D_API_KEY),
+  uploads: (signal) => fetchUploads(signal ?? stop.signal),
+  tracker,
   tmdb: new TmdbClient(data.tmdb.key, data.tmdb.url, data.tmdb.language),
   mdblist: s.MDBLIST_API_KEY ? new MdbListClient(s.MDBLIST_API_KEY) : null,
   site: s.UNIT3D_URL,
@@ -72,20 +86,15 @@ const nap = (name: string, ms: number) =>
     stop.signal.addEventListener('abort', onStop, { once: true });
   });
 
-/** The user's uploads now; when bookrr does not answer, the last ones read, with the error kept. */
+/** The user's uploads now; when the tracker does not answer, the last ones read, with the error kept. */
 const readUploads = async (): Promise<TrackerUpload[]> => {
   try {
-    const uploads = await bookrr.activeUploads(stop.signal);
-    await saveTracker(prisma, uploads);
-    const done = await plan.completeUploaded(uploads);
-    if (done > 0) log.info({ done }, 'Films of the plan done: uploaded on the tracker');
-    post({ type: 'plan-changed' });
-    return uploads;
+    return await fetchUploads(stop.signal);
   } catch (err) {
     if (stop.signal.aborted) throw err;
     const message = (err as Error).message;
     await saveTrackerError(prisma, message);
-    log.warn({ err: message }, 'Plan: bookrr did not answer, the last uploads read stay');
+    log.warn({ err: message }, 'Plan: the tracker did not answer, the last uploads read stay');
     post({ type: 'plan-changed' });
     return (await readTracker(prisma)).uploads;
   }
