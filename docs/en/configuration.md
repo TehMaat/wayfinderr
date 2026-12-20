@@ -104,14 +104,14 @@ All of them are in the Docker image; for a local run install them, or point thes
 | Variable | Default | Description |
 |---|---|---|
 | `MERGE_ENABLED` | `false` | Merge two rips of a film with Dyadrr (needs the `dyadrr` service and `RIP_LANGUAGE=it`). See [Merge with Dyadrr](usage.md#merge-with-dyadrr) |
-| `MERGE_VIDEO_CHECK` | `off` | Dyadrr's video check when the checkpoints of a pair disagree: `off`, `diagnose` (the refusal says whether the video is at a constant offset) or `merge` (the pair can be merged at the video's offset, after you confirm it). It decodes the video: minutes more with few CPUs. The starting value: **Choices** on the **Merge** page changes it. See [Video check](usage.md#merge-with-dyadrr) |
+| `MERGE_VIDEO_CHECK` | `off` | Dyadrr's video check when the checkpoints of a pair disagree: `off`, `diagnose` (the refusal says whether the video is at a constant offset) or `merge` (the pair can be merged at the video's offset, after you confirm it). It decodes the video: minutes more with few CPUs. The starting value: **Settings** → *Merge* changes it. See [Video check](usage.md#merge-with-dyadrr) |
 | `LOCAL_RELEASE_DIR` | – | The release folder of a local release (`SEEDING_DIR`), as the backend sees it, read only: a film released locally is paired where it seeds, and Dyadrr reads it as `/data/seeding`. Empty: not mounted. *Fixed in compose* (`/seeding`) |
 
 ### Publishing
 
 The publishing module (the **Missing films** and **Plan** pages): the series, sagas and collections you uploaded to a UNIT3D tracker and the parts of them still missing there, and the plan of the films to release. See [Missing films](usage.md#missing-films) and [Plan](usage.md#plan). It runs inside the backend, in a thread of its own, on the same database.
 
-Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Missing films** or **Plan** → the settings button, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
+Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Settings** → *Publishing* and *Webhook*, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -122,7 +122,7 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 | `PROWLARR_URL` | – | Prowlarr's address, e.g. `http://192.0.2.10:9696`: the best version of each film, and the full discs of the plan |
 | `PROWLARR_API_KEY` | – | Prowlarr's API key (Settings → General) |
 | `PROWLARR_RECHECK` | `7d` | How often each film is searched again on Prowlarr: days (`7d`) or hours (`36h`) |
-| `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | The [ladder of the qualities](usage.md#ladder-of-the-qualities) of the films: steps "resolution type", best first, separated by commas; a step holds that type from that resolution up, a Full Disc counts as a Remux; what is on no step does not count. Not in the interface yet: set it here, or with the [API](api.md) |
+| `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | The [ladder of the qualities](usage.md#ladder-of-the-qualities) of the films: steps "resolution type", best first, separated by commas; a step holds that type from that resolution up, a Full Disc counts as a Remux; what is on no step does not count. Also in *Settings* → *Publishing*, *Ladders of the qualities* |
 | `QUALITY_LADDER_SERIES` | `2160p WEB-DL, 1080p WEB-DL` | The ladder of the series, written the same way |
 | `PUBLISH_CHECK_AT` | `04:00` | Time of the nightly check, in the backend's time zone: UTC in Docker, unless you add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment` |
 | `PLAN_WEBHOOK_URL` | – | Address called when a film is added to the plan ([Plan webhook](usage.md#plan-webhook)); empty: no call |
@@ -178,11 +178,11 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 |---|---|
 | **Servers** | Upload servers: type, SSH login, remote folder, media policy (skip files without Italian, or always upload), Ultra-API token, tracker release settings |
 | **Clients** | qBittorrent clients: WebUI login, category, removal rules, low-space pause, local release; a client of another machine has the role *search only*: only searched for twins, with an SSH login and its downloads folder to fetch them ([User guide](usage.md#merge-with-dyadrr)) |
-| **Rips** → *Exclusions* | Paths never ripped, folders never searched, "downloads arrive complete" |
-| **Merge** → *Choices* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
+| **Settings** → *Rips* | Paths never ripped, folders never searched, "downloads arrive complete" |
+| **Settings** → *Merge* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
-| **Missing films** → settings (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
+| **Settings** → *Publishing* and *Webhook* (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
 | **Missing films** | Minimum quality, banned release groups, lists followed on MDBList, the choices on each part |
 | **Plan** | The films to release, their version and .torrent files; in **Download**, the client, category, tags and folder the sources go to by default ([User guide](usage.md#plan)) |
 | Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |

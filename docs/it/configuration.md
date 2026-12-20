@@ -104,14 +104,14 @@ Ci sono tutti nell'immagine Docker; in locale installali, oppure indica dove sta
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `MERGE_ENABLED` | `false` | Unisce due rip di un film con Dyadrr (servono il servizio `dyadrr` e `RIP_LANGUAGE=it`). Vedi [Merge con Dyadrr](usage.md#merge-con-dyadrr) |
-| `MERGE_VIDEO_CHECK` | `off` | Il controllo del video di Dyadrr quando i punti di controllo di una coppia non vanno d'accordo: `off`, `diagnose` (il rifiuto dice se il video è a uno spostamento costante) o `merge` (la coppia si può unire allo spostamento del video, dopo che lo confermi). Decodifica il video: minuti in più con poche CPU. Il valore iniziale: lo cambia **Scelte** nella pagina **Merge**. Vedi [Controllo del video](usage.md#merge-con-dyadrr) |
+| `MERGE_VIDEO_CHECK` | `off` | Il controllo del video di Dyadrr quando i punti di controllo di una coppia non vanno d'accordo: `off`, `diagnose` (il rifiuto dice se il video è a uno spostamento costante) o `merge` (la coppia si può unire allo spostamento del video, dopo che lo confermi). Decodifica il video: minuti in più con poche CPU. Il valore iniziale: lo cambia **Impostazioni** → *Merge*. Vedi [Controllo del video](usage.md#merge-con-dyadrr) |
 | `LOCAL_RELEASE_DIR` | – | La cartella di pubblicazione di una pubblicazione locale (`SEEDING_DIR`), come la vede il backend, in sola lettura: un film pubblicato in locale va in coppia dove è in seeding, e Dyadrr lo legge come `/data/seeding`. Vuota: non montata. *Fissa nel compose* (`/seeding`) |
 
 ### Pubblicazione
 
 Il modulo della pubblicazione (le pagine **Mancanti** e **Piano**): le serie, le saghe e le collezioni che hai caricato su un tracker UNIT3D e le parti che lì mancano ancora, e il piano dei film da pubblicare. Vedi [Mancanti](usage.md#mancanti) e [Piano](usage.md#piano). Gira dentro il backend, in un suo thread, sullo stesso database.
 
-Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni sono anche nell'interfaccia (**Mancanti** o **Piano** → il pulsante delle impostazioni, solo amministratori): una variabile impostata qui vince sempre e là il campo è bloccato; tolta (o vuota), vale il valore salvato nell'interfaccia, altrimenti il predefinito. Le chiavi non si rivedono mai.
+Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni sono anche nell'interfaccia (**Impostazioni** → *Pubblicazione* e *Webhook*, solo amministratori): una variabile impostata qui vince sempre e là il campo è bloccato; tolta (o vuota), vale il valore salvato nell'interfaccia, altrimenti il predefinito. Le chiavi non si rivedono mai.
 
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
@@ -122,7 +122,7 @@ Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni so
 | `PROWLARR_URL` | – | L'indirizzo di Prowlarr, es. `http://192.0.2.10:9696`: la versione migliore di ogni film, e i dischi completi del piano |
 | `PROWLARR_API_KEY` | – | La chiave API di Prowlarr (Settings → General) |
 | `PROWLARR_RECHECK` | `7d` | Ogni quanto si cerca di nuovo ogni film su Prowlarr: giorni (`7d`) od ore (`36h`) |
-| `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | La [scaletta delle qualità](usage.md#scaletta-delle-qualità) dei film: gradini «risoluzione tipo», dal migliore, separati da virgole; un gradino contiene quel tipo da quella risoluzione in su, un Full Disc vale come Remux; quello che non sta su nessun gradino non conta. Non ancora nell'interfaccia: si imposta qui, o con l'[API](api.md) |
+| `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | La [scaletta delle qualità](usage.md#scaletta-delle-qualità) dei film: gradini «risoluzione tipo», dal migliore, separati da virgole; un gradino contiene quel tipo da quella risoluzione in su, un Full Disc vale come Remux; quello che non sta su nessun gradino non conta. Anche in *Impostazioni* → *Pubblicazione*, *Scalette delle qualità* |
 | `QUALITY_LADDER_SERIES` | `2160p WEB-DL, 1080p WEB-DL` | La scaletta delle serie, scritta allo stesso modo |
 | `PUBLISH_CHECK_AT` | `04:00` | Ora del controllo notturno, nel fuso orario del backend: UTC in Docker, se non aggiungi `TZ` (es. `TZ=Europe/Rome`) all'`environment` del backend |
 | `PLAN_WEBHOOK_URL` | – | Indirizzo chiamato quando un film entra nel piano ([Webhook del Piano](usage.md#webhook-del-piano)); vuoto: nessuna chiamata |
@@ -179,11 +179,11 @@ osservata.
 |---|---|
 | **Server** | Server di destinazione: tipo, accesso SSH, cartella remota, regola sulle tracce (salta i file senza italiano, o carica sempre), token Ultra-API, impostazioni della pubblicazione sul tracker |
 | **Client** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale; un client di un'altra macchina ha il ruolo *solo ricerca*: solo cercato per i gemelli, con un accesso SSH e la sua cartella dei download per recuperarli ([Guida](usage.md#merge-con-dyadrr)) |
-| **Rip** → *Esclusioni* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
-| **Merge** → *Scelte* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
+| **Impostazioni** → *Rip* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
+| **Impostazioni** → *Merge* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
 | **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |
-| **Mancanti** → impostazioni (amministratori) | Impostazioni di tracker, MDBList e Prowlarr (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
+| **Impostazioni** → *Pubblicazione* e *Webhook* (amministratori) | Impostazioni di tracker, MDBList e Prowlarr (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
 | **Mancanti** | Qualità minima, gruppi di release bannati, liste seguite su MDBList, le scelte su ogni parte |
 | **Piano** | I film da pubblicare, la loro versione e i loro .torrent; in **Scarica**, il client, la categoria, i tag e la cartella dove vanno le sorgenti di solito ([Guida](usage.md#piano)) |
 | Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), collega o scollega il tuo account OIDC, uscita da tutti i dispositivi (i tuoi) |

@@ -311,7 +311,7 @@ The **Rips** page says what is missing at the top: the MakeMKV runner offline (s
 `--profile makemkv`, `WAYFINDERR_RUNNER=1`), TMDB not configured, the downloads folder not mounted.
 A download is ripped only once nothing in it changed for `RIP_QUIET_MINUTES`; the downloads already
 there when ripping was turned on are listed as skipped (*Rip anyway*). A path matching an
-exclusion rule is skipped on purpose (**Rips** → *Exclusions*).
+exclusion rule is skipped on purpose (**Settings** → *Rips*).
 
 ### "Needs attention"
 
@@ -380,7 +380,7 @@ Set its `USER_ID`/`GROUP_ID` to the owner of the watch folder: at start it takes
 
 The two files are lined up on an audio track both have (usually English), and those two tracks
 can disagree with each other by a few frames in some stretches while the picture is the same.
-**Analyze again** gives the same result. Set **Video check** in **Choices** on the **Merge** page
+**Analyze again** gives the same result. Set **Video check** in **Settings** → *Merge*
 (or `MERGE_VIDEO_CHECK` in `.env`) to *Explain refusals* and analyze the pair again: the refusal
 then says whether the video is at a constant offset. With *Merge at the video offset* such a pair
 can be merged at the video's offset, after you choose it in **Merge…** (see
@@ -410,7 +410,7 @@ there (`COMMON_BOUNDARY_EXTENDED`), unless Dyadrr finds the film going on at ano
 between. The mark is saved on the pair, without an analysis: **Merge…** uses it and checks it
 (see *Points marked by hand* in the [User guide](usage.md#points-marked-by-hand-saved-then-merged));
 on a pair already merged it opens it again. The merged file is held until you upload it, unless
-**Choices** say *Upload it at once*.
+the merge settings say *Upload it at once*.
 
 ### A twin on another machine "cannot be fetched"
 
@@ -432,7 +432,7 @@ The held file says why, after *it cannot be fetched:*; **Fetch twin…** looks a
 
 ### The page says what the check needs, and **Check now** is greyed out
 
-The check runs only once the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) and `TMDB_API_KEY` are set: in `.env` or in the settings of the page ([Configuration](configuration.md#publishing)). A variable set in the environment wins over the GUI, where its field is locked: change it in `.env` and recreate the backend.
+The check runs only once the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) and `TMDB_API_KEY` are set: in `.env` or in **Settings** → *Publishing* ([Configuration](configuration.md#publishing)). A variable set in the environment wins over the GUI, where its field is locked: change it in `.env` and recreate the backend.
 
 ### "access denied by the tracker" or "the tracker did not give the username"
 
@@ -462,7 +462,7 @@ The films are added by their TMDB id: set `TMDB_API_KEY`, the same of the rips a
 
 ### No best version, and the Prowlarr chip is grey
 
-Set `PROWLARR_URL` and `PROWLARR_API_KEY` (in `.env` or in the publishing settings). The first round runs 15 minutes after the start, then once a day; **Search on Prowlarr now** in the … of a film searches it at once. "Prowlarr rejected the key" is a wrong `PROWLARR_API_KEY`; the Logs page has every search (`module: publish`).
+Set `PROWLARR_URL` and `PROWLARR_API_KEY` (in `.env` or in **Settings** → *Publishing*). The first round runs 15 minutes after the start, then once a day; **Search on Prowlarr now** in the … of a film searches it at once. "Prowlarr rejected the key" is a wrong `PROWLARR_API_KEY`; the Logs page has every search (`module: publish`).
 
 ### The chip says "The tracker does not answer"
 

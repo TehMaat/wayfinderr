@@ -323,7 +323,7 @@ La pagina **Rip** dice in cima cosa manca: il runner di MakeMKV non collegato (a
 con `--profile makemkv`, `WAYFINDERR_RUNNER=1`), TMDB non configurato, la cartella dei download non
 montata. Un download passa al rip solo quando dentro non cambia niente per `RIP_QUIET_MINUTES`; i
 download già presenti quando il rip è stato acceso compaiono come saltati (*Fai il rip comunque*). Un
-percorso che corrisponde a una regola di esclusione viene saltato apposta (**Rip** → *Esclusioni*).
+percorso che corrisponde a una regola di esclusione viene saltato apposta (**Impostazioni** → *Rip*).
 
 ### "Needs attention"
 
@@ -398,7 +398,7 @@ proprietà di `/output` se non riesce a scriverci.
 I due file si mettono in fila su una traccia audio che hanno tutti e due (di solito l'inglese), e
 quelle due tracce possono non andare d'accordo tra loro di qualche fotogramma in alcuni tratti
 mentre l'immagine è la stessa. **Analizza di nuovo** dà lo stesso risultato. Imposta **Controllo del
-video** in **Scelte** nella pagina **Merge** (o `MERGE_VIDEO_CHECK` nel `.env`) su *Spiega i rifiuti*
+video** in **Impostazioni** → *Merge* (o `MERGE_VIDEO_CHECK` nel `.env`) su *Spiega i rifiuti*
 e analizza di nuovo la coppia: il rifiuto dice allora se il video è a uno spostamento costante. Con
 *Unisci allo spostamento del video* una coppia così si può unire allo spostamento del video, dopo
 che lo scegli in **Unisci…** (vedi [Controllo del video](usage.md#merge-con-dyadrr)). Decodifica il
@@ -428,7 +428,7 @@ allarga fin lì (`COMMON_BOUNDARY_EXTENDED`), a meno che Dyadrr trovi in mezzo i
 spostamento. Il segno si salva sulla coppia, senza un'analisi: **Unisci…** lo usa e lo verifica
 (vedi *Punti segnati a mano* nella [Guida](usage.md#punti-segnati-a-mano-salvati-poi-uniti)); su
 una coppia già unita la riapre. Il file unito resta tenuto finché non lo carichi tu, a meno che
-**Scelte** dica *Caricalo subito*.
+le impostazioni del merge dicano *Caricalo subito*.
 
 ### Un gemello su un'altra macchina "non si può recuperare"
 
@@ -451,7 +451,7 @@ Il file tenuto dice perché, dopo *it cannot be fetched:*; **Recupera gemello…
 
 ### La pagina dice cosa serve al controllo, e **Controlla ora** è grigio
 
-Il controllo parte solo quando sono impostati il tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) e `TMDB_API_KEY`: in `.env` o nelle impostazioni della pagina ([Configurazione](configuration.md#pubblicazione)). Una variabile impostata nell'ambiente vince sull'interfaccia, dove il suo campo è bloccato: cambiala in `.env` e ricrea il backend.
+Il controllo parte solo quando sono impostati il tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) e `TMDB_API_KEY`: in `.env` o in **Impostazioni** → *Pubblicazione* ([Configurazione](configuration.md#pubblicazione)). Una variabile impostata nell'ambiente vince sull'interfaccia, dove il suo campo è bloccato: cambiala in `.env` e ricrea il backend.
 
 ### "accesso negato dal tracker" o "il tracker non ha dato il nome utente"
 
@@ -481,7 +481,7 @@ I film si aggiungono dal loro id TMDB: imposta `TMDB_API_KEY`, la stessa dei rip
 
 ### Nessuna versione migliore, e il chip di Prowlarr è grigio
 
-Imposta `PROWLARR_URL` e `PROWLARR_API_KEY` (in `.env` o nelle impostazioni della pubblicazione). Il primo giro parte 15 minuti dopo l'avvio, poi una volta al giorno; **Cerca ora su Prowlarr** nel … di un film lo cerca subito. "Prowlarr ha rifiutato la chiave" è una `PROWLARR_API_KEY` sbagliata; la pagina **Log** ha ogni ricerca (`module: publish`).
+Imposta `PROWLARR_URL` e `PROWLARR_API_KEY` (in `.env` o in **Impostazioni** → *Pubblicazione*). Il primo giro parte 15 minuti dopo l'avvio, poi una volta al giorno; **Cerca ora su Prowlarr** nel … di un film lo cerca subito. "Prowlarr ha rifiutato la chiave" è una `PROWLARR_API_KEY` sbagliata; la pagina **Log** ha ogni ricerca (`module: publish`).
 
 ### Il chip dice "Il tracker non risponde"
 

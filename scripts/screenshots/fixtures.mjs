@@ -335,6 +335,9 @@ export const fixedResponse = (url, method) => {
         setting('PROWLARR_API_KEY', 'set', { secret: true }),
         setting('PROWLARR_RECHECK', '7d'),
         setting('PUBLISH_CHECK_AT', '03:00'),
+        // The ladders of the qualities (issue #219)
+        setting('QUALITY_LADDER_MOVIES', '2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL'),
+        setting('QUALITY_LADDER_SERIES', '2160p WEB-DL, 1080p WEB-DL'),
         // The plan's webhook (issue #218)
         setting('PLAN_WEBHOOK_URL', 'https://list.example.invalid/api/entries'),
         setting('PLAN_WEBHOOK_METHOD', 'POST'),

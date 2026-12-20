@@ -121,7 +121,7 @@ frontend/
 ├── https/                    HTTPS integrato: impostazioni, controlli del certificato, proxy verso
 │                             Next.js, ricarica quando cambia (test: node --test)
 ├── app/                      pagine: dashboard, uploads (+ dettagli), servers, rips, clients,
-│                             merge (+ coppia, report, log), logs, publish (missing, plan)
+│                             merge (+ coppia, report, log), logs, publish (missing, plan), settings
 ├── components/               pezzi dell'interfaccia (dialoghi, tabelle, schede; ui/ = componenti di base)
 └── lib/                      client dell'API, store Zustand, hook del WebSocket, funzioni di supporto
 

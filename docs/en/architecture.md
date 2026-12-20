@@ -118,7 +118,7 @@ frontend/
 ├── https/                    built-in HTTPS: settings, certificate checks, the proxy to Next.js,
 │                             reload on change (tests: node --test)
 ├── app/                      pages: dashboard, uploads (+ details), servers, rips, clients,
-│                             merge (+ pair, report, logs), logs, publish (missing, plan)
+│                             merge (+ pair, report, logs), logs, publish (missing, plan), settings
 ├── components/               UI pieces (dialogs, tables, cards; ui/ = base components)
 └── lib/                      API client, Zustand store, WebSocket hook, helpers
 
