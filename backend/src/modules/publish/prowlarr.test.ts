@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createServer, IncomingMessage, Server } from 'http';
 import { AddressInfo } from 'net';
 import type { TrackerUpload } from './unit3d.js';
-import { annotatePlan, annotateUploads, bestOf, better, BestResolution, discsOf, filmsOf, planFilm, PlanFilm, RANKING, top } from './best.js';
+import { annotatePlan, annotateUploads, bestOf, better, BestResolution, discsOf, filmsOf, planFilm, PlanFilm, rankingOf, top } from './best.js';
+import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, parseLadder } from './ladder.js';
 import { Finder, FinderStore, parseRecheck } from './finder.js';
 import { ProwlarrClient, ProwlarrRelease } from './prowlarr.js';
 
@@ -61,8 +62,12 @@ test('a rejected key says which setting to check', async () => {
   await srv.close();
 });
 
+/** The default ladders (issue #219). */
+const MOVIES = parseLadder(DEFAULT_MOVIE_LADDER);
+const SERIES = parseLadder(DEFAULT_SERIES_LADDER);
+
 test('the best release of a film', () => {
-  const f = filmsOf([upload({ name: 'Lantern.Bay.2019.1080p.BluRay.REMUX-ME', resolution: '1080p', tmdbId: 603, imdbId: 133093 })])[0];
+  const f = filmsOf([upload({ name: 'Lantern.Bay.2019.1080p.BluRay.REMUX-ME', resolution: '1080p', tmdbId: 603, imdbId: 133093 })], MOVIES)[0];
   let b = bestOf(f, [
     // Another film, by id
     rel({ title: 'Other.Film.2001.2160p.WEB-DL', tmdbId: 999 }),
@@ -72,51 +77,72 @@ test('the best release of a film', () => {
     // An upscale is not a 2160p
     rel({ title: 'Lantern.Bay.2019.2160p.AI.Upscale', tmdbId: 603 }),
     rel({ title: 'Lantern.Bay.2019.720p.HDTV', tmdbId: 603 }),
-    rel({ title: 'Lantern.Bay.2019.2160p.WEB-DL', indexer: 'A', seeders: 3, tmdbId: 603 }),
-    // No ids, same title and year: the most seeded 2160p of the best type
-    rel({ title: 'Lantern Bay 2019 2160p UHD BluRay x265', indexer: 'B', infoUrl: 'https://b.example.invalid', seeders: 9 }),
+    // Off the ladder: the Encodes, even more seeded and in 2160p
+    rel({ title: 'Lantern Bay 2019 2160p UHD BluRay x265', indexer: 'B', seeders: 9 }),
     rel({ title: 'Lantern.Bay.2019.2160p.BluRay.x265-LOW', indexer: 'C', seeders: 2 }),
-  ], '2026-10-01T12:00:00.000Z');
+    // No ids, same title and year: the most seeded 2160p WEB-DL
+    rel({ title: 'Lantern.Bay.2019.2160p.WEB-DL', indexer: 'A', seeders: 3, tmdbId: 603 }),
+    rel({ title: 'Lantern Bay 2019 2160p AMZN WEB-DL', indexer: 'D', infoUrl: 'https://d.example.invalid', seeders: 5 }),
+  ], '2026-10-01T12:00:00.000Z', MOVIES);
   assert.deepEqual(
     [b.resolution, b.type, b.indexer, b.url, b.results, b.film, b.ranking],
-    ['2160p', 'Encode', 'B', 'https://b.example.invalid', 4, 'tmdb:603', RANKING]
+    ['2160p', 'WEB-DL', 'D', 'https://d.example.invalid', 5, 'tmdb:603', rankingOf(MOVIES)]
   );
-  // The type comes before the resolution: a 1080p Remux beats a 2160p Encode
+  // The 1080p Remux is above every WEB-DL; a Remux below 1080p is off the ladder
   b = bestOf(f, [
     rel({ title: 'Lantern.Bay.2019.2160p.WEB-DL', seeders: 50, tmdbId: 603 }),
     rel({ title: 'Lantern.Bay.2019.1080p.BluRay.REMUX', indexer: 'R', seeders: 1, tmdbId: 603 }),
     rel({ title: 'Lantern.Bay.2019.720p.BluRay.REMUX', seeders: 9, tmdbId: 603 }),
-  ], '');
+  ], '', MOVIES);
   assert.deepEqual([b.resolution, b.type, b.indexer], ['1080p', 'Remux', 'R']);
+  // Nothing on the ladder: none, but the releases found are counted
+  b = bestOf(f, [
+    rel({ title: 'Lantern.Bay.2019.2160p.BluRay.x265', seeders: 50, tmdbId: 603 }),
+    rel({ title: 'Lantern.Bay.2019.720p.BluRay.REMUX', seeders: 9, tmdbId: 603 }),
+    rel({ title: 'Lantern.Bay.2019.2160p.WEBRip', seeders: 9, tmdbId: 603 }),
+  ], '', MOVIES);
+  assert.deepEqual([b.resolution, b.results], ['', 3]);
   // Up to a Remux: the full discs are not counted
   b = bestOf(f, [
     rel({ title: 'Lantern.Bay.2019.COMPLETE.UHD.BLURAY-EXAMPLE', seeders: 50, tmdbId: 603 }),
     rel({ title: 'Lantern.Bay.2019.1080p.BluRay.AVC.DTS-HD.MA.5.1-EXAMPLE', seeders: 50, tmdbId: 603, bluRay: true }),
     rel({ title: 'Lantern.Bay.2019.2160p.WEB-DL', indexer: 'W', tmdbId: 603 }),
-  ], '');
+  ], '', MOVIES);
   assert.deepEqual([b.resolution, b.type, b.indexer, b.results], ['2160p', 'WEB-DL', 'W', 1]);
-  b = bestOf(f, [], '');
+  b = bestOf(f, [], '', MOVIES);
   assert.deepEqual([b.resolution, b.results], ['', 0]);
 });
 
-test('the type comes before the resolution', () => {
+test('the ladder decides what is better', () => {
   const cases: [[string, string], [string, string], boolean][] = [
+    // The 1080p Remux is above every WEB-DL
     [['Remux', '1080p'], ['WEB-DL', '2160p'], true],
     [['WEB-DL', '2160p'], ['Remux', '1080p'], false],
     [['WEB-DL', '2160p'], ['WEB-DL', '1080p'], true],
-    [['Encode', '1080p'], ['WEB-DL', '2160p'], true],
+    // Off the ladder: the Encodes, even in 2160p, and the Remux below 1080p
+    [['WEB-DL', '1080p'], ['Encode', '2160p'], true],
+    [['Encode', '2160p'], ['WEB-DL', '1080p'], false],
+    [['WEB-DL', '1080p'], ['Remux', '720p'], true],
     [['WEB-DL', '1080p'], ['', '2160p'], true],
-    // A Full Disc counts as a Remux
+    // Two off the ladder (the user's own uploads may be): the type, then the resolution
+    [['Encode', '1080p'], ['WEBRip', '2160p'], true],
+    // A Full Disc counts as a Remux; a 4320p Remux is on the step of the 2160p
     [['Remux', '2160p'], ['Full Disc', '1080p'], true],
     [['Remux', '1080p'], ['Full Disc', '1080p'], false],
     [['Full Disc', '1080p'], ['Remux', '1080p'], false],
+    [['Remux', '4320p'], ['Remux', '1080p'], true],
   ];
   for (const [[ta, ra], [tb, rb], want] of cases) {
-    assert.equal(better({ type: ta, res: ra }, { type: tb, res: rb }), want, `${ta} ${ra} / ${tb} ${rb}`);
+    assert.equal(better({ type: ta, res: ra }, { type: tb, res: rb }, MOVIES), want, `${ta} ${ra} / ${tb} ${rb}`);
   }
-  assert.ok(top({ type: 'Full Disc', res: '2160p' }));
-  assert.ok(top({ type: 'Remux', res: '2160p' }));
-  assert.ok(!top({ type: 'WEB-DL', res: '2160p' }));
+  assert.ok(top({ type: 'Full Disc', res: '2160p' }, MOVIES));
+  assert.ok(top({ type: 'Remux', res: '2160p' }, MOVIES));
+  assert.ok(top({ type: 'Remux', res: '4320p' }, MOVIES));
+  assert.ok(!top({ type: 'Remux', res: '1080p' }, MOVIES));
+  assert.ok(!top({ type: 'WEB-DL', res: '2160p' }, MOVIES));
+  // Another ladder, another order: the series' has no Remux
+  assert.ok(better({ type: 'WEB-DL', res: '1080p' }, { type: 'Remux', res: '2160p' }, SERIES));
+  assert.ok(top({ type: 'WEB-DL', res: '2160p' }, SERIES));
 });
 
 class MemoryFinderStore implements FinderStore {
@@ -182,7 +208,7 @@ test('a round searches the films due and the uploads tell what is better', async
   assert.equal(p.queries.length, 8);
   await p.close();
 
-  const byFilm = new Map(annotateUploads(uploads, store.found).map((b) => [b.film, b]));
+  const byFilm = new Map(annotateUploads(uploads, store.found, MOVIES).map((b) => [b.film, b]));
   // The tracker does not give its type: read from the name, a Remux, better than the 2160p WEB-DL found
   const lantern = byFilm.get('tmdb:603')!;
   assert.deepEqual([lantern.resolution, lantern.type, lantern.mine, lantern.mineType, lantern.better], ['2160p', 'WEB-DL', '1080p', 'Remux', false]);
@@ -209,13 +235,17 @@ test('a film searched with an older ranking is searched again, even before the r
   const store = new MemoryFinderStore();
   const empty = { resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0 };
   store.found.set('tmdb:603', { ...empty, film: 'tmdb:603', resolution: '2160p', name: 'Lantern.Bay.2019.2160p.WEB-DL', checkedAt: recent, ranking: 0 });
-  store.found.set('tmdb:949', { ...empty, film: 'tmdb:949', checkedAt: recent, ranking: RANKING });
+  store.found.set('tmdb:949', { ...empty, film: 'tmdb:949', checkedAt: recent, ranking: rankingOf(MOVIES) });
   const p = await prowlarr(() => []);
   const f = new Finder(store, p.client, 7 * 86_400_000);
   f.now = () => now;
   await f.check(uploads);
-  await p.close();
   assert.equal(p.queries.join(' '), '{TmdbId:603}');
+  // Another ladder: both are searched again, the oldest search first
+  f.ladder = parseLadder('2160p Remux, 1080p Remux, 1080p WEB-DL');
+  await f.check(uploads);
+  await p.close();
+  assert.equal(p.queries.join(' '), '{TmdbId:603} {TmdbId:949} {TmdbId:603}');
 });
 
 test('the films of the plan still to source are searched with the uploads', async () => {
@@ -248,7 +278,7 @@ test('the films of the plan still to source are searched with the uploads', asyn
   assert.deepEqual(f.getState().searching, []);
   await p.close();
 
-  const best = annotatePlan([lantern, comet, future], uploads, store.found);
+  const best = annotatePlan([lantern, comet, future], uploads, store.found, MOVIES);
   const l = best.get(603)!;
   assert.deepEqual([l.resolution, l.mine, l.mineType, l.better], ['2160p', '1080p', 'Remux', true]);
   const c = best.get(194)!;

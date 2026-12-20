@@ -457,6 +457,10 @@ Il controllo parte solo quando sono impostati il tracker (`UNIT3D_URL`, `UNIT3D_
 
 I tuoi upload e i torrent di ogni film si leggono dal tracker con `UNIT3D_API_KEY`: controlla la chiave nelle tue impostazioni sul tracker, e che `UNIT3D_URL` sia il suo indirizzo. `BOOKRR_URL`, `BOOKRR_USER` e `BOOKRR_PASSWORD` non servono più dalla 0.71.0: toglile da `.env`. Il chip *L'ultimo controllo non è riuscito* in alto mostra il messaggio; la pagina **Log** ha ogni passo (`module: publish`).
 
+### Una release non conta, o è *sotto la minima*
+
+Non sta su nessun gradino della [scaletta delle qualità](usage.md#scaletta-delle-qualità): se non la cambi, per i film contano solo Remux e WEB-DL 2160p e 1080p, per le serie solo WEB-DL 2160p e 1080p, quindi un Encode, un WEBRip, un HDTV o un 720p non conta. Aggiungi il suo gradino a `QUALITY_LADDER_MOVIES` o `QUALITY_LADDER_SERIES`. Una scaletta che non si riesce a leggere è segnalata nel log all'avvio («is not a ladder of qualities»), e si usa quella predefinita.
+
 ### Una serie o un film è in *Non controllabili*
 
 Il suo torrent sul tracker non ha un id TMDB (né un id TVDB o IMDb che porti a uno), o TMDB non lo conosce: il motivo è lì accanto. Correggi gli id sul tracker e aspetta il prossimo controllo.

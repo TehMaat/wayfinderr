@@ -76,7 +76,7 @@ export function ImprovePanel({ query }: { query: string }) {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        {t('The type counts first (Remux, Encode, WEB-DL, WEBRip, HDTV), then the resolution; in any language, the Italian you add with a merge. Upscales do not count.')}
+        {t('Only the ladder of the films counts, best first: {ladder}. In any language: the Italian you add with a merge. Upscales do not count.', { ladder: data.ladder.split(', ').join(' → ') })}
       </p>
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
@@ -165,7 +165,7 @@ export function ImprovePanel({ query }: { query: string }) {
               {tn(data.counts.best, '{n} film: you have the best one', '{n} films: you have the best one')}
             </span>
             {data.counts.notFound > 0 && <span>{tn(data.counts.notFound, '{n} not found on Prowlarr', '{n} not found on Prowlarr')}</span>}
-            {data.counts.top > 0 && <span>{tn(data.counts.top, '{n} already in 2160p Remux or Full Disc, not searched', '{n} already in 2160p Remux or Full Disc, not searched')}</span>}
+            {data.counts.top > 0 && <span>{tn(data.counts.top, '{n} already on the first step of the ladder, not searched', '{n} already on the first step of the ladder, not searched')}</span>}
           </span>
           {films.length > shown.length && (
             <button type="button" className="text-primary hover:underline" onClick={() => setAll(true)}>

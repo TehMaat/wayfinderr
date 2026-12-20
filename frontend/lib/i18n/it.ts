@@ -2589,7 +2589,7 @@ const it: Record<string, string> = {
   'Film not added': 'Film non aggiunto',
   'Prowlarr is not set': 'Prowlarr non è impostato',
   'Set PROWLARR_URL and PROWLARR_API_KEY in the publishing settings: the best version of each film you uploaded is searched there.': 'Imposta PROWLARR_URL e PROWLARR_API_KEY nelle impostazioni della pubblicazione: lì si cerca la versione migliore di ogni film che hai caricato.',
-  'The type counts first (Remux, Encode, WEB-DL, WEBRip, HDTV), then the resolution; in any language, the Italian you add with a merge. Upscales do not count.': 'Prima conta il tipo (Remux, Encode, WEB-DL, WEBRip, HDTV), poi la risoluzione; in qualsiasi lingua, l\'italiano lo aggiungi tu con un merge. Gli upscale non contano.',
+  'Only the ladder of the films counts, best first: {ladder}. In any language: the Italian you add with a merge. Upscales do not count.': 'Conta solo la scaletta dei film, dal gradino migliore: {ladder}. In qualsiasi lingua: l\'italiano lo aggiungi tu con un merge. Gli upscale non contano.',
   'Your films in a better version': 'I tuoi film in una versione migliore',
   'Searched on Prowlarr once a day, each film every {every}': 'Ricerca su Prowlarr una volta al giorno, ogni film ogni {every}',
   'The tracker does not answer: your uploads of {ago}': 'Il tracker non risponde: i tuoi upload di {ago}',
@@ -2610,7 +2610,7 @@ const it: Record<string, string> = {
   '{n} film: you have the best one': '{n} film: hai già la migliore',
   '{n} films: you have the best one': '{n} film: hai già la migliore',
   '{n} not found on Prowlarr': '{n} non trovati su Prowlarr',
-  '{n} already in 2160p Remux or Full Disc, not searched': '{n} già in 2160p Remux o Full Disc, non cercati',
+  '{n} already on the first step of the ladder, not searched': '{n} già sul primo gradino della scaletta, non cercati',
   'Search each film again every': 'Cerca di nuovo ogni film ogni',
   '7d, or 36h': '7d, oppure 36h',
   'bookrr no longer had them and they are not in Wayfinderr: load them on their films in the plan.': 'bookrr non li aveva più e non sono in Wayfinderr: caricali sui loro film nel piano.',
@@ -2850,6 +2850,15 @@ const it: Record<string, string> = {
   '{a}: a header is not "Name: value"': '{a}: un\'intestazione non è «Nome: valore»',
   'the body starts like JSON but is not valid JSON': 'il corpo comincia come un JSON ma non è un JSON valido',
   '{a}: the body starts like JSON but is not valid JSON': '{a}: il corpo comincia come un JSON ma non è un JSON valido',
+  // The ladders of the qualities (issue #219), alone and after the name of the setting
+  '"{a}": no resolution (e.g. 1080p Remux)': '«{a}»: manca la risoluzione (per esempio 1080p Remux)',
+  '"{a}": the type is one of {b}': '«{a}»: il tipo è uno tra {b}',
+  'the ladder needs at least one step (e.g. 1080p Remux)': 'la scaletta ha bisogno di almeno un gradino (per esempio 1080p Remux)',
+  '"{a}" is there twice': '«{a}» c\'è due volte',
+  '{a}: "{b}": no resolution (e.g. 1080p Remux)': '{a}: «{b}»: manca la risoluzione (per esempio 1080p Remux)',
+  '{a}: "{b}": the type is one of {c}': '{a}: «{b}»: il tipo è uno tra {c}',
+  '{a}: the ladder needs at least one step (e.g. 1080p Remux)': '{a}: la scaletta ha bisogno di almeno un gradino (per esempio 1080p Remux)',
+  '{a}: "{b}" is there twice': '{a}: «{b}» c\'è due volte',
 };
 
 export default it;

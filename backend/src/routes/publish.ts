@@ -28,6 +28,7 @@ import {
   validThreshold,
 } from '../modules/publish/gaps.js';
 import { ImportError, importMissing, parseMissingExport } from '../modules/publish/import.js';
+import { laddersOf } from '../modules/publish/ladder.js';
 import { PlanError } from '../modules/publish/plan.js';
 import { parsePlanExport } from '../modules/publish/planImport.js';
 import { labelOf, MAX_TORRENT_FILE, planService } from '../modules/publish/planService.js';
@@ -126,6 +127,7 @@ router.get('/missing/:kind', async (req: Request, res: Response) => {
       readSettings(db.client),
     ]);
     const bySet = bannedSet(banned);
+    const ladders = laddersOf(settings);
     const byGroup = new Map<string, GapMark[]>();
     for (const m of marks) byGroup.set(m.group, [...(byGroup.get(m.group) ?? []), m]);
     const groups: Group[] = [];
@@ -137,7 +139,7 @@ router.get('/missing/:kind', async (req: Request, res: Response) => {
         logger.warn({ kind, key: row.key }, 'A stored result of the missing films is not JSON');
         continue;
       }
-      apply(g, prefs, byGroup.get(g.key) ?? [], bySet);
+      apply(g, prefs, byGroup.get(g.key) ?? [], bySet, g.kind === KIND_SERIES ? ladders.series : ladders.movies);
       groups.push(g);
     }
     const status = publish.status();

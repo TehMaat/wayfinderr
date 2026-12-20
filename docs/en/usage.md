@@ -481,7 +481,7 @@ On the right the one chosen, part by part: its state, its best version on the tr
 
 ![Missing films: a saga, a film opened on its torrents](../img/screenshot/en/publish-missing-dark.png)
 
-**Minimum quality.** Below it a release does not count, neither yours nor of others: a type (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), a resolution and an audio language (a release with unknown languages, or only MULTI, counts as having it). **Minimum quality** at the top sets the one of the tab, with the switch *What others uploaded counts as present*; the *Minimum* badge of a saga sets one of its own for it, and **Minimum quality of this film…** one for a single part.
+**Minimum quality.** Below it a release does not count, neither yours nor of others: a type (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), a resolution and an audio language (a release with unknown languages, or only MULTI, counts as having it). **Minimum quality** at the top sets the one of the tab, with the switch *What others uploaded counts as present*; the *Minimum* badge of a saga sets one of its own for it, and **Minimum quality of this film…** one for a single part. It comes on top of the [ladder of the qualities](#ladder-of-the-qualities): a release on no step of the ladder is below the minimum anyway.
 
 ![Minimum quality of the sagas](../img/screenshot/en/publish-minimum-quality-dark.png)
 
@@ -497,9 +497,20 @@ On the right the one chosen, part by part: its state, its best version on the tr
 
 ![A series by quality](../img/screenshot/en/publish-missing-series-dark.png)
 
+### Ladder of the qualities
+
+What counts, and in what order, is set by two ladders, one for the films (sagas, collections, **To improve**) and one for the series: steps "resolution type", best first. A step holds that type from that resolution up (*1080p Remux* holds a 2160p Remux too, if no step above takes it), a Full Disc counts as a Remux. A release on no step does not count: in the missing films it is *below the minimum*, in **To improve** it is never the best. On the same step, the higher resolution wins.
+
+| | Default |
+|---|---|
+| Films (`QUALITY_LADDER_MOVIES`) | 2160p Remux → 1080p Remux → 2160p WEB-DL → 1080p WEB-DL |
+| Series (`QUALITY_LADDER_SERIES`) | 2160p WEB-DL → 1080p WEB-DL |
+
+So with the default ones a 1080p Remux beats every WEB-DL, and an Encode (even in 2160p), a WEBRip, an HDTV or a Remux below 1080p does not count. Change them in `.env` ([Configuration](configuration.md#publishing)), for example `QUALITY_LADDER_MOVIES=2160p Remux, 1080p Remux, 2160p WEB-DL, 2160p Encode, 1080p WEB-DL`; the films already searched are searched again with the new ladder.
+
 ### To improve
 
-With Prowlarr set (`PROWLARR_URL`, `PROWLARR_API_KEY`), a fourth tab, **To improve**, lists the films you uploaded that exist in a better version: on the left the film, then **Yours** (your best upload of it) → **The best** found on your indexers, with the indexer and its seeders. The type counts first (Remux, Encode, WEB-DL, WEBRip, HDTV, a Full Disc counting as a Remux), then the resolution, in any language: the Italian you add with a merge. Upscales do not count. **To the plan** adds the film to the [Plan](#plan); a film already there says so. At the bottom, how many films you have in the best version found, how many Prowlarr did not find, and how many are not searched because nothing can beat them (2160p Remux or Full Disc).
+With Prowlarr set (`PROWLARR_URL`, `PROWLARR_API_KEY`), a fourth tab, **To improve**, lists the films you uploaded that exist in a better version: on the left the film, then **Yours** (your best upload of it) → **The best** found on your indexers, with the indexer and its seeders. What counts is the films' [ladder of the qualities](#ladder-of-the-qualities), in any language: the Italian you add with a merge. Upscales do not count. **To the plan** adds the film to the [Plan](#plan); a film already there says so. At the bottom, how many films you have in the best version found, how many Prowlarr did not find, and how many are not searched because nothing can beat them (on the first step of the ladder: a 2160p Remux or Full Disc by default).
 
 The search runs in the thread of the checks, once a day, 15 minutes after the start the first time: each film is searched again after `PROWLARR_RECHECK` (7 days by default), one request every 30 seconds, so the indexers are never flooded.
 

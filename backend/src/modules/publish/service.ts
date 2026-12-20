@@ -11,6 +11,7 @@ import logger from '../../config/logger.js';
 import { db } from '../../services/database.js';
 import type { CheckState } from './checker.js';
 import { parseRecheck, type FinderState } from './finder.js';
+import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, parseLadder } from './ladder.js';
 import type { FromWorker, ToWorker, WorkerData } from './protocol.js';
 import { minutesOf, readSettings, type PublishSettings } from './settings.js';
 
@@ -152,6 +153,13 @@ export class PublishService extends EventEmitter {
     this.lists = settings.MDBLIST_API_KEY !== '';
     const recheckMs = parseRecheck(settings.PROWLARR_RECHECK ?? '');
     if (recheckMs === null && settings.PROWLARR_URL) logger.warn({ value: settings.PROWLARR_RECHECK }, 'PROWLARR_RECHECK is not a duration: films are searched again every 7 days');
+    for (const [key, fallback] of [['QUALITY_LADDER_MOVIES', DEFAULT_MOVIE_LADDER], ['QUALITY_LADDER_SERIES', DEFAULT_SERIES_LADDER]] as const) {
+      try {
+        parseLadder(settings[key]);
+      } catch (err) {
+        logger.warn({ value: settings[key], err: (err as Error).message }, `${key} is not a ladder of qualities: ${fallback} is used`);
+      }
+    }
     this.prowlarr = settings.PROWLARR_URL !== '' && settings.PROWLARR_API_KEY !== '';
     if (!this.prowlarr) this.search = null;
     if (this.missing.length > 0) {

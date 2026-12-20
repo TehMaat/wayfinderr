@@ -31,6 +31,7 @@ import {
 } from './plan.js';
 import { bestResolutions, discsOfRow, discSearchView, readTracker, startDiscSearch, TrackerSnapshot } from './planData.js';
 import { importPlan, PlanImport } from './planImport.js';
+import { laddersOf, ladderText } from './ladder.js';
 import { ProwlarrClient } from './prowlarr.js';
 import { isMovie, qualityOf, releaseTitle, releaseYear } from './release.js';
 import { publish } from './service.js';
@@ -153,7 +154,8 @@ class PlanService extends EventEmitter {
     const movie = await this.movie(await this.tmdbIdOf(q));
     const inPlan = await this.store.byTmdb(movie.tmdbId);
     const tracker = await readTracker(db.client);
-    const best = annotatePlan([movie], tracker.uploads, await bestResolutions(db.client)).get(movie.tmdbId) ?? null;
+    const ladder = laddersOf(await readSettings(db.client)).movies;
+    const best = annotatePlan([movie], tracker.uploads, await bestResolutions(db.client), ladder).get(movie.tmdbId) ?? null;
     return { movie, inPlan: inPlan?.id ?? null, best, uploads: this.mine(tracker, movie.tmdbId) };
   }
 
@@ -702,7 +704,7 @@ class PlanService extends EventEmitter {
       db.getTorrentClients(),
     ]);
     const clientNames = new Map(clients.map((c) => [c.id, c.name]));
-    const best = annotatePlan(entries, tracker.uploads, found);
+    const best = annotatePlan(entries, tracker.uploads, found, laddersOf(settings).movies);
     const searching = new Set(publish.status().search?.searching ?? []);
     const today = new Date().toISOString().slice(0, 10);
     const site = settings.UNIT3D_URL.replace(/\/+$/, '');
@@ -743,9 +745,10 @@ class PlanService extends EventEmitter {
    * missing films), best found first, with how many films are fine as they are.
    */
   async improve() {
-    const [tracker, found, plan] = await Promise.all([readTracker(db.client), bestResolutions(db.client), this.store.list()]);
+    const [tracker, found, plan, settings] = await Promise.all([readTracker(db.client), bestResolutions(db.client), this.store.list(), readSettings(db.client)]);
     const inPlan = new Map(plan.map((e) => [e.tmdbId, e]));
-    const all = annotateUploads(tracker.uploads, found);
+    const ladder = laddersOf(settings).movies;
+    const all = annotateUploads(tracker.uploads, found, ladder);
     const films = all
       .filter((b) => b.better)
       .map((b) => {
@@ -762,6 +765,8 @@ class PlanService extends EventEmitter {
       enabled: publish.status().prowlarr,
       search: publish.status().search,
       tracker: { readAt: tracker.readAt, error: tracker.error },
+      // What counts, best first (issue #219)
+      ladder: ladderText(ladder),
       films,
       counts: {
         best: all.filter((b) => !b.better && b.checkedAt !== '' && b.resolution !== '').length,

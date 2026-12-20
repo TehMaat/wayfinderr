@@ -19,6 +19,7 @@ import {
   PlanFilm,
   summary,
 } from './best.js';
+import { DEFAULT_MOVIE_LADDER, type Ladder, parseLadder } from './ladder.js';
 import type { ProwlarrRelease } from './prowlarr.js';
 
 export interface FinderStore {
@@ -66,6 +67,8 @@ export const released = (e: PlanFilm, day: string) => e.releaseDate !== '' && e.
 
 export class Finder {
   now: () => Date = () => new Date();
+  /** The ladder of the films (issue #219): what counts, and in what order. */
+  ladder: Ladder = parseLadder(DEFAULT_MOVIE_LADDER);
   private state: FinderState;
   private searching = new Set<string>();
   private round: Promise<unknown> = Promise.resolve();
@@ -116,7 +119,7 @@ export class Finder {
     const prev = await this.store.bestResolutions();
     const plan = await this.store.sourcingPlan();
     const now = this.now();
-    const all = filmsOf(uploads);
+    const all = filmsOf(uploads, this.ladder);
     const known = new Set(all.map((f) => f.key));
     // The films of the plan still to source, once out; those uploaded already are among the uploads
     for (const e of plan) {
@@ -126,7 +129,7 @@ export class Finder {
         all.push(fm);
       }
     }
-    const due = dueFilms(all, prev, now, this.recheckMs);
+    const due = dueFilms(all, prev, now, this.recheckMs, this.ladder);
     this.update({ total: due.length });
     let betterCount = 0;
     let planned = 0;
@@ -134,7 +137,7 @@ export class Finder {
       if (!fm.uploaded) planned++;
       partial(summary(i, betterCount, planned));
       const b = await this.search(fm.imdb, fm.tmdb, fm, signal);
-      if (fm.uploaded && foundBetter(fm, b)) betterCount++;
+      if (fm.uploaded && foundBetter(fm, b, this.ladder)) betterCount++;
       this.update({ done: i + 1 });
     }
     return summary(due.length, betterCount, planned);
@@ -142,7 +145,7 @@ export class Finder {
 
   private async search(imdb: number, tmdb: number, fm: ReturnType<typeof planFilm>, signal?: AbortSignal): Promise<BestResolution> {
     const found = await this.client.searchMovie(imdb, tmdb, 100, signal);
-    const b = bestOf(fm, found, this.now().toISOString());
+    const b = bestOf(fm, found, this.now().toISOString(), this.ladder);
     await this.store.saveBestResolution(b);
     return b;
   }

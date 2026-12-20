@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-20
+
+### New
+
+- **Missing films and To improve**: two ladders of the qualities, one for the films and one for the series (`QUALITY_LADDER_MOVIES`, `QUALITY_LADDER_SERIES`): steps such as `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL`, best first. Only what is on a step counts: in *To improve* it decides the best version (a 1080p Remux beats every WEB-DL, an Encode is never the best), in the missing films the order of the versions, and what is off the ladder is *below the minimum*. *To improve* shows the ladder in use. Set them in `.env` or with `PUT /api/publish/settings`; they are not in the interface yet (#219).
+
+### Upgrade notes
+
+- With the default ladders, Encodes (even 2160p), WEBRips, HDTVs and Remuxes below 1080p no longer count, and the series count only 2160p and 1080p WEB-DL: some parts of the missing films become *below the minimum*. Add their steps to `QUALITY_LADDER_MOVIES` or `QUALITY_LADDER_SERIES` to keep them. Every film is searched again on Prowlarr with the ladder, the ones searched longest ago first (#219).
+
 ## [0.73.0] - 2026-12-20
 
 ### New

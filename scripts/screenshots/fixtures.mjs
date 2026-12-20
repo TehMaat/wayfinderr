@@ -257,6 +257,7 @@ const improveFixture = () => {
     enabled: true,
     search: publishSearch(),
     tracker: { readAt: hours(0.2), error: '' },
+    ladder: '2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL',
     films: [
       row('Quiet Meridian', 2017, '1080p WEB-DL', 'WEB-DL', '2160p', 'Remux', 'Indexer One', 41),
       row('Velvet Static', 2020, '2160p WEB-DL', 'WEB-DL', '1080p', 'Remux', 'Indexer Two', 17),

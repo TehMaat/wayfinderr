@@ -7,18 +7,19 @@
 import { createHash } from 'crypto';
 import type { TrackerUpload } from './unit3d.js';
 import { discQuality } from './fulldisc.js';
+import { ladderFingerprint, type Ladder, stepOf, typeTier } from './ladder.js';
 import { isFullDisc, type ProwlarrRelease } from './prowlarr.js';
-import { isMovie, qualityOf, releaseTitle, releaseYear, resolutionRank, typeRank } from './release.js';
-
-/** The resolution past which a film is not searched: who has it in a 2160p Remux (or Full Disc) has the best there is. */
-export const MAX_RANK = resolutionRank('2160p');
+import { isMovie, qualityOf, releaseTitle, releaseYear, resolutionRank } from './release.js';
 
 /**
  * The version of the order that chose the stored releases: the films searched with an older one
  * are searched again first. 1: type, then resolution. 2: the full discs are left out (they have
- * their own search).
+ * their own search). 3: the ladder of the films (issue #219).
  */
-export const RANKING = 2;
+export const RANKING = 3;
+
+/** The order a ladder makes: the films searched with another ladder (or an older order) are searched again. */
+export const rankingOf = (l: Ladder) => RANKING * 1_000_000 + ladderFingerprint(l);
 
 /** The best release found of a film. */
 export interface BestResolution {
@@ -45,7 +46,7 @@ export interface AnnotatedBest extends BestResolution {
   better: boolean;
 }
 
-/** What makes a release better than another: its type first (Remux > Encode > WEB-DL > WEBRip > HDTV), then its resolution. */
+/** What makes a release better than another: its step on the ladder of the films, then its resolution. */
 interface Grade {
   type: string;
   res: string;
@@ -58,18 +59,22 @@ const gradeOf = (name: string, type: string, resolution: string): Grade => {
   return { type: q.type, res: q.resolution };
 };
 
-/** The rank of a type, a Full Disc counting as a Remux: same video and audio, and the indexers' names do not tell them apart. */
-const typeTier = (t: string) => Math.min(typeRank(t), typeRank('Remux'));
-
-export const better = (g: Grade, h: Grade): boolean => {
+/**
+ * Whether g is better than h: higher on the ladder; on the same step (or both off the ladder, the
+ * user's own uploads may be), the better type, then the higher resolution.
+ */
+export const better = (g: Grade, h: Grade, ladder: Ladder): boolean => {
+  const s = stepOf(ladder, g.type, g.res);
+  const z = stepOf(ladder, h.type, h.res);
+  if (s !== z) return s > z;
   const x = typeTier(g.type);
   const y = typeTier(h.type);
   if (x !== y) return x > y;
   return resolutionRank(g.res) > resolutionRank(h.res);
 };
 
-/** Whether nothing can be better than g. */
-export const top = (g: Grade): boolean => typeTier(g.type) >= typeTier('Remux') && resolutionRank(g.res) >= MAX_RANK;
+/** Whether nothing can be better than g: it is on the first step of the ladder. */
+export const top = (g: Grade, ladder: Ladder): boolean => stepOf(ladder, g.type, g.res) === ladder.length;
 
 /** An upscale is not a real release in that resolution. */
 const UPSCALE = /upscal/i;
@@ -101,7 +106,7 @@ export interface Film {
 }
 
 /** The user's uploads that are films, by film. */
-export const filmsOf = (uploads: TrackerUpload[]): Film[] => {
+export const filmsOf = (uploads: TrackerUpload[], ladder: Ladder): Film[] => {
   const byKey = new Map<string, Film>();
   for (const u of uploads) {
     const key = filmKey(u.tmdbId, u.imdbId);
@@ -118,7 +123,7 @@ export const filmsOf = (uploads: TrackerUpload[]): Film[] => {
     const year = Number.parseInt(releaseYear(u.name), 10);
     if (Number.isFinite(year)) f.years.add(year);
     const g = gradeOf(u.name, u.type, u.resolution);
-    if (better(g, f.mine)) f.mine = g;
+    if (better(g, f.mine, ladder)) f.mine = g;
   }
   return [...byKey.values()];
 };
@@ -161,19 +166,18 @@ export const matches = (f: Film, r: ProwlarrRelease): boolean => {
 };
 
 /**
- * The best release of the film with a known resolution (by type, then resolution; the most seeded
- * among the equal ones), and how many releases of the film were found. Up to a Remux: the full
- * discs are not counted.
+ * The best release of the film on the ladder (the most seeded among the equal ones), and how many
+ * releases of the film were found. Up to a Remux: the full discs are not counted.
  */
-export const bestOf = (f: Film, found: ProwlarrRelease[], checkedAt: string): BestResolution => {
-  const b: BestResolution = { film: f.key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: RANKING, checkedAt };
+export const bestOf = (f: Film, found: ProwlarrRelease[], checkedAt: string, ladder: Ladder): BestResolution => {
+  const b: BestResolution = { film: f.key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: rankingOf(ladder), checkedAt };
   let topGrade = NONE;
   for (const r of found) {
     if (!matches(f, r) || UPSCALE.test(r.title) || isFullDisc(r)) continue;
     b.results++;
     const g = gradeOf(r.title, '', '');
-    if (resolutionRank(g.res) === 0) continue;
-    if (b.resolution && (better(topGrade, g) || (!better(g, topGrade) && r.seeders <= b.seeders))) continue;
+    if (stepOf(ladder, g.type, g.res) === 0) continue;
+    if (b.resolution && (better(topGrade, g, ladder) || (!better(g, topGrade, ladder) && r.seeders <= b.seeders))) continue;
     topGrade = g;
     Object.assign(b, { resolution: g.res, type: g.type, name: r.title, indexer: r.indexer, url: r.infoUrl, seeders: r.seeders });
   }
@@ -183,30 +187,32 @@ export const bestOf = (f: Film, found: ProwlarrRelease[], checkedAt: string): Be
 /** The grade of the release found, none if nothing was. */
 const foundGrade = (b: BestResolution): Grade => (b.resolution ? gradeOf(b.name, '', b.resolution) : NONE);
 
-const annotate = (fm: Film, b: BestResolution): AnnotatedBest => {
+const annotate = (fm: Film, b: BestResolution, ladder: Ladder): AnnotatedBest => {
   const g = foundGrade(b);
-  return { ...b, type: g.type, mine: fm.mine.res, mineType: fm.mine.type, better: better(g, fm.mine) };
+  // Found with another ladder: only what is on this one counts
+  const on = stepOf(ladder, g.type, g.res) > 0;
+  return { ...b, type: g.type, mine: fm.mine.res, mineType: fm.mine.type, better: on && better(g, fm.mine, ladder) };
 };
 
 /** A film the user has in the best there is: not searched, it gets its own resolution and type. */
-const notSearched = (key: string): BestResolution => ({
-  film: key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: RANKING, checkedAt: '',
+const notSearched = (key: string, ladder: Ladder): BestResolution => ({
+  film: key, resolution: '', type: '', name: '', indexer: '', url: '', seeders: 0, results: 0, ranking: rankingOf(ladder), checkedAt: '',
 });
 
 /**
  * The films of the plan with the best release found for them, by TMDB id: with the best of the
  * user's uploads of the film and whether the one found is better. A film not searched yet has
- * none, unless the user has it in a 2160p Remux.
+ * none, unless the user has it on the first step of the ladder.
  */
-export const annotatePlan = (entries: PlanFilm[], uploads: TrackerUpload[], found: Map<string, BestResolution>): Map<number, AnnotatedBest> => {
-  const mine = new Map(filmsOf(uploads).map((f) => [f.key, f]));
+export const annotatePlan = (entries: PlanFilm[], uploads: TrackerUpload[], found: Map<string, BestResolution>, ladder: Ladder): Map<number, AnnotatedBest> => {
+  const mine = new Map(filmsOf(uploads, ladder).map((f) => [f.key, f]));
   const out = new Map<number, AnnotatedBest>();
   for (const e of entries) {
     const key = filmKey(e.tmdbId, e.imdbId);
     // Uploads with no TMDB id are known by their IMDb id
     const fm = mine.get(key) ?? (e.imdbId ? mine.get(filmKey(0, e.imdbId)) : undefined) ?? { ...planFilm(e), key };
-    const b = found.get(key) ?? (top(fm.mine) ? notSearched(key) : null);
-    if (b) out.set(e.tmdbId, annotate(fm, b));
+    const b = found.get(key) ?? (top(fm.mine, ladder) ? notSearched(key, ladder) : null);
+    if (b) out.set(e.tmdbId, annotate(fm, b, ladder));
   }
   return out;
 };
@@ -223,28 +229,29 @@ export interface UploadedBest extends AnnotatedBest {
  * The user's films on the tracker with the best release found of each (those never searched left
  * out, those the user has in the best there is with no search): the tab "To improve".
  */
-export const annotateUploads = (uploads: TrackerUpload[], found: Map<string, BestResolution>): UploadedBest[] => {
+export const annotateUploads = (uploads: TrackerUpload[], found: Map<string, BestResolution>, ladder: Ladder): UploadedBest[] => {
   const out: UploadedBest[] = [];
-  for (const fm of filmsOf(uploads)) {
-    const b = found.get(fm.key) ?? (top(fm.mine) ? notSearched(fm.key) : null);
+  for (const fm of filmsOf(uploads, ladder)) {
+    const b = found.get(fm.key) ?? (top(fm.mine, ladder) ? notSearched(fm.key, ladder) : null);
     if (!b) continue;
     const own = uploads.filter((u) => filmKey(u.tmdbId, u.imdbId) === fm.key);
-    const best = own.reduce((a, u) => (better(gradeOf(u.name, u.type, u.resolution), gradeOf(a.name, a.type, a.resolution)) ? u : a));
-    out.push({ ...annotate(fm, b), tmdbId: fm.tmdb, imdbId: fm.imdb, upload: { id: best.id, name: best.name, detailsLink: best.detailsLink } });
+    const best = own.reduce((a, u) => (better(gradeOf(u.name, u.type, u.resolution), gradeOf(a.name, a.type, a.resolution), ladder) ? u : a));
+    out.push({ ...annotate(fm, b, ladder), tmdbId: fm.tmdb, imdbId: fm.imdb, upload: { id: best.id, name: best.name, detailsLink: best.detailsLink } });
   }
   return out;
 };
 
-/** The films due for a search, in their order: never searched, then searched with an older ranking, then the oldest searches. */
-export const dueFilms = (all: Film[], prev: Map<string, BestResolution>, now: Date, recheckMs: number): Film[] => {
+/** The films due for a search, in their order: never searched, then searched with another order or ladder, then the oldest searches. */
+export const dueFilms = (all: Film[], prev: Map<string, BestResolution>, now: Date, recheckMs: number, ladder: Ladder): Film[] => {
+  const ranking = rankingOf(ladder);
   const due = all.filter((fm) => {
-    if (top(fm.mine)) return false;
+    if (top(fm.mine, ladder)) return false;
     const p = prev.get(fm.key);
     const t = p ? Date.parse(p.checkedAt) : NaN;
-    return !p || !Number.isFinite(t) || p.ranking < RANKING || now.getTime() - t >= recheckMs;
+    return !p || !Number.isFinite(t) || p.ranking !== ranking || now.getTime() - t >= recheckMs;
   });
   const checked = (f: Film) => prev.get(f.key)?.checkedAt ?? '';
-  const old = (f: Film) => (prev.get(f.key)?.ranking ?? 0) < RANKING;
+  const old = (f: Film) => (prev.get(f.key)?.ranking ?? 0) !== ranking;
   return due.sort((a, b) => {
     if ((checked(a) === '') !== (checked(b) === '')) return checked(a) === '' ? -1 : 1;
     if (old(a) !== old(b)) return old(a) ? -1 : 1;
@@ -257,7 +264,7 @@ export const summary = (searched: number, betterCount: number, planned: number) 
   `${searched} films searched, ${betterCount} in a better version than yours${planned > 0 ? `, ${planned} of the release plan` : ''}`;
 
 /** Whether the release found is better than the user's best. */
-export const foundBetter = (fm: Film, b: BestResolution) => better(foundGrade(b), fm.mine);
+export const foundBetter = (fm: Film, b: BestResolution, ladder: Ladder) => better(foundGrade(b), fm.mine, ladder);
 
 /** How many releases a search of the full discs reads: more than the search of the best, the discs may be far down the list. */
 export const DISC_LIMIT = 500;

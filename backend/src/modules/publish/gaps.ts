@@ -4,6 +4,7 @@
  * others uploaded them (issue #205). Ported from bookrr's internal/gaps (grid.go, view.go): the
  * groups keep the same JSON shape, so the results imported from bookrr are read as they are.
  */
+import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, type Ladder, parseLadder, stepOf } from './ladder.js';
 import { Quality, releaseGroup, resolutionRank, typeRank } from './release.js';
 
 // Kinds of collection
@@ -253,8 +254,16 @@ const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Dolby Vision is worth more than the other formats. */
 const hdrRank = (hdr: string[]) => hdr.reduce((n, h) => n + (h.toLowerCase() === 'dv' ? 2 : 1), 0);
 
-/** Orders versions best first: type, resolution, HDR, number of languages; then the user's, then the oldest. */
-export const compareVersions = (a: Version, b: Version): number => {
+/**
+ * Orders versions best first: the step on the ladder (when given, issue #219), type, resolution,
+ * HDR, number of languages; then the user's, then the oldest.
+ */
+export const compareVersions = (a: Version, b: Version, ladder?: Ladder): number => {
+  if (ladder) {
+    const s = stepOf(ladder, a.q.type, a.q.resolution);
+    const z = stepOf(ladder, b.q.type, b.q.resolution);
+    if (s !== z) return z - s;
+  }
   let x = typeRank(a.q.type);
   let y = typeRank(b.q.type);
   if (x !== y) return y - x;
@@ -309,7 +318,7 @@ export const buildRows = (g: Group, items: Item[]) => {
   for (const u of g.units) {
     const vs: Version[] = [];
     for (const it of items) if (it.units.has(u.number)) vs.push({ ...it.ref, q: it.quality });
-    u.versions = vs.sort(compareVersions);
+    u.versions = vs.sort((a, b) => compareVersions(a, b));
   }
   const qualities = new Map<string, Quality>();
   for (const it of items) if (it.ref.mine) qualities.set(it.quality.key, it.quality);
@@ -343,10 +352,12 @@ export const TYPE_LADDER = ['Full Disc', 'Remux', 'Encode', 'WEB-DL', 'WEBRip', 
 export const RESOLUTIONS = ['480p', '576p', '720p', '1080p', '2160p', '4320p'];
 
 /**
- * Whether a quality reaches the minimum. A torrent whose languages are unknown (or only "MULTI") is
- * given the benefit of the doubt.
+ * Whether a quality reaches the minimum: on the ladder (when given, issue #219), then the type, the
+ * resolution and the language of the minimum. A torrent whose languages are unknown (or only
+ * "MULTI") is given the benefit of the doubt.
  */
-export const meets = (q: Quality, t: Threshold): boolean => {
+export const meets = (q: Quality, t: Threshold, ladder?: Ladder): boolean => {
+  if (ladder && stepOf(ladder, q.type, q.resolution) === 0) return false;
   if (t.type && typeRank(q.type) < typeRank(t.type)) return false;
   if (t.resolution && resolutionRank(q.resolution) < resolutionRank(t.resolution)) return false;
   const langs = q.langs ?? [];
@@ -417,16 +428,16 @@ const holds = (u: Unit | undefined, cell: Ref[], id: number) =>
   (u?.versions ?? []).some((v) => v.id === id) || cell.some((r) => r.id === id);
 
 /** How a part stands against the minimum quality. The releases of banned groups come after the others. */
-const partOf = (u: Unit, t: Threshold): Part => {
+const partOf = (u: Unit, t: Threshold, ladder: Ladder): Part => {
   const p: Part = { unit: u.number, state: STATE_ABSENT, best: null, mark: '', accepted: 0, threshold: null };
   let mine: Version | null = null;
   let others: Version | null = null;
   let banned: Version | null = null;
   let mineAny: Version | null = null;
   let all: Version | null = null;
-  const pick = (best: Version | null, v: Version) => (best === null || compareVersions(v, best) < 0 ? v : best);
+  const pick = (best: Version | null, v: Version) => (best === null || compareVersions(v, best, ladder) < 0 ? v : best);
   for (const v of u.versions) {
-    const ok = meets(v.q, t);
+    const ok = meets(v.q, t, ladder);
     if (v.mine && ok) mine = pick(mine, v);
     else if (ok && v.banned) banned = pick(banned, v);
     else if (ok) others = pick(others, v);
@@ -444,12 +455,22 @@ const partOf = (u: Unit, t: Threshold): Part => {
 
 const markKey = (quality: string, unit: number) => `${unit}\u0000${quality}`;
 
+/** The default ladder of a kind of group: the series', or the films' (sagas and lists are of films). */
+export const defaultLadder = (kind: string): Ladder => parseLadder(kind === KIND_SERIES ? DEFAULT_SERIES_LADDER : DEFAULT_MOVIE_LADDER);
+
 /**
  * Adds the user's options and choices to a stored group: the hidden rows, the marks of the cells,
- * the releases of the banned groups, the view by part against the minimum quality, and the totals
- * that leave out what the user does not want counted. marks are those of this group.
+ * the releases of the banned groups, the view by part against the minimum quality and the ladder
+ * of its kind, and the totals that leave out what the user does not want counted. marks are those
+ * of this group.
  */
-export const apply = (g: Group, prefs: GapPrefs, marks: Pick<GapMark, 'action' | 'quality' | 'unit' | 'torrent' | 'value'>[], banned: Banned = new Set()) => {
+export const apply = (
+  g: Group,
+  prefs: GapPrefs,
+  marks: Pick<GapMark, 'action' | 'quality' | 'unit' | 'torrent' | 'value'>[],
+  banned: Banned = new Set(),
+  ladder: Ladder = defaultLadder(g.kind)
+) => {
   g.threshold = { type: prefs.type, resolution: prefs.resolution, lang: prefs.lang };
   g.customThreshold = false;
   g.hidden = false;
@@ -561,8 +582,9 @@ export const apply = (g: Group, prefs: GapPrefs, marks: Pick<GapMark, 'action' |
   for (const u of g.units) {
     const own = ownThreshold.get(u.id);
     const t = own ?? g.threshold;
-    for (const v of u.versions) v.meets = meets(v.q, t);
-    const p = partOf(u, t);
+    u.versions.sort((a, b) => compareVersions(a, b, ladder));
+    for (const v of u.versions) v.meets = meets(v.q, t, ladder);
+    const p = partOf(u, t, ladder);
     if (own) p.threshold = own;
     if (p.state !== STATE_MINE) [p.mark, p.accepted] = markOf('', u.id, []);
     if (p.state !== STATE_MINE && !p.mark) {

@@ -442,6 +442,10 @@ Your uploads and the torrents of each film are read from the tracker with `UNIT3
 
 Its torrent on the tracker has no TMDB id (and no TVDB or IMDb id that leads to one), or TMDB does not know it: the reason is next to it. Fix the ids on the tracker and wait for the next check.
 
+### A release does not count, or is *below the minimum*
+
+It is on no step of the [ladder of the qualities](usage.md#ladder-of-the-qualities): by default the films count only 2160p and 1080p Remux and WEB-DL, the series only 2160p and 1080p WEB-DL, so an Encode, a WEBRip, an HDTV or a 720p does not count. Add its step to `QUALITY_LADDER_MOVIES` or `QUALITY_LADDER_SERIES`. A ladder that cannot be read is said in the log at the start ("is not a ladder of qualities"), and the default one is used.
+
 ### The nightly check runs at the wrong hour
 
 `PUBLISH_CHECK_AT` is in the backend's time zone, UTC in Docker: add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment`.
