@@ -18,8 +18,11 @@ export type Ladder = Step[];
 export const DEFAULT_MOVIE_LADDER = '2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL';
 export const DEFAULT_SERIES_LADDER = '2160p WEB-DL, 1080p WEB-DL';
 
-/** The types a step can name, as they are written. A Full Disc counts as a Remux. */
-export const LADDER_TYPES = ['Remux', 'Encode', 'WEB-DL', 'WEBRip', 'HDTV'];
+/**
+ * The types a step can name, as they are written, best first: only Remux and WEB-DL are acceptable
+ * (issue #228). A Full Disc counts as a Remux.
+ */
+export const LADDER_TYPES = ['Remux', 'WEB-DL'];
 
 export class LadderError extends Error {}
 

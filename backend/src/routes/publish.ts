@@ -26,6 +26,7 @@ import {
   completeValue,
   validBannedGroups,
   validThreshold,
+  cleanThreshold,
 } from '../modules/publish/gaps.js';
 import { ImportError, importMissing, parseMissingExport } from '../modules/publish/import.js';
 import { laddersOf } from '../modules/publish/ladder.js';
@@ -150,7 +151,7 @@ router.get('/missing/:kind', async (req: Request, res: Response) => {
       checkedAt,
       checkAt: settings.PUBLISH_CHECK_AT,
       groups,
-      prefs,
+      prefs: cleanThreshold(prefs),
       bannedGroups: banned,
       types: TYPE_LADDER,
       resolutions: RESOLUTIONS,

@@ -2475,7 +2475,7 @@ const it: Record<string, string> = {
   'Its own': 'Propria',
   'only for this film or season': 'solo per questo film o stagione',
   'only for {title}': 'solo per {title}',
-  'In order: HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc. Releases with unknown languages, or only MULTI, count as if they had it.': 'In ordine: HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc. Le release con lingue sconosciute, o solo MULTI, contano come se l\'avessero.',
+  'Only Remux (a Full Disc counts as one) and WEB-DL count, as on the ladders of the qualities. Releases with unknown languages, or only MULTI, count as if they had it.': 'Contano solo Remux (un Full Disc vale come Remux) e WEB-DL, come nelle scalette delle qualità. Le release con lingue sconosciute, o solo MULTI, contano come se l\'avessero.',
   'What others uploaded counts as present': 'Quello che hanno caricato altri conta come presente',
   'A part only others uploaded, at least in the minimum quality, is not missing.': 'Una parte caricata solo da altri, almeno nella qualità minima, non manca.',
   'A release of these groups does not count: if the tracker has only theirs, the part stays missing as "Banned groups only".': 'Una release di questi gruppi non conta: se sul tracker ci sono solo le loro, la parte resta mancante come «Solo bannati».',

@@ -481,7 +481,7 @@ On the right the one chosen, part by part: its state, its best version on the tr
 
 ![Missing films: a saga, a film opened on its torrents](../img/screenshot/en/publish-missing-dark.png)
 
-**Minimum quality.** Below it a release does not count, neither yours nor of others: a type (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), a resolution and an audio language (a release with unknown languages, or only MULTI, counts as having it). **Minimum quality** at the top sets the one of the tab, with the switch *What others uploaded counts as present*; the *Minimum* badge of a saga sets one of its own for it, and **Minimum quality of this film…** one for a single part. It comes on top of the [ladder of the qualities](#ladder-of-the-qualities): a release on no step of the ladder is below the minimum anyway.
+**Minimum quality.** Below it a release does not count, neither yours nor of others: a type (WEB-DL or Remux, a Full Disc counting as a Remux: the only acceptable ones), a resolution and an audio language (a release with unknown languages, or only MULTI, counts as having it). **Minimum quality** at the top sets the one of the tab, with the switch *What others uploaded counts as present*; the *Minimum* badge of a saga sets one of its own for it, and **Minimum quality of this film…** one for a single part. It comes on top of the [ladder of the qualities](#ladder-of-the-qualities): a release on no step of the ladder is below the minimum anyway.
 
 ![Minimum quality of the sagas](../img/screenshot/en/publish-minimum-quality-dark.png)
 
@@ -506,7 +506,7 @@ What counts, and in what order, is set by two ladders, one for the films (sagas,
 | Films (`QUALITY_LADDER_MOVIES`) | 2160p Remux → 1080p Remux → 2160p WEB-DL → 1080p WEB-DL |
 | Series (`QUALITY_LADDER_SERIES`) | 2160p WEB-DL → 1080p WEB-DL |
 
-So with the default ones a 1080p Remux beats every WEB-DL, and an Encode (even in 2160p), a WEBRip, an HDTV or a Remux below 1080p does not count. Change them in **Settings** → **Publishing**, *Ladders of the qualities* (administrators only): the arrows move a step, the cross removes it, a resolution and a type add one, *Back to the default* puts the default ladder back; **Save** keeps the change. Or set them in `.env` ([Configuration](configuration.md#publishing)), for example `QUALITY_LADDER_MOVIES=2160p Remux, 1080p Remux, 2160p WEB-DL, 2160p Encode, 1080p WEB-DL`: then they are locked in the page. The films already searched are searched again with the new ladder.
+So with the default ones a 1080p Remux beats every WEB-DL, and a Remux or a WEB-DL below 1080p does not count. A step is only Remux or WEB-DL: an Encode (even in 2160p), a WEBRip or an HDTV never counts. Change them in **Settings** → **Publishing**, *Ladders of the qualities* (administrators only): the arrows move a step, the cross removes it, a resolution and a type add one, *Back to the default* puts the default ladder back; **Save** keeps the change. Or set them in `.env` ([Configuration](configuration.md#publishing)), for example `QUALITY_LADDER_SERIES=2160p WEB-DL, 1080p WEB-DL, 720p WEB-DL`: then they are locked in the page. The films already searched are searched again with the new ladder.
 
 ![The ladders of the qualities in the settings](../img/screenshot/en/settings-quality-ladders-dark.png)
 

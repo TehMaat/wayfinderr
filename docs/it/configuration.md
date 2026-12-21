@@ -122,7 +122,7 @@ Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni so
 | `PROWLARR_URL` | – | L'indirizzo di Prowlarr, es. `http://192.0.2.10:9696`: la versione migliore di ogni film, e i dischi completi del piano |
 | `PROWLARR_API_KEY` | – | La chiave API di Prowlarr (Settings → General) |
 | `PROWLARR_RECHECK` | `7d` | Ogni quanto si cerca di nuovo ogni film su Prowlarr: giorni (`7d`) od ore (`36h`) |
-| `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | La [scaletta delle qualità](usage.md#scaletta-delle-qualità) dei film: gradini «risoluzione tipo», dal migliore, separati da virgole; un gradino contiene quel tipo da quella risoluzione in su, un Full Disc vale come Remux; quello che non sta su nessun gradino non conta. Anche in *Impostazioni* → *Pubblicazione*, *Scalette delle qualità* |
+| `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | La [scaletta delle qualità](usage.md#scaletta-delle-qualità) dei film: gradini «risoluzione tipo» (Remux o WEB-DL, gli unici tipi accettabili), dal migliore, separati da virgole; un gradino contiene quel tipo da quella risoluzione in su, un Full Disc vale come Remux; quello che non sta su nessun gradino non conta. Anche in *Impostazioni* → *Pubblicazione*, *Scalette delle qualità* |
 | `QUALITY_LADDER_SERIES` | `2160p WEB-DL, 1080p WEB-DL` | La scaletta delle serie, scritta allo stesso modo |
 | `PUBLISH_CHECK_AT` | `04:00` | Ora del controllo notturno, nel fuso orario del backend: UTC in Docker, se non aggiungi `TZ` (es. `TZ=Europe/Rome`) all'`environment` del backend |
 | `PLAN_WEBHOOK_URL` | – | Indirizzo chiamato quando un film entra nel piano ([Webhook del Piano](usage.md#webhook-del-piano)); vuoto: nessuna chiamata |
