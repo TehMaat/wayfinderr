@@ -168,7 +168,7 @@ export function ThresholdDialog({
 
         <ThresholdFields value={value} onChange={setValue} types={types} resolutions={resolutions} disabled={!own} />
         <p className="text-xs text-muted-foreground">
-          {t('In order: HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc. Releases with unknown languages, or only MULTI, count as if they had it.')}
+          {t('Only Remux (a Full Disc counts as one) and WEB-DL count, as on the ladders of the qualities. Releases with unknown languages, or only MULTI, count as if they had it.')}
         </p>
 
         {target.scope === 'kind' && (

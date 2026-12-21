@@ -459,7 +459,7 @@ I tuoi upload e i torrent di ogni film si leggono dal tracker con `UNIT3D_API_KE
 
 ### Una release non conta, o è *sotto la minima*
 
-Non sta su nessun gradino della [scaletta delle qualità](usage.md#scaletta-delle-qualità): se non la cambi, per i film contano solo Remux e WEB-DL 2160p e 1080p, per le serie solo WEB-DL 2160p e 1080p, quindi un Encode, un WEBRip, un HDTV o un 720p non conta. Aggiungi il suo gradino a `QUALITY_LADDER_MOVIES` o `QUALITY_LADDER_SERIES`. Una scaletta che non si riesce a leggere è segnalata nel log all'avvio («is not a ladder of qualities»), e si usa quella predefinita.
+Non sta su nessun gradino della [scaletta delle qualità](usage.md#scaletta-delle-qualità): se non la cambi, per i film contano solo Remux e WEB-DL 2160p e 1080p, per le serie solo WEB-DL 2160p e 1080p, quindi un 720p non conta: aggiungi il suo gradino (per esempio `720p WEB-DL`) in **Impostazioni** → **Pubblicazione** o a `QUALITY_LADDER_MOVIES` o `QUALITY_LADDER_SERIES`. Un Encode, un WEBRip o un HDTV non contano mai: sono accettabili solo Remux e WEB-DL. Una scaletta che non si riesce a leggere è segnalata nel log all'avvio («is not a ladder of qualities»), e si usa quella predefinita.
 
 ### Una serie o un film è in *Non controllabili*
 
