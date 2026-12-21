@@ -482,7 +482,7 @@ A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul 
 
 ![Mancanti: una saga, un film aperto sui suoi torrent](../img/screenshot/it/publish-missing-dark.png)
 
-**Qualità minima.** Sotto questa una release non conta, né tua né di altri: un tipo (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), una risoluzione e una lingua dell'audio (una release con lingue sconosciute, o solo MULTI, conta come se l'avesse). **Qualità minima** in alto imposta quella della scheda, con l'interruttore *Quello che hanno caricato altri conta come presente*; il badge *Minima* di una saga gliene dà una propria, e **Qualità minima di questo film…** una per una sola parte.
+**Qualità minima.** Sotto questa una release non conta, né tua né di altri: un tipo (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), una risoluzione e una lingua dell'audio (una release con lingue sconosciute, o solo MULTI, conta come se l'avesse). **Qualità minima** in alto imposta quella della scheda, con l'interruttore *Quello che hanno caricato altri conta come presente*; il badge *Minima* di una saga gliene dà una propria, e **Qualità minima di questo film…** una per una sola parte. Si aggiunge alla [scaletta delle qualità](#scaletta-delle-qualità): una release che non sta su nessun gradino è comunque sotto la minima.
 
 ![Qualità minima delle saghe](../img/screenshot/it/publish-minimum-quality-dark.png)
 
@@ -498,9 +498,22 @@ A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul 
 
 ![Una serie per qualità](../img/screenshot/it/publish-missing-series-dark.png)
 
+### Scaletta delle qualità
+
+Cosa conta, e in che ordine, lo decidono due scalette, una per i film (saghe, collezioni, **Da migliorare**) e una per le serie: gradini «risoluzione tipo», dal migliore. Un gradino contiene quel tipo da quella risoluzione in su (*1080p Remux* contiene anche un Remux 2160p, se nessun gradino sopra lo prende), un Full Disc vale come Remux. Una release che non sta su nessun gradino non conta: in Mancanti è *sotto la minima*, in **Da migliorare** non è mai la migliore. Sullo stesso gradino vince la risoluzione più alta.
+
+| | Predefinita |
+|---|---|
+| Film (`QUALITY_LADDER_MOVIES`) | 2160p Remux → 1080p Remux → 2160p WEB-DL → 1080p WEB-DL |
+| Serie (`QUALITY_LADDER_SERIES`) | 2160p WEB-DL → 1080p WEB-DL |
+
+Quindi con quelle predefinite un 1080p Remux batte ogni WEB-DL, e un Encode (anche 2160p), un WEBRip, un HDTV o un Remux sotto il 1080p non contano. Si cambiano in **Impostazioni** → **Pubblicazione**, *Scalette delle qualità* (solo amministratori): le frecce spostano un gradino, la croce lo toglie, una risoluzione e un tipo ne aggiungono uno, *Torna alla predefinita* rimette la scaletta predefinita; **Salva** tiene la modifica. Oppure nel `.env` ([Configurazione](configuration.md#pubblicazione)), per esempio `QUALITY_LADDER_MOVIES=2160p Remux, 1080p Remux, 2160p WEB-DL, 2160p Encode, 1080p WEB-DL`: allora nella pagina sono bloccate. I film già cercati si cercano di nuovo con la scaletta nuova.
+
+![Le scalette delle qualità nelle impostazioni](../img/screenshot/it/settings-quality-ladders-dark.png)
+
 ### Da migliorare
 
-Con Prowlarr impostato (`PROWLARR_URL`, `PROWLARR_API_KEY`), una quarta scheda, **Da migliorare**, elenca i film che hai caricato e che esistono in una versione migliore: a sinistra il film (il suo titolo su TMDB, in `TMDB_LANGUAGE`, chiesto quando il film si cerca; fino ad allora, il titolo del tuo caricamento), poi **La tua** (il tuo caricamento migliore) → **La migliore** trovata sui tuoi indexer, con l'indexer e i suoi seeder. Conta prima il tipo (Remux, Encode, WEB-DL, WEBRip, HDTV, un Full Disc vale come Remux), poi la risoluzione, in qualsiasi lingua: l'italiano lo aggiungi con un merge. Gli upscale non contano. **Al piano** aggiunge il film al [Piano](#piano); un film che c'è già lo dice. In fondo, quanti film hai nella versione migliore trovata, quanti Prowlarr non ne ha trovati e quanti non si cercano perché niente li batte (Remux 2160p o Full Disc).
+Con Prowlarr impostato (`PROWLARR_URL`, `PROWLARR_API_KEY`), una quarta scheda, **Da migliorare**, elenca i film che hai caricato e che esistono in una versione migliore: a sinistra il film (il suo titolo su TMDB, in `TMDB_LANGUAGE`, chiesto quando il film si cerca; fino ad allora, il titolo del tuo caricamento), poi **La tua** (il tuo caricamento migliore) → **La migliore** trovata sui tuoi indexer, con l'indexer e i suoi seeder. Conta la [scaletta delle qualità](#scaletta-delle-qualità) dei film, in qualsiasi lingua: l'italiano lo aggiungi con un merge. Gli upscale non contano. **Al piano** aggiunge il film al [Piano](#piano); un film che c'è già lo dice. In fondo, quanti film hai nella versione migliore trovata, quanti Prowlarr non ne ha trovati e quanti non si cercano perché niente li batte (sul primo gradino della scaletta: un Remux 2160p o un Full Disc se non la cambi).
 
 La ricerca gira nel thread dei controlli, una volta al giorno, la prima volta 15 minuti dopo l'avvio: ogni film si cerca di nuovo dopo `PROWLARR_RECHECK` (7 giorni se non lo imposti), una richiesta ogni 30 secondi, così gli indexer non vengono mai sommersi.
 

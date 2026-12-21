@@ -9,6 +9,7 @@ import { PrismaClient } from '@prisma/client';
 import { filmKey } from './best.js';
 import { Checker, Log } from './checker.js';
 import { Finder } from './finder.js';
+import { laddersOf } from './ladder.js';
 import { MdbListClient } from './mdblist.js';
 import { PlanStore } from './plan.js';
 import { PrismaFinderStore, readTracker, resetDiscSearches, saveDiscSearch, saveTracker, saveTrackerError } from './planData.js';
@@ -73,6 +74,7 @@ const finder = data.prowlarr
       data.tmdb.key ? async (id, signal) => (await tmdb.movie(id, signal)).title : null
     )
   : null;
+if (finder) finder.ladder = laddersOf(s).movies;
 
 const stop = new AbortController();
 

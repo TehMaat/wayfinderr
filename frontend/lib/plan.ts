@@ -164,6 +164,8 @@ export interface ImproveResult {
   enabled: boolean;
   search: SearchState | null;
   tracker: { readAt: string | null; error: string };
+  /** The ladder of the films, best first: "2160p Remux, 1080p Remux" (issue #219). */
+  ladder: string;
   films: ImproveFilm[];
   counts: { best: number; notFound: number; top: number };
 }

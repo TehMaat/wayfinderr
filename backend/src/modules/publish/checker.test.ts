@@ -6,7 +6,8 @@ import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { TrackerUpload } from './unit3d.js';
 import { Checker } from './checker.js';
-import { ACTION_HIDE, Group, KIND_LIST, KIND_SAGA, KIND_SERIES, NO_PREFS, STATE_ABSENT, STATE_AVAILABLE, STATE_MINE, STATE_OTHER_QUALITY, STATUS_OK, STATUS_UNVERIFIABLE, apply } from './gaps.js';
+import { ACTION_HIDE, Group, KIND_LIST, KIND_SAGA, KIND_SERIES, NO_PREFS, STATE_ABSENT, STATE_AVAILABLE, STATE_MINE, PART_BELOW, STATE_OTHER_QUALITY, STATUS_OK, STATUS_UNVERIFIABLE, apply } from './gaps.js';
+import { parseLadder } from './ladder.js';
 import { MdbListClient } from './mdblist.js';
 import { MemoryGapStore } from './store.js';
 import { TmdbClient } from './tmdb.js';
@@ -489,7 +490,11 @@ test('lists of films the user follows', async (t) => {
   // None of the user's films: no rows, but the films are there
   g = groups.get('mdblist:me/empty')!;
   assert.deepEqual([g.title, g.status, g.rows.length, g.units.length, g.year], ['me/empty', STATUS_OK, 0, 1, '1995']);
+  // Only in a 1080p Encode: off the films' ladder (issue #219), below the minimum quality
   apply(g, NO_PREFS, []);
+  assert.deepEqual([g.parts?.length, g.parts?.[0].state, g.partTotals.missing], [1, PART_BELOW, 1]);
+  // On a ladder with the Encodes, it is there
+  apply(g, NO_PREFS, [], new Set(), parseLadder('1080p Remux, 1080p Encode'));
   assert.deepEqual([g.parts?.length, g.parts?.[0].state, g.partTotals.missing], [1, STATE_AVAILABLE, 1]);
 
   g = groups.get('mdblist:me/gone')!;

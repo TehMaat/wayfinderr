@@ -122,6 +122,8 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 | `PROWLARR_URL` | – | Prowlarr's address, e.g. `http://192.0.2.10:9696`: the best version of each film, and the full discs of the plan |
 | `PROWLARR_API_KEY` | – | Prowlarr's API key (Settings → General) |
 | `PROWLARR_RECHECK` | `7d` | How often each film is searched again on Prowlarr: days (`7d`) or hours (`36h`) |
+| `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | The [ladder of the qualities](usage.md#ladder-of-the-qualities) of the films: steps "resolution type", best first, separated by commas; a step holds that type from that resolution up, a Full Disc counts as a Remux; what is on no step does not count. Also in *Settings* → *Publishing*, *Ladders of the qualities* |
+| `QUALITY_LADDER_SERIES` | `2160p WEB-DL, 1080p WEB-DL` | The ladder of the series, written the same way |
 | `PUBLISH_CHECK_AT` | `04:00` | Time of the nightly check, in the backend's time zone: UTC in Docker, unless you add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment` |
 | `PLAN_WEBHOOK_URL` | – | Address called when a film is added to the plan ([Plan webhook](usage.md#plan-webhook)); empty: no call |
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` or `GET` (sent without a body) |

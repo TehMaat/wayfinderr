@@ -152,6 +152,17 @@ export const shots = [
     },
   },
   {
+    // The ladders of the qualities (issue #219), on the Publishing tab of the Settings page
+    name: 'settings-quality-ladders',
+    path: '/settings?tab=publish',
+    prepare: async (page, tx) => {
+      const section = page.getByRole('heading', { name: tx('Ladders of the qualities') });
+      await section.waitFor();
+      await section.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForTimeout(600);
+    },
+  },
+  {
     // The webhook called for each film added to the plan (issue #218)
     name: 'publish-settings-webhook',
     path: '/settings?tab=webhook',

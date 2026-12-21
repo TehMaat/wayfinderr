@@ -45,6 +45,12 @@ test('settings: the environment wins and locks, else the GUI, else the default; 
   // bookrr is no longer a setting: the uploads come from the tracker (issue #211)
   await assert.rejects(saveSettings(prisma, { BOOKRR_URL: 'http://192.0.2.10:8080' }, env), SettingsError);
   await assert.rejects(saveSettings(prisma, { PUBLISH_CHECK_AT: '25:00' }, env), SettingsError);
+  // The ladders of the qualities (issue #219): the default, written the usual way, refused when not one
+  assert.equal(s.QUALITY_LADDER_MOVIES, '2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL');
+  assert.equal(s.QUALITY_LADDER_SERIES, '2160p WEB-DL, 1080p WEB-DL');
+  await saveSettings(prisma, { QUALITY_LADDER_SERIES: 'web-dl 2160P,  Full Disc 1080p' }, env);
+  assert.equal(rows.get('publish_setting_QUALITY_LADDER_SERIES'), '2160p WEB-DL, 1080p Remux');
+  await assert.rejects(saveSettings(prisma, { QUALITY_LADDER_MOVIES: '1080p BluRay' }, env), /QUALITY_LADDER_MOVIES: "1080p BluRay": the type is one of/);
   await saveSettings(prisma, { UNIT3D_API_KEY: '' }, env);
   assert.equal(rows.has('publish_setting_UNIT3D_API_KEY'), false);
 

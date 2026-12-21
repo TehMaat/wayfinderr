@@ -8,6 +8,7 @@ import { FileUp, Loader2, Lock, Send } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/input';
+import { LadderEditor } from '@/components/settings/quality-ladder';
 import { SettingsSection } from '@/components/settings/section';
 import { planApi } from '@/lib/plan';
 import { publishApi, type SettingView } from '@/lib/publish';
@@ -173,6 +174,35 @@ function SaveButtons({ st }: { st: Settings }) {
   );
 }
 
+/** The ladders of the qualities (issue #219), films and series. */
+const LADDERS = [
+  { key: 'QUALITY_LADDER_MOVIES', label: tk('Films'), hint: tk('Sagas, collections, lists and To improve') },
+  { key: 'QUALITY_LADDER_SERIES', label: tk('Series'), hint: tk('The series of the missing films') },
+];
+
+function Ladders({ st }: { st: Settings }) {
+  if (!st.settings) return null;
+  const byKey = new Map(st.settings.map((s) => [s.key, s]));
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {LADDERS.map((l) => {
+        const s = byKey.get(l.key);
+        if (!s) return null;
+        return (
+          <LadderEditor
+            key={l.key}
+            s={s}
+            label={t(l.label)}
+            hint={t(l.hint)}
+            value={st.values[l.key] ?? s.value}
+            onChange={(v) => st.setValues((x) => ({ ...x, [l.key]: v }))}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 const DESCRIPTION = tk('A setting given by its environment variable wins and is locked here. Keys are never shown: leave them empty to keep them.');
 
 /** Tracker, MDBList, Prowlarr and the nightly check, with the import from bookrr. */
@@ -225,6 +255,16 @@ export function PublishSettingsPanel() {
             {t('TMDB_API_KEY is not set: the check needs it (it is the same key of the rips).')}
           </p>
         )}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('Ladders of the qualities')}
+        description={t(
+          'What counts, best first: a step holds that type from that resolution up, a Full Disc counts as a Remux. A release on no step does not count: in the missing films it is below the minimum, in To improve it is never the best. After a change every film is searched again on Prowlarr.'
+        )}
+        footer={<SaveButtons st={st} />}
+      >
+        <Ladders st={st} />
       </SettingsSection>
 
       <SettingsSection

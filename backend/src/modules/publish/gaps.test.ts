@@ -13,6 +13,7 @@ import {
   Group,
   Item,
   KIND_SAGA,
+  KIND_SERIES,
   MARK_ACCEPTED,
   MARK_COMPLETE,
   MARK_IGNORED,
@@ -31,6 +32,7 @@ import {
   validBannedGroups,
   validThreshold,
 } from './gaps.js';
+import { parseLadder } from './ladder.js';
 import { qualityOf } from './release.js';
 
 /** A torrent holding these parts. */
@@ -108,6 +110,35 @@ test('view by part against the minimum quality', () => {
   assert.ok(meets(enc, { type: 'Encode', resolution: '', lang: 'ITA' }));
   assert.equal(meets(enc, { type: '', resolution: '', lang: 'FRE' }), false);
   assert.ok(meets(qualityOf('x.1080p.BluRay.x264', 'Encode', ''), { type: '', resolution: '', lang: 'ITA' }));
+});
+
+test('the ladder of the qualities orders the versions and leaves out the rest (issue #219)', () => {
+  // A series: its ladder has no Remux, the 1080p WEB-DL of others is the best of episode 1
+  const series = () => {
+    const g = newGroup({ kind: KIND_SERIES, key: 'tv:4242', title: 'Fari' });
+    g.units = [
+      { number: 1, name: 'Stagione 1', tmdbId: 0, airDate: '', episodes: 8, versions: [], id: 1 },
+      { number: 2, name: 'Stagione 2', tmdbId: 0, airDate: '', episodes: 8, versions: [], id: 2 },
+    ];
+    buildRows(g, [
+      it(1, 'Fari.S01.2160p.BluRay.REMUX.ITA.ENG', false, 1),
+      it(2, 'Fari.S01.1080p.WEB-DL.ITA.ENG', false, 1),
+      it(3, 'Fari.S02.2160p.WEBRip.ITA.ENG', false, 2),
+    ]);
+    return g;
+  };
+  let g = series();
+  apply(g, prefs(), []);
+  let p = parts(g);
+  assert.deepEqual([p.get(1)!.state, p.get(1)!.best!.id], [STATE_AVAILABLE, 2]);
+  assert.deepEqual(g.units[0].versions.map((v) => [v.id, v.meets]), [[2, true], [1, false]]);
+  // Only in a WEBRip: below
+  assert.deepEqual([p.get(2)!.state, p.get(2)!.best!.id], [PART_BELOW, 3]);
+  // With the films' ladder, the Remux comes first
+  g = series();
+  apply(g, prefs(), [], new Set(), parseLadder('2160p Remux, 1080p WEB-DL'));
+  p = parts(g);
+  assert.deepEqual([p.get(1)!.best!.id, g.units[0].versions.map((v) => v.id)], [1, [1, 2]]);
 });
 
 test('grid: hidden rows, others count, marks, complete, own minimum, stale', () => {

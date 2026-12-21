@@ -5,6 +5,7 @@
  * browser: only whether they are set.
  */
 import { PrismaClient } from '@prisma/client';
+import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, LadderError, ladderText, parseLadder } from './ladder.js';
 import { checkBody, checkHeaders, checkPlaceholders, WEBHOOK_METHODS, WebhookTemplateError } from './webhookTemplate.js';
 
 export const PUBLISH_SETTINGS = [
@@ -16,6 +17,9 @@ export const PUBLISH_SETTINGS = [
   { key: 'PROWLARR_API_KEY', secret: true, default: '' },
   { key: 'PROWLARR_RECHECK', secret: false, default: '7d' },
   { key: 'PUBLISH_CHECK_AT', secret: false, default: '04:00' },
+  // The ladders of the qualities (issue #219): what counts, best first
+  { key: 'QUALITY_LADDER_MOVIES', secret: false, default: DEFAULT_MOVIE_LADDER },
+  { key: 'QUALITY_LADDER_SERIES', secret: false, default: DEFAULT_SERIES_LADDER },
   // The call made when a film is added to the plan (issue #218): off while the address is empty
   { key: 'PLAN_WEBHOOK_URL', secret: false, default: '' },
   { key: 'PLAN_WEBHOOK_METHOD', secret: false, default: 'POST' },
@@ -85,7 +89,7 @@ const normalize = (key: PublishSettingKey, raw: string): string => {
   try {
     return normalizeValue(key, raw);
   } catch (err) {
-    if (err instanceof WebhookTemplateError) throw new SettingsError(`${key}: ${err.message}`);
+    if (err instanceof WebhookTemplateError || err instanceof LadderError) throw new SettingsError(`${key}: ${err.message}`);
     throw err;
   }
 };
@@ -104,6 +108,9 @@ const normalizeValue = (key: PublishSettingKey, raw: string): string => {
     case 'PUBLISH_CHECK_AT':
       if (minutesOf(v) === null) throw new SettingsError(`${key}: not a time of day (e.g. 04:00)`);
       return v.padStart(5, '0');
+    case 'QUALITY_LADDER_MOVIES':
+    case 'QUALITY_LADDER_SERIES':
+      return ladderText(parseLadder(v));
     case 'PLAN_WEBHOOK_URL':
       if (!validUrl(v)) throw new SettingsError(`${key}: not an http(s) address`);
       checkPlaceholders(v);
