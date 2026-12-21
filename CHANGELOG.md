@@ -4,6 +4,20 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-21
+
+### New
+
+- **Missing**: the *Missing films* page is now *Missing*, in two halves, *Films* (sagas, collections, to improve) and *Series* (series, collections), each with how many have something missing. A list on MDBList is read before following it (how many films and series it holds) and followed as a list of films or as a list of series; a list with both can be followed twice. A collection of series checks each series: there when its season packs hold every season out, *Some seasons only* when the tracker has only some (#229).
+
+### Fixed
+
+- **Missing**: the bar of a saga or collection with more than 40 parts (a filmography of hundreds of films) was a row of thin lines; it is now a grid of squares, one per part, that wraps, with the count of each state in the legend, and a square opens its part (#230).
+
+### Upgrade notes
+
+- The lists already followed on MDBList become lists of films, as before. A migration adds the kind of each list to the database (#229).
+
 ## [0.75.1] - 2026-12-21
 
 ### Fixed

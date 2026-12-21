@@ -20,7 +20,7 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 - [Release on the tracker](#release-on-the-tracker)
 - [Release locally](#release-locally)
 - [Merge with Dyadrr](#merge-with-dyadrr)
-- [Missing films](#missing-films)
+- [Missing](#missing)
 - [Plan](#plan)
 - [Logs](#logs)
 - [Look and feel](#look-and-feel)
@@ -461,25 +461,31 @@ The `dyadrr` service mounts the watch folder writable as `/data/watch` (the job 
 
 ![Delete files…: which of the two files to delete](../img/screenshot/en/merge-delete-files-dark.png)
 
-## Missing films
+## Missing
 
-The **Missing films** page (under *Publishing* in the sidebar) is for those who upload to a UNIT3D tracker: for every series, saga and collection you uploaded something of, it tells which parts are still missing on the tracker and whether others uploaded them. It came from bookrr, which keeps only the archive ([Moving from bookrr](#moving-from-bookrr)).
+The **Missing** page (under *Publishing* in the sidebar) is for those who upload to a UNIT3D tracker: for every series, saga and collection you uploaded something of, it tells which parts are still missing on the tracker and whether others uploaded them. It came from bookrr, which keeps only the archive ([Moving from bookrr](#moving-from-bookrr)).
 
 Turn it on with `PUBLISH_ENABLED=true`, then fill in its settings (**Settings** → *Publishing*, administrators only, or the variables in [Configuration](configuration.md#publishing)): the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) and `TMDB_API_KEY`, the same of the rips. Your uploads and the torrents of each one are read from the tracker; the seasons of a series and the films of a saga from TMDB; the torrents of each one from the tracker. The chips at the top say what is set; while something is missing the page says what and links to the settings, **Settings** in the sidebar has a red dot, and the check does not run.
 
 **The check.** It runs every night at `PUBLISH_CHECK_AT` (04:00 by default) and with **Check now**, one at a time, in a thread of its own: the rest of Wayfinderr goes on as usual. The requests to TMDB, the tracker and MDBList are spaced out and wait when a site asks to; a failed check keeps the last results. The sidebar shows a spinner while it runs, and the page how far it is.
 
-**The page.** Three tabs, each with how many have something missing:
+**The page.** Films and series are two halves of the page, **Films** and **Series** at the top, each with how many have something missing and its own tabs:
 
-- **Sagas**: the sagas on TMDB of the films you uploaded, in order of release; a film not out yet does not count;
-- **Collections**: the lists of films you follow on MDBList ([Lists](#collections-from-mdblist));
-- **Series**: the series you uploaded at least one season pack of (`S01`, `S01-S05`, `Complete`); single episodes do not count.
+- **Films** → **Sagas**: the sagas on TMDB of the films you uploaded, in order of release; a film not out yet does not count;
+- **Films** → **Collections**: the lists of films you follow on MDBList ([Lists](#collections-from-mdblist));
+- **Films** → **To improve**, with Prowlarr ([To improve](#to-improve));
+- **Series** → **Series**: the series you uploaded at least one season pack of (`S01`, `S01-S05`, `Complete`); single episodes do not count;
+- **Series** → **Collections**: the lists of series you follow on MDBList, a series a part.
 
-On the left, one card each, the most missing first and the complete ones at the bottom, with a bar of its parts coloured by how each stands: **Mine** (you uploaded it at least in the minimum quality), **By others** (others did), **Below the minimum** (on the tracker only below it), **Banned groups only** (in the minimum quality only from banned groups), **Absent** (not on the tracker), in grey what you accepted, ignored or marked complete. The ones that cannot be checked (no TMDB id on the tracker, not on TMDB) are listed apart, with the reason.
+On the left, one card each, the most missing first and the complete ones at the bottom, with how many parts are missing and a bar of its parts coloured by how each stands: **Mine** (you uploaded it at least in the minimum quality), **By others** (others did), **Below the minimum** (on the tracker only below it), **Banned groups only** (in the minimum quality only from banned groups), **Absent** (not on the tracker), in grey what you accepted, ignored or marked complete. In a collection of series a series counts as there when its season packs, together, hold every season out: **Some seasons only** when the tracker has only some of them. The ones that cannot be checked (no TMDB id on the tracker, not on TMDB) are listed apart, with the reason.
+
+With more than 40 parts (a filmography of hundreds of films) the bar becomes a grid of squares, one per part in the same order, that wraps: small in the card, larger on the right, with the count of each colour in the legend; a square opens its part in the list below.
 
 On the right the one chosen, part by part: its state, its best version on the tracker, and, opened, every torrent that holds it with its quality, group and who uploaded it. A part by others counts as missing too, unless the minimum quality says otherwise (*What others uploaded counts as present*).
 
-![Missing films: a saga, a film opened on its torrents](../img/screenshot/en/publish-missing-dark.png)
+![Missing: a saga, a film opened on its torrents](../img/screenshot/en/publish-missing-dark.png)
+
+![A collection of 268 films: a square per film](../img/screenshot/en/publish-missing-collection-dark.png)
 
 **Minimum quality.** Below it a release does not count, neither yours nor of others: a type (WEB-DL or Remux, a Full Disc counting as a Remux: the only acceptable ones), a resolution and an audio language (a release with unknown languages, or only MULTI, counts as having it). **Minimum quality** at the top sets the one of the tab, with the switch *What others uploaded counts as present*; the *Minimum* badge of a saga sets one of its own for it, and **Minimum quality of this film…** one for a single part. It comes on top of the [ladder of the qualities](#ladder-of-the-qualities): a release on no step of the ladder is below the minimum anyway.
 
@@ -520,9 +526,13 @@ The search runs in the thread of the checks, once a day, 15 minutes after the st
 
 ### Collections from MDBList
 
-With an MDBList key (`MDBLIST_API_KEY`, from your account preferences on mdblist.com) the **Collections** tab follows lists of films: **Lists** → paste the link of a public list (`https://mdblist.com/lists/user/list-name`; an IMDb or Trakt list copied there works too) → **Follow**. A new list is checked at once, the others every night, one request to MDBList each. **Unfollow** removes the collection and the choices on its films; the list on MDBList does not change.
+With an MDBList key (`MDBLIST_API_KEY`, from your account preferences on mdblist.com) the two **Collections** tabs follow lists on MDBList: **Lists** → paste the link of a public list (`https://mdblist.com/lists/user/list-name`; an IMDb or Trakt list copied there works too) → **Read**. Wayfinderr tells how many films and how many series the list holds and proposes to follow it as what it holds most: **List of films** (a collection under **Films**, the series of the list left out) or **List of series** (a collection under **Series**, the films left out); change it if it is wrong, then **Follow**. A list with both can be followed twice, once per kind. In the lists you follow, each says **Films** or **Series**.
 
-![The lists followed on MDBList](../img/screenshot/en/publish-lists-dark.png)
+A new list is checked at once, the others every night, a request or two to MDBList each, a few more to read it before following it. **Unfollow** removes the collection and the choices on its films or series; the list on MDBList does not change. The lists followed before this version are lists of films.
+
+![The lists followed on MDBList, and a list read before following it](../img/screenshot/en/publish-lists-dark.png)
+
+![A collection of series: one has only some seasons on the tracker](../img/screenshot/en/publish-missing-series-lists-dark.png)
 
 ### Moving from bookrr
 
@@ -548,7 +558,7 @@ The **Plan** page (under *Publishing*) holds the films you want to release, from
 
 **The … menu** of a film: **Version…**, **Search on Prowlarr now**, the tracker and the best version on its indexer, **Mark downloaded**, **Mark done**, **Drop it**, **Back to do**, **Remove from the plan** (its .torrent files stay in Wayfinderr; its pair still waiting in Merge goes). The … of a .torrent sets its role (**It is the video**, **It is the Italian**), downloads the file or removes it from the film.
 
-**Add a film.** **Add film…** takes a TMDB id, a themoviedb.org link or an IMDb id: the film is shown with its best version found and what you have on the tracker. You can load its sources at once (the video, and the Italian for a merge), choose its version and send it to a client. From **Missing films**, **To the plan** adds the missing films of a saga or a collection, or one of them only ([how](#missing-films)).
+**Add a film.** **Add film…** takes a TMDB id, a themoviedb.org link or an IMDb id: the film is shown with its best version found and what you have on the tracker. You can load its sources at once (the video, and the Italian for a merge), choose its version and send it to a client. From **Missing**, **To the plan** adds the missing films of a saga or a collection, or one of them only ([how](#missing)).
 
 ![Add a film to the plan](../img/screenshot/en/publish-plan-add-dark.png)
 
@@ -566,7 +576,7 @@ The **Plan** page (under *Publishing*) holds the films you want to release, from
 
 ### Plan webhook
 
-Wayfinderr can call an address of yours each time a film is added to the plan, by hand or in bulk from *Missing films*: to keep another list in step, or to be notified (ntfy, Gotify, Home Assistant…). The import from bookrr calls nothing. Set it in **Settings** → *Webhook* (administrators), or in compose ([Configuration](configuration.md#publishing)): the address, the method, the headers (one `Name: value` a line, kept like a key) and the body. **Try it** saves and calls it with a made-up film.
+Wayfinderr can call an address of yours each time a film is added to the plan, by hand or in bulk from *Missing*: to keep another list in step, or to be notified (ntfy, Gotify, Home Assistant…). The import from bookrr calls nothing. Set it in **Settings** → *Webhook* (administrators), or in compose ([Configuration](configuration.md#publishing)): the address, the method, the headers (one `Name: value` a line, kept like a key) and the body. **Try it** saves and calls it with a made-up film.
 
 ![The webhook of the plan in the settings](../img/screenshot/en/publish-settings-webhook-dark.png)
 

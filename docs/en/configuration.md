@@ -109,16 +109,16 @@ All of them are in the Docker image; for a local run install them, or point thes
 
 ### Publishing
 
-The publishing module (the **Missing films** and **Plan** pages): the series, sagas and collections you uploaded to a UNIT3D tracker and the parts of them still missing there, and the plan of the films to release. See [Missing films](usage.md#missing-films) and [Plan](usage.md#plan). It runs inside the backend, in a thread of its own, on the same database.
+The publishing module (the **Missing** and **Plan** pages): the series, sagas and collections you uploaded to a UNIT3D tracker and the parts of them still missing there, and the plan of the films to release. See [Missing](usage.md#missing) and [Plan](usage.md#plan). It runs inside the backend, in a thread of its own, on the same database.
 
 Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Settings** → *Publishing* and *Webhook*, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
 
 | Variable | Default | Description |
 |---|---|---|
-| `PUBLISH_ENABLED` | `false` | Turns the module on: the **Missing films** and **Plan** pages, the nightly check and the searches on Prowlarr |
+| `PUBLISH_ENABLED` | `false` | Turns the module on: the **Missing** and **Plan** pages, the nightly check and the searches on Prowlarr |
 | `UNIT3D_URL` | – | The tracker's address, e.g. `https://tracker.example.org` |
 | `UNIT3D_API_KEY` | – | Your API key on the tracker (its settings → API key): your uploads and the torrents of a series, a saga, a film |
-| `MDBLIST_API_KEY` | – | mdblist.com key (account preferences): only for the collections from MDBList lists |
+| `MDBLIST_API_KEY` | – | mdblist.com key (account preferences): only for the collections of films or of series from MDBList lists |
 | `PROWLARR_URL` | – | Prowlarr's address, e.g. `http://192.0.2.10:9696`: the best version of each film, and the full discs of the plan |
 | `PROWLARR_API_KEY` | – | Prowlarr's API key (Settings → General) |
 | `PROWLARR_RECHECK` | `7d` | How often each film is searched again on Prowlarr: days (`7d`) or hours (`36h`) |
@@ -182,8 +182,8 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Settings** → *Merge* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
-| **Settings** → *Publishing* and *Webhook* (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: compose wins), and the import from bookrr ([User guide](usage.md#missing-films)) |
-| **Missing films** | Minimum quality, banned release groups, lists followed on MDBList, the choices on each part |
+| **Settings** → *Publishing* and *Webhook* (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: compose wins), and the import from bookrr ([User guide](usage.md#missing)) |
+| **Missing** | Minimum quality, banned release groups, lists of films or of series followed on MDBList, the choices on each part |
 | **Plan** | The films to release, their version and .torrent files; in **Download**, the client, category, tags and folder the sources go to by default ([User guide](usage.md#plan)) |
 | Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |
 | Sidebar | Theme and accent color (kept in the browser) |

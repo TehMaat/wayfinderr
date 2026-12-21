@@ -4,15 +4,15 @@
 // MDBList. The settings of the module are on the Settings page (issue #223).
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Check, ExternalLink, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { publishApi, thresholdLabel, type Group, type ListSource, type Threshold } from '@/lib/publish';
-import { errorMessage } from '@/lib/utils';
-import { t, tn, tr } from '@/lib/i18n';
+import { publishApi, thresholdLabel, type Group, type ListPreview, type ListSource, type MediaType, type Side, type Threshold } from '@/lib/publish';
+import { cn, errorMessage } from '@/lib/utils';
+import { t, tn, tr, tx } from '@/lib/i18n';
 
 const NONE: Threshold = { type: '', resolution: '', lang: '' };
 const LANGS = ['ITA', 'ENG'];
@@ -294,32 +294,78 @@ export function BannedGroupsDialog({
   );
 }
 
+/** How a list stands, under its name: how many parts, how many missing. */
+const listState = (l: ListSource, g: Group | undefined) => {
+  if (!g) return t('not checked yet');
+  if (g.status === 'unverifiable') return tr(g.note) || t('not found on MDBList');
+  const missing = g.parts ? g.partTotals.missing : g.missing;
+  const parts = l.mediatype === 'show' ? tn(g.units.length, '{n} series', '{n} series') : tn(g.units.length, '{n} film', '{n} films');
+  const left = missing === 0 ? t('complete') : missing === 1 ? tx('one', '{n} missing', { n: missing }) : t('{n} missing', { n: missing });
+  return `${parts} · ${left}`;
+};
+
+/**
+ * The lists followed on MDBList (issue #205), of films or of series (issue #229): a list is read
+ * first, to tell how many films and series it holds, and followed as one kind or the other.
+ */
 export function ListsDialog({
   open,
   onOpenChange,
   sources,
   groups,
   disabledReason,
+  side,
   onChanged,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sources: ListSource[];
-  groups: Group[];
+  groups: Record<MediaType, Group[]>;
   disabledReason: string;
-  onChanged: () => void;
+  /** The half of the page open: the kind chosen when the list holds as many films as series. */
+  side: Side;
+  /** After a change; with the kind of the list just followed. */
+  onChanged: (followed?: MediaType) => void;
 }) {
   const [url, setUrl] = useState('');
+  const [reading, setReading] = useState(false);
+  const [preview, setPreview] = useState<ListPreview | null>(null);
+  const [kind, setKind] = useState<MediaType>('movie');
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setUrl('');
+      setPreview(null);
+    }
+  }, [open]);
+
+  const read = async () => {
+    setReading(true);
+    setPreview(null);
+    try {
+      const { data } = await publishApi.previewList(url.trim());
+      setPreview(data);
+      // What the list holds most, unless it is followed so already
+      const most: MediaType = data.shows > data.movies || (data.shows === data.movies && side === 'series') ? 'show' : 'movie';
+      const other: MediaType = most === 'show' ? 'movie' : 'show';
+      setKind(data.followed.includes(most) && !data.followed.includes(other) ? other : most);
+    } catch (err) {
+      toast.error(t('List not read'), { description: errorMessage(err) });
+    } finally {
+      setReading(false);
+    }
+  };
 
   const follow = async () => {
     setBusy(true);
     try {
-      const { data } = await publishApi.addList(url.trim());
+      const { data } = await publishApi.addList(url.trim(), kind);
       toast.success(t('Following {title}', { title: data.title || data.path }), { description: t('The list is checked now') });
       setUrl('');
-      onChanged();
+      setPreview(null);
+      onChanged(kind);
     } catch (err) {
       toast.error(t('List not added'), { description: errorMessage(err) });
     } finally {
@@ -339,34 +385,108 @@ export function ListsDialog({
     }
   };
 
-  const stateOf = (l: ListSource) => {
-    const g = groups.find((x) => x.key === `${l.source}:${l.path}`);
-    if (!g) return t('not checked yet');
-    if (g.status === 'unverifiable') return tr(g.note) || t('not found on MDBList');
-    const missing = g.parts ? g.partTotals.missing : g.missing;
-    return `${tn(g.units.length, '{n} film', '{n} films')} · ${missing ? tn(missing, '{n} missing film', '{n} missing films') : t('complete')}`;
-  };
+  const options: { value: MediaType; label: string; detail: (p: ListPreview) => string }[] = [
+    {
+      value: 'movie',
+      label: t('List of films'),
+      detail: (p) => [tn(p.movies, '{n} film', '{n} films', { n: p.movies }), p.shows > 0 && tn(p.shows, 'the {n} series is left out', 'the {n} series are left out', { n: p.shows })].filter(Boolean).join(' · '),
+    },
+    {
+      value: 'show',
+      label: t('List of series'),
+      detail: (p) => [tn(p.shows, '{n} series', '{n} series', { n: p.shows }), p.movies > 0 && tn(p.movies, 'the {n} film is left out', 'the {n} films are left out', { n: p.movies })].filter(Boolean).join(' · '),
+    },
+  ];
+  const followedAs = (m: MediaType) => preview?.followed.includes(m) ?? false;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>{t('Collections from MDBList')}</DialogTitle>
-          <DialogDescription>{t('The lists of films you follow become collections in the Collections tab.')}</DialogDescription>
+          <DialogTitle>{t('Lists from MDBList')}</DialogTitle>
+          <DialogDescription>{t('A list of films becomes a collection under Films, a list of series a collection under Series.')}</DialogDescription>
         </DialogHeader>
         {disabledReason ? (
           <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning">{tr(disabledReason)}</p>
         ) : (
-          <div className="space-y-1.5">
-            <Label htmlFor="list-url">{t('Link of the list')}</Label>
-            <div className="flex gap-2">
-              <Input id="list-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mdblist.com/lists/user/list" />
-              <Button onClick={follow} disabled={busy || !url.trim()}>
-                {busy && <Loader2 className="animate-spin" />}
-                {t('Follow')}
-              </Button>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="list-url">{t('Link of the list')}</Label>
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void read();
+                }}
+              >
+                <Input
+                  id="list-url"
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setPreview(null);
+                  }}
+                  placeholder="https://mdblist.com/lists/user/list"
+                />
+                <Button type="submit" variant={preview ? 'outline' : 'default'} disabled={reading || !url.trim()}>
+                  {reading && <Loader2 className="animate-spin" />}
+                  {t('Read')}
+                </Button>
+              </form>
+              <p className="text-xs text-muted-foreground">{t('A public list; an IMDb or Trakt list copied to MDBList works too.')}</p>
             </div>
-            <p className="text-xs text-muted-foreground">{t('A public list; an IMDb or Trakt list copied to MDBList works too.')}</p>
+            {preview && (
+              <div className="space-y-3 rounded-md border bg-muted/30 p-3">
+                <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                  <Check className="h-4 w-4 text-success" aria-hidden />
+                  <span className="font-medium">{preview.name || preview.path}</span>
+                  <span className="text-muted-foreground">
+                    {t('{films} and {series}', {
+                      films: tn(preview.movies, '{n} film', '{n} films', { n: preview.movies }),
+                      series: tn(preview.shows, '{n} series', '{n} series', { n: preview.shows }),
+                    })}
+                  </span>
+                </p>
+                <fieldset className="space-y-2">
+                  <legend className="mb-2 text-xs font-medium">{t('Follow it as')}</legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {options.map((o) => {
+                      const done = followedAs(o.value);
+                      return (
+                        <label
+                          key={o.value}
+                          className={cn(
+                            'flex cursor-pointer gap-2.5 rounded-md border p-3 text-sm',
+                            kind === o.value && !done ? 'border-primary bg-primary/10' : 'hover:bg-accent/60',
+                            done && 'cursor-not-allowed opacity-60'
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="list-kind"
+                            className="mt-0.5 accent-[hsl(var(--primary))]"
+                            checked={kind === o.value}
+                            disabled={done}
+                            onChange={() => setKind(o.value)}
+                          />
+                          <span className="flex flex-col gap-0.5">
+                            <span className="font-medium">{o.label}</span>
+                            <span className="text-xs text-muted-foreground">{done ? t('followed already') : o.detail(preview)}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">{t('Chosen by what the list holds most. A list with both can be followed twice, once per kind.')}</p>
+                  <Button onClick={follow} disabled={busy || followedAs(kind)}>
+                    {busy && <Loader2 className="animate-spin" />}
+                    {t('Follow')}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
         <div className="space-y-2">
@@ -374,13 +494,16 @@ export function ListsDialog({
           {sources.length === 0 && <p className="text-xs text-muted-foreground">{t('None yet')}</p>}
           {sources.map((l) => (
             <div key={l.id} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-              <div className="min-w-0">
+              <Badge variant={l.mediatype === 'show' ? 'info' : 'secondary'} className="w-16 shrink-0 justify-center">
+                {l.mediatype === 'show' ? t('Series') : t('Films')}
+              </Badge>
+              <div className="min-w-0 flex-1">
                 <a href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 truncate text-sm font-medium hover:underline">
                   {l.title || l.path}
                   <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
                 </a>
                 <p className="truncate text-xs text-muted-foreground">
-                  {l.path} · {stateOf(l)}
+                  {l.path} · {listState(l, groups[l.mediatype].find((x) => x.key === `${l.source}:${l.path}`))}
                 </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => unfollow(l)} disabled={removing === l.id}>
@@ -391,7 +514,7 @@ export function ListsDialog({
           ))}
         </div>
         <p className="text-xs text-muted-foreground">
-          {t('A new list is checked at once, the others every night: one request to MDBList per list. Unfollowing removes the collection and the choices made on its films; the list on MDBList does not change.')}
+          {t('A new list is checked at once, the others every night: one request to MDBList per list. Unfollowing removes the collection and the choices made on its films or series; the list on MDBList does not change.')}
         </p>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

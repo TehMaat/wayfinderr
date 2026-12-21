@@ -17,16 +17,26 @@ export interface StoredGroup {
   checkedAt: string;
 }
 
-/** A collection the user follows beyond the sagas: a list of films on MDBList. */
+/** What a list is followed as (issue #229): a list of films or of series. */
+export type MediaType = 'movie' | 'show';
+export const MEDIA_TYPES: MediaType[] = ['movie', 'show'];
+export const isMediaType = (v: unknown): v is MediaType => MEDIA_TYPES.includes(v as MediaType);
+
+/** A collection the user follows beyond the sagas: a list of films, or of series, on MDBList. */
 export interface GapList {
   id: number;
   source: string;
   path: string;
+  /** What the list is followed as; a list with both can be followed once per kind. */
+  mediatype: string;
   title: string;
   createdAt: string;
 }
 
-/** The key of a list's results and choices: "mdblist:user/slug", the same if it is removed and added again. */
+/**
+ * The key of a list's results and choices: "mdblist:user/slug", the same if it is removed and added
+ * again. A list followed both ways has the same key in the two kinds of check (films, series).
+ */
 export const listKey = (l: Pick<GapList, 'source' | 'path'>) => `${l.source}:${l.path}`;
 
 export class ListExistsError extends Error {
@@ -58,10 +68,10 @@ export interface GapStore {
   saveBannedGroups(groups: string[]): Promise<void>;
   /** The lists by title. */
   gapLists(): Promise<GapList[]>;
-  /** Adds a list; ListExistsError if it is there already. */
-  addGapList(l: Pick<GapList, 'source' | 'path' | 'title'>): Promise<GapList>;
-  /** Removes a list with its results and the user's choices on it; null if not there. */
-  deleteGapList(id: number, kind: string): Promise<GapList | null>;
+  /** Adds a list; ListExistsError if it is there already as the same kind. */
+  addGapList(l: Pick<GapList, 'source' | 'path' | 'title'> & { mediatype?: string }): Promise<GapList>;
+  /** Removes a list with its results and the user's choices on it (in the kind of check kindOf gives); null if not there. */
+  deleteGapList(id: number, kindOf: (l: GapList) => string): Promise<GapList | null>;
 }
 
 const byTitle = <T extends { title: string }>(a: T, b: T, tie: (a: T, b: T) => number) => {
@@ -186,19 +196,22 @@ export class PrismaGapStore implements GapStore {
     return rows.sort((a, b) => byTitle(a, b, (x, y) => x.id - y.id));
   }
 
-  async addGapList(l: Pick<GapList, 'source' | 'path' | 'title'>) {
+  async addGapList(l: Pick<GapList, 'source' | 'path' | 'title'> & { mediatype?: string }) {
     try {
-      return await this.prisma.publishGapList.create({ data: { source: l.source, path: l.path, title: l.title, createdAt: nowIso() } });
+      return await this.prisma.publishGapList.create({
+        data: { source: l.source, path: l.path, mediatype: l.mediatype || 'movie', title: l.title, createdAt: nowIso() },
+      });
     } catch (err) {
       if ((err as { code?: string }).code === 'P2002') throw new ListExistsError();
       throw err;
     }
   }
 
-  async deleteGapList(id: number, kind: string) {
+  async deleteGapList(id: number, kindOf: (l: GapList) => string) {
     return this.prisma.$transaction(async (tx) => {
       const l = await tx.publishGapList.findUnique({ where: { id } });
       if (!l) return null;
+      const kind = kindOf(l);
       await tx.publishGapList.delete({ where: { id } });
       await tx.publishGapGroup.deleteMany({ where: { kind, key: listKey(l) } });
       await tx.publishGapMark.deleteMany({ where: { kind, groupKey: listKey(l) } });
@@ -269,16 +282,18 @@ export class MemoryGapStore implements GapStore {
     return [...this.lists].sort((a, b) => byTitle(a, b, (x, y) => x.id - y.id));
   }
 
-  async addGapList(l: Pick<GapList, 'source' | 'path' | 'title'>) {
-    if (this.lists.some((x) => x.source === l.source && x.path === l.path)) throw new ListExistsError();
-    const out = { id: this.nextId++, source: l.source, path: l.path, title: l.title, createdAt: nowIso() };
+  async addGapList(l: Pick<GapList, 'source' | 'path' | 'title'> & { mediatype?: string }) {
+    const mediatype = l.mediatype || 'movie';
+    if (this.lists.some((x) => x.source === l.source && x.path === l.path && x.mediatype === mediatype)) throw new ListExistsError();
+    const out = { id: this.nextId++, source: l.source, path: l.path, mediatype, title: l.title, createdAt: nowIso() };
     this.lists.push(out);
     return out;
   }
 
-  async deleteGapList(id: number, kind: string) {
+  async deleteGapList(id: number, kindOf: (l: GapList) => string) {
     const l = this.lists.find((x) => x.id === id);
     if (!l) return null;
+    const kind = kindOf(l);
     this.lists = this.lists.filter((x) => x.id !== id);
     this.groups.get(kind)?.delete(listKey(l));
     this.marks = this.marks.filter((m) => !(m.kind === kind && m.group === listKey(l)));

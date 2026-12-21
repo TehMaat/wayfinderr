@@ -470,17 +470,23 @@ Si accende con `PUBLISH_ENABLED=true`, poi si completano le sue impostazioni (**
 
 **Il controllo.** Gira ogni notte alle `PUBLISH_CHECK_AT` (le 04:00 se non lo cambi) e con **Controlla ora**, uno alla volta, in un suo thread: il resto di Wayfinderr va avanti come sempre. Le richieste a TMDB, al tracker e a MDBList sono distanziate e aspettano quando un sito lo chiede; un controllo non riuscito tiene gli ultimi risultati. La barra laterale mostra una rotellina mentre gira, la pagina a che punto è.
 
-**La pagina.** Tre schede, ognuna con quante hanno qualcosa che manca:
+**La pagina.** Film e serie sono le due metà della pagina, **Film** e **Serie** in alto, ognuna con quante hanno qualcosa che manca e le sue schede:
 
-- **Saghe**: le saghe su TMDB dei film che hai caricato, in ordine di uscita; un film non ancora uscito non conta;
-- **Collezioni**: le liste di film che segui su MDBList ([Liste](#collezioni-da-mdblist));
-- **Serie**: le serie di cui hai caricato almeno un pack di stagione (`S01`, `S01-S05`, `Complete`); i singoli episodi non contano.
+- **Film** → **Saghe**: le saghe su TMDB dei film che hai caricato, in ordine di uscita; un film non ancora uscito non conta;
+- **Film** → **Collezioni**: le liste di film che segui su MDBList ([Liste](#collezioni-da-mdblist));
+- **Film** → **Da migliorare**, con Prowlarr ([Da migliorare](#da-migliorare));
+- **Serie** → **Serie**: le serie di cui hai caricato almeno un pack di stagione (`S01`, `S01-S05`, `Complete`); i singoli episodi non contano;
+- **Serie** → **Collezioni**: le liste di serie che segui su MDBList, una serie per parte.
 
-A sinistra una scheda ciascuna, prima quelle con più mancanti e le complete in fondo, con una barra delle sue parti colorata secondo lo stato di ognuna: **Mio** (l'hai caricato tu almeno nella qualità minima), **Di altri** (l'hanno caricato altri), **Sotto soglia** (sul tracker solo sotto la minima), **Solo bannati** (nella qualità minima solo da gruppi bannati), **Assente** (non è sul tracker), in grigio quello che hai accettato, ignorato o segnato completo. Quelle che non si possono controllare (senza id TMDB sul tracker, non su TMDB) sono a parte, col motivo.
+A sinistra una scheda ciascuna, prima quelle con più mancanti e le complete in fondo, con quante parti mancano e una barra delle sue parti colorata secondo lo stato di ognuna: **Mio** (l'hai caricato tu almeno nella qualità minima), **Di altri** (l'hanno caricato altri), **Sotto soglia** (sul tracker solo sotto la minima), **Solo bannati** (nella qualità minima solo da gruppi bannati), **Assente** (non è sul tracker), in grigio quello che hai accettato, ignorato o segnato completo. In una collezione di serie una serie c'è quando i suoi pack di stagione, insieme, contengono ogni stagione uscita: **Solo alcune stagioni** quando il tracker ne ha solo alcune. Quelle che non si possono controllare (senza id TMDB sul tracker, non su TMDB) sono a parte, col motivo.
+
+Con più di 40 parti (una filmografia di centinaia di film) la barra diventa una griglia di quadratini, uno per parte nello stesso ordine, che va a capo: piccoli nella scheda, più grandi a destra, con quanti ce ne sono di ogni colore nella legenda; un quadratino apre la sua parte nella lista sotto.
 
 A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul tracker e, aperta, ogni torrent che la contiene con qualità, gruppo e chi l'ha caricato. Anche una parte di altri conta come mancante, se la qualità minima non dice altrimenti (*Quello che hanno caricato altri conta come presente*).
 
 ![Mancanti: una saga, un film aperto sui suoi torrent](../img/screenshot/it/publish-missing-dark.png)
+
+![Una collezione di 268 film: un quadratino per film](../img/screenshot/it/publish-missing-collection-dark.png)
 
 **Qualità minima.** Sotto questa una release non conta, né tua né di altri: un tipo (WEB-DL o Remux, un Full Disc vale come Remux: gli unici accettabili), una risoluzione e una lingua dell'audio (una release con lingue sconosciute, o solo MULTI, conta come se l'avesse). **Qualità minima** in alto imposta quella della scheda, con l'interruttore *Quello che hanno caricato altri conta come presente*; il badge *Minima* di una saga gliene dà una propria, e **Qualità minima di questo film…** una per una sola parte. Si aggiunge alla [scaletta delle qualità](#scaletta-delle-qualità): una release che non sta su nessun gradino è comunque sotto la minima.
 
@@ -521,9 +527,13 @@ La ricerca gira nel thread dei controlli, una volta al giorno, la prima volta 15
 
 ### Collezioni da MDBList
 
-Con una chiave di MDBList (`MDBLIST_API_KEY`, dalle preferenze del tuo account su mdblist.com) la scheda **Collezioni** segue liste di film: **Liste** → incolla il link di una lista pubblica (`https://mdblist.com/lists/utente/nome-lista`; va bene anche una lista di IMDb o Trakt copiata lì) → **Segui**. Una lista nuova si controlla subito, le altre ogni notte, una richiesta a MDBList ciascuna. **Non seguire più** toglie la collezione e le scelte sui suoi film; la lista su MDBList non cambia.
+Con una chiave di MDBList (`MDBLIST_API_KEY`, dalle preferenze del tuo account su mdblist.com) le due schede **Collezioni** seguono liste di MDBList: **Liste** → incolla il link di una lista pubblica (`https://mdblist.com/lists/utente/nome-lista`; va bene anche una lista di IMDb o Trakt copiata lì) → **Leggi**. Wayfinderr dice quanti film e quante serie contiene la lista e propone di seguirla come quello che contiene di più: **Lista di film** (una collezione sotto **Film**, le serie della lista restano fuori) o **Lista di serie** (una collezione sotto **Serie**, i film restano fuori); cambialo se è sbagliato, poi **Segui**. Una lista con entrambi si può seguire due volte, una per tipo. Nelle liste che segui ognuna dice **Film** o **Serie**.
 
-![Le liste seguite su MDBList](../img/screenshot/it/publish-lists-dark.png)
+Una lista nuova si controlla subito, le altre ogni notte, una o due richieste a MDBList ciascuna, qualcuna in più per leggerla prima di seguirla. **Non seguire più** toglie la collezione e le scelte sui suoi film o sulle sue serie; la lista su MDBList non cambia. Le liste seguite prima di questa versione sono liste di film.
+
+![Le liste seguite su MDBList, e una lista letta prima di seguirla](../img/screenshot/it/publish-lists-dark.png)
+
+![Una collezione di serie: una ha solo alcune stagioni sul tracker](../img/screenshot/it/publish-missing-series-lists-dark.png)
 
 ### Spostamento da bookrr
 

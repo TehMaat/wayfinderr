@@ -13,7 +13,7 @@ filters, without a terminal.
 - [Rips](#rips)
 - [Torrent cleanup and release](#torrent-cleanup-and-release)
 - [Merge](#merge)
-- [Missing films](#missing-films)
+- [Missing](#missing)
 - [Plan](#plan)
 - [Database](#database)
 - [Asking for help](#asking-for-help)
@@ -428,7 +428,7 @@ The held file says why, after *it cannot be fetched:*; **Fetch twin…** looks a
 - A copy that stopped (network, restart) resumes from where it was: **Fetch twin…** → **Resume the
   copy**.
 
-## Missing films
+## Missing
 
 ### The page says what the check needs, and **Check now** is greyed out
 
@@ -445,6 +445,14 @@ Its torrent on the tracker has no TMDB id (and no TVDB or IMDb id that leads to 
 ### A release does not count, or is *below the minimum*
 
 It is on no step of the [ladder of the qualities](usage.md#ladder-of-the-qualities): by default the films count only 2160p and 1080p Remux and WEB-DL, the series only 2160p and 1080p WEB-DL, so a 720p does not count: add its step (for example `720p WEB-DL`) in **Settings** → **Publishing** or to `QUALITY_LADDER_MOVIES` or `QUALITY_LADDER_SERIES`. An Encode, a WEBRip or an HDTV never counts: only Remux and WEB-DL are acceptable. A ladder that cannot be read is said in the log at the start ("is not a ladder of qualities"), and the default one is used.
+
+### A series of a collection is *Some seasons only*, but every season is on the tracker
+
+A series of a collection of series counts as there when its season packs, together, hold every season out on TMDB. A pack is read by its name: `S01`, `S01-S03`, `Season 2`; a `Complete` pack holds the seasons out when it was uploaded, not those that came after. A single episode, or a name without the season, does not count. Open the series: next to each torrent are the seasons it holds.
+
+### A list I follow has no series, or no films
+
+A list is followed as a list of films or as a list of series, and the other kind in it is left out. Open **Lists**, paste the link again and **Read** it: it says how many films and series the list holds; follow it as the other kind as well.
 
 ### The nightly check runs at the wrong hour
 

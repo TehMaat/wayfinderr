@@ -11,7 +11,8 @@ import { Quality, releaseGroup, resolutionRank, typeRank } from './release.js';
 export const KIND_SERIES = 'series';
 export const KIND_SAGA = 'saga';
 export const KIND_LIST = 'list'; // a list of films on MDBList the user follows
-export const KINDS = [KIND_SERIES, KIND_SAGA, KIND_LIST] as const;
+export const KIND_SERIES_LIST = 'series_list'; // a list of series on MDBList the user follows (issue #229)
+export const KINDS = [KIND_SERIES, KIND_SAGA, KIND_LIST, KIND_SERIES_LIST] as const;
 export type Kind = (typeof KINDS)[number];
 
 // States of a cell of the grid
@@ -26,6 +27,8 @@ export const STATE_ABSENT = 'absent'; // not on the tracker at all
 export const STATE_BANNED = 'banned';
 /** In the view by part: on the tracker, only below the minimum quality. */
 export const PART_BELOW = 'below';
+/** In the view by part, for a series of a list of series: on the tracker, only some of its seasons (issue #229). */
+export const PART_PARTIAL = 'partial';
 
 // Choices of the user on a cell or a part
 export const MARK_ACCEPTED = 'accepted'; // a torrent of others is fine
@@ -96,6 +99,8 @@ export interface Ref {
 /** A torrent that holds a part, with its quality. */
 export interface Version extends Ref {
   q: Quality;
+  /** For a series of a list of series: the seasons the torrent holds. */
+  seasons?: number[];
   /** Reaches the minimum quality, set when read. */
   meets?: boolean;
 }
@@ -106,8 +111,10 @@ export interface Unit {
   name: string;
   airDate: string;
   episodes: number;
-  /** The film on TMDB, for sagas and lists. */
+  /** The film on TMDB, for sagas and lists; the series, for lists of series. */
   tmdbId?: number;
+  /** For a series of a list of series: its seasons out, which the torrents must hold together. */
+  seasons?: number[];
   /** Every torrent that holds it, the user's and others', best first. */
   versions: Version[];
   /** Stays the same across checks (see unitId), set when read. */
@@ -145,7 +152,9 @@ export interface Row {
 /** How a part stands in the view by part: its best version against the minimum quality. */
 export interface Part {
   unit: number;
-  state: string; // mine, available, banned, below, absent
+  state: string; // mine, available, banned, below, partial, absent
+  /** For a series of a list of series: the seasons on the tracker, in any quality. */
+  seasons?: number[];
   /** The user's best that reaches the minimum, else the best of others that does, else the best of all. */
   best: Version | null;
   mark: string;
@@ -238,7 +247,16 @@ export interface Item {
   ref: Ref;
   quality: Quality;
   units: Set<number>;
+  /** For the series of a list of series: the seasons the torrent holds. */
+  seasons?: Set<number>;
 }
+
+/** Whether these torrents hold, together, every season of a series. */
+const coverAll = (need: number[], have: Iterable<number[] | Set<number> | undefined>) => {
+  const got = new Set<number>();
+  for (const h of have) for (const n of h ?? []) got.add(n);
+  return need.every((n) => got.has(n));
+};
 
 /** better orders qualities by resolution (higher first), then by label. */
 const betterQuality = (a: Quality, b: Quality): number => {
@@ -280,6 +298,31 @@ export const compareVersions = (a: Version, b: Version, ladder?: Ladder): number
   return a.id - b.id;
 };
 
+/**
+ * A cell of a series of a list of series: mine or available when the torrents of this quality hold
+ * every season together, in other qualities when the tracker has only some of them or other qualities.
+ */
+const seriesCellFor = (u: Unit, q: Quality, items: Item[]): Cell => {
+  const c: Cell = { unit: u.number, state: STATE_ABSENT, torrents: [], qualities: [], mark: '', accepted: 0, markQuality: '' };
+  const here = items.filter((it) => it.units.has(u.number));
+  const mine = here.filter((it) => it.quality.key === q.key && it.ref.mine);
+  const same = here.filter((it) => it.quality.key === q.key);
+  const need = u.seasons ?? [];
+  if (mine.length && coverAll(need, mine.map((it) => it.seasons))) {
+    c.state = STATE_MINE;
+    c.torrents = mine.map((it) => it.ref);
+  } else if (same.length && coverAll(need, same.map((it) => it.seasons))) {
+    c.state = STATE_AVAILABLE;
+    c.torrents = same.filter((it) => !it.ref.mine).map((it) => it.ref);
+    if (c.torrents.length === 0) c.torrents = same.map((it) => it.ref);
+  } else if (here.length) {
+    c.state = STATE_OTHER_QUALITY;
+    c.torrents = here.map((it) => it.ref);
+    c.qualities = [...new Set(here.map((it) => it.quality.label))].sort(cmp);
+  }
+  return c;
+};
+
 const cellFor = (unit: number, q: Quality, items: Item[]): Cell => {
   const c: Cell = { unit, state: STATE_ABSENT, torrents: [], qualities: [], mark: '', accepted: 0, markQuality: '' };
   const mine: Ref[] = [];
@@ -317,7 +360,9 @@ export const buildRows = (g: Group, items: Item[]) => {
   g.format = FORMAT;
   for (const u of g.units) {
     const vs: Version[] = [];
-    for (const it of items) if (it.units.has(u.number)) vs.push({ ...it.ref, q: it.quality });
+    for (const it of items) {
+      if (it.units.has(u.number)) vs.push({ ...it.ref, q: it.quality, ...(it.seasons ? { seasons: [...it.seasons].sort((a, b) => a - b) } : {}) });
+    }
     u.versions = vs.sort((a, b) => compareVersions(a, b));
   }
   const qualities = new Map<string, Quality>();
@@ -326,7 +371,7 @@ export const buildRows = (g: Group, items: Item[]) => {
   for (const q of qualities.values()) {
     const row: Row = { quality: q, cells: [], missing: 0, available: 0, otherQuality: 0, absent: 0, banned: 0, hidden: false };
     for (const u of g.units) {
-      const c = cellFor(u.number, q, items);
+      const c = u.seasons ? seriesCellFor(u, q, items) : cellFor(u.number, q, items);
       if (c.state === STATE_AVAILABLE) row.available++;
       else if (c.state === STATE_OTHER_QUALITY) row.otherQuality++;
       else if (c.state === STATE_ABSENT) row.absent++;
@@ -462,10 +507,37 @@ const partOf = (u: Unit, t: Threshold, ladder: Ladder): Part => {
   return p;
 };
 
+/**
+ * How a series of a list of series stands against the minimum quality: its torrents must hold every
+ * season together. Mine when the user's do, available when others' fill the gaps, banned when only
+ * banned groups do; below when the tracker has every season only below the minimum, partial when it
+ * has only some of them.
+ */
+const seriesPartOf = (u: Unit, t: Threshold, ladder: Ladder): Part => {
+  const p: Part = { unit: u.number, state: STATE_ABSENT, best: null, mark: '', accepted: 0, threshold: null };
+  const need = u.seasons ?? [];
+  const ok = u.versions.filter((v) => meets(v.q, t, ladder));
+  const mine = ok.filter((v) => v.mine);
+  const clean = ok.filter((v) => v.mine || !v.banned);
+  const first = (vs: Version[]) => (vs.length ? { ...[...vs].sort((a, b) => compareVersions(a, b, ladder))[0] } : null);
+  const got = new Set<number>();
+  for (const v of u.versions) for (const n of v.seasons ?? []) got.add(n);
+  p.seasons = [...got].sort((a, b) => a - b);
+  if (mine.length && coverAll(need, mine.map((v) => v.seasons))) [p.state, p.best] = [STATE_MINE, first(mine)];
+  else if (coverAll(need, clean.map((v) => v.seasons)) && clean.length) [p.state, p.best] = [STATE_AVAILABLE, first(clean.filter((v) => !v.mine)) ?? first(clean)];
+  else if (coverAll(need, ok.map((v) => v.seasons)) && ok.length) [p.state, p.best] = [STATE_BANNED, first(ok.filter((v) => v.banned)) ?? first(ok)];
+  else if (u.versions.length && coverAll(need, u.versions.map((v) => v.seasons))) [p.state, p.best] = [PART_BELOW, first(u.versions)];
+  else if (u.versions.length) [p.state, p.best] = [PART_PARTIAL, first(u.versions)];
+  return p;
+};
+
 const markKey = (quality: string, unit: number) => `${unit}\u0000${quality}`;
 
-/** The default ladder of a kind of group: the series', or the films' (sagas and lists are of films). */
-export const defaultLadder = (kind: string): Ladder => parseLadder(kind === KIND_SERIES ? DEFAULT_SERIES_LADDER : DEFAULT_MOVIE_LADDER);
+/** Whether a kind of group is of series (their seasons, or a list of series). */
+export const isSeriesKind = (kind: string) => kind === KIND_SERIES || kind === KIND_SERIES_LIST;
+
+/** The default ladder of a kind of group: the series', or the films' (sagas and lists of films). */
+export const defaultLadder = (kind: string): Ladder => parseLadder(isSeriesKind(kind) ? DEFAULT_SERIES_LADDER : DEFAULT_MOVIE_LADDER);
 
 /**
  * Adds the user's options and choices to a stored group: the hidden rows, the marks of the cells,
@@ -593,12 +665,12 @@ export const apply = (
     const t = own ?? g.threshold;
     u.versions.sort((a, b) => compareVersions(a, b, ladder));
     for (const v of u.versions) v.meets = meets(v.q, t, ladder);
-    const p = partOf(u, t, ladder);
+    const p = u.seasons ? seriesPartOf(u, t, ladder) : partOf(u, t, ladder);
     if (own) p.threshold = own;
     if (p.state !== STATE_MINE) [p.mark, p.accepted] = markOf('', u.id, []);
     if (p.state !== STATE_MINE && !p.mark) {
       if (p.state === STATE_AVAILABLE) g.partTotals.available++;
-      else if (p.state === PART_BELOW) g.partTotals.below++;
+      else if (p.state === PART_BELOW || p.state === PART_PARTIAL) g.partTotals.below++;
       else if (p.state === STATE_ABSENT) g.partTotals.absent++;
       else if (p.state === STATE_BANNED) g.partTotals.banned++;
       if (p.state !== STATE_AVAILABLE || !prefs.othersCount) g.partTotals.missing++;

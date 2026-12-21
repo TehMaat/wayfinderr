@@ -1,8 +1,9 @@
 /**
- * MDBList (mdblist.com): the lists of films the user follows (a universe, a studio) beyond the
- * sagas of TMDB. Ported from bookrr's internal/mdblist (issue #205).
+ * MDBList (mdblist.com): the lists the user follows (a universe, a studio, a filmography) beyond the
+ * sagas of TMDB, of films or of series (issue #229). Ported from bookrr's internal/mdblist (issue #205).
  */
 import { NotFoundError, Pacer, networkError, requestSignal } from './http.js';
+import type { MediaType } from './store.js';
 
 export class ListNotFoundError extends NotFoundError {
   constructor() {
@@ -55,9 +56,9 @@ export interface MdbList {
   user_name: string;
 }
 
-/** A film of a list. */
+/** A film or a series of a list. */
 export interface MdbItem {
-  /** The film on TMDB; 0 when MDBList does not know it */
+  /** The film or the series on TMDB; 0 when MDBList does not know it */
   tmdbId: number;
   imdbId: string;
   title: string;
@@ -92,15 +93,24 @@ const toItem = (r: RawItem): MdbItem => ({
   rank: r.rank ?? 0,
 });
 
-/** An answer of items: {"movies": […], "shows": […]}, {"items": […]} or an array. */
+/** An answer of items: {"movies": […], "shows": […]}, {"items": […]} or an array; the kind from the array when the item lacks it. */
 const parseItems = (raw: unknown): MdbItem[] => {
   if (Array.isArray(raw)) return raw.map(toItem);
   if (raw && typeof raw === 'object') {
-    const r = raw as { movies?: RawItem[]; items?: RawItem[] };
-    return (r.movies?.length ? r.movies : (r.items ?? [])).map(toItem);
+    const r = raw as { movies?: RawItem[]; shows?: RawItem[]; items?: RawItem[] };
+    if (r.movies || r.shows) {
+      return [
+        ...(r.movies ?? []).map((x) => toItem({ mediatype: 'movie', ...x })),
+        ...(r.shows ?? []).map((x) => toItem({ mediatype: 'show', ...x })),
+      ];
+    }
+    return (r.items ?? []).map(toItem);
   }
   throw new Error('invalid MDBList response');
 };
+
+/** Whether an item is of a kind: one without a kind counts as a film, as MDBList lists were of films only. */
+const isOf = (it: MdbItem, kind: MediaType) => (it.mediatype ? it.mediatype.toLowerCase() : 'movie') === kind;
 
 export const MDBLIST_URL = 'https://api.mdblist.com';
 
@@ -128,16 +138,18 @@ export class MdbListClient {
     return body;
   }
 
-  /** The films of a list, in its order. */
-  async items(path: string, signal?: AbortSignal): Promise<MdbItem[]> {
+  /** The films (or the series) of a list, in its order. */
+  async items(path: string, kind: MediaType = 'movie', signal?: AbortSignal): Promise<MdbItem[]> {
     let itemsPath = `${apiPath(path)}/items/`;
-    if (!itemsPath.startsWith('external/')) itemsPath += 'movie';
+    if (!itemsPath.startsWith('external/')) itemsPath += kind;
     const out: MdbItem[] = [];
+    let read = 0;
     for (let page = 0; ; page++) {
-      if (page >= MAX_PAGES) throw new Error(`list too long (over ${MAX_PAGES * PAGE_SIZE} films)`);
-      const { body, headers } = await this.get<unknown>(itemsPath, { limit: String(PAGE_SIZE), offset: String(out.length) }, signal);
+      if (page >= MAX_PAGES) throw new Error(`list too long (over ${MAX_PAGES * PAGE_SIZE} items)`);
+      const { body, headers } = await this.get<unknown>(itemsPath, { limit: String(PAGE_SIZE), offset: String(read) }, signal);
       const items = parseItems(body);
-      out.push(...items.filter((it) => !it.mediatype || it.mediatype.toLowerCase() === 'movie'));
+      read += items.length;
+      out.push(...items.filter((it) => isOf(it, kind)));
       if (items.length === 0 || (headers.get('x-has-more') ?? '').toLowerCase() !== 'true') break;
     }
     // In the order of the list; the films without a position last
@@ -150,6 +162,13 @@ export class MdbListClient {
         return x - y || a.i - b.i;
       })
       .map(({ it }) => it);
+  }
+
+  /** How many films and how many series a list holds, to tell what to follow it as (issue #229). */
+  async counts(path: string, signal?: AbortSignal): Promise<{ movies: number; shows: number }> {
+    const movies = await this.items(path, 'movie', signal);
+    const shows = await this.items(path, 'show', signal);
+    return { movies: movies.length, shows: shows.length };
   }
 
   private async get<T>(path: string, query: Record<string, string>, signal?: AbortSignal): Promise<{ body: T; headers: Headers }> {

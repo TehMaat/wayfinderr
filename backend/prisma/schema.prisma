@@ -422,15 +422,16 @@ model PublishGapMark {
   @@id([kind, groupKey, action, quality, unit])
 }
 
-// The collections the user follows beyond the sagas: lists of films on MDBList
+// The collections the user follows beyond the sagas: lists on MDBList, of films or of series (issue #229)
 model PublishGapList {
   id        Int    @id @default(autoincrement())
   source    String // mdblist
   path      String // user/slug
+  mediatype String @default("movie") // movie or show: a list with both can be followed once per kind
   title     String @default("")
   createdAt String // RFC 3339
 
-  @@unique([source, path])
+  @@unique([source, path, mediatype])
 }
 
 // The release plan (issue #206): the films the user wants to release. Its .torrent files are

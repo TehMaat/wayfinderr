@@ -2,7 +2,8 @@
 
 // The Missing page of the publishing module (issue #205), form C: on the left the series, sagas and
 // collections with a bar that tells how they stand at a glance, on the right the one chosen, part
-// by part, with the torrents found on the tracker and the choices on them.
+// by part, with the torrents found on the tracker and the choices on them. Films and series are two
+// halves of the page, each with its own tabs (issue #229).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -51,8 +52,13 @@ import { ImprovePanel } from '@/components/publish/improve-panel';
 import { planApi } from '@/lib/plan';
 import {
   KINDS,
+  SIDE_KINDS,
+  isListKind,
+  isSeriesKind,
+  listKindOf,
   missingParts,
   publishApi,
+  sideOf,
   thresholdLabel,
   yearOf,
   type CellState,
@@ -64,13 +70,14 @@ import {
   type PartState,
   type Ref,
   type Row,
+  type Side,
   type Threshold,
   type Unit,
   type Version,
 } from '@/lib/publish';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, timeAgo } from '@/lib/utils';
-import { t, tk, tn, tr } from '@/lib/i18n';
+import { t, tk, tn, tr, tx } from '@/lib/i18n';
 
 /** One cell per part against the minimum quality, or one row per quality the user uploaded it in. */
 type Layout = 'parts' | 'grid';
@@ -88,6 +95,7 @@ const PART_LOOK: Record<PartState, Look> = {
   mine: { label: tk('Mine'), hint: tk('You uploaded it, at least in the minimum quality'), badge: 'success', bar: 'bg-success' },
   available: { label: tk('By others'), hint: tk('Others uploaded it, at least in the minimum quality'), badge: 'info', bar: 'bg-info' },
   below: { label: tk('Below the minimum'), hint: tk('On the tracker, but only below the minimum quality'), badge: 'warning', bar: 'bg-warning' },
+  partial: { label: tk('Some seasons only'), hint: tk('On the tracker, but only some of its seasons'), badge: 'warning', bar: 'bg-warning/45' },
   banned: { label: tk('Banned groups only'), hint: tk('On the tracker in the minimum quality only from banned groups'), badge: 'destructive', bar: 'bg-destructive' },
   absent: { label: tk('Absent'), hint: tk('No release on the tracker'), badge: 'outline', bar: 'border border-dashed border-muted-foreground/60' },
 };
@@ -127,6 +135,14 @@ const KIND_TEXT: Record<Kind, { noun: string; one: string; byPart: string; searc
     empty: tk('You follow no list of films: add one from MDBList.'),
     units: (n) => tn(n, '{n} film', '{n} films'),
   },
+  'series-lists': {
+    noun: tk('Collections'),
+    one: tk('collection'),
+    byPart: tk('By series'),
+    search: tk('Search a collection or a series…'),
+    empty: tk('You follow no list of series: add one from MDBList.'),
+    units: (n) => tn(n, '{n} series', '{n} series'),
+  },
   series: {
     noun: tk('Series'),
     one: tk('series'),
@@ -138,6 +154,12 @@ const KIND_TEXT: Record<Kind, { noun: string; one: string; byPart: string; searc
 };
 
 const isKind = (v: string | null): v is Kind => KINDS.includes(v as Kind);
+
+/** "3 missing": the same word in English for films, seasons and series. */
+const missingLabel = (n: number) => (n === 1 ? tx('one', '{n} missing', { n }) : t('{n} missing', { n }));
+
+/** Past this many parts the bar becomes a grid of squares that wraps (issue #230). */
+const GRID_FROM = 40;
 const layoutKey = (kind: Kind) => `wayfinderr-missing-layout-${kind}`;
 
 function readLayout(kind: Kind): Layout {
@@ -172,25 +194,54 @@ function arrange(groups: Group[], layout: Layout) {
 const unitTitle = (u: Unit, kind: Kind) => (kind === 'series' ? u.name : `${u.name}${u.airDate ? ` (${yearOf(u.airDate)})` : ''}`);
 const versionQuality = (v: Ref | Version) => v.quality || ('q' in v ? v.q.label : '');
 
-/** The bar of a group: one piece per part, coloured by how it stands. */
-function StatusBar({ g, layout }: { g: Group; layout: Layout }) {
-  let pieces: { key: string; look: Look; title: string }[];
+/** The pieces of the bar of a group: one per part, in order, with how it stands. */
+function barPieces(g: Group, layout: Layout): { key: string; unit: number; look: Look; title: string }[] {
   if (byPart(g, layout)) {
-    pieces = g.parts!.map((p) => {
+    return g.parts!.map((p) => {
       const u = g.units.find((x) => x.number === p.unit);
-      return { key: String(p.unit), look: partLook(p), title: u?.name ?? '' };
-    });
-  } else {
-    // By quality: a part counts as its best cell over the rows shown
-    const rows = g.rows.filter((r) => !r.hidden);
-    const order: CellState[] = ['mine', 'available', 'other_quality', 'banned', 'absent'];
-    pieces = g.units.map((u) => {
-      const cells = rows.map((r) => r.cells.find((c) => c.unit === u.number)).filter((c): c is Row['cells'][number] => !!c);
-      const best = cells.find((c) => c.mark) ?? [...cells].sort((a, b) => order.indexOf(a.state as CellState) - order.indexOf(b.state as CellState))[0];
-      return { key: String(u.number), look: best ? cellLook({ state: best.state as CellState, mark: best.mark }) : CELL_LOOK.absent, title: u.name };
+      return { key: String(p.unit), unit: p.unit, look: partLook(p), title: u?.name ?? '' };
     });
   }
+  // By quality: a part counts as its best cell over the rows shown
+  const rows = g.rows.filter((r) => !r.hidden);
+  const order: CellState[] = ['mine', 'available', 'other_quality', 'banned', 'absent'];
+  return g.units.map((u) => {
+    const cells = rows.map((r) => r.cells.find((c) => c.unit === u.number)).filter((c): c is Row['cells'][number] => !!c);
+    const best = cells.find((c) => c.mark) ?? [...cells].sort((a, b) => order.indexOf(a.state as CellState) - order.indexOf(b.state as CellState))[0];
+    return { key: String(u.number), unit: u.number, look: best ? cellLook({ state: best.state as CellState, mark: best.mark }) : CELL_LOOK.absent, title: u.name };
+  });
+}
+
+/**
+ * The bar of a group: one piece per part, coloured by how it stands. Past GRID_FROM parts the pieces
+ * would have no width left (a collection of 268 films became a row of dashed lines, issue #230): a
+ * grid of squares that wraps, in the same order, small in the card and larger in the detail, where
+ * a square opens its part in the list below.
+ */
+function StatusBar({ g, layout, size = 'card', onPick }: { g: Group; layout: Layout; size?: 'card' | 'detail'; onPick?: (unit: number) => void }) {
+  const pieces = barPieces(g, layout);
   if (pieces.length === 0) return null;
+  if (pieces.length > GRID_FROM) {
+    const square = size === 'card' ? 'h-1.5 w-1.5' : 'h-2.5 w-2.5';
+    return (
+      <span className={cn('flex flex-wrap', size === 'card' ? 'gap-0.5' : 'gap-[3px]')} aria-hidden>
+        {pieces.map((p) =>
+          onPick ? (
+            <button
+              key={p.key}
+              type="button"
+              tabIndex={-1}
+              title={`${p.title}: ${t(p.look.label)}`}
+              onClick={() => onPick(p.unit)}
+              className={cn(square, 'rounded-[2px] transition-opacity hover:opacity-70', p.look.bar)}
+            />
+          ) : (
+            <span key={p.key} title={`${p.title}: ${t(p.look.label)}`} className={cn(square, 'rounded-[2px]', p.look.bar)} />
+          )
+        )}
+      </span>
+    );
+  }
   return (
     <span className="flex gap-[3px]" aria-hidden>
       {pieces.map((p) => (
@@ -220,9 +271,7 @@ function GroupCard({ g, kind, layout, active, onClick }: { g: Group; kind: Kind;
         {g.completed ? (
           <Badge variant="secondary">{t('Complete')}</Badge>
         ) : missing > 0 ? (
-          <span className="shrink-0 text-xs font-medium text-warning">
-            {kind === 'series' ? tn(missing, '{n} missing season', '{n} missing seasons') : tn(missing, '{n} missing film', '{n} missing films')}
-          </span>
+          <span className="shrink-0 text-xs font-medium text-warning">{missingLabel(missing)}</span>
         ) : (
           <Check className="h-4 w-4 shrink-0 text-success" aria-label={t('Nothing missing')} />
         )}
@@ -339,6 +388,8 @@ function partLine(p: Part, u: Unit) {
       return t('by others: {quality}', { quality: q });
     case 'below':
       return tn(u.versions.length, 'at most {quality} · {n} torrent', 'at most {quality} · {n} torrents', { quality: q });
+    case 'partial':
+      return tn(u.seasons?.length ?? 0, 'only {have} of {n} season on the tracker', 'only {have} of {n} seasons on the tracker', { have: p.seasons?.length ?? 0 });
     case 'banned':
       return t('{quality} only from {group}', { quality: q, group: best?.group || t('unknown group') });
     default:
@@ -374,9 +425,9 @@ function PartItem({
   if (!u) return null;
   const look = partLook(p);
   const mine = p.state === 'mine';
-  const tmdb = u.tmdbId ? `https://www.themoviedb.org/movie/${u.tmdbId}` : '';
+  const tmdb = u.tmdbId ? `https://www.themoviedb.org/${kind === 'series-lists' ? 'tv' : 'movie'}/${u.tmdbId}` : '';
   return (
-    <li className="flex flex-col gap-2.5 border-b px-4 py-3 last:border-0">
+    <li id={`part-${p.unit}`} className="flex flex-col gap-2.5 border-b px-4 py-3 last:border-0">
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-[1_1_280px] items-center gap-2.5 text-left">
           {open ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
@@ -400,7 +451,7 @@ function PartItem({
         </button>
         <span className="flex items-center gap-1.5">
           {p.threshold && <Gauge className="h-3.5 w-3.5 text-primary" aria-label={t('Minimum quality of its own')} />}
-          {kind !== 'series' && u.tmdbId > 0 && p.state !== 'mine' && !p.mark && (
+          {!isSeriesKind(kind) && u.tmdbId > 0 && p.state !== 'mine' && !p.mark && (
             <FilmToPlanButton g={g} kind={kind} u={u} planned={planned?.has(u.tmdbId) ?? false} onPlanned={onPlanned} />
           )}
           {tmdb && (
@@ -424,7 +475,11 @@ function PartItem({
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => onThreshold(u, p.threshold)}>
               <Gauge />
-              {kind === 'series' ? t('Minimum quality of this season…') : t('Minimum quality of this film…')}
+              {kind === 'series'
+                ? t('Minimum quality of this season…')
+                : kind === 'series-lists'
+                  ? t('Minimum quality of this series…')
+                  : t('Minimum quality of this film…')}
             </Button>
             {!mine &&
               (p.mark === 'ignored' ? (
@@ -514,14 +569,25 @@ function Grid({ g, kind, onOpen, onHideRow }: { g: Group; kind: Kind; onOpen: (o
   );
 }
 
-function Legend({ layout }: { layout: Layout }) {
-  const all = [...Object.values(layout === 'parts' ? PART_LOOK : CELL_LOOK), MARK_LOOK.ignored];
+/** The colours of the bar; with many parts (the grid of squares) how many parts have each. */
+function Legend({ g, kind, layout }: { g: Group; kind: Kind; layout: Layout }) {
+  const looks = layout === 'parts' ? Object.values(PART_LOOK).filter((l) => kind === 'series-lists' || l !== PART_LOOK.partial) : Object.values(CELL_LOOK);
+  const all = [...looks, MARK_LOOK.ignored];
+  const pieces = barPieces(g, layout);
+  const counts = new Map<string, number>();
+  if (pieces.length > GRID_FROM) {
+    for (const p of pieces) {
+      const k = Object.values(MARK_LOOK).includes(p.look) ? MARK_LOOK.ignored.label : p.look.label;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {all.map((l) => (
         <span key={l.label} className="flex items-center gap-1.5" title={t(l.hint)}>
           <span className={cn('h-2.5 w-4 rounded-sm', l.bar)} />
           {l.label === MARK_LOOK.ignored.label ? t('Accepted, ignored or complete') : t(l.label)}
+          {counts.size > 0 && <span className="font-medium tabular-nums text-foreground">{counts.get(l.label) ?? 0}</span>}
         </span>
       ))}
     </div>
@@ -698,12 +764,16 @@ function Detail({
   const [cell, setCell] = useState<Opened | null>(null);
   useEffect(() => setOpen(null), [g.key]);
   const text = KIND_TEXT[kind];
-  const link =
-    kind === 'lists'
-      ? { href: g.sourceUrl, label: 'MDBList' }
-      : g.tmdbId
-        ? { href: `https://www.themoviedb.org/${kind === 'series' ? 'tv' : 'collection'}/${g.tmdbId}`, label: 'TMDB' }
-        : null;
+  const link = isListKind(kind)
+    ? { href: g.sourceUrl, label: 'MDBList' }
+    : g.tmdbId
+      ? { href: `https://www.themoviedb.org/${kind === 'series' ? 'tv' : 'collection'}/${g.tmdbId}`, label: 'TMDB' }
+      : null;
+  const pick = (unit: number) => {
+    setOpen(unit);
+    // The row of the part, once it is open
+    requestAnimationFrame(() => document.getElementById(`part-${unit}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }));
+  };
 
   if (g.status !== 'ok') {
     return (
@@ -740,7 +810,7 @@ function Detail({
             </button>
             <span>
               {text.units(g.units.length)}
-              {kind !== 'lists' && ` · ${t('by release date')}`}
+              {!isListKind(kind) && ` · ${t('by release date')}`}
             </span>
             {link?.href && (
               <a href={link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-foreground hover:underline">
@@ -772,7 +842,7 @@ function Detail({
               ))}
             </div>
           )}
-          {kind !== 'series' && <ToPlanButton g={g} kind={kind} planned={planned} onPlanned={onPlanned} />}
+          {!isSeriesKind(kind) && <ToPlanButton g={g} kind={kind} planned={planned} onPlanned={onPlanned} />}
           {g.completed ? (
             <Button variant="outline" size="sm" onClick={() => onMark({ group: g.key, action: 'complete' }, true)}>
               <Undo2 />
@@ -802,8 +872,8 @@ function Detail({
         </div>
       </div>
       <div className="flex flex-col gap-2 border-b px-4 py-3">
-        <StatusBar g={g} layout={layout} />
-        <Legend layout={parts ? 'parts' : 'grid'} />
+        <StatusBar g={g} layout={layout} size="detail" onPick={parts ? pick : undefined} />
+        <Legend g={g} kind={kind} layout={parts ? 'parts' : 'grid'} />
       </div>
       {g.stale && (
         <p className="border-b px-4 py-2 text-xs text-muted-foreground">
@@ -842,7 +912,13 @@ function SetupStrip({ result, running }: { result: MissingResult | null; running
   const missing = status?.missing ?? [];
   const check = status?.check ?? result?.state ?? null;
   const has = (...keys: string[]) => !keys.some((k) => missing.includes(k));
-  const phases: Record<string, string> = { series: t('the series'), movies: t('the films'), sagas: t('the sagas'), lists: t('the lists') };
+  const phases: Record<string, string> = {
+    series: t('the series'),
+    movies: t('the films'),
+    sagas: t('the sagas'),
+    lists: t('the lists'),
+    'series lists': t('the lists of series'),
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Chip icon={Database} tone={has('TMDB_API_KEY') ? 'ok' : 'error'}>
@@ -885,7 +961,7 @@ export function MissingPage() {
   const [tab, setTab] = useState<Kind>('sagas');
   const [results, setResults] = useState<Partial<Record<Kind, MissingResult>>>({});
   const [failed, setFailed] = useState('');
-  const [layouts, setLayouts] = useState<Record<Kind, Layout>>({ sagas: 'parts', lists: 'parts', series: 'parts' });
+  const [layouts, setLayouts] = useState<Record<Kind, Layout>>(() => Object.fromEntries(KINDS.map((k) => [k, 'parts'])) as Record<Kind, Layout>);
   const [selected, setSelected] = useState<Partial<Record<Kind, string>>>({});
   const [query, setQuery] = useState('');
   const [showHidden, setShowHidden] = useState(false);
@@ -901,11 +977,22 @@ export function MissingPage() {
     const asked = new URLSearchParams(window.location.search).get('tab');
     if (isKind(asked)) setTab(asked);
     if (asked === 'improve') setImproving(true);
-    setLayouts({ sagas: readLayout('sagas'), lists: readLayout('lists'), series: readLayout('series') });
+    setLayouts(Object.fromEntries(KINDS.map((k) => [k, readLayout(k)])) as Record<Kind, Layout>);
   }, []);
+
+  // The half of the page shown: "To improve" is a tab of the films
+  const side: Side = improving ? 'films' : sideOf(tab);
+  const [lastTab, setLastTab] = useState<Record<Side, Kind | 'improve'>>({ films: 'sagas', series: 'series' });
+  const openSide = (to: Side) => {
+    if (to === side) return;
+    const k = lastTab[to];
+    if (k === 'improve') openImprove();
+    else openTab(k);
+  };
 
   const openTab = (k: Kind) => {
     setTab(k);
+    setLastTab((v) => ({ ...v, [sideOf(k)]: k }));
     setImproving(false);
     setQuery('');
     window.history.replaceState(null, '', `/publish/missing?tab=${k}`);
@@ -913,6 +1000,7 @@ export function MissingPage() {
 
   const openImprove = () => {
     setImproving(true);
+    setLastTab((v) => ({ ...v, films: 'improve' }));
     setQuery('');
     window.history.replaceState(null, '', '/publish/missing?tab=improve');
   };
@@ -1057,9 +1145,9 @@ export function MissingPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
       <PageHeader
-        title={t('Missing films')}
+        title={tx('page', 'Missing')}
         description={t(
-          'On the left the series, sagas and collections you uploaded, with a bar that tells how they stand; on the right the one chosen, part by part, with the torrents found and your choices.'
+          'The films and the series you uploaded, apart: on the left the sagas, series and collections with a bar that tells how they stand; on the right the one chosen, part by part, with the torrents found and your choices.'
         )}
         actions={
           <>
@@ -1077,7 +1165,7 @@ export function MissingPage() {
               <Ban />
               {t('Banned groups')}
             </Button>
-            {tab === 'lists' && !improving && (
+            {isListKind(tab) && !improving && (
               <Button variant="outline" size="sm" onClick={() => setListsOpen(true)}>
                 <ListVideo />
                 {t('Lists')}
@@ -1117,8 +1205,31 @@ export function MissingPage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label={t('Missing films')} className="flex gap-1 overflow-x-auto scrollbar-thin">
-          {KINDS.map((k) => {
+        <div className="flex flex-wrap items-center gap-3">
+        <div role="tablist" aria-label={t('Films or series')} className="flex rounded-lg border bg-muted/40 p-0.5">
+          {(['films', 'series'] as Side[]).map((sd) => {
+            const active = sd === side;
+            const n = SIDE_KINDS[sd].reduce((sum, k) => sum + counts[k], 0);
+            return (
+              <button
+                key={sd}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => openSide(sd)}
+                className={cn(
+                  'flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors',
+                  active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {sd === 'films' ? t('Films') : t('Series')}
+                <span className={cn('text-xs tabular', !active && n > 0 && 'font-semibold text-warning')}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div role="tablist" aria-label={side === 'films' ? t('Missing films') : t('Missing series')} className="flex gap-1 overflow-x-auto scrollbar-thin">
+          {SIDE_KINDS[side].map((k) => {
             const active = k === tab && !improving;
             return (
               <button
@@ -1139,7 +1250,7 @@ export function MissingPage() {
               </button>
             );
           })}
-          {prowlarr && (
+          {prowlarr && side === 'films' && (
             <button
               type="button"
               role="tab"
@@ -1156,6 +1267,7 @@ export function MissingPage() {
               )}
             </button>
           )}
+        </div>
         </div>
         <label className="flex h-9 w-full max-w-sm items-center gap-2 rounded-md border px-3 text-muted-foreground">
           <Search className="h-4 w-4 shrink-0" />
@@ -1185,7 +1297,7 @@ export function MissingPage() {
                 : t('The first check runs at {time}, or now with "Check now".', { time: result.checkAt })
             }
             action={
-              tab === 'lists' ? (
+              isListKind(tab) ? (
                 <Button size="sm" variant="outline" onClick={() => setListsOpen(true)}>
                   <ListVideo />
                   {t('Follow a list')}
@@ -1279,10 +1391,15 @@ export function MissingPage() {
       <ListsDialog
         open={listsOpen}
         onOpenChange={setListsOpen}
-        sources={results.lists?.sources ?? []}
-        groups={results.lists?.groups ?? []}
-        disabledReason={results.lists?.listsDisabledReason ?? ''}
-        onChanged={() => load('lists')}
+        sources={[...(results.lists?.sources ?? []), ...(results['series-lists']?.sources ?? [])]}
+        groups={{ movie: results.lists?.groups ?? [], show: results['series-lists']?.groups ?? [] }}
+        disabledReason={results.lists?.listsDisabledReason ?? results['series-lists']?.listsDisabledReason ?? ''}
+        side={side}
+        onChanged={(m) => {
+          void load('lists');
+          void load('series-lists');
+          if (m) openTab(listKindOf(m));
+        }}
       />
     </div>
   );

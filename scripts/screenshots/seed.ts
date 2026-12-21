@@ -13,7 +13,7 @@ import { createRequire } from 'module';
 import path from 'path';
 import { fromProbe, type ProbeData } from '../../backend/src/services/mediaInfo';
 import { stored } from '../../backend/src/modules/publish/checker';
-import { KIND_LIST, KIND_SAGA, KIND_SERIES, STATUS_UNVERIFIABLE, buildRows, newGroup, type Group, type Item } from '../../backend/src/modules/publish/gaps';
+import { KIND_LIST, KIND_SAGA, KIND_SERIES, KIND_SERIES_LIST, STATUS_UNVERIFIABLE, buildRows, newGroup, type Group, type Item } from '../../backend/src/modules/publish/gaps';
 import { qualityOf } from '../../backend/src/modules/publish/release';
 import { PrismaGapStore, type StoredGroup } from '../../backend/src/modules/publish/store';
 
@@ -389,11 +389,11 @@ const endingReport = (fileA: string, fileB: string) => {
   };
 };
 
-// The missing films of the publishing module (issue #205): sagas, a list and series, made up
+// The missing films of the publishing module (issue #205): sagas, lists of films and of series (issue #229) and series, made up
 const SITE = 'https://tracker.example.invalid';
 
-type DemoTorrent = { id: number; name: string; type: string; resolution: string; mine?: boolean; units: number[] };
-type DemoUnit = { name: string; date: string; tmdbId?: number };
+type DemoTorrent = { id: number; name: string; type: string; resolution: string; mine?: boolean; units: number[]; seasons?: number[] };
+type DemoUnit = { name: string; date: string; tmdbId?: number; seasons?: number[] };
 
 const demoGroup = (
   kind: string,
@@ -404,10 +404,24 @@ const demoGroup = (
   extra: Partial<Group> = {}
 ): StoredGroup => {
   const g = newGroup({ kind, key, title, ...extra });
-  g.units = units.map((u, i) => ({ number: i + 1, name: u.name, airDate: u.date, episodes: kind === KIND_SERIES ? 8 : 0, tmdbId: u.tmdbId, versions: [], id: 0 }));
+  g.units = units.map((u, i) => ({
+    number: i + 1,
+    name: u.name,
+    airDate: u.date,
+    episodes: kind === KIND_SERIES ? 8 : 0,
+    tmdbId: u.tmdbId,
+    ...(u.seasons ? { seasons: u.seasons } : {}),
+    versions: [],
+    id: 0,
+  }));
   const items: Item[] = torrents.map((tr) => {
     const quality = qualityOf(tr.name, tr.type, tr.resolution);
-    return { ref: { id: tr.id, name: tr.name, url: `${SITE}/torrents/${tr.id}`, quality: quality.label, mine: !!tr.mine }, quality, units: new Set(tr.units) };
+    return {
+      ref: { id: tr.id, name: tr.name, url: `${SITE}/torrents/${tr.id}`, quality: quality.label, mine: !!tr.mine },
+      quality,
+      units: new Set(tr.units),
+      ...(tr.seasons ? { seasons: new Set(tr.seasons) } : {}),
+    };
   });
   buildRows(g, items);
   g.mine = items.filter((it) => it.ref.mine).map((it) => it.ref);
@@ -419,7 +433,7 @@ async function seedPublish() {
   const store = new PrismaGapStore(prisma);
   const at = new Date(Date.now() - 6 * 3600_000).toISOString().replace(/\.\d+Z$/, 'Z');
   let id = 7000;
-  const tor = (name: string, type: string, resolution: string, units: number[], mine = false): DemoTorrent => ({ id: ++id, name, type, resolution, units, mine });
+  const tor = (name: string, type: string, resolution: string, units: number[], mine = false, seasons?: number[]): DemoTorrent => ({ id: ++id, name, type, resolution, units, mine, seasons });
 
   const sagas = [
     demoGroup(
@@ -532,6 +546,67 @@ async function seedPublish() {
     at
   );
   await store.saveGapPrefs(KIND_LIST, { type: 'Remux', resolution: '1080p', lang: 'ITA', othersCount: false });
+
+  // A filmography of 268 films (issue #230): too many parts for a bar, a grid of squares. Made-up titles.
+  const big = await store.addGapList({ source: 'mdblist', path: 'demo/rex-calder', title: 'Rex Calder' });
+  const words = ['Harbor', 'Iron', 'Paper', 'Granite', 'Night', 'Copper', 'Silver', 'Hollow', 'Amber', 'Quiet', 'Lantern', 'Salt', 'Ember', 'Glass', 'North', 'Cinder', 'Velvet'];
+  const nouns = ['Lights', 'Orchard', 'Comet', 'Coast', 'Ferry', 'Line', 'Road', 'Signal', 'Garden', 'Tide', 'Bridge', 'Season', 'Letter', 'Run', 'Hour', 'Field'];
+  const bigUnits = Array.from({ length: 268 }, (_, i) => ({
+    name: `${words[i % words.length]} ${nouns[(i * 7) % nouns.length]}${i >= words.length * nouns.length ? ' II' : ''}`,
+    date: `${1996 + Math.floor((i * 29) / 268)}-${String((i % 12) + 1).padStart(2, '0')}-15`,
+    tmdbId: 910000 + i,
+  }));
+  const bigTorrents: DemoTorrent[] = [];
+  bigUnits.forEach((u, i) => {
+    const n = i + 1;
+    const slug = u.name.replace(/ /g, '.');
+    const year = u.date.slice(0, 4);
+    const h = (i * 37 + 11) % 101;
+    if (i > 90 && i < 200) {
+      if (h < 6) bigTorrents.push(tor(`${slug}.${year}.1080p.BluRay.REMUX.AVC.ITA.ENG-NOVALUX`, 'Remux', '1080p', [n], true));
+      else if (h < 11) bigTorrents.push(tor(`${slug}.${year}.1080p.BluRay.REMUX.AVC.ITA.ENG-EXAMPLE`, 'Remux', '1080p', [n]));
+      else if (h < 38) bigTorrents.push(tor(`${slug}.${year}.1080p.WEB-DL.ITA.ENG-EXAMPLE`, 'WEB-DL', '1080p', [n]));
+      else if (h < 40) bigTorrents.push(tor(`${slug}.${year}.1080p.BluRay.REMUX.AVC.ITA-EXAMPLEBAN`, 'Remux', '1080p', [n]));
+    } else if (h < 4) bigTorrents.push(tor(`${slug}.${year}.720p.WEBRip.ITA-EXAMPLE`, 'WEBRip', '720p', [n]));
+  });
+  await store.saveGapGroups(
+    KIND_LIST,
+    [
+      JSON.parse(JSON.stringify((await store.gapGroups(KIND_LIST))[0])),
+      demoGroup(KIND_LIST, `mdblist:${big.path}`, big.title, bigUnits, bigTorrents, { year: '1996', sourceUrl: 'https://mdblist.com/lists/demo/rex-calder' }),
+    ],
+    at
+  );
+
+  // A list of series (issue #229): a series counts when its packs hold every season
+  const drama = await store.addGapList({ source: 'mdblist', path: 'demo/slow-burn', mediatype: 'show', title: 'Slow-burn thrillers' });
+  await store.saveGapGroups(
+    KIND_SERIES_LIST,
+    [
+      demoGroup(
+        KIND_SERIES_LIST,
+        `mdblist:${drama.path}`,
+        drama.title,
+        [
+          { name: 'Copper Valley', date: '2017-02-10', tmdbId: 920001, seasons: [1, 2, 3, 4] },
+          { name: 'Lantern Street', date: '2019-09-20', tmdbId: 920002, seasons: [1, 2] },
+          { name: 'The Quiet Ledger', date: '2020-01-17', tmdbId: 920003, seasons: [1, 2] },
+          { name: 'Saltmarsh', date: '2021-04-02', tmdbId: 920004, seasons: [1, 2, 3, 4] },
+          { name: 'Northwind Station', date: '2022-10-07', tmdbId: 920005, seasons: [1, 2, 3] },
+        ],
+        [
+          tor('Copper.Valley.S01-S04.1080p.WEB-DL.DDP5.1.ITA.ENG-NOVALUX', 'WEB-DL', '1080p', [1], true, [1, 2, 3, 4]),
+          tor('Lantern.Street.S01-S02.1080p.WEB-DL.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [2], false, [1, 2]),
+          tor('The.Quiet.Ledger.S01-S02.720p.WEBRip.ITA-EXAMPLE', 'WEBRip', '720p', [3], false, [1, 2]),
+          tor('Saltmarsh.S01.1080p.WEB-DL.ITA.ENG-NOVALUX', 'WEB-DL', '1080p', [4], true, [1]),
+          tor('Saltmarsh.S02.1080p.WEB-DL.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [4], false, [2]),
+        ],
+        { year: '2017', sourceUrl: 'https://mdblist.com/lists/demo/slow-burn' }
+      ),
+    ],
+    at
+  );
+  await store.saveGapPrefs(KIND_SERIES_LIST, { type: 'WEB-DL', resolution: '1080p', lang: 'ITA', othersCount: false });
 
   await store.saveGapGroups(
     KIND_SERIES,

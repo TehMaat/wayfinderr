@@ -19,11 +19,13 @@ import {
   KIND_LIST,
   KIND_SAGA,
   KIND_SERIES,
+  KIND_SERIES_LIST,
   RESOLUTIONS,
   TYPE_LADDER,
   apply,
   bannedSet,
   completeValue,
+  isSeriesKind,
   validBannedGroups,
   validThreshold,
   cleanThreshold,
@@ -35,7 +37,7 @@ import { parsePlanExport } from '../modules/publish/planImport.js';
 import { labelOf, MAX_TORRENT_FILE, planService } from '../modules/publish/planService.js';
 import { ListNotFoundError, MdbListClient, listPageUrl, parseListUrl } from '../modules/publish/mdblist.js';
 import { publish } from '../modules/publish/service.js';
-import { ListExistsError, PrismaGapStore } from '../modules/publish/store.js';
+import { GapList, ListExistsError, PrismaGapStore, isMediaType } from '../modules/publish/store.js';
 import { SettingsError, readSettings, saveSettings, settingsView } from '../modules/publish/settings.js';
 import { planWebhook } from '../modules/publish/webhook.js';
 
@@ -99,7 +101,11 @@ router.post('/settings/webhook/test', requireAdmin, async (req: Request, res: Re
 
 // Missing films
 
-const KINDS: Record<string, string> = { series: KIND_SERIES, sagas: KIND_SAGA, lists: KIND_LIST };
+const KINDS: Record<string, string> = { series: KIND_SERIES, sagas: KIND_SAGA, lists: KIND_LIST, 'series-lists': KIND_SERIES_LIST };
+
+/** The kind of check of a list: its films, or its series (issue #229). */
+const listKind = (mediatype: string) => (mediatype === 'show' ? KIND_SERIES_LIST : KIND_LIST);
+const sourceOf = (l: GapList) => ({ ...l, url: listPageUrl(l.path) });
 
 const kindOf = (req: Request, res: Response): string | null => {
   const kind = KINDS[req.params.kind];
@@ -140,7 +146,7 @@ router.get('/missing/:kind', async (req: Request, res: Response) => {
         logger.warn({ kind, key: row.key }, 'A stored result of the missing films is not JSON');
         continue;
       }
-      apply(g, prefs, byGroup.get(g.key) ?? [], bySet, g.kind === KIND_SERIES ? ladders.series : ladders.movies);
+      apply(g, prefs, byGroup.get(g.key) ?? [], bySet, isSeriesKind(g.kind) ? ladders.series : ladders.movies);
       groups.push(g);
     }
     const status = publish.status();
@@ -156,9 +162,9 @@ router.get('/missing/:kind', async (req: Request, res: Response) => {
       types: TYPE_LADDER,
       resolutions: RESOLUTIONS,
     };
-    if (kind === KIND_LIST) {
+    if (kind === KIND_LIST || kind === KIND_SERIES_LIST) {
       const lists = await st.gapLists();
-      out.sources = lists.map((l) => ({ ...l, url: listPageUrl(l.path) }));
+      out.sources = lists.filter((l) => listKind(l.mediatype) === kind).map(sourceOf);
       out.listsDisabledReason = await listsDisabled();
     }
     res.json(out);
@@ -292,40 +298,69 @@ router.delete('/missing/:kind/marks', async (req: Request, res: Response) => {
   }
 });
 
-// The lists of films the user follows
+// The lists the user follows, of films or of series (issue #229)
 
-router.post('/missing/lists/sources', async (req: Request, res: Response) => {
+/** The list of an address, with the MDBList client; null after answering an error. */
+const readList = async (req: Request, res: Response, url: unknown): Promise<{ path: string; client: MdbListClient } | null> => {
   const settings = await readSettings(db.client);
   if (!settings.MDBLIST_API_KEY) {
     res.status(400).json({ error: await listsDisabled() });
-    return;
+    return null;
   }
-  let path: string;
   try {
-    path = parseListUrl(String(req.body?.url ?? ''));
+    return { path: parseListUrl(String(url ?? '')), client: new MdbListClient(settings.MDBLIST_API_KEY) };
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
+    return null;
+  }
+};
+
+/** Answers an error of MDBList. */
+const listFail = (res: Response, error: unknown) => {
+  if (error instanceof ListNotFoundError) {
+    res.status(404).json({ error: 'list not found on MDBList: is it public?' });
     return;
   }
+  res.status(502).json({ error: (error as Error).message });
+};
+
+// GET a list before following it: its name and how many films and series it holds
+router.get('/missing/lists/preview', async (req: Request, res: Response) => {
+  const r = await readList(req, res, req.query.url);
+  if (!r) return;
+  try {
+    const name = (await r.client.list(r.path)).name;
+    const { movies, shows } = await r.client.counts(r.path);
+    const followed = (await store().gapLists()).filter((l) => l.source === 'mdblist' && l.path === r.path).map((l) => l.mediatype);
+    res.json({ path: r.path, name: name.trim(), url: listPageUrl(r.path), movies, shows, followed });
+  } catch (error) {
+    listFail(res, error);
+  }
+});
+
+router.post('/missing/lists/sources', async (req: Request, res: Response) => {
+  const mediatype = req.body?.mediatype ?? 'movie';
+  if (!isMediaType(mediatype)) {
+    res.status(400).json({ error: `unknown kind of list: ${String(mediatype)} (movie or show)` });
+    return;
+  }
+  const r = await readList(req, res, req.body?.url);
+  if (!r) return;
   let name = '';
   try {
-    name = (await new MdbListClient(settings.MDBLIST_API_KEY).list(path)).name;
+    name = (await r.client.list(r.path)).name;
   } catch (error) {
-    if (error instanceof ListNotFoundError) {
-      res.status(404).json({ error: 'list not found on MDBList: is it public?' });
-      return;
-    }
-    res.status(502).json({ error: (error as Error).message });
+    listFail(res, error);
     return;
   }
   try {
     const title = String(req.body?.title ?? '').trim() || name.trim();
-    const l = await store().addGapList({ source: 'mdblist', path, title });
-    publish.wake([KIND_LIST]);
-    res.status(201).json({ ...l, url: listPageUrl(l.path) });
+    const l = await store().addGapList({ source: 'mdblist', path: r.path, mediatype, title });
+    publish.wake([listKind(l.mediatype)]);
+    res.status(201).json(sourceOf(l));
   } catch (error) {
     if (error instanceof ListExistsError) {
-      res.status(409).json({ error: 'This list is already followed' });
+      res.status(409).json({ error: mediatype === 'show' ? 'This list is already followed as a list of series' : 'This list is already followed as a list of films' });
       return;
     }
     fail(res, error, 'add the list');
@@ -339,7 +374,7 @@ router.delete('/missing/lists/sources/:id', async (req: Request, res: Response) 
     return;
   }
   try {
-    const l = await store().deleteGapList(id, KIND_LIST);
+    const l = await store().deleteGapList(id, (x) => listKind(x.mediatype));
     if (!l) {
       res.status(404).json({ error: 'not found' });
       return;
