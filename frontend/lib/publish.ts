@@ -2,8 +2,21 @@
 // tracker. The shapes are those of backend/src/modules/publish/gaps.ts.
 import apiClient from './api';
 
-export type Kind = 'series' | 'sagas' | 'lists';
-export const KINDS: Kind[] = ['sagas', 'lists', 'series'];
+export type Kind = 'series' | 'sagas' | 'lists' | 'series-lists';
+export const KINDS: Kind[] = ['sagas', 'lists', 'series', 'series-lists'];
+
+/** The two halves of the Missing page (issue #229): the kinds of check of films and of series. */
+export type Side = 'films' | 'series';
+export const SIDE_KINDS: Record<Side, Kind[]> = { films: ['sagas', 'lists'], series: ['series', 'series-lists'] };
+export const sideOf = (k: Kind): Side => (k === 'series' || k === 'series-lists' ? 'series' : 'films');
+/** The kinds whose parts are series or seasons, not films. */
+export const isSeriesKind = (k: Kind) => sideOf(k) === 'series';
+/** The kinds whose collections are lists followed on MDBList. */
+export const isListKind = (k: Kind) => k === 'lists' || k === 'series-lists';
+
+/** What a list on MDBList is followed as: a list of films or of series. */
+export type MediaType = 'movie' | 'show';
+export const listKindOf = (m: MediaType): Kind => (m === 'show' ? 'series-lists' : 'lists');
 
 export interface Threshold {
   type: string;
@@ -37,6 +50,8 @@ export interface Ref {
 export interface Version extends Ref {
   q: Quality;
   meets?: boolean;
+  /** For a series of a list of series: the seasons the torrent holds. */
+  seasons?: number[];
 }
 
 export interface Unit {
@@ -45,6 +60,8 @@ export interface Unit {
   airDate: string;
   episodes: number;
   tmdbId?: number;
+  /** For a series of a list of series: its seasons out. */
+  seasons?: number[];
   versions: Version[];
   id: number;
 }
@@ -67,11 +84,13 @@ export interface Row {
 }
 
 export type CellState = 'mine' | 'available' | 'other_quality' | 'absent' | 'banned';
-export type PartState = 'mine' | 'available' | 'below' | 'absent' | 'banned';
+export type PartState = 'mine' | 'available' | 'below' | 'partial' | 'absent' | 'banned';
 
 export interface Part {
   unit: number;
   state: PartState;
+  /** For a series of a list of series: the seasons on the tracker, in any quality. */
+  seasons?: number[];
   best: Version | null;
   mark: '' | 'accepted' | 'ignored' | 'complete';
   accepted: number;
@@ -150,9 +169,21 @@ export interface ListSource {
   id: number;
   source: string;
   path: string;
+  mediatype: MediaType;
   title: string;
   createdAt: string;
   url: string;
+}
+
+/** A list on MDBList before following it: its name and how many films and series it holds. */
+export interface ListPreview {
+  path: string;
+  name: string;
+  url: string;
+  movies: number;
+  shows: number;
+  /** How it is followed already. */
+  followed: MediaType[];
 }
 
 export interface MissingResult {
@@ -200,7 +231,9 @@ export const publishApi = {
   saveBanned: (groups: string[]) => apiClient.put<{ groups: string[] }>('/api/publish/missing/banned-groups', { groups }),
   setMark: (kind: Kind, mark: MarkInput) => apiClient.post(`/api/publish/missing/${kind}/marks`, mark),
   deleteMark: (kind: Kind, mark: MarkInput) => apiClient.delete(`/api/publish/missing/${kind}/marks`, { data: mark }),
-  addList: (url: string, title?: string) => apiClient.post<ListSource>('/api/publish/missing/lists/sources', { url, title }),
+  previewList: (url: string) => apiClient.get<ListPreview>('/api/publish/missing/lists/preview', { params: { url } }),
+  addList: (url: string, mediatype: MediaType, title?: string) =>
+    apiClient.post<ListSource>('/api/publish/missing/lists/sources', { url, mediatype, title }),
   deleteList: (id: number) => apiClient.delete(`/api/publish/missing/lists/sources/${id}`),
   importBookrr: (data: unknown) =>
     apiClient.post<{ groups: number; marks: number; lists: number }>('/api/publish/missing/import', data, { timeout: 120000 }),

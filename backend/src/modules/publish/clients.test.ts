@@ -79,6 +79,9 @@ test('MDBList: the films of a list, in its order, across the pages', async (t) =
           { id: 10, rank: 0, title: 'A', mediatype: 'movie' },
           { id: 20, rank: 1, title: 'Serie', mediatype: 'show' },
         ]);
+      // The series of a list (issue #229): the kind comes from the array when the item lacks it
+      case '/lists/user/universo/items/show/0':
+        return json(res, { movies: [], shows: [{ id: 501, rank: 1, title: 'Serie della Lanterna' }] });
       default:
         return json(res, { error: 'not found' }, 404);
     }
@@ -90,9 +93,15 @@ test('MDBList: the films of a list, in its order, across the pages', async (t) =
   assert.equal(imdbNumber(items[3].imdbId), 1);
   assert.equal(items[0].title, 'Lanterna Grigia');
   assert.deepEqual(asked, ['/lists/user/universo/items/movie?offset=0', '/lists/user/universo/items/movie?offset=2']);
-  // Lists mirrored from elsewhere: the films only
+  // Lists mirrored from elsewhere: the films only, or the series only
   const external = await c.items('someone/external/77');
   assert.deepEqual(external.map((it) => it.tmdbId), [10]);
+  assert.deepEqual((await c.items('someone/external/77', 'show')).map((it) => it.tmdbId), [20]);
+  const shows = await c.items('user/universo', 'show');
+  assert.deepEqual(shows.map((it) => [it.tmdbId, it.mediatype]), [[501, 'show']]);
+  // How many films and series, to tell what to follow the list as
+  assert.deepEqual(await c.counts('user/universo'), { movies: 4, shows: 1 });
+  assert.deepEqual(await c.counts('someone/external/77'), { movies: 1, shows: 1 });
   await assert.rejects(c.items('user/gone'), ListNotFoundError);
 });
 

@@ -1403,7 +1403,7 @@ Every pair has `inputFiles`: its two files, each with `uploadId`, `file`, `delet
 
 ## Publishing API
 
-The missing films of what you uploaded to a UNIT3D tracker and the plan of the films to release (`PUBLISH_ENABLED=true`), see [Missing films](usage.md#missing-films) and [Plan](usage.md#plan). `GET /api/publish` always answers; with the module off every other path answers 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` is `sagas`, `lists` (the collections from MDBList) or `series`.
+The missing films of what you uploaded to a UNIT3D tracker and the plan of the films to release (`PUBLISH_ENABLED=true`), see [Missing](usage.md#missing) and [Plan](usage.md#plan). `GET /api/publish` always answers; with the module off every other path answers 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` is `sagas`, `lists` (the collections of films from MDBList), `series` or `series-lists` (the collections of series from MDBList).
 
 ### Publishing Status
 
@@ -1411,7 +1411,7 @@ The missing films of what you uploaded to a UNIT3D tracker and the plan of the f
 GET /api/publish
 ```
 
-**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr).
+**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`, `series lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr).
 
 ### Publishing Settings
 
@@ -1430,7 +1430,7 @@ POST /api/publish/settings/webhook/test
 
 Administrators only (issue #218). Calls the plan's webhook, with the saved settings, for a made-up film. **Response:** 200 OK `{ "ok": true, "status": 201, "error": "" }`: `status` is the HTTP status of the answer (`0` without one), `error` why it failed (`HTTP 401`, `no answer in time`, `Set the webhook address first`).
 
-### Missing Films
+### Missing
 
 ```
 GET /api/publish/missing/:kind
@@ -1469,7 +1469,7 @@ GET /api/publish/missing/:kind
 }
 ```
 
-The results of the last check with your choices applied, in the same shape as bookrr's. `parts`: each part against the minimum quality (`mine`, `available`, `below`, `banned`, `absent`), `null` for a result of an older check (only `rows`, by quality). A part's `unit` is the `number` of its unit; the choices name a unit by its `id` (the TMDB id of a film, the number of a season). `status: "unverifiable"` with a `note` for what cannot be checked. For `lists` also `sources` (the lists followed: `id`, `source`, `path`, `title`, `url`) and `listsDisabledReason` (`""` with an MDBList key).
+The results of the last check with your choices applied, in the same shape as bookrr's. `parts`: each part against the minimum quality (`mine`, `available`, `below`, `banned`, `absent`, and for `series-lists` `partial`: the tracker has only some of its seasons), `null` for a result of an older check (only `rows`, by quality). A part's `unit` is the `number` of its unit; the choices name a unit by its `id` (the TMDB id of a film or, in `series-lists`, of a series; the number of a season). In `series-lists` a unit, its versions and its part also have `seasons`: the seasons out, those each torrent holds, those on the tracker in any quality. `status: "unverifiable"` with a `note` for what cannot be checked. For `lists` and `series-lists` also `sources` (the lists followed as that kind: `id`, `source`, `path`, `mediatype`, `title`, `url`) and `listsDisabledReason` (`""` with an MDBList key).
 
 ### Check Now
 
@@ -1500,11 +1500,12 @@ DELETE /api/publish/missing/:kind/marks
 ### Lists from MDBList
 
 ```
+GET    /api/publish/missing/lists/preview?url=…
 POST   /api/publish/missing/lists/sources
 DELETE /api/publish/missing/lists/sources/:id
 ```
 
-**Body (POST):** `{ "url": "https://mdblist.com/lists/user/list-name", "title": "" }` (the title of the list on MDBList when empty). The list must be public; it is checked at once. **Response:** 201 Created with the list; 400 without an MDBList key or for an address that is not a list, 404 when MDBList does not find it, 409 when it is followed already. DELETE removes the list, its collection and the choices on it: 204 No Content.
+`preview` reads a list before following it: `{ "path": "user/list-name", "name": "Night shift", "url": "https://mdblist.com/lists/user/list-name", "movies": 9, "shows": 31, "followed": ["movie"] }`, with how many films and series it holds and the kinds it is followed as already. **Body (POST):** `{ "url": "https://mdblist.com/lists/user/list-name", "mediatype": "show", "title": "" }`: `mediatype` is `movie` (a list of films, under `lists`; the default) or `show` (a list of series, under `series-lists`); the title of the list on MDBList when `title` is empty. The list must be public; it is checked at once. The same list can be followed once per kind. **Response:** 201 Created with the list; 400 without an MDBList key, for an address that is not a list or for another `mediatype`, 404 when MDBList does not find it, 409 `This list is already followed as a list of films` (or `of series`) when it is followed already as that kind. DELETE removes the list, its collection and the choices on it: 204 No Content.
 
 ### Import from bookrr
 

@@ -140,7 +140,7 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `SourceTorrent` | Un .torrent mandato prima che esista il suo caricamento, tenuto per sempre |
 | `MergePair` / `MergePlan` | Due file uniti con Dyadrr (analisi, report, merge), e coppie previste prima che arrivino i loro file |
 | `User` | Un utente locale: nome utente, hash scrypt, ruolo (`ADMIN`, `USER`), versione dei token (le sue sessioni), chiave API, disattivato, password da cambiare, l'account OIDC collegato (issuer + subject, unico, e il suo nome) |
-| `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | I mancanti: il risultato di ogni serie, saga e collezione (JSON, come in bookrr), le scelte fatte, le liste seguite su MDBList |
+| `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | I mancanti: il risultato di ogni serie, saga e collezione (JSON, come in bookrr), le scelte fatte, le liste seguite su MDBList, ognuna come lista di film o di serie (`mediatype`) |
 | `PublishPlanEntry` / `PublishPlanTorrent` | Il piano: un film da pubblicare (id TMDB, stato, versione, nota, il suo id in bookrr) e i suoi .torrent, per posizione (1 video, 2 italiano), ognuno un `SourceTorrent` dall'info hash; la sua coppia è un `MergePlan` |
 | `PublishBestResolution` / `PublishDiscSearch` | La versione migliore trovata su Prowlarr di ogni film, e l'ultima ricerca dei dischi completi di un film |
 | `Setting` | Chiave/valore: la chiave delle sessioni, le impostazioni di accesso salvate nella pagina Accesso, le esclusioni dei rip, le scelte del merge, le impostazioni e le opzioni della pubblicazione (`publish_*`) |

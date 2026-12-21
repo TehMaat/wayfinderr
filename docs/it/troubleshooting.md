@@ -465,6 +465,14 @@ Non sta su nessun gradino della [scaletta delle qualità](usage.md#scaletta-dell
 
 Il suo torrent sul tracker non ha un id TMDB (né un id TVDB o IMDb che porti a uno), o TMDB non lo conosce: il motivo è lì accanto. Correggi gli id sul tracker e aspetta il prossimo controllo.
 
+### Una serie di una collezione è *Solo alcune stagioni*, ma ogni stagione è sul tracker
+
+Una serie di una collezione di serie c'è quando i suoi pack di stagione, insieme, contengono ogni stagione uscita su TMDB. Un pack si legge dal nome: `S01`, `S01-S03`, `Season 2`; un pack `Complete` contiene le stagioni uscite quando è stato caricato, non quelle venute dopo. Un singolo episodio, o un nome senza la stagione, non conta. Apri la serie: accanto a ogni torrent ci sono le stagioni che contiene.
+
+### Una lista che seguo non ha serie, o non ha film
+
+Una lista si segue come lista di film o come lista di serie, e l'altro tipo che contiene resta fuori. Apri **Liste**, incolla di nuovo il link e **Leggi**: dice quanti film e quante serie contiene la lista; seguila anche come l'altro tipo.
+
 ### Il controllo notturno parte all'ora sbagliata
 
 `PUBLISH_CHECK_AT` è nel fuso orario del backend, UTC in Docker: aggiungi `TZ` (es. `TZ=Europe/Rome`) all'`environment` del backend.

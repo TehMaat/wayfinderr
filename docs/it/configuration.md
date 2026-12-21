@@ -118,7 +118,7 @@ Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni so
 | `PUBLISH_ENABLED` | `false` | Accende il modulo: le pagine **Mancanti** e **Piano**, il controllo notturno e le ricerche su Prowlarr |
 | `UNIT3D_URL` | – | L'indirizzo del tracker, es. `https://tracker.example.org` |
 | `UNIT3D_API_KEY` | – | La tua chiave API sul tracker (impostazioni → chiave API): i tuoi upload e i torrent di una serie, di una saga, di un film |
-| `MDBLIST_API_KEY` | – | Chiave di mdblist.com (preferenze dell'account): solo per le collezioni dalle liste di MDBList |
+| `MDBLIST_API_KEY` | – | Chiave di mdblist.com (preferenze dell'account): solo per le collezioni di film o di serie dalle liste di MDBList |
 | `PROWLARR_URL` | – | L'indirizzo di Prowlarr, es. `http://192.0.2.10:9696`: la versione migliore di ogni film, e i dischi completi del piano |
 | `PROWLARR_API_KEY` | – | La chiave API di Prowlarr (Settings → General) |
 | `PROWLARR_RECHECK` | `7d` | Ogni quanto si cerca di nuovo ogni film su Prowlarr: giorni (`7d`) od ore (`36h`) |
@@ -184,7 +184,7 @@ osservata.
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
 | **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |
 | **Impostazioni** → *Pubblicazione* e *Webhook* (amministratori) | Impostazioni di tracker, MDBList e Prowlarr (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
-| **Mancanti** | Qualità minima, gruppi di release bannati, liste seguite su MDBList, le scelte su ogni parte |
+| **Mancanti** | Qualità minima, gruppi di release bannati, liste di film o di serie seguite su MDBList, le scelte su ogni parte |
 | **Piano** | I film da pubblicare, la loro versione e i loro .torrent; in **Scarica**, il client, la categoria, i tag e la cartella dove vanno le sorgenti di solito ([Guida](usage.md#piano)) |
 | Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), collega o scollega il tuo account OIDC, uscita da tutti i dispositivi (i tuoi) |
 | Barra laterale | Tema e colore d'accento (tenuti nel browser) |

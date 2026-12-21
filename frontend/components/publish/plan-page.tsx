@@ -838,7 +838,7 @@ export function PlanPage() {
           <EmptyState
             icon={ListChecks}
             title={entries.length === 0 ? t('The plan is empty') : query ? t('Nothing matches the search.') : t('No film here')}
-            description={entries.length === 0 ? t('Add a film, or the missing films of a saga from the Missing films page.') : undefined}
+            description={entries.length === 0 ? t('Add a film, or the missing films of a saga from the Missing page.') : undefined}
             action={
               entries.length === 0 ? (
                 <Button size="sm" onClick={() => setAdding(true)}>

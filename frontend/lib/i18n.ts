@@ -64,6 +64,15 @@ export function tn(n: number, one: string, other: string, params?: Params): stri
   return t(n === 1 ? one : other, { n, ...params });
 }
 
+/**
+ * A text that is the same in English as another with a different meaning (issue #229: "Missing", the
+ * page, and "Missing", a value not set): the Italian is under the key "context|text".
+ */
+export function tx(context: string, text: string, params?: Params): string {
+  const dict = DICTIONARIES[current];
+  return fill(dict?.[`${context}|${text}`] ?? text, params);
+}
+
 /** Marks a text to translate later with t(), without translating it now. */
 export const tk = (text: string) => text;
 

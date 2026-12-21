@@ -15,7 +15,7 @@ import { AccountMenu } from '@/components/account-menu';
 import { Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Tooltip } from '@/components/ui/tooltip';
-import { t } from '@/lib/i18n';
+import { t, tx } from '@/lib/i18n';
 
 const NAV = [
   { href: '/', label: t('Dashboard'), icon: LayoutDashboard },
@@ -36,7 +36,7 @@ const ADMIN_NAV = [
 
 // The publishing module, only when it is on (PUBLISH_ENABLED, issues #205 and #206)
 const PUBLISH_NAV = [
-  { href: '/publish/missing', label: t('Missing films'), icon: SearchX },
+  { href: '/publish/missing', label: tx('page', 'Missing'), icon: SearchX },
   { href: '/publish/plan', label: t('Plan'), icon: ListChecks },
 ];
 

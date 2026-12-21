@@ -6,7 +6,7 @@ import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { TrackerUpload } from './unit3d.js';
 import { Checker } from './checker.js';
-import { ACTION_HIDE, Group, KIND_LIST, KIND_SAGA, KIND_SERIES, NO_PREFS, STATE_ABSENT, STATE_AVAILABLE, STATE_MINE, PART_BELOW, STATE_OTHER_QUALITY, STATUS_OK, STATUS_UNVERIFIABLE, apply } from './gaps.js';
+import { ACTION_HIDE, Group, KIND_LIST, KIND_SAGA, KIND_SERIES, KIND_SERIES_LIST, NO_PREFS, STATE_ABSENT, STATE_AVAILABLE, STATE_MINE, PART_BELOW, PART_PARTIAL, STATE_OTHER_QUALITY, STATUS_OK, STATUS_UNVERIFIABLE, apply } from './gaps.js';
 import { parseLadder } from './ladder.js';
 import { MdbListClient } from './mdblist.js';
 import { MemoryGapStore } from './store.js';
@@ -507,9 +507,96 @@ test('lists of films the user follows', async (t) => {
   // Removing a list takes its results and choices away
   await store.setGapMark({ kind: KIND_LIST, group: 'mdblist:me/studio', action: ACTION_HIDE, quality: '', unit: 0, torrent: 0, value: '' });
   const studio = (await store.gapLists()).find((l) => l.path === 'me/studio')!;
-  assert.ok(await store.deleteGapList(studio.id, KIND_LIST));
+  assert.ok(await store.deleteGapList(studio.id, () => KIND_LIST));
   assert.equal(await store.gapGroup(KIND_LIST, 'mdblist:me/studio'), null);
   assert.deepEqual(await store.gapMarks(KIND_LIST), []);
+});
+
+// Lists of series (issue #229)
+
+test('lists of series the user follows', async (t) => {
+  const tmdb = await fakeTmdb(t, {
+    '/3/tv/100': `{"id":100,"name":"Serie Test","first_air_date":"2019-03-01","seasons":[
+      {"season_number":0,"name":"Speciali","air_date":"2019-01-01"},
+      {"season_number":1,"name":"Season 1","air_date":"2019-03-01"},
+      {"season_number":2,"name":"Season 2","air_date":"2020-03-01"},
+      {"season_number":3,"name":"Season 3","air_date":"2021-03-01"},
+      {"season_number":4,"name":"Season 4","air_date":"2022-03-01"},
+      {"season_number":5,"name":"Season 5","air_date":"2023-03-01"},
+      {"season_number":6,"name":"Season 6","air_date":"2099-03-01"}]}`,
+    '/3/tv/200': `{"id":200,"name":"Altra Serie","first_air_date":"2019-05-01","seasons":[
+      {"season_number":1,"name":"Season 1","air_date":"2019-05-01"},
+      {"season_number":2,"name":"Season 2","air_date":"2021-05-01"}]}`,
+    '/3/tv/300': '{"id":300,"name":"Serie Futura","first_air_date":"2099-01-01","seasons":[{"season_number":1,"air_date":"2099-01-01"}]}',
+  });
+  const asked: string[] = [];
+  const mdblist = await serve(t, (_req, url, res) => {
+    asked.push(url.pathname);
+    if (url.pathname === '/lists/me/drama/items/show') {
+      return send(res, `{"movies":[],"shows":[
+        {"id":200,"rank":2,"title":"Other Series","mediatype":"show"},
+        {"id":100,"rank":1,"title":"Test Series","mediatype":"show"},
+        {"id":300,"rank":3,"title":"Future Series","mediatype":"show"},
+        {"id":null,"rank":4,"title":"Unknown","mediatype":"show"}]}`);
+    }
+    send(res, { error: 'not found' }, 404);
+  });
+  const pages: Record<string, unknown[]> = {
+    '100': [
+      torrent(1, 'Serie.Test.S01-S03.1080p.WEB-DL.ITA-ME', 'TV', 'WEB-DL', '1080p', '2024-01-01T10:00:00Z', { tmdb_id: 100 }),
+      torrent(2, 'Serie.Test.S04.1080p.WEB-DL.ITA-ALTRI', 'TV', 'WEB-DL', '1080p', '2024-01-01T10:00:00Z', { tmdb_id: 100 }),
+      torrent(3, 'Serie.Test.S05.720p.WEB-DL.ITA-ALTRI', 'TV', 'WEB-DL', '720p', '2024-01-01T10:00:00Z', { tmdb_id: 100 }),
+      // A film with the same TMDB id: not the series
+      torrent(4, 'Un.Film.2019.S01.1080p.WEB-DL.ITA-Z', 'Movie', 'WEB-DL', '1080p', '2024-01-01T10:00:00Z', { tmdb_id: 100 }),
+    ],
+    '200': [torrent(5, 'Altra.Serie.S01.1080p.WEB-DL.ITA-Y', 'TV', 'WEB-DL', '1080p', '2024-01-01T10:00:00Z', { tmdb_id: 200 })],
+  };
+  const tracker = await fakeTracker(t, (q) => ({ data: pages[q.get('tmdbId') ?? ''] ?? [] }), []);
+  const ups = [upload({ id: 1, name: 'Serie.Test.S01-S03.1080p.WEB-DL.ITA-ME', category: 'TV', type: 'WEB-DL', resolution: '1080p', tmdbId: 100 })];
+  const { c, store } = newChecker(tmdb, tracker, ups, mdblist);
+  await store.addGapList({ source: 'mdblist', path: 'me/drama', mediatype: 'show', title: 'Drammi di Prova' });
+  // The same list followed as a list of films too: two lists, one per kind
+  await store.addGapList({ source: 'mdblist', path: 'me/drama', mediatype: 'movie', title: '' });
+  await assert.rejects(store.addGapList({ source: 'mdblist', path: 'me/drama', mediatype: 'show', title: '' }));
+
+  assert.equal(await c.checkSeriesLists(signal), '1 collection of series, 2 missing series');
+  assert.ok(asked.every((p) => p.endsWith('/items/show')));
+  const g = (await groupsOf(store, KIND_SERIES_LIST)).get('mdblist:me/drama')!;
+  assert.deepEqual([g.kind, g.title, g.year, g.status, g.mine.length], [KIND_SERIES_LIST, 'Drammi di Prova', '2019', STATUS_OK, 1]);
+  // In the order of the list, without the series not out yet nor the one TMDB does not know
+  assert.deepEqual(g.units.map((u) => [u.number, u.tmdbId, u.name, u.seasons]), [
+    [1, 100, 'Serie Test', [1, 2, 3, 4, 5]],
+    [2, 200, 'Altra Serie', [1, 2]],
+  ]);
+  assert.deepEqual(g.units[0].versions.map((v) => [v.id, v.seasons]), [[1, [1, 2, 3]], [2, [4]], [3, [5]]]);
+  // By quality: no quality holds every season
+  assert.deepEqual(g.rows.map((r) => r.quality.label), ['1080p WEB-DL ITA']);
+  assert.deepEqual(g.rows[0].cells.map((c) => c.state), [STATE_OTHER_QUALITY, STATE_OTHER_QUALITY]);
+
+  // By part: every season of the first only with the 720p (off the series' ladder), the second has one of two
+  apply(g, NO_PREFS, []);
+  assert.deepEqual(g.parts?.map((p) => [p.state, p.seasons]), [
+    [PART_BELOW, [1, 2, 3, 4, 5]],
+    [PART_PARTIAL, [1]],
+  ]);
+  assert.equal(g.partTotals.missing, 2);
+  // With the 720p on the ladder, others fill the user's gaps
+  apply(g, NO_PREFS, [], new Set(), parseLadder('1080p WEB-DL, 720p WEB-DL'));
+  assert.deepEqual(g.parts?.map((p) => [p.state, p.best?.id]), [
+    [STATE_AVAILABLE, 2],
+    [PART_PARTIAL, 5],
+  ]);
+  // Banning the group of the 720p: only banned groups fill the gaps
+  apply(g, NO_PREFS, [], new Set(['altri']), parseLadder('1080p WEB-DL, 720p WEB-DL'));
+  assert.equal(g.parts?.[0].state, 'banned');
+
+  // The lists of films leave the list of series alone
+  assert.equal((await groupsOf(store, KIND_LIST)).size, 0);
+  // Removing the list of series takes only its results away
+  const drama = (await store.gapLists()).find((l) => l.mediatype === 'show')!;
+  assert.ok(await store.deleteGapList(drama.id, () => KIND_SERIES_LIST));
+  assert.equal(await store.gapGroup(KIND_SERIES_LIST, 'mdblist:me/drama'), null);
+  assert.equal((await store.gapLists()).length, 1);
 });
 
 test('a check of one kind leaves the others alone', async (t) => {

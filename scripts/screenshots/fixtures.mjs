@@ -322,6 +322,10 @@ export const fixedResponse = (url, method) => {
   if (url.pathname === '/api/publish/improve') return improveFixture();
   if (url.pathname === '/api/publish/plan/clients') return planClientsFixture();
   if (url.pathname === '/api/publish/plan/lookup') return lookupFixture();
+  // A list read before following it (issue #229): the demo has no MDBList
+  if (url.pathname === '/api/publish/missing/lists/preview') {
+    return { path: 'demo/night-shift', name: 'Night shift', url: 'https://mdblist.com/lists/demo/night-shift', movies: 9, shows: 31, followed: [] };
+  }
   if (/^\/api\/publish\/plan\/[^/]+\/discs$/.test(url.pathname)) return discsFixture();
   if (url.pathname === '/api/publish/settings') {
     const setting = (key, value, { secret = false, locked = false } = {}) => ({ key, value: secret ? '' : value, secret, set: value !== '', locked });

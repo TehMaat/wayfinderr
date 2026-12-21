@@ -12,6 +12,7 @@ import {
   KIND_LIST,
   KIND_SAGA,
   KIND_SERIES,
+  KIND_SERIES_LIST,
   Ref,
   STATUS_OK,
   STATUS_UNVERIFIABLE,
@@ -130,6 +131,15 @@ const covered = (p: SeasonPack, createdAt: string, units: Unit[]): Set<number> =
   return new Set(p.seasons);
 };
 
+/** The seasons of a series of a list a pack holds: those it names, or for "Complete" those out when it was uploaded. */
+const seasonsOf = (p: SeasonPack, createdAt: string, dates: Map<number, string>): Set<number> => {
+  if (p.complete) {
+    const day = createdAt.length >= 10 ? createdAt.slice(0, 10) : '';
+    return new Set([...dates].filter(([, d]) => day === '' || d <= day).map(([n]) => n));
+  }
+  return new Set(p.seasons);
+};
+
 /** The tracker answered the search by saga with torrents of other films: it does not know the filter. */
 class NoCollectionFilterError extends Error {
   constructor() {
@@ -148,6 +158,7 @@ const CHECKS: Check[] = [
   { kind: KIND_SERIES, name: 'missing seasons', run: (c, s) => c.checkSeries(s) },
   { kind: KIND_SAGA, name: 'missing saga films', run: (c, s) => c.checkSagas(s) },
   { kind: KIND_LIST, name: 'missing collection films', run: (c, s) => c.checkLists(s) },
+  { kind: KIND_SERIES_LIST, name: 'missing collection series', run: (c, s) => c.checkSeriesLists(s) },
 ];
 
 export class Checker {
@@ -245,7 +256,7 @@ export class Checker {
   /** Checks every night, when woken and, at start, if the last check is more than a day old. */
   async run(signal: AbortSignal) {
     let next = this.nextRun(this.now());
-    const kinds = [KIND_SERIES, KIND_SAGA, ...(this.mdblist ? [KIND_LIST] : [])];
+    const kinds = [KIND_SERIES, KIND_SAGA, ...(this.mdblist ? [KIND_LIST, KIND_SERIES_LIST] : [])];
     for (const kind of kinds) {
       let last: string | null;
       try {
@@ -399,9 +410,41 @@ export class Checker {
    */
   async checkSeries(signal: AbortSignal): Promise<string> {
     const ups = await this.uploads(signal);
-    const byTmdb = new Map<number, SeriesUpload[]>();
     const unverifiable: Group[] = [];
     const unknown = new Map<string, Group>();
+    const byTmdb = await this.mySeries(ups, signal, (key, note, u) => {
+      let g = unknown.get(key);
+      if (!g) {
+        g = newGroup({ kind: KIND_SERIES, key, title: displayTitle(u.name), tvdbId: u.tvdbId, status: STATUS_UNVERIFIABLE, note });
+        unknown.set(key, g);
+        unverifiable.push(g);
+      }
+      g.mine.push(this.mineRef(u));
+    });
+
+    const ids = sortedKeys(byTmdb);
+    this.progress('series', ids.length);
+    const groups: Group[] = [];
+    for (const [i, id] of ids.entries()) {
+      groups.push(await this.series(id, byTmdb.get(id)!, signal));
+      this.advance(i + 1);
+    }
+    groups.push(...unverifiable);
+
+    const [missing, unver] = await this.save(KIND_SERIES, groups);
+    let res = `${groups.length} series, ${missing} missing ${plural(missing, 'season', 'seasons')}`;
+    if (unver === 1) res += ", 1 that can't be checked";
+    else if (unver > 1) res += `, ${unver} that can't be checked`;
+    return res;
+  }
+
+  /** Sorts the user's season packs by series on TMDB, found from the TVDB id when the tracker lacks it; the others go to unknown, with the reason. */
+  private async mySeries(
+    ups: TrackerUpload[],
+    signal: AbortSignal,
+    unknown: ((key: string, note: string, u: SeriesUpload) => void) | null
+  ): Promise<Map<number, SeriesUpload[]>> {
+    const byTmdb = new Map<number, SeriesUpload[]>();
     const tvdbCache = new Map<number, number>();
     for (const u of ups) {
       const su = seriesPack(u);
@@ -423,35 +466,11 @@ export class Checker {
         byTmdb.set(id, [...(byTmdb.get(id) ?? []), su]);
         continue;
       }
-      let key = `title:${releaseTitle(u.name)}`;
-      let note = 'no TMDB or TVDB id on the tracker';
-      if (u.tvdbId !== 0) {
-        key = `tvdb:${u.tvdbId}`;
-        note = `the TVDB id ${u.tvdbId} matches no series on TMDB`;
-      }
-      let g = unknown.get(key);
-      if (!g) {
-        g = newGroup({ kind: KIND_SERIES, key, title: displayTitle(u.name), tvdbId: u.tvdbId, status: STATUS_UNVERIFIABLE, note });
-        unknown.set(key, g);
-        unverifiable.push(g);
-      }
-      g.mine.push(this.mineRef(u));
+      if (!unknown) continue;
+      if (u.tvdbId !== 0) unknown(`tvdb:${u.tvdbId}`, `the TVDB id ${u.tvdbId} matches no series on TMDB`, su);
+      else unknown(`title:${releaseTitle(u.name)}`, 'no TMDB or TVDB id on the tracker', su);
     }
-
-    const ids = sortedKeys(byTmdb);
-    this.progress('series', ids.length);
-    const groups: Group[] = [];
-    for (const [i, id] of ids.entries()) {
-      groups.push(await this.series(id, byTmdb.get(id)!, signal));
-      this.advance(i + 1);
-    }
-    groups.push(...unverifiable);
-
-    const [missing, unver] = await this.save(KIND_SERIES, groups);
-    let res = `${groups.length} series, ${missing} missing ${plural(missing, 'season', 'seasons')}`;
-    if (unver === 1) res += ", 1 that can't be checked";
-    else if (unver > 1) res += `, ${unver} that can't be checked`;
-    return res;
+    return byTmdb;
   }
 
   /** One series: its seasons on TMDB, its packs on the tracker. */
@@ -766,7 +785,7 @@ export class Checker {
    */
   async checkLists(signal: AbortSignal): Promise<string> {
     if (!this.mdblist) return '';
-    const lists = await this.store.gapLists();
+    const lists = (await this.store.gapLists()).filter((l) => l.mediatype !== 'show');
     const ups = await this.uploads(signal);
     const byMovie = await this.myMovies(ups, signal, null);
 
@@ -802,7 +821,7 @@ export class Checker {
     const g = newGroup({ kind: KIND_LIST, key: listKey(l), title: l.title || l.path, sourceUrl: listPageUrl(l.path) });
     let items;
     try {
-      items = await this.mdblist!.items(l.path, signal);
+      items = await this.mdblist!.items(l.path, 'movie', signal);
     } catch (err) {
       if (err instanceof ListNotFoundError) {
         g.status = STATUS_UNVERIFIABLE;
@@ -861,6 +880,139 @@ export class Checker {
       listed.push(...ts);
     }
     this.fillMovies(g, unitOf, listed, myUploads);
+    return g;
+  }
+
+  // Lists of series (issue #229)
+
+  /**
+   * For every list of series the user follows: which series are missing, a series counting as there
+   * when the season packs of a quality hold every season out. A list is shown even if the user has
+   * none of its series. Without an MDBList key the lists are not checked.
+   */
+  async checkSeriesLists(signal: AbortSignal): Promise<string> {
+    if (!this.mdblist) return '';
+    const lists = (await this.store.gapLists()).filter((l) => l.mediatype === 'show');
+    if (lists.length === 0) {
+      await this.save(KIND_SERIES_LIST, []);
+      return '';
+    }
+    const ups = await this.uploads(signal);
+    const bySeries = await this.mySeries(ups, signal, null);
+
+    // A series in several lists is read once
+    const shows = new Map<number, { unit: Unit; dates: Map<number, string> } | null>();
+    const torrents = new Map<number, TrackerTorrent[]>();
+    this.progress('series lists', lists.length);
+    const groups: Group[] = [];
+    for (const [i, l] of lists.entries()) {
+      groups.push(await this.seriesList(l, bySeries, shows, torrents, signal));
+      this.advance(i + 1);
+    }
+
+    const still = new Set((await this.store.gapLists()).filter((l) => l.mediatype === 'show').map(listKey));
+    const kept = groups.filter((g) => still.has(g.key));
+    const [missing, unver] = await this.save(KIND_SERIES_LIST, kept);
+    const n = kept.length - unver;
+    let res = `${n} ${plural(n, 'collection of series', 'collections of series')}, ${missing} missing series`;
+    if (unver === 1) res += ', 1 list not found';
+    else if (unver > 1) res += `, ${unver} lists not found`;
+    return res;
+  }
+
+  /** One list of series: its series on MDBList and TMDB, their season packs on the tracker. */
+  private async seriesList(
+    l: GapList,
+    mine: Map<number, SeriesUpload[]>,
+    shows: Map<number, { unit: Unit; dates: Map<number, string> } | null>,
+    torrents: Map<number, TrackerTorrent[]>,
+    signal: AbortSignal
+  ): Promise<Group> {
+    const g = newGroup({ kind: KIND_SERIES_LIST, key: listKey(l), title: l.title || l.path, sourceUrl: listPageUrl(l.path) });
+    let items;
+    try {
+      items = await this.mdblist!.items(l.path, 'show', signal);
+    } catch (err) {
+      if (err instanceof ListNotFoundError) {
+        g.status = STATUS_UNVERIFIABLE;
+        g.note = 'list not found on MDBList: was it deleted or made private?';
+        return g;
+      }
+      throw new Error(`list ${l.path} on MDBList: ${msg(err)}`);
+    }
+
+    // The series with a season out, in the order of the list
+    const today = ymd(this.now());
+    const seen = new Set<number>();
+    const myUploads = new Map<number, SeriesUpload[]>();
+    const seasonDates = new Map<number, Map<number, string>>();
+    for (const it of items) {
+      const id = it.tmdbId;
+      if (id === 0 || seen.has(id)) continue;
+      seen.add(id);
+      let show = shows.get(id);
+      if (show === undefined) {
+        let found;
+        try {
+          found = await orNull(() => withRetry(() => this.tmdb.tv(id, signal), signal));
+        } catch (err) {
+          throw new Error(`series ${id} on TMDB: ${msg(err)}`);
+        }
+        const out = (found?.seasons ?? []).filter((x) => x.season_number > 0 && outOn(x.air_date, today));
+        const dates = new Map(out.map((x) => [x.season_number, x.air_date ?? ''] as [number, string]));
+        const seasons = [...dates.keys()].sort((a, b) => a - b);
+        show = found && seasons.length
+          ? { unit: { number: 0, name: found.name || it.title || `Series ${id}`, airDate: found.first_air_date ?? '', episodes: 0, tmdbId: id, seasons, versions: [], id: 0 }, dates }
+          : null;
+        shows.set(id, show);
+      }
+      if (!show) continue;
+      const number = g.units.length + 1;
+      g.units.push({ ...show.unit, number, seasons: [...show.unit.seasons!], versions: [] });
+      seasonDates.set(number, show.dates);
+      const y = yearOf(show.unit.airDate);
+      if (y && (g.year === '' || y < g.year)) g.year = y;
+      const ups = mine.get(id) ?? [];
+      if (ups.length) myUploads.set(number, ups);
+      for (const u of ups) g.mine.push(this.mineRef(u));
+    }
+
+    // One search per series
+    const user = await this.user(signal);
+    const items2: Item[] = [];
+    for (const u of g.units) {
+      let ts = torrents.get(u.tmdbId!);
+      if (!ts) {
+        try {
+          ts = await withRetry(() => this.tracker.byTmdb(u.tmdbId!, user, signal), signal);
+        } catch (err) {
+          throw new Error(`torrents of series ${u.tmdbId} on the tracker: ${msg(err)}`);
+        }
+        torrents.set(u.tmdbId!, ts);
+      }
+      const ups = myUploads.get(u.number) ?? [];
+      const myIds = new Set(ups.map((x) => x.id));
+      const seenT = new Set<number>();
+      for (const t of ts) {
+        if (seenT.has(t.id)) continue;
+        seenT.add(t.id);
+        const isMine = myIds.has(t.id);
+        // TMDB numbers films and series separately: only series count
+        if (!isMine && movieCategory(t.category)) continue;
+        const p = parseSeasonPack(t.name);
+        if (!p) continue; // an episode, or no season in the name
+        const q = qualityOf(t.name, t.type, t.resolution, t.mediaInfo);
+        items2.push({ ref: this.ref(t.id, t.name, t.detailsLink, q, isMine), quality: q, units: new Set([u.number]), seasons: seasonsOf(p, t.createdAt, seasonDates.get(u.number)!) });
+      }
+      // The user's uploads the search did not return
+      for (const x of ups) {
+        if (seenT.has(x.id)) continue;
+        const q = qualityOf(x.name, x.type, x.resolution);
+        items2.push({ ref: this.ref(x.id, x.name, x.detailsLink, q, true), quality: q, units: new Set([u.number]), seasons: seasonsOf(x.pack, x.createdAt, seasonDates.get(u.number)!) });
+      }
+    }
+    fillMineQuality(g, items2);
+    buildRows(g, items2);
     return g;
   }
 }

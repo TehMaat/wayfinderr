@@ -134,12 +134,35 @@ export const shots = [
     },
   },
   {
+    // A list read before following it: films or series (issue #229)
     name: 'publish-lists',
     path: '/publish/missing?tab=lists',
     prepare: async (page, tx) => {
       await page.getByRole('button', { name: tx('Lists'), exact: true }).click();
-      await page.getByRole('dialog').waitFor();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByLabel(tx('Link of the list')).fill('https://mdblist.com/lists/demo/night-shift');
+      await dialog.getByRole('button', { name: tx('Read'), exact: true }).click();
+      await dialog.getByText(tx('Follow it as')).waitFor();
       await page.waitForTimeout(600);
+    },
+  },
+  {
+    // A collection of 268 films: a grid of squares instead of the bar (issue #230)
+    name: 'publish-missing-collection',
+    path: '/publish/missing?tab=lists',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: /Rex Calder/ }).first().click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    // The series half of the page, on a list of series (issue #229)
+    name: 'publish-missing-series-lists',
+    path: '/publish/missing?tab=series-lists',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: /Slow-burn thrillers/ }).first().click();
+      await page.waitForTimeout(400);
     },
   },
   {

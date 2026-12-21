@@ -1,4 +1,4 @@
-// Translation check (#120), run by `npm test`: every text passed to t(), tk() or tn() in app/,
+// Translation check (#120), run by `npm test`: every text passed to t(), tk(), tn() or tx() in app/,
 // components/ and lib/, and every message of the backend (scripts/server-messages.mjs, translated
 // by tr()), must have its Italian translation in lib/i18n/it.ts, with the same {placeholders}.
 
@@ -14,6 +14,7 @@ const CALLS = [
   new RegExp(String.raw`(?<![\w.])(?:t|tk)\(\s*${STR}`, 'g'),
   new RegExp(String.raw`(?<![\w.])tn\([^']*?,\s*${STR}\s*,\s*${STR}`, 'g'),
 ];
+const TX = new RegExp(String.raw`(?<![\w.])tx\(\s*${STR}\s*,\s*${STR}`, 'g');
 const unquote = (s) => s.replace(/\\(.)/g, (m, c) => (c === 'n' ? '\n' : c));
 
 function files(dir) {
@@ -31,6 +32,8 @@ export function used() {
     for (const re of CALLS) {
       for (const m of text.matchAll(re)) for (const s of m.slice(1)) if (s !== undefined) out.set(unquote(s), path.relative(root, f));
     }
+    // tx('context', 'text'): the key is "context|text" (#229)
+    for (const m of text.matchAll(TX)) out.set(`${unquote(m[1])}|${unquote(m[2])}`, path.relative(root, f));
   }
   return out;
 }

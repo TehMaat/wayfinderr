@@ -1403,7 +1403,7 @@ Ogni coppia ha `inputFiles`: i suoi due file, ciascuno con `uploadId`, `file`, `
 
 ## Publishing API
 
-I film mancanti di quello che hai caricato su un tracker UNIT3D e il piano dei film da pubblicare (`PUBLISH_ENABLED=true`), vedi [Mancanti](usage.md#mancanti) e [Piano](usage.md#piano). `GET /api/publish` risponde sempre; col modulo spento ogni altro percorso risponde 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` è `sagas`, `lists` (le collezioni da MDBList) o `series`.
+I film mancanti di quello che hai caricato su un tracker UNIT3D e il piano dei film da pubblicare (`PUBLISH_ENABLED=true`), vedi [Mancanti](usage.md#mancanti) e [Piano](usage.md#piano). `GET /api/publish` risponde sempre; col modulo spento ogni altro percorso risponde 404 `{ "error": "Publishing is off (PUBLISH_ENABLED)" }`. `:kind` è `sagas`, `lists` (le collezioni di film da MDBList), `series` o `series-lists` (le collezioni di serie da MDBList).
 
 ### Stato della pubblicazione
 
@@ -1411,7 +1411,7 @@ I film mancanti di quello che hai caricato su un tracker UNIT3D e il piano dei f
 GET /api/publish
 ```
 
-**Risposta:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: le impostazioni che servono ancora prima che il controllo possa girare (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: è impostata una chiave di MDBList; `check`: `null` finché il thread del worker non dice come sta. Mentre gira, `phase` (`series`, `movies`, `sagas`, `lists`), `done` e `total` dicono a che punto è. Poi `prowlarr` (Prowlarr è impostato) e `search`, le ricerche delle versioni migliori: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` senza Prowlarr).
+**Risposta:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: le impostazioni che servono ancora prima che il controllo possa girare (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: è impostata una chiave di MDBList; `check`: `null` finché il thread del worker non dice come sta. Mentre gira, `phase` (`series`, `movies`, `sagas`, `lists`, `series lists`), `done` e `total` dicono a che punto è. Poi `prowlarr` (Prowlarr è impostato) e `search`, le ricerche delle versioni migliori: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` senza Prowlarr).
 
 ### Impostazioni della pubblicazione
 
@@ -1469,7 +1469,7 @@ GET /api/publish/missing/:kind
 }
 ```
 
-I risultati dell'ultimo controllo con le tue scelte applicate, nella stessa forma di quelli di bookrr. `parts`: ogni parte rispetto alla qualità minima (`mine`, `available`, `below`, `banned`, `absent`), `null` per un risultato di un controllo più vecchio (solo `rows`, per qualità). Lo `unit` di una parte è il `number` della sua unità; le scelte indicano un'unità col suo `id` (l'id TMDB di un film, il numero di una stagione). `status: "unverifiable"` con una `note` per quello che non si può controllare. Per `lists` anche `sources` (le liste seguite: `id`, `source`, `path`, `title`, `url`) e `listsDisabledReason` (`""` con una chiave di MDBList).
+I risultati dell'ultimo controllo con le tue scelte applicate, nella stessa forma di quelli di bookrr. `parts`: ogni parte rispetto alla qualità minima (`mine`, `available`, `below`, `banned`, `absent`, e per `series-lists` `partial`: il tracker ha solo alcune delle sue stagioni), `null` per un risultato di un controllo più vecchio (solo `rows`, per qualità). Lo `unit` di una parte è il `number` della sua unità; le scelte indicano un'unità col suo `id` (l'id TMDB di un film o, in `series-lists`, di una serie; il numero di una stagione). In `series-lists` un'unità, le sue versioni e la sua parte hanno anche `seasons`: le stagioni uscite, quelle che contiene ogni torrent, quelle sul tracker in qualunque qualità. `status: "unverifiable"` con una `note` per quello che non si può controllare. Per `lists` e `series-lists` anche `sources` (le liste seguite come quel tipo: `id`, `source`, `path`, `mediatype`, `title`, `url`) e `listsDisabledReason` (`""` con una chiave di MDBList).
 
 ### Controlla ora
 
@@ -1500,11 +1500,12 @@ DELETE /api/publish/missing/:kind/marks
 ### Liste da MDBList
 
 ```
+GET    /api/publish/missing/lists/preview?url=…
 POST   /api/publish/missing/lists/sources
 DELETE /api/publish/missing/lists/sources/:id
 ```
 
-**Body (POST):** `{ "url": "https://mdblist.com/lists/user/list-name", "title": "" }` (il titolo della lista su MDBList se vuoto). La lista deve essere pubblica; si controlla subito. **Risposta:** 201 Created con la lista; 400 senza chiave di MDBList o per un indirizzo che non è una lista, 404 quando MDBList non la trova, 409 quando è già seguita. DELETE toglie la lista, la sua collezione e le scelte fatte lì: 204 No Content.
+`preview` legge una lista prima di seguirla: `{ "path": "user/list-name", "name": "Night shift", "url": "https://mdblist.com/lists/user/list-name", "movies": 9, "shows": 31, "followed": ["movie"] }`, con quanti film e quante serie contiene e i tipi con cui è già seguita. **Body (POST):** `{ "url": "https://mdblist.com/lists/user/list-name", "mediatype": "show", "title": "" }`: `mediatype` è `movie` (una lista di film, sotto `lists`; il predefinito) o `show` (una lista di serie, sotto `series-lists`); il titolo della lista su MDBList se `title` è vuoto. La lista deve essere pubblica; si controlla subito. La stessa lista si può seguire una volta per tipo. **Risposta:** 201 Created con la lista; 400 senza chiave di MDBList, per un indirizzo che non è una lista o per un altro `mediatype`, 404 quando MDBList non la trova, 409 `This list is already followed as a list of films` (o `of series`) quando è già seguita come quel tipo. DELETE toglie la lista, la sua collezione e le scelte fatte lì: 204 No Content.
 
 ### Import da bookrr
 
