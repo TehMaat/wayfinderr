@@ -4,7 +4,7 @@
  * others uploaded them (issue #205). Ported from bookrr's internal/gaps (grid.go, view.go): the
  * groups keep the same JSON shape, so the results imported from bookrr are read as they are.
  */
-import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, type Ladder, parseLadder, stepOf } from './ladder.js';
+import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, LADDER_TYPES, type Ladder, parseLadder, stepOf, typeTier } from './ladder.js';
 import { Quality, releaseGroup, resolutionRank, typeRank } from './release.js';
 
 // Kinds of collection
@@ -52,7 +52,7 @@ export const ACTIONS = [ACTION_HIDE, ACTION_COMPLETE, ACTION_ACCEPT, ACTION_IGNO
 
 /** The lowest quality a part counts as present in; "" for any. */
 export interface Threshold {
-  type: string; // "Remux", "Encode"…
+  type: string; // "Remux" or "WEB-DL"
   resolution: string; // "1080p"
   lang: string; // "ITA"
 }
@@ -390,8 +390,17 @@ export const buildRows = (g: Group, items: Item[]) => {
   }
 };
 
-/** Types from best to worst, for the minimum quality. */
-export const TYPE_LADDER = ['Full Disc', 'Remux', 'Encode', 'WEB-DL', 'WEBRip', 'HDTV'];
+/** Types from best to worst, for the minimum quality: only the acceptable ones, Remux and WEB-DL (issue #228). */
+export const TYPE_LADDER = LADDER_TYPES;
+
+/**
+ * A minimum quality as it counts now (issue #228): a type other than Remux or WEB-DL, saved before,
+ * is dropped (the ladder leaves those releases out already); a Full Disc is a Remux.
+ */
+export const cleanThreshold = <T extends Threshold>(t: T): T => ({
+  ...t,
+  type: TYPE_LADDER.find((v) => typeTier(v) === typeTier(t.type) && typeTier(t.type) > 0) ?? '',
+});
 
 /** Resolutions the minimum quality can ask for. */
 export const RESOLUTIONS = ['480p', '576p', '720p', '1080p', '2160p', '4320p'];
@@ -403,7 +412,7 @@ export const RESOLUTIONS = ['480p', '576p', '720p', '1080p', '2160p', '4320p'];
  */
 export const meets = (q: Quality, t: Threshold, ladder?: Ladder): boolean => {
   if (ladder && stepOf(ladder, q.type, q.resolution) === 0) return false;
-  if (t.type && typeRank(q.type) < typeRank(t.type)) return false;
+  if (t.type && typeTier(q.type) < typeTier(t.type)) return false;
   if (t.resolution && resolutionRank(q.resolution) < resolutionRank(t.resolution)) return false;
   const langs = q.langs ?? [];
   if (!t.lang || langs.length === 0 || (langs.length === 1 && langs[0].toUpperCase() === 'MULTI')) return true;
@@ -415,7 +424,7 @@ export const validThreshold = (t: Partial<Threshold>): Threshold => {
   const out: Threshold = { ...NO_THRESHOLD };
   const type = (t.type ?? '').trim();
   if (type) {
-    for (const v of TYPE_LADDER) if (typeRank(v) === typeRank(type) && typeRank(v) > 0) out.type = v;
+    out.type = cleanThreshold({ ...NO_THRESHOLD, type }).type;
     if (!out.type) throw new Error(`invalid minimum type: ${type}`);
   }
   const res = (t.resolution ?? '').trim().toLowerCase();
@@ -543,7 +552,7 @@ export const apply = (
   banned: Banned = new Set(),
   ladder: Ladder = defaultLadder(g.kind)
 ) => {
-  g.threshold = { type: prefs.type, resolution: prefs.resolution, lang: prefs.lang };
+  g.threshold = cleanThreshold({ type: prefs.type, resolution: prefs.resolution, lang: prefs.lang });
   g.customThreshold = false;
   g.hidden = false;
   g.completed = false;
@@ -576,7 +585,7 @@ export const apply = (
       case ACTION_THRESHOLD: {
         let t: Threshold;
         try {
-          t = { ...NO_THRESHOLD, ...(JSON.parse(m.value) as Partial<Threshold>) };
+          t = cleanThreshold({ ...NO_THRESHOLD, ...(JSON.parse(m.value) as Partial<Threshold>) });
         } catch {
           break;
         }

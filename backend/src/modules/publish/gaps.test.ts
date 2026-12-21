@@ -26,6 +26,7 @@ import {
   apply,
   bannedSet,
   buildRows,
+  cleanThreshold,
   completeValue,
   meets,
   newGroup,
@@ -134,6 +135,10 @@ test('the ladder of the qualities orders the versions and leaves out the rest (i
   assert.deepEqual(g.units[0].versions.map((v) => [v.id, v.meets]), [[2, true], [1, false]]);
   // Only in a WEBRip: below
   assert.deepEqual([p.get(2)!.state, p.get(2)!.best!.id], [PART_BELOW, 3]);
+  // A minimum saved as Encode before (issue #228) does not leave the WEB-DL out: it is any type
+  g = series();
+  apply(g, prefs({ type: 'Encode' }), []);
+  assert.deepEqual([parts(g).get(1)!.state, parts(g).get(1)!.best!.id, g.threshold.type], [STATE_AVAILABLE, 2, '']);
   // With the films' ladder, the Remux comes first
   g = series();
   apply(g, prefs(), [], new Set(), parseLadder('2160p Remux, 1080p WEB-DL'));
@@ -251,5 +256,13 @@ test('banned groups and minimum quality as the user writes them', () => {
 
   assert.deepEqual(validThreshold({ type: 'remux', resolution: '1080P', lang: ' ita ' }), { type: 'Remux', resolution: '1080p', lang: 'ITA' });
   assert.equal(validThreshold({ type: 'webdl' }).type, 'WEB-DL');
-  for (const bad of [{ type: 'Bluray' }, { resolution: '1081p' }, { lang: 'it4' }]) assert.throws(() => validThreshold(bad), undefined, JSON.stringify(bad));
+  // Only Remux and WEB-DL as the minimum type (issue #228); a Full Disc is a Remux
+  assert.equal(validThreshold({ type: 'Full Disc' }).type, 'Remux');
+  for (const bad of [{ type: 'Bluray' }, { type: 'Encode' }, { type: 'WEBRip' }, { type: 'HDTV' }, { resolution: '1081p' }, { lang: 'it4' }]) {
+    assert.throws(() => validThreshold(bad), undefined, JSON.stringify(bad));
+  }
+  // Saved before: Encode, WEBRip and HDTV lose the type, the rest stays
+  assert.deepEqual(cleanThreshold({ type: 'Encode', resolution: '1080p', lang: 'ITA' }), { type: '', resolution: '1080p', lang: 'ITA' });
+  assert.deepEqual(cleanThreshold({ type: 'Full Disc', resolution: '', lang: '' }), { type: 'Remux', resolution: '', lang: '' });
+  assert.equal(cleanThreshold({ type: 'web-dl', resolution: '', lang: '' }).type, 'WEB-DL');
 });

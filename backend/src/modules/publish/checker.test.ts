@@ -493,9 +493,6 @@ test('lists of films the user follows', async (t) => {
   // Only in a 1080p Encode: off the films' ladder (issue #219), below the minimum quality
   apply(g, NO_PREFS, []);
   assert.deepEqual([g.parts?.length, g.parts?.[0].state, g.partTotals.missing], [1, PART_BELOW, 1]);
-  // On a ladder with the Encodes, it is there
-  apply(g, NO_PREFS, [], new Set(), parseLadder('1080p Remux, 1080p Encode'));
-  assert.deepEqual([g.parts?.length, g.parts?.[0].state, g.partTotals.missing], [1, STATE_AVAILABLE, 1]);
 
   g = groups.get('mdblist:me/gone')!;
   assert.deepEqual([g.status, g.title], [STATUS_UNVERIFIABLE, 'Sparita']);

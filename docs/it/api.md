@@ -1464,7 +1464,7 @@ GET /api/publish/missing/:kind
   ],
   "prefs": { "type": "Remux", "resolution": "2160p", "lang": "ITA", "othersCount": false },
   "bannedGroups": ["EXAMPLEBAN"],
-  "types": ["Full Disc", "Remux", "Encode", "WEB-DL", "WEBRip", "HDTV"],
+  "types": ["Remux", "WEB-DL"],
   "resolutions": ["480p", "576p", "720p", "1080p", "2160p", "4320p"]
 }
 ```
@@ -1495,7 +1495,7 @@ POST   /api/publish/missing/:kind/marks
 DELETE /api/publish/missing/:kind/marks
 ```
 
-**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (il gruppo, o con `quality` una sua riga), `complete` (il gruppo com'è adesso), `accept` (un torrent di altri per un'unità: `unit` e `torrent`), `ignore` (un'unità), `threshold` (una qualità minima propria, `{ "threshold": { "type": "Encode", "resolution": "2160p", "lang": "ITA" } }`, per il gruppo con `unit: 0` o per un'unità). `quality` è la chiave di una riga, `""` per tutte. `accept` e `ignore` si escludono. **Risposta:** 200 OK con la scelta salvata (POST), 204 No Content (DELETE); 400 per una non valida, 404 per un gruppo sconosciuto.
+**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (il gruppo, o con `quality` una sua riga), `complete` (il gruppo com'è adesso), `accept` (un torrent di altri per un'unità: `unit` e `torrent`), `ignore` (un'unità), `threshold` (una qualità minima propria, `{ "threshold": { "type": "WEB-DL", "resolution": "2160p", "lang": "ITA" } }`, per il gruppo con `unit: 0` o per un'unità). `quality` è la chiave di una riga, `""` per tutte. `accept` e `ignore` si escludono. **Risposta:** 200 OK con la scelta salvata (POST), 204 No Content (DELETE); 400 per una non valida, 404 per un gruppo sconosciuto.
 
 ### Liste da MDBList
 

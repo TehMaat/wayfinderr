@@ -13,7 +13,11 @@ test('a ladder from its text', () => {
     [' , ', /at least one step/],
     ['Remux', /no resolution/],
     ['1080p', /the type is one of/],
-    ['1080p BluRay', /the type is one of/],
+    ['1080p BluRay', /the type is one of Remux, WEB-DL/],
+    // Only Remux and WEB-DL are acceptable (issue #228)
+    ['2160p Encode', /the type is one of Remux, WEB-DL/],
+    ['1080p WEBRip', /the type is one of/],
+    ['1080p HDTV', /the type is one of/],
     ['1080p Remux, 1080p Full Disc', /there twice/],
   ];
   for (const [text, want] of bad) assert.throws(() => parseLadder(text), (err: Error) => err instanceof LadderError && want.test(err.message), text);

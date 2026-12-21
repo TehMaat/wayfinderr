@@ -18,6 +18,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 - The lists already followed on MDBList become lists of films, as before. A migration adds the kind of each list to the database (#229).
 
+## [0.75.1] - 2026-12-21
+
+### Fixed
+
+- **Missing films and Settings**: only Remux and WEB-DL are acceptable types. The *Minimum quality* no longer lists the old order with Encode above WEB-DL and offers only Remux and WEB-DL as the type; the ladders of the qualities accept only Remux and WEB-DL steps (#228).
+
+### Upgrade notes
+
+- A minimum quality saved with an Encode, WEBRip or HDTV type keeps its resolution and language but no longer has a type (the ladders leave those releases out anyway); one saved as Full Disc becomes Remux. A ladder in `.env` with another type is not read: the log says so and the default ladder is used (#228).
+
 ## [0.75.0] - 2026-12-20
 
 ### New

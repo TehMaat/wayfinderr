@@ -11,8 +11,8 @@ import { Label, Select } from '@/components/ui/input';
 import type { SettingView } from '@/lib/publish';
 import { t } from '@/lib/i18n';
 
-/** The types a step can name (a Full Disc counts as a Remux) and the resolutions, best first. */
-export const LADDER_TYPES = ['Remux', 'Encode', 'WEB-DL', 'WEBRip', 'HDTV'] as const;
+/** The types a step can name, only the acceptable ones (issue #228; a Full Disc counts as a Remux), and the resolutions, best first. */
+export const LADDER_TYPES = ['Remux', 'WEB-DL'] as const;
 export const LADDER_RESOLUTIONS = ['4320p', '2160p', '1080p', '720p', '576p', '480p'] as const;
 
 /** The default ladders, as the backend has them. */

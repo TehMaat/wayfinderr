@@ -488,7 +488,7 @@ A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul 
 
 ![Una collezione di 268 film: un quadratino per film](../img/screenshot/it/publish-missing-collection-dark.png)
 
-**Qualità minima.** Sotto questa una release non conta, né tua né di altri: un tipo (HDTV, WEBRip, WEB-DL, Encode, Remux, Full Disc), una risoluzione e una lingua dell'audio (una release con lingue sconosciute, o solo MULTI, conta come se l'avesse). **Qualità minima** in alto imposta quella della scheda, con l'interruttore *Quello che hanno caricato altri conta come presente*; il badge *Minima* di una saga gliene dà una propria, e **Qualità minima di questo film…** una per una sola parte. Si aggiunge alla [scaletta delle qualità](#scaletta-delle-qualità): una release che non sta su nessun gradino è comunque sotto la minima.
+**Qualità minima.** Sotto questa una release non conta, né tua né di altri: un tipo (WEB-DL o Remux, un Full Disc vale come Remux: gli unici accettabili), una risoluzione e una lingua dell'audio (una release con lingue sconosciute, o solo MULTI, conta come se l'avesse). **Qualità minima** in alto imposta quella della scheda, con l'interruttore *Quello che hanno caricato altri conta come presente*; il badge *Minima* di una saga gliene dà una propria, e **Qualità minima di questo film…** una per una sola parte. Si aggiunge alla [scaletta delle qualità](#scaletta-delle-qualità): una release che non sta su nessun gradino è comunque sotto la minima.
 
 ![Qualità minima delle saghe](../img/screenshot/it/publish-minimum-quality-dark.png)
 
@@ -513,7 +513,7 @@ Cosa conta, e in che ordine, lo decidono due scalette, una per i film (saghe, co
 | Film (`QUALITY_LADDER_MOVIES`) | 2160p Remux → 1080p Remux → 2160p WEB-DL → 1080p WEB-DL |
 | Serie (`QUALITY_LADDER_SERIES`) | 2160p WEB-DL → 1080p WEB-DL |
 
-Quindi con quelle predefinite un 1080p Remux batte ogni WEB-DL, e un Encode (anche 2160p), un WEBRip, un HDTV o un Remux sotto il 1080p non contano. Si cambiano in **Impostazioni** → **Pubblicazione**, *Scalette delle qualità* (solo amministratori): le frecce spostano un gradino, la croce lo toglie, una risoluzione e un tipo ne aggiungono uno, *Torna alla predefinita* rimette la scaletta predefinita; **Salva** tiene la modifica. Oppure nel `.env` ([Configurazione](configuration.md#pubblicazione)), per esempio `QUALITY_LADDER_MOVIES=2160p Remux, 1080p Remux, 2160p WEB-DL, 2160p Encode, 1080p WEB-DL`: allora nella pagina sono bloccate. I film già cercati si cercano di nuovo con la scaletta nuova.
+Quindi con quelle predefinite un 1080p Remux batte ogni WEB-DL, e un Remux o un WEB-DL sotto il 1080p non contano. Un gradino è solo Remux o WEB-DL: un Encode (anche 2160p), un WEBRip o un HDTV non contano mai. Si cambiano in **Impostazioni** → **Pubblicazione**, *Scalette delle qualità* (solo amministratori): le frecce spostano un gradino, la croce lo toglie, una risoluzione e un tipo ne aggiungono uno, *Torna alla predefinita* rimette la scaletta predefinita; **Salva** tiene la modifica. Oppure nel `.env` ([Configurazione](configuration.md#pubblicazione)), per esempio `QUALITY_LADDER_SERIES=2160p WEB-DL, 1080p WEB-DL, 720p WEB-DL`: allora nella pagina sono bloccate. I film già cercati si cercano di nuovo con la scaletta nuova.
 
 ![Le scalette delle qualità nelle impostazioni](../img/screenshot/it/settings-quality-ladders-dark.png)
 
