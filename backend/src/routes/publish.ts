@@ -30,6 +30,7 @@ import {
   validThreshold,
   cleanThreshold,
 } from '../modules/publish/gaps.js';
+import { groupView, GroupView, partTorrents } from '../modules/publish/missingView.js';
 import { ImportError, importMissing, parseMissingExport } from '../modules/publish/import.js';
 import { laddersOf } from '../modules/publish/ladder.js';
 import { NameTemplateError, parseServices } from '../modules/publish/episodeName.js';
@@ -138,35 +139,51 @@ const listsDisabled = async () => {
   return s.MDBLIST_API_KEY ? '' : 'An MDBList key is needed (find it in your account preferences on mdblist.com): set it in the publishing settings.';
 };
 
-// GET the results of a kind of check, with the user's options and choices applied
+/** What the user chose for a kind of check: how its stored groups are read. */
+const choicesOf = async (st: PrismaGapStore, kind: string) => {
+  const [prefs, marks, banned, settings] = await Promise.all([st.gapPrefs(kind), st.gapMarks(kind), st.bannedGroups(), readSettings(db.client)]);
+  const byGroup = new Map<string, GapMark[]>();
+  for (const m of marks) {
+    const list = byGroup.get(m.group);
+    if (list) list.push(m);
+    else byGroup.set(m.group, [m]);
+  }
+  const bySet = bannedSet(banned);
+  const ladders = laddersOf(settings);
+  /** A stored group with the choices applied, null when it cannot be read. */
+  const read = (row: { key: string; data: string }): Group | null => {
+    let g: Group;
+    try {
+      g = JSON.parse(row.data) as Group;
+    } catch {
+      logger.warn({ kind, key: row.key }, 'A stored result of the missing films is not JSON');
+      return null;
+    }
+    apply(g, prefs, byGroup.get(g.key) ?? [], bySet, isSeriesKind(g.kind) ? ladders.series : ladders.movies);
+    return g;
+  };
+  return { prefs, banned, settings, read };
+};
+
+/** One group as the page lists it, after a choice on it: the page changes that one only (issue #213). */
+const groupNow = async (st: PrismaGapStore, kind: string, key: string) => {
+  const [row, { read }] = await Promise.all([st.gapGroup(kind, key), choicesOf(st, kind)]);
+  const g = row && read(row);
+  return g ? groupView(g) : null;
+};
+
+// GET the results of a kind of check, with the user's options and choices applied; the torrents of
+// each part are asked for apart, when it is opened (issue #213)
 router.get('/missing/:kind', async (req: Request, res: Response) => {
   const kind = kindOf(req, res);
   if (!kind) return;
   try {
     const st = store();
-    const [rows, checkedAt, prefs, marks, banned, settings] = await Promise.all([
-      st.gapGroups(kind),
-      st.gapsCheckedAt(kind),
-      st.gapPrefs(kind),
-      st.gapMarks(kind),
-      st.bannedGroups(),
-      readSettings(db.client),
-    ]);
-    const bySet = bannedSet(banned);
-    const ladders = laddersOf(settings);
-    const byGroup = new Map<string, GapMark[]>();
-    for (const m of marks) byGroup.set(m.group, [...(byGroup.get(m.group) ?? []), m]);
-    const groups: Group[] = [];
+    const [rows, checkedAt, { prefs, banned, settings, read }] = await Promise.all([st.gapGroups(kind), st.gapsCheckedAt(kind), choicesOf(st, kind)]);
+    const groups: GroupView[] = [];
     for (const row of rows) {
-      let g: Group;
-      try {
-        g = JSON.parse(row.data) as Group;
-      } catch {
-        logger.warn({ kind, key: row.key }, 'A stored result of the missing films is not JSON');
-        continue;
-      }
-      apply(g, prefs, byGroup.get(g.key) ?? [], bySet, isSeriesKind(g.kind) ? ladders.series : ladders.movies);
-      groups.push(g);
+      const g = read(row);
+      if (g) groups.push(groupView(g));
     }
     const status = publish.status();
     const out: Record<string, unknown> = {
@@ -189,6 +206,25 @@ router.get('/missing/:kind', async (req: Request, res: Response) => {
     res.json(out);
   } catch (error) {
     fail(res, error, 'read the missing films');
+  }
+});
+
+// GET the torrents of a part of a group, with the user's options and choices applied
+router.get('/missing/:kind/torrents', async (req: Request, res: Response) => {
+  const kind = kindOf(req, res);
+  if (!kind) return;
+  try {
+    const st = store();
+    const [row, { read }] = await Promise.all([st.gapGroup(kind, String(req.query.group ?? '')), choicesOf(st, kind)]);
+    const g = row && read(row);
+    const torrents = g && partTorrents(g, Number(req.query.unit));
+    if (!torrents) {
+      res.status(404).json({ error: 'not found' });
+      return;
+    }
+    res.json(torrents);
+  } catch (error) {
+    fail(res, error, 'read the torrents of a part');
   }
 });
 
@@ -298,7 +334,7 @@ router.post('/missing/:kind/marks', async (req: Request, res: Response) => {
     }
     const { threshold: _, ...mark } = m;
     await st.setGapMark(mark);
-    res.json(mark);
+    res.json({ mark, group: await groupNow(st, kind, m.group) });
   } catch (error) {
     fail(res, error, 'save the choice');
   }
@@ -310,8 +346,9 @@ router.delete('/missing/:kind/marks', async (req: Request, res: Response) => {
   const m = readMark(req, res, kind);
   if (!m) return;
   try {
-    await store().deleteGapMark(m);
-    res.status(204).end();
+    const st = store();
+    await st.deleteGapMark(m);
+    res.json({ group: await groupNow(st, kind, m.group) });
   } catch (error) {
     fail(res, error, 'remove the choice');
   }

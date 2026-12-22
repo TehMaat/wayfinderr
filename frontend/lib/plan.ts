@@ -2,7 +2,7 @@
 // the best version of each found with Prowlarr, their .torrent files and how they stand. The shapes
 // are those of backend/src/modules/publish/planService.ts.
 import apiClient from './api';
-import type { Ref, SearchState } from './publish';
+import type { SearchState } from './publish';
 
 export type PlanStatus = 'todo' | 'doing' | 'downloaded' | 'done' | 'dropped';
 
@@ -83,8 +83,8 @@ export interface PlanEntry {
   searching: boolean;
   /** The user's uploads of the film on the tracker. */
   uploads: { id: number; name: string; url: string; quality: string }[];
-  /** The torrents of others on the tracker, as the last checks of sagas and lists found them. */
-  others: Ref[];
+  /** The qualities the others have on the tracker, as the last checks of sagas and lists found them ("" when unknown). */
+  others: string[];
   trackerUrl: string;
   merge: PlanMerge | null;
   /** The upload of its WEB-DL, once arrived; message: why it waits. */

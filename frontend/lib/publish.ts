@@ -62,14 +62,14 @@ export interface Unit {
   tmdbId?: number;
   /** For a series of a list of series: its seasons out. */
   seasons?: number[];
-  versions: Version[];
+  /** How many torrents hold it: they are asked for when it is opened (issue #213). */
+  torrents: number;
   id: number;
 }
 
 export interface Cell {
   unit: number;
   state: CellState;
-  torrents: Ref[];
   qualities: string[];
   mark: string;
   accepted: number;
@@ -86,14 +86,25 @@ export interface Row {
 export type CellState = 'mine' | 'available' | 'other_quality' | 'absent' | 'banned';
 export type PartState = 'mine' | 'available' | 'below' | 'partial' | 'absent' | 'banned';
 
+/** What the line of a part says of a torrent. */
+export type TorrentLine = Pick<Ref, 'id' | 'quality' | 'group' | 'mine'>;
+
+/** The torrents of a part, best first, and those of its cell in each quality row (by the row's key). */
+export interface PartTorrents {
+  versions: Version[];
+  cells: Record<string, Ref[]>;
+}
+
 export interface Part {
   unit: number;
   state: PartState;
   /** For a series of a list of series: the seasons on the tracker, in any quality. */
   seasons?: number[];
-  best: Version | null;
+  best: TorrentLine | null;
   mark: '' | 'accepted' | 'ignored' | 'complete';
   accepted: number;
+  /** The torrent of others accepted, null without. */
+  acceptedTorrent: TorrentLine | null;
   threshold: Threshold | null;
 }
 
@@ -226,11 +237,14 @@ export const publishApi = {
   // A call of the plan's webhook with a made-up film (issue #218)
   testWebhook: () => apiClient.post<{ ok: boolean; status: number; error: string }>('/api/publish/settings/webhook/test'),
   missing: (kind: Kind) => apiClient.get<MissingResult>(`/api/publish/missing/${kind}`),
+  partTorrents: (kind: Kind, group: string, unit: number) =>
+    apiClient.get<PartTorrents>(`/api/publish/missing/${kind}/torrents`, { params: { group, unit } }),
   check: (kinds?: Kind[]) => apiClient.post('/api/publish/missing/check', { kinds }),
   savePrefs: (kind: Kind, prefs: GapPrefs) => apiClient.put<GapPrefs>(`/api/publish/missing/${kind}/prefs`, prefs),
   saveBanned: (groups: string[]) => apiClient.put<{ groups: string[] }>('/api/publish/missing/banned-groups', { groups }),
-  setMark: (kind: Kind, mark: MarkInput) => apiClient.post(`/api/publish/missing/${kind}/marks`, mark),
-  deleteMark: (kind: Kind, mark: MarkInput) => apiClient.delete(`/api/publish/missing/${kind}/marks`, { data: mark }),
+  // Both answer with the group as it is after the choice: the page changes that one only (issue #213)
+  setMark: (kind: Kind, mark: MarkInput) => apiClient.post<{ group: Group | null }>(`/api/publish/missing/${kind}/marks`, mark),
+  deleteMark: (kind: Kind, mark: MarkInput) => apiClient.delete<{ group: Group | null }>(`/api/publish/missing/${kind}/marks`, { data: mark }),
   previewList: (url: string) => apiClient.get<ListPreview>('/api/publish/missing/lists/preview', { params: { url } }),
   addList: (url: string, mediatype: MediaType, title?: string) =>
     apiClient.post<ListSource>('/api/publish/missing/lists/sources', { url, mediatype, title }),

@@ -1,3 +1,4 @@
+import compression from 'compression';
 import express from 'express';
 import { createServer, IncomingMessage } from 'http';
 import { Duplex } from 'stream';
@@ -55,6 +56,9 @@ import { logSeedingState } from './services/seeding.js';
   return this.toString();
 };
 
+/** A request that takes longer is written to the log, at debug, with its time (issue #213). */
+const SLOW_REQUEST_MS = 500;
+
 const app = express();
 const httpServer = createServer(app);
 const wss = new WebSocketServer({ noServer: true });
@@ -66,9 +70,18 @@ app.disable('x-powered-by');
 
 // Every request, at debug: the pages poll, and the Logs page would fill the history with its own requests
 app.use((req, res, next) => {
-  logger.debug({ method: req.method, path: req.path }, 'Request received');
+  const { method, path } = req;
+  logger.debug({ method, path }, 'Request received');
+  const start = performance.now();
+  res.on('finish', () => {
+    const ms = Math.round(performance.now() - start);
+    if (ms >= SLOW_REQUEST_MS) logger.debug({ method, path, ms, status: res.statusCode }, 'Slow request');
+  });
   next();
 });
+
+// The answers go compressed to the browser: the frontend passes them on as they are (issue #213)
+app.use(compression());
 
 // Middleware: cross-site requests are refused before their body is even read
 app.use(securityMiddleware);

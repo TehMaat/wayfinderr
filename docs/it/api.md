@@ -1454,9 +1454,9 @@ GET /api/publish/missing/:kind
       "key": "collection:900100",
       "title": "Starfall Collection",
       "status": "ok",
-      "units": [{ "number": 1, "name": "Starfall", "airDate": "2017-03-10", "tmdbId": 900101, "id": 900101, "versions": [...] }],
+      "units": [{ "number": 1, "name": "Starfall", "airDate": "2017-03-10", "tmdbId": 900101, "id": 900101, "torrents": 6 }],
       "rows": [...],
-      "parts": [{ "unit": 1, "state": "mine", "best": { "id": 7001, "name": "Starfall.2017.2160p…-NOVALUX", "quality": "2160p Remux DV HDR ITA ENG", "mine": true, "...": "..." }, "mark": "", "accepted": 0, "threshold": null }],
+      "parts": [{ "unit": 1, "state": "mine", "best": { "id": 7001, "quality": "2160p Remux DV HDR ITA ENG", "group": "NOVALUX", "mine": true }, "mark": "", "accepted": 0, "acceptedTorrent": null, "threshold": null }],
       "partTotals": { "missing": 4, "available": 1, "below": 1, "absent": 1, "banned": 1 },
       "threshold": { "type": "Remux", "resolution": "2160p", "lang": "ITA" },
       "customThreshold": false,
@@ -1472,7 +1472,13 @@ GET /api/publish/missing/:kind
 }
 ```
 
-I risultati dell'ultimo controllo con le tue scelte applicate, nella stessa forma di quelli di bookrr. `parts`: ogni parte rispetto alla qualità minima (`mine`, `available`, `below`, `banned`, `absent`, e per `series-lists` `partial`: il tracker ha solo alcune delle sue stagioni), `null` per un risultato di un controllo più vecchio (solo `rows`, per qualità). Lo `unit` di una parte è il `number` della sua unità; le scelte indicano un'unità col suo `id` (l'id TMDB di un film o, in `series-lists`, di una serie; il numero di una stagione). In `series-lists` un'unità, le sue versioni e la sua parte hanno anche `seasons`: le stagioni uscite, quelle che contiene ogni torrent, quelle sul tracker in qualunque qualità. `status: "unverifiable"` con una `note` per quello che non si può controllare. Per `lists` e `series-lists` anche `sources` (le liste seguite come quel tipo: `id`, `source`, `path`, `mediatype`, `title`, `url`) e `listsDisabledReason` (`""` con una chiave di MDBList).
+I risultati dell'ultimo controllo con le tue scelte applicate. `torrents` di un'unità dice quanti torrent la contengono; i torrent si chiedono a parte, una parte alla volta (sotto), perché sono quasi tutto il peso (#213). `parts`: ogni parte rispetto alla qualità minima (`mine`, `available`, `below`, `banned`, `absent`, e per `series-lists` `partial`: il tracker ha solo alcune delle sue stagioni), `null` per un risultato di un controllo più vecchio (solo `rows`, per qualità). Lo `unit` di una parte è il `number` della sua unità; le scelte indicano un'unità col suo `id` (l'id TMDB di un film o, in `series-lists`, di una serie; il numero di una stagione). In `series-lists` un'unità, i suoi torrent e la sua parte hanno anche `seasons`: le stagioni uscite, quelle che contiene ogni torrent, quelle sul tracker in qualunque qualità. `status: "unverifiable"` con una `note` per quello che non si può controllare. Per `lists` e `series-lists` anche `sources` (le liste seguite come quel tipo: `id`, `source`, `path`, `mediatype`, `title`, `url`) e `listsDisabledReason` (`""` con una chiave di MDBList).
+
+```
+GET /api/publish/missing/:kind/torrents?group=collection:900100&unit=1
+```
+
+I torrent di una parte (`unit`: il `number` della sua unità). **Risposta:** 200 OK `{ "versions": [...], "cells": { "<chiave della riga>": [...] } }`: tutti i torrent che la contengono, dal migliore, e quelli di ogni riga di qualità (`id`, `name`, `url`, `quality`, `mine`, `group`, `banned`); 404 per un gruppo o una parte sconosciuti.
 
 ### Controlla ora
 
@@ -1498,7 +1504,7 @@ POST   /api/publish/missing/:kind/marks
 DELETE /api/publish/missing/:kind/marks
 ```
 
-**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (il gruppo, o con `quality` una sua riga), `complete` (il gruppo com'è adesso), `accept` (un torrent di altri per un'unità: `unit` e `torrent`), `ignore` (un'unità), `threshold` (una qualità minima propria, `{ "threshold": { "type": "WEB-DL", "resolution": "2160p", "lang": "ITA" } }`, per il gruppo con `unit: 0` o per un'unità). `quality` è la chiave di una riga, `""` per tutte. `accept` e `ignore` si escludono. **Risposta:** 200 OK con la scelta salvata (POST), 204 No Content (DELETE); 400 per una non valida, 404 per un gruppo sconosciuto.
+**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (il gruppo, o con `quality` una sua riga), `complete` (il gruppo com'è adesso), `accept` (un torrent di altri per un'unità: `unit` e `torrent`), `ignore` (un'unità), `threshold` (una qualità minima propria, `{ "threshold": { "type": "WEB-DL", "resolution": "2160p", "lang": "ITA" } }`, per il gruppo con `unit: 0` o per un'unità). `quality` è la chiave di una riga, `""` per tutte. `accept` e `ignore` si escludono. **Risposta:** 200 OK `{ "mark": { ... }, "group": { ... } }`, la scelta salvata (solo POST) e il gruppo com'è dopo, `null` quando non è tra i risultati; 400 per una non valida, 404 per un gruppo sconosciuto.
 
 ### Liste da MDBList
 
@@ -1579,7 +1585,7 @@ GET /api/publish/plan
 ```
 
 
-`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: i torrent di altri sul tracker, dall'ultimo controllo di saghe e liste. `webDl`: il film si fa da un WEB-DL (#237); `web`: il suo caricamento quando è arrivato, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` perché aspetta.
+`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: le qualità che altri hanno sul tracker, ognuna una volta (`["2160p Remux DV HDR ITA ENG"]`, `""` quando non si sa), dall'ultimo controllo di saghe e liste. `webDl`: il film si fa da un WEB-DL (#237); `web`: il suo caricamento quando è arrivato, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` perché aspetta.
 
 ```
 GET    /api/publish/plan/films
