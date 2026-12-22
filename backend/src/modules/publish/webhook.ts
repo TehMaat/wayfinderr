@@ -24,6 +24,9 @@ import {
 export const WEBHOOK_TIMEOUT_MS = 10_000;
 const TRIES = 2;
 const RETRY_AFTER_MS = 5_000;
+/** How much of the answer of a refused call is read, and how much of it is kept (issue #233). */
+const ANSWER_BYTES = 4096;
+const ANSWER_CHARS = 300;
 
 export interface WebhookConfig {
   url: string;
@@ -58,6 +61,31 @@ const hostOf = (url: string) => {
   }
 };
 
+/**
+ * The start of the answer of a refused call, on one line: the service usually says there why (a 422
+ * names the field it did not like). At most ANSWER_BYTES are read, so a huge answer is not kept.
+ */
+export const answerOf = async (res: Response): Promise<string> => {
+  const reader = res.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (size < ANSWER_BYTES) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(value);
+      size += value.length;
+    }
+  } catch {
+    // what was read so far is enough
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  const text = Buffer.concat(chunks).subarray(0, ANSWER_BYTES).toString('utf8').replace(/\s+/g, ' ').trim();
+  return text.length > ANSWER_CHARS ? `${text.slice(0, ANSWER_CHARS)}…` : text;
+};
+
 /** The request of a call. */
 export const requestOf = (cfg: WebhookConfig, vars: WebhookVars): { url: string; init: RequestInit } => {
   const headers = new Headers();
@@ -88,9 +116,12 @@ export class PlanWebhook {
       try {
         const { url, init } = requestOf(cfg, vars);
         const res = await this.fetchFn(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
-        await res.body?.cancel().catch(() => undefined);
-        if (res.ok) return { ok: true, status: res.status, error: '' };
-        last = { ok: false, status: res.status, error: `HTTP ${res.status}` };
+        if (res.ok) {
+          await res.body?.cancel().catch(() => undefined);
+          return { ok: true, status: res.status, error: '' };
+        }
+        const answer = await answerOf(res);
+        last = { ok: false, status: res.status, error: answer ? `HTTP ${res.status}: ${answer}` : `HTTP ${res.status}` };
         if (res.status < 500 && res.status !== 429) break;
       } catch (err) {
         const e = err as Error;
@@ -114,20 +145,25 @@ export class PlanWebhook {
     return this.queue;
   }
 
-  /** The call of the "Test" button, with a made-up film. */
+  /** The call of the "Test" button, with a made-up film; it goes to the log like the others (issue #233). */
   async test(): Promise<WebhookResult> {
     const cfg = await this.config();
     if (!cfg) return { ok: false, status: 0, error: 'Set the webhook address first' };
-    return this.call(cfg, SAMPLE_VARS);
+    const r = await this.call(cfg, SAMPLE_VARS);
+    this.log({ event: 'test', tmdbId: SAMPLE_VARS.tmdb_id, host: hostOf(cfg.url) }, r);
+    return r;
   }
 
   private async send(event: WebhookEvent, film: Film) {
     const cfg = await this.config();
     if (!cfg) return;
     const r = await this.call(cfg, varsOf(event, film));
-    const where = { event, tmdbId: film.tmdbId, host: hostOf(cfg.url), status: r.status };
-    if (r.ok) logger.info(where, 'Plan webhook called');
-    else logger.warn({ ...where, error: r.error }, 'Plan webhook failed');
+    this.log({ event, tmdbId: film.tmdbId, host: hostOf(cfg.url) }, r);
+  }
+
+  private log(where: { event: string; tmdbId: number | string; host: string }, r: WebhookResult) {
+    if (r.ok) logger.info({ ...where, status: r.status }, 'Plan webhook called');
+    else logger.warn({ ...where, status: r.status, error: r.error }, 'Plan webhook failed');
   }
 }
 

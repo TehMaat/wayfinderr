@@ -104,6 +104,9 @@ class PlanService extends EventEmitter {
   private downloads = new Map<string, PlanDownload[]>();
   private downloadsAt: Date | null = null;
   private downloadProblems: string[] = [];
+  /** The clients that did not answer at the last read, by id, and whether the whole read failed: logged once (issue #233). */
+  private failingClients = new Map<string, string>();
+  private readFailing = false;
   private timer: NodeJS.Timeout | null = null;
   private reading: Promise<void> | null = null;
   /** Why the pair of a film could not be planned in Merge, by film, until it is. */
@@ -112,9 +115,23 @@ class PlanService extends EventEmitter {
   start() {
     if (this.timer) return;
     publish.on('plan', () => this.emit('changed'));
-    this.timer = setInterval(() => void this.readDownloads().catch(() => undefined), DOWNLOADS_EVERY_MS);
+    this.timer = setInterval(() => this.readInBackground(), DOWNLOADS_EVERY_MS);
     this.timer.unref();
-    void this.readDownloads().catch(() => undefined);
+    this.readInBackground();
+  }
+
+  /** Reads the downloads without waiting: a failure goes to the log once, until a read works again. */
+  private readInBackground() {
+    void this.readDownloads().then(
+      () => {
+        if (this.readFailing) logger.info('Plan: the downloads on the clients can be read again');
+        this.readFailing = false;
+      },
+      (err) => {
+        if (!this.readFailing) logger.warn({ err: describeError(err) }, 'Plan: the downloads on the clients could not be read');
+        this.readFailing = true;
+      }
+    );
   }
 
   stop() {
@@ -511,7 +528,7 @@ class PlanService extends EventEmitter {
     if (!results.some((r) => r.ok)) throw new PlanError(`Sending to ${client.name} failed: ${results.map((r) => r.error).join('; ')}`, 502);
     await this.syncMerge(planId);
     // Read the client soon, to show how the download goes: it needs a moment to list the torrent
-    setTimeout(() => void this.readDownloads().catch(() => undefined), 2_000).unref();
+    setTimeout(() => this.readInBackground(), 2_000).unref();
     this.changed();
     return { client: client.name, results };
   }
@@ -535,6 +552,7 @@ class PlanService extends EventEmitter {
     }
     const found = new Map<string, PlanDownload[]>();
     const problems: string[] = [];
+    const failing = new Map<string, string>();
     const clients = (await db.getTorrentClients()).filter((c: TorrentClient) => c.enabled);
     for (const c of clients) {
       try {
@@ -547,8 +565,14 @@ class PlanService extends EventEmitter {
         }
       } catch (err) {
         problems.push(`${c.name}: ${describeError(err)}`);
+        failing.set(c.id, c.name);
+        if (!this.failingClients.has(c.id)) logger.warn({ clientId: c.id, client: c.name, err: describeError(err) }, 'Plan: a client does not answer, its downloads are not read');
       }
     }
+    for (const [id, name] of this.failingClients) {
+      if (!failing.has(id) && clients.some((c: TorrentClient) => c.id === id)) logger.info({ clientId: id, client: name }, 'Plan: the client answers again');
+    }
+    this.failingClients = failing;
     const before = JSON.stringify([...this.downloads]);
     this.downloads = found;
     this.downloadsAt = new Date();
@@ -595,6 +619,7 @@ class PlanService extends EventEmitter {
     try {
       data = await (await this.prowlarr()).download(disc.download, MAX_TORRENT_FILE);
     } catch (err) {
+      logger.warn({ planId, indexer: disc.indexer, title: disc.title, err: (err as Error).message }, 'Plan: the full disc could not be downloaded');
       if (err instanceof PlanError) throw err;
       throw new PlanError((err as Error).message, 502);
     }
@@ -622,7 +647,7 @@ class PlanService extends EventEmitter {
     });
     for (const id of counts.toPair) await this.syncMerge(id).catch(() => undefined);
     this.changed();
-    void this.readDownloads().catch(() => undefined);
+    this.readInBackground();
     return counts;
   }
 

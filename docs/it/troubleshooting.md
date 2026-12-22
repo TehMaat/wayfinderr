@@ -539,6 +539,10 @@ Il .torrent sorgente è stato cancellato (dalla lista dei .torrent sorgente), o 
 
 Alcuni indexer non danno un file .torrent: Wayfinderr non prende i link magnet. Carica il .torrent a mano se ce l'hai, o scegli un altro disco.
 
+### **Prova** del webhook fallisce con un 4xx
+
+Il messaggio, e la riga `Plan webhook failed` nella pagina Log (`event: test`), mostrano l'inizio della risposta del servizio: di solito dice cosa non gli è piaciuto. **Prova** manda un film inventato (TMDB `123456`): un servizio che cerca il film può rifiutarlo anche se un film vero passerebbe. Aggiungi un film al piano per provare con uno vero.
+
 ## Database
 
 ### Errori del database, o file rovinato
