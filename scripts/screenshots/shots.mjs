@@ -464,7 +464,7 @@ export const shots = [
     // The tracks of the merged file (issue #253): two added from the Italian file, one left out of the better video
     name: 'merge-tracks',
     path: '/merge',
-    viewport: { width: 1440, height: 1240 },
+    viewport: { width: 1440, height: 1000 },
     prepare: async (page, tx) => {
       await page.getByRole('button', { name: tx('Merge…') }).first().click();
       const dialog = page.getByRole('dialog');

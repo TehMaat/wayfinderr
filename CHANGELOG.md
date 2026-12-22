@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-22
+
+### New
+
+- **Merge**: in *Merge…*, **Tracks** shows the two files side by side on a wide screen, the better video on the left and the Italian file on the right; one above the other on a narrow one, as before (#261).
+
 ## [0.87.0] - 2026-12-22
 
 ### New

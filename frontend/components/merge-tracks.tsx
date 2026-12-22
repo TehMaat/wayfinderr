@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,7 +43,8 @@ const trackInfo = (track: MergeTrack, last: boolean): string => {
 
 /**
  * The tracks of the merged file (#253): the audio and subtitle tracks of the two files, with the
- * ones Dyadrr takes by itself ticked. Closed until opened: left alone, the merge is the usual one.
+ * ones Dyadrr takes by itself ticked, side by side where there is room (#261). Closed until opened: left
+ * alone, the merge is the usual one.
  */
 export function MergeTracks({
   tracks,
@@ -52,14 +52,17 @@ export function MergeTracks({
   picks,
   choices,
   onChange,
+  open,
+  onOpenChange,
 }: {
   tracks: Tracks;
   files: Record<TrackSide, string>;
   picks: TrackPicks;
   choices: Record<string, string>; // the choices made so far: they decide some tracks
   onChange: (picks: TrackPicks) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const count = countTracks(tracks, picks, choices);
   const byHand = count.added + count.removed > 0;
   const changes = [
@@ -113,7 +116,7 @@ export function MergeTracks({
     const picture = video ? [video.codec, video.height && `${video.height}p`, video.hdr].filter(Boolean).join(' ') : '';
     const name = side === 'reference' ? t('Video') : t('Italian');
     return (
-      <div role="group" aria-label={`${name}: ${fileName(files[side])}`} className="rounded-md border px-1 pb-1.5 pt-2.5">
+      <div role="group" aria-label={`${name}: ${fileName(files[side])}`} className="min-w-0 rounded-md border px-1 pb-1.5 pt-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5">
           <Badge variant={side === 'reference' ? 'info' : 'success'}>{name}</Badge>
           <span className="min-w-0 wrap-break-word text-sm font-medium">{fileName(files[side])}</span>
@@ -143,7 +146,7 @@ export function MergeTracks({
         <button
           type="button"
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => onOpenChange(!open)}
           className="flex min-h-10 flex-1 basis-60 items-center gap-2 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-90')} />
@@ -163,10 +166,10 @@ export function MergeTracks({
         )}
       </div>
       {open && (
-        <>
+        <div className="grid gap-2.5 lg:grid-cols-2">
           {group('reference')}
           {group('donor')}
-        </>
+        </div>
       )}
       {count.fromDonor > 0 && (
         <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
