@@ -418,7 +418,7 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
           {othersBetter && !inWork && (
             <p className="flex items-center gap-1.5 text-sm text-warning">
               <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
-              {t('Already on the tracker in {quality}, uploaded by others', { quality: e.others.map((o) => o.quality).filter(Boolean).join(', ') || '—' })}
+              {t('Already on the tracker in {quality}, uploaded by others', { quality: e.others.filter(Boolean).join(', ') || '—' })}
             </p>
           )}
           {e.uploads.length > 0 && (

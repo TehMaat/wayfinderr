@@ -291,6 +291,11 @@ così viene invece tenuto per un merge (vedi [Merge](usage.md#merge-con-dyadrr))
 - "Permission denied" scrivendo il file locale (spostare un rip, `DELETE_AFTER_UPLOAD`): il
   container del backend deve poter scrivere la cartella osservata (niente `:ro` sul suo mount).
 
+### Una pagina è lenta ad aprirsi
+
+Con `LOG_LEVEL=debug` il log del backend scrive *Slow request* per ogni richiesta sopra il mezzo
+secondo, con il suo indirizzo (`path`) e il suo tempo (`ms`): metti quelle righe nella issue.
+
 ### Caricamenti lenti
 
 Il caricamento va in SFTP dalla macchina dove gira Wayfinderr: il limite è la sua banda in uscita.

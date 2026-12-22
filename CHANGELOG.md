@@ -4,6 +4,19 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-22
+
+### Fixed
+
+- **Missing** and **Plan** open in about half the time, much less over a slow connection: the torrents of a part are read when you open it, the answers go compressed, and the plan reads its films together. With 255 collections and 400 films in the plan the data of Missing goes from 36 MB to 65 KB, that of the Plan from 4.5 MB to 44 KB (#213).
+- **Missing**: accepting, ignoring, hiding or a minimum quality of its own changes only the group it is about, at once, instead of reading the whole tab again; the group shown stays the one chosen even where the list puts it elsewhere (#213).
+- **Plan**: *Already on the tracker in…, uploaded by others* names each quality once (#213).
+- **Logs**: at `debug`, *Slow request* with the time of each request over half a second (#213).
+
+### Upgrade notes
+
+- API: `GET /api/publish/missing/:kind` no longer has the torrents of each part (`GET /api/publish/missing/:kind/torrents` does), its choices answer with the group changed, and `others` in `GET /api/publish/plan` is the list of the qualities (#213).
+
 ## [0.81.1] - 2026-12-22
 
 ### Fixed

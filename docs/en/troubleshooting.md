@@ -280,6 +280,11 @@ merge instead (see [Merge](usage.md#merge-with-dyadrr)).
 - "Permission denied" writing the local file (moving a rip, `DELETE_AFTER_UPLOAD`): the backend
   container must be able to write the watch folder (no `:ro` on its mount).
 
+### A page is slow to open
+
+With `LOG_LEVEL=debug` the backend log writes *Slow request* for each request over half a second,
+with its address (`path`) and its time (`ms`): put those lines in the issue.
+
 ### Slow uploads
 
 The upload runs over SFTP from the machine Wayfinderr runs on: its upload bandwidth is the limit.

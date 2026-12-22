@@ -6,7 +6,7 @@
  * uploads as the worker thread last read them from the tracker. The searches on Prowlarr run in the worker.
  */
 import { EventEmitter } from 'events';
-import { MergePlan, PublishPlanTorrent, SourceTorrent, TorrentClient, Upload } from '@prisma/client';
+import { MergePlan, PublishPlanTorrent, TorrentClient, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../../services/database.js';
@@ -17,7 +17,7 @@ import { describeError, getQbitClient } from '../../services/qbittorrent.js';
 import { followSource } from '../../services/release/versionSources.js';
 import { SourceTorrentError, sourceTorrents, torrentFileName } from '../../services/sourceTorrents.js';
 import { annotatePlan, AnnotatedBest, annotateUploads, Disc, filmKey } from './best.js';
-import type { Group, Ref } from './gaps.js';
+import { Group, KIND_LIST, KIND_SAGA } from './gaps.js';
 import {
   FROM_WEB_DL,
   MAX_PLAN_BULK,
@@ -31,11 +31,13 @@ import {
   suggestedVersion,
 } from './plan.js';
 import { bestResolutions, discsOfRow, discSearchView, readTracker, startDiscSearch, TrackerSnapshot } from './planData.js';
+import { type Linked, linkedTo, othersOf } from './planLinks.js';
 import { importPlan, PlanImport } from './planImport.js';
 import { laddersOf, ladderText } from './ladder.js';
 import { ProwlarrClient } from './prowlarr.js';
 import { isMovie, qualityOf, releaseShownTitle, releaseYear } from './release.js';
 import { publish } from './service.js';
+import { PrismaGapStore } from './store.js';
 import { readSettings } from './settings.js';
 import { movieImdb, TmdbClient, TmdbNotFoundError } from './tmdb.js';
 import { planWebhook } from './webhook.js';
@@ -91,7 +93,7 @@ const movieOf = (m: Awaited<ReturnType<TmdbClient['movie']>>): PlanMovie => ({
   posterPath: m.poster_path ?? '',
 });
 
-const uploadView = (u: Upload, server: string | undefined) => ({
+const uploadView = (u: Pick<Upload, 'id' | 'filename' | 'releaseName' | 'status' | 'progress'>, server: string | undefined) => ({
   id: u.id,
   filename: u.releaseName ?? u.filename,
   status: u.status,
@@ -111,6 +113,8 @@ class PlanService extends EventEmitter {
   private reading: Promise<void> | null = null;
   /** Why the pair of a film could not be planned in Merge, by film, until it is. */
   private mergeErrors = new Map<string, string>();
+  /** What the others have on the tracker, with the results of the checks it was read from. */
+  private othersRead: { of: string; films: Map<number, string[]> } | null = null;
 
   start() {
     if (this.timer) return;
@@ -182,7 +186,7 @@ class PlanService extends EventEmitter {
     const tracker = await readTracker(db.client);
     const ladder = laddersOf(await readSettings(db.client)).movies;
     const best = annotatePlan([movie], tracker.uploads, await bestResolutions(db.client), ladder).get(movie.tmdbId) ?? null;
-    return { movie, inPlan: inPlan?.id ?? null, best, uploads: this.mine(tracker, movie.tmdbId) };
+    return { movie, inPlan: inPlan?.id ?? null, best, uploads: this.mine(tracker, [movie.tmdbId]).get(movie.tmdbId) ?? [] };
   }
 
   /** Adds a film by TMDB id, link or IMDb id; searched on Prowlarr at once when it is out. */
@@ -653,43 +657,49 @@ class PlanService extends EventEmitter {
 
   // What the page reads
 
-  /** The user's uploads of a film still on the tracker. */
-  private mine(tracker: TrackerSnapshot, tmdbId: number) {
-    return tracker.uploads
-      .filter((u) => u.tmdbId === tmdbId && isMovie(u.category, u.name, u.tvdbId))
-      .map((u) => ({ id: u.id, name: u.name, url: u.detailsLink, quality: qualityOf(u.name, u.type, u.resolution).label }));
-  }
-
-  /** The torrents of others on the tracker by TMDB id of a film, as the last checks of the sagas and the lists found them. */
-  private async others(): Promise<Map<number, Ref[]>> {
-    const out = new Map<number, Ref[]>();
-    const seen = new Map<number, Set<number>>();
-    const groups = await db.client.publishGapGroup.findMany({ where: { kind: { in: ['saga', 'list'] } } });
-    for (const row of groups) {
-      let g: Group;
-      try {
-        g = JSON.parse(row.data) as Group;
-      } catch {
-        continue;
-      }
-      for (const u of g.units ?? []) {
-        if (!u.tmdbId) continue;
-        const ids = seen.get(u.tmdbId) ?? new Set();
-        seen.set(u.tmdbId, ids);
-        for (const v of u.versions ?? []) {
-          if (v.mine || ids.has(v.id)) continue;
-          ids.add(v.id);
-          out.set(u.tmdbId, [...(out.get(u.tmdbId) ?? []), { id: v.id, name: v.name, url: v.url, quality: v.quality, mine: false }]);
-        }
-      }
+  /** The user's uploads still on the tracker of these films, by TMDB id. */
+  private mine(tracker: TrackerSnapshot, tmdbIds: Iterable<number>) {
+    const out = new Map<number, { id: number; name: string; url: string; quality: string }[]>([...tmdbIds].map((id) => [id, []]));
+    for (const u of tracker.uploads) {
+      const list = out.get(u.tmdbId);
+      if (list && isMovie(u.category, u.name, u.tvdbId)) list.push({ id: u.id, name: u.name, url: u.detailsLink, quality: qualityOf(u.name, u.type, u.resolution).label });
     }
     return out;
   }
 
-  /** A .torrent of a film with how it stands: on the clients, ripped, uploaded. */
+  /**
+   * The qualities the others have on the tracker, by TMDB id of a film, as the last checks of the
+   * sagas and the lists found them. Read again only when those results change: they are the whole
+   * lists of the torrents, and the page asks every few seconds (issue #213).
+   */
+  private async others(): Promise<Map<number, string[]>> {
+    const kinds = [KIND_SAGA, KIND_LIST];
+    const store = new PrismaGapStore(db.client);
+    const [keys, ...checked] = await Promise.all([
+      db.client.publishGapGroup.findMany({ where: { kind: { in: kinds } }, select: { kind: true, key: true }, orderBy: [{ kind: 'asc' }, { key: 'asc' }] }),
+      ...kinds.map((k) => store.gapsCheckedAt(k)),
+    ]);
+    const of = JSON.stringify([checked, keys.map((k) => [k.kind, k.key])]);
+    if (this.othersRead?.of === of) return this.othersRead.films;
+    const groups: Group[] = [];
+    for (const row of await db.client.publishGapGroup.findMany({ where: { kind: { in: kinds } }, select: { data: true } })) {
+      try {
+        groups.push(JSON.parse(row.data) as Group);
+      } catch {
+        // Said in the log by the page of the missing films
+      }
+    }
+    const films = othersOf(groups);
+    this.othersRead = { of, films };
+    return films;
+  }
+
   /** A .torrent of the plan with where it went in Wayfinderr: its rip and its upload, for the open and the finished films (issue #212). */
-  private async torrentView(t: PublishPlanTorrent, st: SourceTorrent | null, clientNames: Map<string, string>) {
-    const base = {
+  private torrentView(t: PublishPlanTorrent, linked: Linked, clientNames: Map<string, string>) {
+    const st = linked.sources.get(t.infoHash) ?? null;
+    const rip = st ? linked.rips.get(st.name) : undefined;
+    const upload = linked.uploads.get(t.infoHash);
+    return {
       position: t.position,
       infoHash: t.infoHash,
       name: st?.name ?? '',
@@ -702,27 +712,17 @@ class PlanService extends EventEmitter {
       sentClientName: t.sentClientId ? (clientNames.get(t.sentClientId) ?? '') : '',
       sentAt: t.sentAt?.toISOString() ?? null,
       downloads: this.downloads.get(t.infoHash) ?? [],
-      rip: null as null | { id: string; status: string; progress: number; reason: string | null },
-      upload: null as null | { id: string; filename: string; status: string; progress: number; server: string | null },
+      rip: rip ? { id: rip.id, status: rip.status, progress: rip.progress, reason: rip.reason } : null,
+      upload: upload ? uploadView(upload, upload.server?.name) : null,
     };
-    if (st) {
-      const rip = (await db.getRipsByDownloadName(st.name)).filter((r) => !r.hidden).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
-      if (rip) base.rip = { id: rip.id, status: rip.status, progress: rip.progress, reason: rip.reason };
-    }
-    const upload = (await db.getUploadsByTorrentHash(t.infoHash)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-    if (upload) {
-      const server = upload.serverId ? await db.getServerById(upload.serverId) : null;
-      base.upload = uploadView(upload, server?.name);
-    }
-    return base;
   }
 
-  private async mergeView(entry: PlanEntryWithTorrents) {
+  private mergeView(entry: PlanEntryWithTorrents, linked: Linked) {
     const error = this.mergeErrors.get(entry.id) ?? null;
-    const mp = entry.mergePlanId ? await db.getMergePlanById(entry.mergePlanId) : null;
+    const mp = entry.mergePlanId ? linked.mergePlans.get(entry.mergePlanId) : undefined;
     if (!mp) return error ? { id: null, status: null, message: null, pair: null, output: null, error } : null;
-    const pair = mp.pairId ? await db.getMergePairById(mp.pairId) : null;
-    const output = pair?.outputUploadId ? await db.getUploadById(pair.outputUploadId) : null;
+    const pair = mp.pairId ? linked.pairs.get(mp.pairId) : undefined;
+    const output = pair?.outputUploadId ? linked.outputs.get(pair.outputUploadId) : undefined;
     return {
       id: mp.id,
       status: mp.status,
@@ -760,10 +760,11 @@ class PlanService extends EventEmitter {
     const searching = new Set(publish.status().search?.searching ?? []);
     const today = new Date().toISOString().slice(0, 10);
     const site = settings.UNIT3D_URL.replace(/\/+$/, '');
+    const linked = await linkedTo(db.client, entries);
+    const mine = this.mine(tracker, entries.map((e) => e.tmdbId));
     const items = [];
     for (const e of entries) {
-      const sources = await Promise.all(e.torrents.map((t) => db.getSourceTorrent(t.infoHash)));
-      const torrents = await Promise.all(e.torrents.map((t, i) => this.torrentView(t, sources[i], clientNames)));
+      const torrents = e.torrents.map((t) => this.torrentView(t, linked, clientNames));
       const b: AnnotatedBest | null = best.get(e.tmdbId) ?? null;
       items.push({
         ...e,
@@ -771,12 +772,12 @@ class PlanService extends EventEmitter {
         released: Boolean(e.releaseDate) && e.releaseDate <= today,
         best: b,
         searching: searching.has(filmKey(e.tmdbId, e.imdbId)),
-        uploads: this.mine(tracker, e.tmdbId),
+        uploads: mine.get(e.tmdbId) ?? [],
         others: others.get(e.tmdbId) ?? [],
         trackerUrl: site ? `${site}/torrents?${new URLSearchParams({ tmdbId: String(e.tmdbId) })}` : '',
         web: web.get(e.tmdbId) ?? null,
-        merge: e.torrents.length === 2 || e.mergePlanId ? await this.mergeView(e) : null,
-        suggestedVersion: suggestedVersion(e, [...sources.map((s) => s?.name ?? ''), ...(b?.name ? [b.name] : [])].filter(Boolean)),
+        merge: e.torrents.length === 2 || e.mergePlanId ? this.mergeView(e, linked) : null,
+        suggestedVersion: suggestedVersion(e, [...torrents.map((t) => t.name), ...(b?.name ? [b.name] : [])].filter(Boolean)),
       });
     }
     return {

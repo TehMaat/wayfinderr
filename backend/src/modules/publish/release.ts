@@ -5,6 +5,7 @@
  * File names and tracker titles write the same things differently ("DDP5.1" / "DD+ 5.1",
  * "HDR10" / "HDR10+", "H.265" / "x265"): each value is normalized.
  */
+import { memo } from './memo.js';
 
 /** A value is a whole word: not preceded by a letter or digit, not followed by a letter. */
 const PRE = '(?:^|[^a-z0-9])';
@@ -332,10 +333,10 @@ export const isMovie = (category: string, name: string, tvdbId: number): boolean
   movieCategory(category) || (category.trim() === '' && tvdbId === 0 && !episodic(name));
 
 /** Orders resolutions ("2160p" > "1080p" > "720p"); an unknown one is 0. */
-export const resolutionRank = (r: string): number => {
+export const resolutionRank = memo((r: string): number => {
   const n = r.trim().toLowerCase().replace(/[pi]+$/, '');
   return /^\d+$/.test(n) ? Number(n) : 0;
-};
+}, 1_000);
 
 /** Compares types ignoring case and separators ("WEB-DL" = "WebDL"). */
 const typeKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, '');
@@ -344,16 +345,16 @@ const typeKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, '');
 const TYPE_RANKS: Record<string, number> = { fulldisc: 6, remux: 5, encode: 4, webdl: 3, web: 3, webrip: 2, hdtv: 1 };
 
 /** Orders the types of release; an unknown one is 0. */
-export const typeRank = (t: string): number => TYPE_RANKS[typeKey(t)] ?? 0;
+export const typeRank = memo((t: string): number => TYPE_RANKS[typeKey(t)] ?? 0, 1_000);
 
 /** The group that made a release, after the last "-" of its name, as the name writes it; "" if none. */
-export const releaseGroup = (name: string): string => {
+export const releaseGroup = memo((name: string): string => {
   const g = parseRelease(name).group;
   let s = name.trim();
   if (s.toLowerCase().endsWith('.torrent')) s = s.slice(0, -'.torrent'.length);
   const tail = s.slice(s.length - g.length);
   return g && s.length >= g.length && tail.toLowerCase() === g ? tail : g;
-};
+}, 50_000);
 
 /**
  * What makes two releases of the same content interchangeable: same type, resolution, HDR formats

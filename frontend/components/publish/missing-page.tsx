@@ -68,6 +68,7 @@ import {
   type MissingResult,
   type Part,
   type PartState,
+  type PartTorrents,
   type Ref,
   type Row,
   type Side,
@@ -373,13 +374,41 @@ function TorrentTable({
   );
 }
 
+/**
+ * The torrents of the part opened (issue #213): asked for when it opens, and again when its group
+ * changes (a choice, a group banned, another check) keeping the ones shown meanwhile.
+ */
+function usePartTorrents(kind: Kind, g: Group | undefined, unit: number | null) {
+  const [found, setFound] = useState<{ of: string; torrents: PartTorrents } | null>(null);
+  const [failed, setFailed] = useState('');
+  const of = g && unit !== null ? `${kind} ${g.key} ${unit}` : '';
+  useEffect(() => {
+    if (!g || unit === null) return;
+    let stale = false;
+    setFailed('');
+    publishApi
+      .partTorrents(kind, g.key, unit)
+      .then(({ data }) => !stale && setFound({ of, torrents: data }))
+      .catch((err) => !stale && setFailed(errorMessage(err)));
+    return () => {
+      stale = true;
+    };
+  }, [kind, g, unit, of]);
+  return { torrents: found && found.of === of ? found.torrents : null, failed };
+}
+
+/** The torrents of a part while they are read, or why they were not. */
+function TorrentsWait({ failed }: { failed: string }) {
+  return failed ? <p className="text-sm text-destructive">{tr(failed)}</p> : <Skeleton className="h-16" />;
+}
+
 /** What the line under a part says: its best version, or why it is missing. */
 function partLine(p: Part, u: Unit) {
   const best = p.best;
-  const q = best ? versionQuality(best) : '';
+  const q = best?.quality ?? '';
   if (p.mark === 'accepted') {
-    const v = u.versions.find((x) => x.id === p.accepted);
-    return v ? t('accepted: {quality} from {group}', { quality: versionQuality(v), group: v.group || t('unknown group') }) : t('a torrent of others accepted');
+    const v = p.acceptedTorrent;
+    return v ? t('accepted: {quality} from {group}', { quality: v.quality, group: v.group || t('unknown group') }) : t('a torrent of others accepted');
   }
   switch (p.state) {
     case 'mine':
@@ -387,7 +416,7 @@ function partLine(p: Part, u: Unit) {
     case 'available':
       return t('by others: {quality}', { quality: q });
     case 'below':
-      return tn(u.versions.length, 'at most {quality} · {n} torrent', 'at most {quality} · {n} torrents', { quality: q });
+      return tn(u.torrents, 'at most {quality} · {n} torrent', 'at most {quality} · {n} torrents', { quality: q });
     case 'partial':
       return tn(u.seasons?.length ?? 0, 'only {have} of {n} season on the tracker', 'only {have} of {n} seasons on the tracker', { have: p.seasons?.length ?? 0 });
     case 'banned':
@@ -421,6 +450,7 @@ function PartItem({
   planned: Set<number> | null;
   onPlanned: () => void;
 }) {
+  const { torrents, failed } = usePartTorrents(kind, g, open ? p.unit : null);
   const u = g.units.find((x) => x.number === p.unit);
   if (!u) return null;
   const look = partLook(p);
@@ -465,13 +495,17 @@ function PartItem({
       </div>
       {open && (
         <div className="ml-6 flex flex-col gap-2.5">
-          <TorrentTable
-            refs={u.versions}
-            accepted={p.mark === 'accepted' ? p.accepted : 0}
-            onAccept={mine ? undefined : (id) => onMark({ group: g.key, action: 'accept', quality: '', unit: u.id, torrent: id })}
-            onUnaccept={() => onMark({ group: g.key, action: 'accept', quality: '', unit: u.id }, true)}
-            onBan={onBan}
-          />
+          {torrents ? (
+            <TorrentTable
+              refs={torrents.versions}
+              accepted={p.mark === 'accepted' ? p.accepted : 0}
+              onAccept={mine ? undefined : (id) => onMark({ group: g.key, action: 'accept', quality: '', unit: u.id, torrent: id })}
+              onUnaccept={() => onMark({ group: g.key, action: 'accept', quality: '', unit: u.id }, true)}
+              onBan={onBan}
+            />
+          ) : (
+            <TorrentsWait failed={failed} />
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => onThreshold(u, p.threshold)}>
               <Gauge />
@@ -610,6 +644,7 @@ function CellDialog({
   onMark: (m: MarkInput, remove?: boolean) => void;
   onBan: (group: string, ban: boolean) => void;
 }) {
+  const { torrents, failed } = usePartTorrents(kind, g, opened?.unit ?? null);
   const unit = g?.units.find((u) => u.number === opened?.unit);
   const row = g?.rows.find((r) => r.quality.key === opened?.row);
   const cell = row?.cells.find((c) => c.unit === opened?.unit);
@@ -639,15 +674,19 @@ function CellDialog({
             {cell.mark && cell.mark !== 'complete' && cell.markQuality === '' && (
               <p className="text-xs text-muted-foreground">{t('Choice made for every quality, from the view by part.')}</p>
             )}
-            <TorrentTable
-              refs={cell.torrents}
-              accepted={cell.mark === 'accepted' ? cell.accepted : 0}
-              onAccept={
-                cell.state === 'mine' ? undefined : (id) => onMark({ group: g.key, action: 'accept', quality: row.quality.key, unit: unit.id, torrent: id })
-              }
-              onUnaccept={() => onMark({ group: g.key, action: 'accept', quality: cell.markQuality, unit: unit.id }, true)}
-              onBan={onBan}
-            />
+            {torrents ? (
+              <TorrentTable
+                refs={torrents.cells[row.quality.key] ?? []}
+                accepted={cell.mark === 'accepted' ? cell.accepted : 0}
+                onAccept={
+                  cell.state === 'mine' ? undefined : (id) => onMark({ group: g.key, action: 'accept', quality: row.quality.key, unit: unit.id, torrent: id })
+                }
+                onUnaccept={() => onMark({ group: g.key, action: 'accept', quality: cell.markQuality, unit: unit.id }, true)}
+                onBan={onBan}
+              />
+            ) : (
+              <TorrentsWait failed={failed} />
+            )}
             {cell.state !== 'mine' && (
               <p className="text-xs text-muted-foreground">{t('"Accept as is" and "Ignore" here apply to {quality} only.', { quality: row.quality.label })}</p>
             )}
@@ -1024,13 +1063,24 @@ export function MissingPage() {
     }
   }, []);
   const loadAll = useCallback(() => Promise.all(KINDS.map(load)), [load]);
+  /** The group a choice was made on, as it is after it: the rest of the page stays as it is (issue #213). */
+  const putGroup = (k: Kind, group: Group | null) => {
+    if (!group) return void load(k);
+    // It stays the one shown, even where the list puts it elsewhere
+    setSelected((s) => ({ ...s, [k]: group.key }));
+    setResults((r) => (r[k] ? { ...r, [k]: { ...r[k], groups: r[k].groups.map((g) => (g.key === group.key ? group : g)) } } : r));
+  };
 
   const enabled = status?.enabled ?? false;
   const lastRunAt = status?.check?.lastRunAt ?? null;
   const running = status?.check?.running ?? false;
   useEffect(() => {
-    if (enabled) loadAll();
-  }, [enabled, lastRunAt, loadAll]);
+    if (!enabled) return;
+    // The tab shown first, then the others: their counts can come a moment later
+    const asked = new URLSearchParams(window.location.search).get('tab');
+    const first: Kind = isKind(asked) ? asked : 'sagas';
+    void load(first).then(() => Promise.all(KINDS.filter((k) => k !== first).map(load)));
+  }, [enabled, lastRunAt, load]);
 
   // The films already in the plan: their "To the plan" is greyed out (issue #215)
   const [planned, setPlanned] = useState<Set<number> | null>(null);
@@ -1074,9 +1124,8 @@ export function MissingPage() {
 
   const mark = async (m: MarkInput, remove = false) => {
     try {
-      if (remove) await publishApi.deleteMark(tab, m);
-      else await publishApi.setMark(tab, m);
-      await load(tab);
+      const { data } = await (remove ? publishApi.deleteMark(tab, m) : publishApi.setMark(tab, m));
+      putGroup(tab, data.group);
     } catch (err) {
       toast.error(t('Choice not saved'), { description: errorMessage(err) });
     }
@@ -1109,13 +1158,13 @@ export function MissingPage() {
     if (!threshold) return;
     if (threshold.scope === 'kind') {
       await publishApi.savePrefs(tab, { ...(own ?? { type: '', resolution: '', lang: '' }), othersCount: othersCount ?? false });
+      await load(tab);
     } else {
       const unit = threshold.scope === 'part' ? threshold.unit : 0;
       const m: MarkInput = { group: threshold.group.key, action: 'threshold', unit };
-      if (own) await publishApi.setMark(tab, { ...m, threshold: own });
-      else await publishApi.deleteMark(tab, m);
+      const { data } = await (own ? publishApi.setMark(tab, { ...m, threshold: own }) : publishApi.deleteMark(tab, m));
+      putGroup(tab, data.group);
     }
-    await load(tab);
   };
 
   if (status === null) {
