@@ -209,11 +209,11 @@ export function SpotClipDialog({ report, spot, files, onClose }: { report: Dyadr
               <div key={s.role} className="space-y-0.5">
                 <div className="flex min-w-0 items-center gap-2">
                   {s.role === 'merged' ? (
-                    <Badge variant="default" className="w-[6.5rem] shrink-0 justify-center">
+                    <Badge variant="default" className="w-26 shrink-0 justify-center">
                       {s.label}
                     </Badge>
                   ) : (
-                    <SourceRole role={s.role === 'reference' ? 'video' : 'italian'} className={cn('shrink-0', merged ? 'w-[6.5rem]' : 'w-[5.5rem]')} />
+                    <SourceRole role={s.role === 'reference' ? 'video' : 'italian'} className={cn('shrink-0', merged ? 'w-26' : 'w-22')} />
                   )}
                   <span className="truncate text-xs" title={s.upload?.filename}>
                     {s.upload?.filename ?? (s.upload === null && s.role !== 'merged' ? pathName(report, s.role) : '…')}

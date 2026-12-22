@@ -272,8 +272,8 @@ export function RipTable({
                 data-rip={rip.id}
                 className={cn(
                   'border-b border-border/60 transition-colors last:border-0 hover:bg-accent/50 [&>td]:h-14 [&>td]:px-3',
-                  rip.status === 'NEEDS_ATTENTION' && 'bg-warning/[0.04]',
-                  selection?.has(rip.id) && 'bg-primary/[0.06]',
+                  rip.status === 'NEEDS_ATTENTION' && 'bg-warning/4',
+                  selection?.has(rip.id) && 'bg-primary/6',
                   highlight === rip.id && 'bg-primary/10 ring-2 ring-inset ring-primary'
                 )}
               >
@@ -317,8 +317,8 @@ export function RipTable({
             data-rip={rip.id}
             className={cn(
               'space-y-2.5 p-3',
-              rip.status === 'NEEDS_ATTENTION' && 'bg-warning/[0.04]',
-              selection?.has(rip.id) && 'bg-primary/[0.06]',
+              rip.status === 'NEEDS_ATTENTION' && 'bg-warning/4',
+              selection?.has(rip.id) && 'bg-primary/6',
               highlight === rip.id && 'bg-primary/10 ring-2 ring-inset ring-primary'
             )}
           >

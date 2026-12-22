@@ -5,7 +5,7 @@ import { AuthGate } from '@/components/auth-gate';
 import { ACCENTS, DEFAULT_ACCENT } from '@/lib/accents';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   title: 'Wayfinderr',

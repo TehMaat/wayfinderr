@@ -52,7 +52,7 @@ function SettingRow({
     <div className="grid gap-2 border-t px-4 py-4 first:border-t-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:gap-6">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Label htmlFor={id}>{label}</Label>
+          <Label htmlFor={id} className="leading-4">{label}</Label>
           <SourceBadge setting={setting} />
         </div>
         <p className="text-xs text-muted-foreground">{hint}</p>
@@ -336,7 +336,7 @@ function AccessForm() {
             value={value('sessionTtl')}
             onChange={(e) => setDraft((d) => ({ ...d, sessionTtl: e.target.value }))}
             disabled={settings.sessionTtl.source === 'env'}
-            className="max-w-[10rem] font-mono"
+            className="max-w-40 font-mono"
             spellCheck={false}
           />
         </SettingRow>

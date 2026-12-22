@@ -550,7 +550,7 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
-      <Link href="/uploads" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+      <Link href="/uploads" className="flex h-6 w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-3.5 w-3.5" />
         {t('Uploads')}</Link>
 
@@ -631,7 +631,7 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
 
       {upload.status === 'PAUSED' && (
         <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm sm:flex-row sm:items-center">
-          <p className="min-w-0 flex-1 break-words text-warning">{upload.holdMessage ? tr(upload.holdMessage) : t('Waits for you')}</p>
+          <p className="min-w-0 flex-1 wrap-break-word text-warning">{upload.holdMessage ? tr(upload.holdMessage) : t('Waits for you')}</p>
           {upload.web?.signs && (
             <Button size="sm" variant="outline" onClick={() => notWebDl(upload.id)}>
               <Disc3 />
@@ -655,7 +655,7 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
           )}
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="break-words">{upload.error}</span>
+          <span className="wrap-break-word">{upload.error}</span>
         </div>
       )}
 

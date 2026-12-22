@@ -59,7 +59,7 @@ export function LadderEditor({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={`${id}-type`} className="flex items-center gap-1.5">
+      <Label htmlFor={`${id}-type`} className="flex items-center gap-1.5 leading-4">
         {label}
         {s.locked && (
           <Badge variant="outline" className="gap-1">

@@ -147,14 +147,14 @@ export function ThresholdDialog({
 
         {target.scope !== 'kind' && (
           <div className="grid gap-2">
-            <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm has-[:checked]:border-primary">
+            <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm has-checked:border-primary">
               <input type="radio" className="mt-1" checked={!own} onChange={() => setOwn(false)} />
               <span>
                 <span className="font-medium">{target.scope === 'part' ? t('The one of the collection') : t('The one of the {kind}', { kind: target.kindLabel })}</span>
                 <span className="block text-xs text-muted-foreground">{thresholdLabel(inherited) || t('any quality')}</span>
               </span>
             </label>
-            <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm has-[:checked]:border-primary">
+            <label className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm has-checked:border-primary">
               <input type="radio" className="mt-1" checked={own} onChange={() => setOwn(true)} />
               <span>
                 <span className="font-medium">{t('Its own')}</span>
@@ -448,7 +448,7 @@ export function ListsDialog({
                   </span>
                 </p>
                 <fieldset className="space-y-2">
-                  <legend className="mb-2 text-xs font-medium">{t('Follow it as')}</legend>
+                  <legend className="mb-4 text-xs font-medium">{t('Follow it as')}</legend>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {options.map((o) => {
                       const done = followedAs(o.value);

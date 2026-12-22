@@ -117,7 +117,7 @@ function Row({ entry, showDate }: { entry: LogEntry; showDate: boolean }) {
         <Badge variant={LEVEL_TONE[entry.level] ?? 'secondary'} className="w-11 shrink-0 justify-center">
           {entry.level}
         </Badge>
-        <span className="min-w-0 flex-1 break-words">{entry.msg || <span className="text-muted-foreground">{t('(no message)')}</span>}</span>
+        <span className="min-w-0 flex-1 wrap-break-word">{entry.msg || <span className="text-muted-foreground">{t('(no message)')}</span>}</span>
       </button>
       {open && <EntryDetails entry={entry} />}
     </li>
@@ -289,7 +289,7 @@ export function LogViewer({
             </option>
           ))}
         </select>
-        <div className="relative min-w-[12rem] flex-1">
+        <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Search messages and fields')} className="h-7 pl-7 text-xs" />
         </div>
@@ -311,9 +311,9 @@ export function LogViewer({
         </div>
         {range === 'custom' && (
           <div className="flex items-center gap-1 text-xs">
-            <Input type="date" value={from} min={oldestDay ?? undefined} max={to} onChange={(e) => setFrom(e.target.value)} className="h-7 w-[9.5rem] text-xs" />
+            <Input type="date" value={from} min={oldestDay ?? undefined} max={to} onChange={(e) => setFrom(e.target.value)} className="h-7 w-38 text-xs" />
             <span className="text-muted-foreground">{t('to')}</span>
-            <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="h-7 w-[9.5rem] text-xs" />
+            <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="h-7 w-38 text-xs" />
           </div>
         )}
         <div className="ml-auto flex items-center gap-1">

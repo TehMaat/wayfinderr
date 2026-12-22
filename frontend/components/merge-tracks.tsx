@@ -87,7 +87,7 @@ export function MergeTracks({
           checked={picked}
           disabled={locked}
           onChange={() => onChange(toggleTrack(side, track.id, tracks, picks, choices))}
-          className="shrink-0 dark:[color-scheme:dark]"
+          className="shrink-0 dark:scheme-dark"
         />
         <Badge variant={ITALIAN.includes(track.language ?? '') ? 'success' : 'secondary'} className="w-9 shrink-0 justify-center font-mono uppercase">
           {track.language ?? 'und'}
@@ -96,7 +96,7 @@ export function MergeTracks({
           <span className={cn('text-[13px]', !picked && 'text-muted-foreground', !picked && byItself && 'line-through')}>
             {[codecLabel(track.codec), channels].filter(Boolean).join(' ')}
           </span>
-          {info && <span className="min-w-0 break-words text-xs text-muted-foreground">{info}</span>}
+          {info && <span className="min-w-0 wrap-break-word text-xs text-muted-foreground">{info}</span>}
         </span>
         {picked && !byItself && <Badge className="shrink-0">{tx('track', 'Added')}</Badge>}
         {!picked && byItself && (
@@ -116,7 +116,7 @@ export function MergeTracks({
       <div role="group" aria-label={`${name}: ${fileName(files[side])}`} className="rounded-md border px-1 pb-1.5 pt-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5">
           <Badge variant={side === 'reference' ? 'info' : 'success'}>{name}</Badge>
-          <span className="min-w-0 break-words text-sm font-medium">{fileName(files[side])}</span>
+          <span className="min-w-0 wrap-break-word text-sm font-medium">{fileName(files[side])}</span>
           <span className="basis-full text-xs text-muted-foreground">
             {side === 'reference'
               ? t('The video always stays ({picture}). Everything is kept unless you leave it out.', { picture: picture || '—' })
@@ -144,7 +144,7 @@ export function MergeTracks({
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="flex min-h-10 flex-1 basis-60 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-10 flex-1 basis-60 items-center gap-2 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-90')} />
           <span>

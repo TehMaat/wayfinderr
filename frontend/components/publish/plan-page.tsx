@@ -857,7 +857,7 @@ export function PlanPage() {
               onClick={() => openSide(sd)}
               className={cn(
                 'flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors',
-                active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                active ? 'bg-primary text-primary-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
               )}
             >
               {sd === 'films' ? t('Films') : t('Series')}
@@ -905,7 +905,7 @@ export function PlanPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('Search the plan…')}
             aria-label={t('Search the plan…')}
-            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden"
           />
         </label>
       </div>

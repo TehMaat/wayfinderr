@@ -76,7 +76,7 @@ function EpisodeSquare({ season, e, pack, reload }: { season: number; e: Episode
           <p className="text-muted-foreground">
             {[t(look.label), e.service, e.airDate && t('out on {date}', { date: e.airDate })].filter(Boolean).join(' · ')}
           </p>
-          {e.message && <p className="break-words text-warning">{e.message}</p>}
+          {e.message && <p className="wrap-break-word text-warning">{e.message}</p>}
           {e.filename && <p className="break-all font-mono text-[11px] text-muted-foreground">{e.upload?.releaseName ?? e.filename}</p>}
         </div>
         {(e.upload || e.state === 'gone') && <DropdownMenuSeparator />}
@@ -115,9 +115,9 @@ type Option<T extends string> = { value: T | null; label: string; hint?: string 
 function Choices<T extends string>({ name, legend, value, options, onChange }: { name: string; legend: string; value: T | null; options: Option<T>[]; onChange: (value: T | null) => void }) {
   return (
     <fieldset className="space-y-1.5">
-      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
+      <legend className="mb-3 text-sm font-medium">{legend}</legend>
       {options.map((c) => (
-        <label key={c.value ?? 'default'} className="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+        <label key={c.value ?? 'default'} className="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm has-checked:border-primary has-checked:bg-primary/10">
           <input type="radio" name={name} checked={value === c.value} onChange={() => onChange(c.value)} className="mt-1 accent-primary" />
           <span>
             {c.label}
@@ -216,7 +216,7 @@ function PackLine({ s, season, reload }: { s: PlanSeries; season: Season; reload
   const { state, message, upload } = pack;
   return (
     <div className={cn('flex flex-col gap-2 rounded-md border px-3 py-2 text-sm sm:flex-row sm:items-center', state === 'paused' && 'border-warning/40 bg-warning/10')}>
-      <p className="min-w-0 flex-1 break-words">
+      <p className="min-w-0 flex-1 wrap-break-word">
         <Package className="mr-1.5 inline h-4 w-4 align-text-bottom text-muted-foreground" />
         <span className="font-medium">{tn(pack.files, 'Pack of {n} file', 'Pack of {n} files')}</span>
         <span className={cn(state === 'failed' ? 'text-destructive' : ['paused', 'skipped'].includes(state) ? 'text-warning' : 'text-muted-foreground')}>
@@ -340,7 +340,7 @@ function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries;
             <li key={e.episode} className="flex gap-2">
               <span className="shrink-0 font-medium tabular">{episodeCode(season!.season, e.episode)}</span>
               <span className={cn('shrink-0', e.state === 'failed' ? 'text-destructive' : ['gone', 'waiting'].includes(e.state) ? 'text-muted-foreground' : 'text-warning')}>{t(LOOK[e.state].label)}</span>
-              <span className="min-w-0 break-words text-muted-foreground">{e.message}</span>
+              <span className="min-w-0 wrap-break-word text-muted-foreground">{e.message}</span>
             </li>
           ))}
         </ul>
@@ -674,7 +674,7 @@ export function SeriesPlan({ state, adding, onAdding }: { state: ReturnType<type
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('Search the series…')}
               aria-label={t('Search the series…')}
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden"
             />
           </label>
         </div>

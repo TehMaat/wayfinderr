@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.87.0] - 2026-12-22
+
+### New
+
+- The web interface is built with Tailwind CSS 4, in place of 3: nothing changes in how it looks or works (#136).
+
+### Upgrade notes
+
+- On Firefox the interface now needs version 128 (July 2024) or later; Chrome, Edge and Safari as in 0.86.0 (#136).
+
 ## [0.86.1] - 2026-12-22
 
 ### Fixed

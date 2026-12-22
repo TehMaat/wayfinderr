@@ -72,7 +72,7 @@ export function MergePairShell({ id, tab, actions, children }: { id: string; tab
               return (
                 <div key={i} className="flex min-w-0 items-center gap-2">
                   {r && (
-                    <SourceRole role={r} className="w-[5.5rem] shrink-0" />
+                    <SourceRole role={r} className="w-22 shrink-0" />
                   )}
                   <span className="truncate text-sm font-medium" title={file}>
                     {fileName(file)}
