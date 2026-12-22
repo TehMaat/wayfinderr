@@ -436,7 +436,7 @@ A held file is never uploaded, deleted, released locally, cleaned up with its ar
 ![Merge…: the tracks of the merged file](../img/screenshot/en/merge-tracks-dark.png)
 
 - The video always stays, and so does at least one Italian audio track. From the Italian file only PGS and text subtitles can be taken: the others (VobSub…) can't be ticked.
-- The tracks added are moved like the Italian, and end where it ends: Dyadrr does not check the sync of each one. They are never the default.
+- The tracks added are moved like the Italian and cut where it is cut. One that goes on longer than the Italian is kept up to the end of the film in common, or of the video; with *Keep it* chosen for the ending or for what goes past the end of the video, it is kept there too. Dyadrr does not check the sync of each one. They are never the default.
 - Choosing the tracks of a file by hand answers its question too (*Italian audio tracks*, *Italian PGS subtitles already in the better video*), which is no longer asked. It holds for that merge only.
 - It needs a pair analyzed by Dyadrr 0.41.0 or later; otherwise **Tracks** is not there: update the Dyadrr image and analyze again.
 
