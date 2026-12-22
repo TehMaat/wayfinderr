@@ -6,7 +6,7 @@ import { publishApi, type PublishStatus } from './publish';
 
 // HELD: kept for a merge (MERGE_ENABLED), uploaded only when released by hand
 // MERGED: an input of a merge, done through the merged file
-// PAUSED: an episode of a series of the plan, ready, that waits for the user (issue #236)
+// PAUSED: an episode of a series of the plan (issue #236) or a WEB-DL film (issue #237), ready, that waits for the user
 export type UploadStatus = 'PENDING' | 'QUEUED' | 'UPLOADING' | 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'CANCELLED' | 'HELD' | 'MERGED' | 'PAUSED';
 
 // Why a file is held: no Italian audio, a twin of the same film around, or maybe one;
@@ -84,7 +84,7 @@ export interface ReleaseFlags {
 }
 
 // Where a version chosen beforehand comes from (issue #108)
-export type VersionOrigin = 'upload' | 'rip' | 'torrent' | 'plan' | 'merge';
+export type VersionOrigin = 'upload' | 'rip' | 'torrent' | 'plan' | 'merge' | 'film';
 
 export interface VersionSource {
   origin: VersionOrigin;
@@ -129,9 +129,16 @@ export interface ReleaseProposal {
   hasTrackerCommand: boolean;
   // Where it is released: the server, or the machine of a download client (local)
   target: { name: string; local: boolean };
-  // An episode or a season pack (issues #236 and #244): the name of its template, what the files do not
-  // give, and (pack) the episodes that would give another name; null for a film
-  episode: { name: string; missing: string[]; files?: string[]; others?: string[] } | null;
+  // An episode, a season pack or a WEB-DL film (issues #236, #244 and #237): the name of its template, what
+  // the files do not give, (pack) the episodes that would give another name and (film) the tag of its
+  // service among those to choose; null for the others
+  episode: {
+    name: string;
+    missing: string[];
+    files?: string[];
+    others?: string[];
+    film?: { service: string; services: { name: string; tag: string }[] };
+  } | null;
 }
 
 export interface ReleasePreview {
@@ -204,6 +211,9 @@ export interface Upload {
   pack?: { name: string; size: number; code: string; italian: boolean }[] | null;
   // An episode or a pack of a series: tmdbId is then the one of the series
   series?: boolean;
+  // A film that arrived as a WEB-DL (issue #237): what its name says; tag "" when the service is not in the
+  // table, signs of a disc found in the file
+  web?: { title: string; year: number | null; tmdbId: number | null; service: string; tag: string; signs: string } | null;
   // Its file is still on this machine and can be downloaded (uploadsApi.fileUrl, clipUrl)
   localFile?: boolean;
   // Held and ripped again (issue #184): no file until its rip is done, then the new one comes back here

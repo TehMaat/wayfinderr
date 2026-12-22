@@ -132,6 +132,9 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 | `SERIES_RELEASE_NAME` | `{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | The release name of an episode, and of a pack, where `{SxxExx}` is the season alone; an empty part goes with its dot |
 | `SERIES_METHOD` | `single` | How the episodes go: `single` each on its own, `pack` a whole season at a time, once every episode is there. Each series of the plan, and each season, can go another way |
 | `SERIES_AFTER` | `upload` | What an episode or a pack does once ready: `upload` to the servers, `local` release on this machine, `pause` until you say. Each series of the plan can do otherwise |
+| `FILM_WEB_FILE_NAME` | `{titolo}_{anno}.{servizio}` | How the files of the [WEB-DL films](usage.md#films-from-a-web-dl) are named, without the extension: `{titolo}` and `{servizio}` are needed, `{anno}` is not (`{title}`, `{service}`, `{year}` in English). The services are the ones of `SERIES_SERVICES` |
+| `FILM_WEB_RELEASE_NAME` | `{titolo}.{anno}.{versione}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | The release name of a WEB-DL film: `{titolo}` and `{anno}` are needed; an empty part goes with its dot. The ripped films keep theirs |
+| `FILM_WEB_AFTER` | `upload` | What a WEB-DL film does once ready: `upload` to the servers, `local` release on this machine, `pause` until you say |
 | `PLAN_WEBHOOK_URL` | – | Address called when a film is added to the plan ([Plan webhook](usage.md#plan-webhook)); empty: no call |
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` or `GET` (sent without a body) |
 | `PLAN_WEBHOOK_HEADERS` | – | Headers of the call, one `Name: value` a line (in `.env`, split them with `\n`), e.g. `Authorization: Bearer …`; kept like a key, never shown back |

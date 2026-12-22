@@ -537,6 +537,13 @@ export class DatabaseService {
     return this.prisma.mergePlan.findUnique({ where: { id } });
   }
 
+  /** The version the release plan gives a film that arrived as a WEB-DL (issue #237): null not one, or not chosen */
+  async getWebFilmVersion(uploadId: string): Promise<string | null> {
+    const web = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, select: { tmdbId: true } });
+    if (!web?.tmdbId) return null;
+    return (await this.prisma.publishPlanEntry.findUnique({ where: { tmdbId: web.tmdbId }, select: { version: true } }))?.version ?? null;
+  }
+
   // The plans an upload is a side of
   async getMergePlansOfUpload(uploadId: string): Promise<MergePlan[]> {
     return this.prisma.mergePlan.findMany({ where: { OR: [{ uploadAId: uploadId }, { uploadBId: uploadId }] } });

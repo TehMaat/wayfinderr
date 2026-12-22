@@ -141,6 +141,7 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `PublishPlanEntry` / `PublishPlanTorrent` | The plan: a film to release (TMDB id, status, version, note, its id in bookrr) and its .torrent files, by position (1 video, 2 Italian), each a `SourceTorrent` by info hash; its pair is a `MergePlan` |
 | `PublishSeries` / `PublishSeriesSeason` | The series of the plan (TMDB id, one by one or in packs, what its episodes do once ready) and the episodes of each season on TMDB (JSON), with its own choice between the two |
 | `PublishSeriesName` / `PublishSeriesFile` | The titles read in the file names, each tied to its TMDB series or ignored, and the files of the series folder: episode, service, their `Upload` once started; the files of a season pack share one, which lists them in `packFiles` (JSON) |
+| `PublishWebFilm` | The films that arrived as a WEB-DL, each with its `Upload`: title, year and TMDB id, the service of the file name, the signs of a disc found in the file |
 | `PublishBestResolution` / `PublishDiscSearch` | The best version found on Prowlarr of each film, and the last search of the full discs of a film |
 | `Setting` | Key/value: the session key, the access settings saved on the Access page, rip exclusions, merge choices, the publishing settings and options (`publish_*`) |
 

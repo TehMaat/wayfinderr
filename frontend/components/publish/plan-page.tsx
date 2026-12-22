@@ -18,6 +18,7 @@ import {
   Download,
   ExternalLink,
   FileUp,
+  Globe,
   ListChecks,
   Loader2,
   Merge,
@@ -75,8 +76,8 @@ const STATUS: Record<PlanStatus, { label: string; variant: NonNullable<BadgeProp
 
 /** Where its sources stand: sent to a client, or downloaded. */
 /** Whether a film went through Wayfinderr: a rip, an upload or a pair of its .torrent files. */
-const passedHere = (e: PlanEntry) => e.torrents.some((x) => x.rip || x.upload) || Boolean(e.merge?.pair || e.merge?.output);
-const working = (e: PlanEntry) => e.status === 'downloaded' || (e.status === 'doing' && e.torrents.length > 0) || e.torrents.some((x) => x.sentAt);
+const passedHere = (e: PlanEntry) => e.torrents.some((x) => x.rip || x.upload) || Boolean(e.web) || Boolean(e.merge?.pair || e.merge?.output);
+const working = (e: PlanEntry) => e.status === 'downloaded' || (e.status === 'doing' && e.torrents.length > 0) || (e.webDl && Boolean(e.web)) || e.torrents.some((x) => x.sentAt);
 
 /** The source of a film in words: "Saga: Harbor Collection". */
 function sourceLine(e: PlanEntry) {
@@ -136,28 +137,30 @@ function phasesOf(e: PlanEntry, x: PlanTorrent): Phase[] {
       : { label: t('Rip'), state: 'waiting', progress: 0, detail: t('only for discs') };
   }
 
-  let upload: Phase;
-  if (x.upload) {
-    const u = x.upload;
-    const href = uploadHref(u.id);
-    upload =
-      u.status === 'COMPLETED' || u.status === 'MERGED'
-        ? { label: t('Upload'), state: 'done', progress: 100, detail: u.server ?? '', href }
-        : u.status === 'FAILED'
-          ? { label: t('Upload'), state: 'error', progress: 0, detail: t('failed'), href }
-          : UPLOAD_ACTIVE.includes(u.status)
-            ? { label: u.status === 'UPLOADING' ? t('Upload · {pct}%', { pct: u.progress }) : t('Upload'), state: 'active', progress: u.progress, detail: u.server ?? t('queued'), href }
-            : { label: t('Upload'), state: 'waiting', progress: 0, detail: u.status.toLowerCase(), href };
-  } else {
-    upload = { label: t('Upload'), state: 'waiting', progress: 0, detail: t('to the server with more free space') };
-  }
-
-  const tracker: Phase =
-    e.status === 'done'
-      ? { label: t('On the tracker'), state: 'done', progress: 100, detail: t('done') }
-      : { label: t('On the tracker'), state: 'waiting', progress: 0, detail: t('then it becomes done by itself') };
-  return [download, rip, upload, tracker];
+  return [download, rip, uploadPhase(x.upload), trackerPhase(e)];
 }
+
+function uploadPhase(u: PlanTorrent['upload']): Phase {
+  if (!u) return { label: t('Upload'), state: 'waiting', progress: 0, detail: t('to the server with more free space') };
+  const href = uploadHref(u.id);
+  if (u.status === 'COMPLETED' || u.status === 'MERGED') return { label: t('Upload'), state: 'done', progress: 100, detail: u.server ?? '', href };
+  if (u.status === 'FAILED') return { label: t('Upload'), state: 'error', progress: 0, detail: t('failed'), href };
+  if (UPLOAD_ACTIVE.includes(u.status))
+    return { label: u.status === 'UPLOADING' ? t('Upload · {pct}%', { pct: u.progress }) : t('Upload'), state: 'active', progress: u.progress, detail: u.server ?? t('queued'), href };
+  return { label: t('Upload'), state: 'waiting', progress: 0, detail: u.status === 'PAUSED' ? t('Waits for you') : u.status.toLowerCase(), href };
+}
+
+const trackerPhase = (e: PlanEntry): Phase =>
+  e.status === 'done'
+    ? { label: t('On the tracker'), state: 'done', progress: 100, detail: t('done') }
+    : { label: t('On the tracker'), state: 'waiting', progress: 0, detail: t('then it becomes done by itself') };
+
+/** The three steps of a film made from a WEB-DL (issue #237): arrived, uploaded, on the tracker. */
+const webPhases = (e: PlanEntry, web: NonNullable<PlanEntry['web']>): Phase[] => [
+  { label: t('Arrived'), state: 'done', progress: 100, detail: ['WEB-DL', web.service].filter(Boolean).join(' · ') },
+  uploadPhase(web),
+  trackerPhase(e),
+];
 
 const STEP_BAR: Record<Step, string> = {
   done: 'bg-success',
@@ -169,7 +172,7 @@ const STEP_BAR: Record<Step, string> = {
 
 function Pipeline({ phases }: { phases: Phase[] }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-4">
+    <div className={cn('grid gap-3', phases.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4')}>
       {phases.map((p, i) => (
         <div key={i} className="min-w-0 space-y-1.5">
           <div className="relative h-1 overflow-hidden rounded-full bg-muted">
@@ -215,6 +218,7 @@ function WayfinderrLinks({ e, torrents, pair = true }: { e: PlanEntry; torrents:
     if (x.rip) links.push({ href: ripHref(x.rip.id), label: t('Rip') + role(x), title: x.name, icon: <Disc3 className="h-3.5 w-3.5" /> });
     if (x.upload) links.push({ href: uploadHref(x.upload.id), label: t('Upload') + role(x), title: x.upload.filename, icon: <UploadIcon className="h-3.5 w-3.5" /> });
   }
+  if (pair && e.web) links.push({ href: uploadHref(e.web.id), label: t('Upload'), title: e.web.filename, icon: <UploadIcon className="h-3.5 w-3.5" /> });
   const m = e.merge;
   if (pair && m?.pair) links.push({ href: `/merge/pairs/${m.pair.id}`, label: t('Merge'), title: t('The pair in Merge'), icon: <Merge className="h-3.5 w-3.5" /> });
   if (pair && m?.output) links.push({ href: uploadHref(m.output.id), label: t('Merged upload'), title: m.output.filename, icon: <UploadIcon className="h-3.5 w-3.5" /> });
@@ -446,6 +450,13 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
               </span>
             </Tooltip>
           )}
+          {e.webDl && (
+            <Tooltip content={t('Made from a WEB-DL: no .torrent, no rip and no merge')}>
+              <span className="inline-flex">
+                <Badge variant="outline">WEB-DL</Badge>
+              </span>
+            </Tooltip>
+          )}
           {!e.released && e.releaseDate && (
             <Badge variant="outline">
               <CalendarClock />
@@ -456,7 +467,7 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
 
           {open && !inWork && (
             <>
-              {e.torrents.length < 2 && (
+              {e.torrents.length < 2 && !e.webDl && (
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => file.current?.click()}>
                   {busy ? <Loader2 className="animate-spin" /> : <FileUp />}
                   {e.torrents.length === 0 ? t('Load .torrent…') : t('Second .torrent…')}
@@ -468,7 +479,7 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
                   {t('Download')}
                 </Button>
               )}
-              {e.torrents.length < 2 && searchEnabled && e.released && (
+              {e.torrents.length < 2 && !e.webDl && searchEnabled && e.released && (
                 <Button variant="outline" size="sm" onClick={() => actions.discs(e)}>
                   <Disc3 />
                   {t('Full Disc')}
@@ -505,13 +516,25 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
                   {t('Search on Prowlarr now')}
                 </DropdownMenuItem>
               )}
-              {inWork && e.torrents.length < 2 && (
+              {open && !e.webDl && e.torrents.length === 0 && (
+                <DropdownMenuItem onSelect={() => run(() => planApi.update(e.id, { webDl: true }))}>
+                  <Globe />
+                  {t('Make it from a WEB-DL')}
+                </DropdownMenuItem>
+              )}
+              {open && e.webDl && !e.web && (
+                <DropdownMenuItem onSelect={() => run(() => planApi.update(e.id, { webDl: false }))}>
+                  <Disc3 />
+                  {t('Make it from a disc')}
+                </DropdownMenuItem>
+              )}
+              {inWork && !e.webDl && e.torrents.length < 2 && (
                 <DropdownMenuItem onSelect={() => file.current?.click()}>
                   <FileUp />
                   {t('Load another .torrent…')}
                 </DropdownMenuItem>
               )}
-              {inWork && (
+              {inWork && !e.webDl && (
                 <DropdownMenuItem onSelect={() => actions.send(e)}>
                   <Send />
                   {t('Send to a client again…')}
@@ -534,7 +557,7 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
-              {e.status !== 'downloaded' && open && (
+              {e.status !== 'downloaded' && open && !e.webDl && (
                 <DropdownMenuItem onSelect={() => setStatus('downloaded')}>
                   <Download />
                   {t('Mark downloaded')}
@@ -579,6 +602,19 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
         </>
       )}
       {inWork && !merge && e.torrents[0] && <Pipeline phases={phasesOf(e, e.torrents[0])} />}
+
+      {inWork && e.webDl && e.web && (
+        <>
+          <Pipeline phases={webPhases(e, e.web)} />
+          {e.web.message && (
+            <p className="flex items-start gap-1.5 text-sm text-warning">
+              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              {tr(e.web.message)}
+            </p>
+          )}
+        </>
+      )}
+      {!inWork && open && e.webDl && <p className="text-sm text-muted-foreground">{t('It starts on its own when its WEB-DL arrives in the watch folder.')}</p>}
 
       {!inWork && open && e.torrents.length > 0 && (
         <div className="space-y-1.5">
@@ -900,7 +936,7 @@ export function PlanPage() {
             </Section>
           )}
           {toDo.length > 0 && (
-            <Section title={t('To do ({n})', { n: toDo.length })} hint={t('Load the .torrent of the source (two for a merge) and send it to a client')}>
+            <Section title={t('To do ({n})', { n: toDo.length })} hint={t('Load the .torrent of the source (two for a merge) and send it to a client, or make the film from a WEB-DL')}>
               {toDo.map(card)}
             </Section>
           )}

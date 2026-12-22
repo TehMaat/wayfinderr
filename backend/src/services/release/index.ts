@@ -137,7 +137,7 @@ export interface Proposal {
   releaseTag: string | null;
   hasTrackerCommand: boolean;
   target: { name: string; local: boolean };
-  // An episode or a pack (issues #236 and #244): the whole name from its template, and what the file does not give
+  // An episode, a pack or a WEB-DL film (issues #236, #244 and #237): the whole name from its template, and what the file does not give
   episode: WebName | null;
 }
 
@@ -165,7 +165,7 @@ interface Run {
   savedAt: number;
   status: 'RUNNING' | 'NEEDS_INPUT';
   prompt: Prompt | null;
-  tmdbId: number | null; // the rip's: answers the TMDB question once on its own
+  tmdbId: number | null; // the rip's or the WEB-DL film's: answers the TMDB question once on its own
   tmdbAnswered: boolean;
   skipped: boolean;
   quit: boolean;
@@ -458,11 +458,22 @@ class ReleaseManager extends EventEmitter {
   // The same for the re-uploads with their .torrent already made, beside the other queue
   private reuploads = new Map<string, Promise<void>>();
   private stopped = false;
-  /** The name of an episode from its template, null for a film (modules/publish/series.ts) */
-  private episodeName: (uploadId: string, analysis: ReleaseAnalysis, tag: string) => Promise<WebName | null> = async () => null;
+  /** The name of an episode or of a WEB-DL film from its template, null for the others (modules/publish) */
+  private episodeName: (upload: Upload, analysis: ReleaseAnalysis, tag: string) => Promise<WebName | null> = async () => null;
 
   setEpisodeName(name: typeof this.episodeName) {
     this.episodeName = name;
+  }
+
+  /** The TMDB id of a WEB-DL film: like the one of a rip, it answers the tracker command (issue #237) */
+  private webFilmId: (uploadId: string) => Promise<number | null> = async () => null;
+
+  setWebFilmId(id: typeof this.webFilmId) {
+    this.webFilmId = id;
+  }
+
+  private async filmIdOf(upload: Upload): Promise<number | null> {
+    return (await db.getRipByOutputFile(upload.filepath))?.tmdbId ?? (await this.webFilmId(upload.id));
   }
 
   /**
@@ -755,7 +766,7 @@ class ReleaseManager extends EventEmitter {
       releaseTag: server.releaseTag,
       hasTrackerCommand: Boolean(commandOf(upload, server)),
       target: { name: server.name, local: server.local },
-      episode: await this.episodeName(upload.id, analysis, server.releaseTag ?? ''),
+      episode: await this.episodeName(upload, analysis, server.releaseTag ?? ''),
     };
   }
 
@@ -764,18 +775,18 @@ class ReleaseManager extends EventEmitter {
     if (!isDetailed(media)) throw new ReleaseError('Open the rename dialog first: the media details are missing');
     const analysis = analyze(media);
     const extension = path.posix.extname(upload.filename).slice(1) || 'mkv';
-    const episode = await this.episodeName(upload.id, analysis, server.releaseTag ?? '');
+    const episode = await this.episodeName(upload, analysis, server.releaseTag ?? '');
     if (episode) {
       const folder = cleanName(flags.name ?? episode.name);
       const pack = packOf(upload);
-      if (!pack) return { analysis, filename: `${folder}.${extension}`, folder, episode: true, pack: null, error: webNameProblem(folder) };
+      if (!pack) return { analysis, filename: `${folder}.${extension}`, folder, episode: true, pack: null, error: webNameProblem(folder, episode.film ? 'film' : 'episode') };
       // Each file as the template says; with the name typed by hand, as that one
       const names = pack.map((f, i) => {
         const name = folder === episode.name && episode.files ? episode.files[i] : packFileName(folder, f.code);
         return { ...f, name: `${name}${path.posix.extname(f.path) || '.mkv'}` };
       });
       const twice = names.find((f, i) => names.findIndex((o) => o.name.toLowerCase() === f.name.toLowerCase()) !== i);
-      const error = webNameProblem(folder, true) ?? (twice ? `Two files of the pack would have the same name: ${twice.name}` : null);
+      const error = webNameProblem(folder, 'pack') ?? (twice ? `Two files of the pack would have the same name: ${twice.name}` : null);
       return { analysis, filename: folder, folder, episode: true, pack: names, error };
     }
     const filename = buildReleaseName(flags, analysis, extension, server.releaseTag);
@@ -947,13 +958,13 @@ class ReleaseManager extends EventEmitter {
   }
 
   /**
-   * An episode takes the name of its template without asking (issue #236): the user chose what
+   * An episode or a WEB-DL film takes the name of its template without asking (issues #236, #237): the user chose what
    * happens to it, and pauses it to look first. A name that lacks something is left to the user.
    */
   async confirmEpisode(uploadId: string, local = false): Promise<Upload> {
     const { upload, server } = await this.load(uploadId, local);
-    const episode = await this.episodeName(uploadId, analyze(await this.media(upload, server)), server.releaseTag ?? '');
-    if (!episode) throw new ReleaseError('Not an episode of the series');
+    const episode = await this.episodeName(upload, analyze(await this.media(upload, server)), server.releaseTag ?? '');
+    if (!episode) throw new ReleaseError('This file has no name from a template');
     if (episode.missing.length) throw new ReleaseError(`The release name lacks ${episode.missing.join(', ')}: check it`, 409, 'incomplete');
     if (episode.others?.length) {
       throw new ReleaseError(`The episodes of the pack are not all alike, check its name: ${episode.others.slice(0, 3).join('; ')}`, 409, 'incomplete');
@@ -1117,8 +1128,8 @@ class ReleaseManager extends EventEmitter {
   }
 
   /**
-   * A finished upload: on a server with releaseAuto, the name is asked right away. An episode
-   * takes the one of its template, and is asked only when that cannot be used.
+   * A finished upload: on a server with releaseAuto, the name is asked right away. An episode or
+   * a WEB-DL film takes the one of its template, and is asked only when that cannot be used.
    */
   async handleUploadCompleted(uploadId: string, episode = false): Promise<void> {
     if (this.runs.has(uploadId)) return;
@@ -1143,7 +1154,7 @@ class ReleaseManager extends EventEmitter {
     try {
       await this.confirmEpisode(uploadId);
     } catch (error) {
-      logger.warn({ uploadId, error: (error as Error).message }, 'The name of an episode is left to the user');
+      logger.warn({ uploadId, error: (error as Error).message }, 'The release name is left to the user');
       await this.update(uploadId, { releaseStatus: 'CONFIRM', releaseMessage: (error as Error).message });
     }
   }
@@ -1219,9 +1230,9 @@ class ReleaseManager extends EventEmitter {
     }
 
     logger.info({ uploadId, session, command }, 'Tracker command started');
-    const rip = await db.getRipByOutputFile(upload.filepath);
+    const filmId = await this.filmIdOf(upload);
     await this.update(uploadId, { releaseStatus: 'RUNNING', releaseStartedAt: new Date(), releaseOffset: 0, releaseLog: '' });
-    const run = this.newRun(upload, rip?.tmdbId ?? null);
+    const run = this.newRun(upload, filmId);
     this.attach(run, ssh, sftp);
     await this.follow(run);
   }
@@ -1362,9 +1373,9 @@ class ReleaseManager extends EventEmitter {
     // The rip's TMDB id answers the TMDB question once, without asking
     if (prompt?.kind === 'tmdb' && run.tmdbId && !run.tmdbAnswered) {
       run.tmdbAnswered = true;
-      logger.info({ uploadId: run.uploadId, tmdbId: run.tmdbId }, 'Answering the TMDB question with the rip\'s id');
+      logger.info({ uploadId: run.uploadId, tmdbId: run.tmdbId }, 'Answering the TMDB question with the id of the film');
       await this.sendKeys(run, String(run.tmdbId));
-      run.log = appendOutput(run.log, `${run.tmdbId}    [answered by Wayfinderr: the rip's TMDB id]\n`);
+      run.log = appendOutput(run.log, `${run.tmdbId}    [answered by Wayfinderr: the film's TMDB id]\n`);
       run.lastOutputAt = Date.now();
       this.emitOutput(run);
       return;
@@ -1458,8 +1469,7 @@ class ReleaseManager extends EventEmitter {
           await this.update(upload.id, { releaseStatus: 'FAILED', releaseMessage: 'The server no longer exists' });
           continue;
         }
-        const rip = await db.getRipByOutputFile(upload.filepath);
-        const run = this.newRun(upload, rip?.tmdbId ?? null);
+        const run = this.newRun(upload, await this.filmIdOf(upload));
         run.tmdbAnswered = true; // already asked before the restart, maybe answered
         logger.info({ uploadId: upload.id }, 'Following the tracker command again');
         this.chains.set(targetId, this.follow(run).catch(() => undefined));

@@ -33,11 +33,14 @@ import publishRoutes, { IMPORT_PATHS } from './routes/publish.js';
 import { publish } from './modules/publish/service.js';
 import { planService } from './modules/publish/planService.js';
 import { seriesProblem, seriesService, seriesWatcher } from './modules/publish/series.js';
+import { webFilms } from './modules/publish/webFilms.js';
 import sourceTorrentRoutes from './routes/sourceTorrents.js';
 import logRoutes from './routes/logs.js';
 import { logs } from './services/logs/index.js';
 import { sourceTorrents } from './services/sourceTorrents.js';
 import { releaseManager } from './services/release/index.js';
+import { releaseVersionOf } from './services/release/versionSources.js';
+import type { MediaInfo } from './types/index.js';
 import { mergeActive } from './services/merge/index.js';
 import { checkHold, HoldDecision } from './services/merge/hold.js';
 import { twinFetcher } from './services/merge/twinFetch.js';
@@ -223,9 +226,10 @@ jobQueue.on('upload-completed', ({ uploadId }) => {
 });
 
 const uploadCompleted = async (uploadId: string) => {
-  const episode = await isEpisode(uploadId);
+  // Its name comes from a template: an episode, or a WEB-DL film (issue #237)
+  const episode = await isWebDl(uploadId);
   // Uploaded: the source torrent can go; for a merged file, the ones of both its inputs. An
-  // episode has none (issue #236)
+  // episode and a WEB-DL film have none (issue #236)
   if (!episode) {
     torrentCleanup
       .handleUploadCompleted(uploadId)
@@ -237,14 +241,25 @@ const uploadCompleted = async (uploadId: string) => {
     .catch((error) => logger.error({ uploadId, error }, 'Release setup failed'));
 };
 
-const isEpisode = (uploadId: string) =>
-  seriesService.isEpisode(uploadId).catch((error: Error) => {
-    logger.error({ uploadId, error: error.message }, 'Cannot tell whether an upload is an episode');
+const isWebDl = async (uploadId: string) => {
+  try {
+    return (await seriesService.isEpisode(uploadId)) || (await webFilms.isWebFilm(uploadId));
+  } catch (error) {
+    logger.error({ uploadId, error: (error as Error).message }, 'Cannot tell whether an upload is a WEB-DL');
     return false;
-  });
+  }
+};
 
-// The episodes of the series (issue #236): their name comes from its template
-releaseManager.setEpisodeName((uploadId, analysis, tag) => seriesService.releaseName(uploadId, analysis, tag));
+// The episodes of the series (issue #236) and the WEB-DL films (issue #237): their name comes from its template
+releaseManager.setEpisodeName(
+  async (upload, analysis, tag) =>
+    (await seriesService.releaseName(upload.id, analysis, tag)) ??
+    (await webFilms.releaseName(upload.id, analysis, tag, (await releaseVersionOf(upload)).version ?? ''))
+);
+releaseManager.setWebFilmId((uploadId) => webFilms.tmdbIdOf(uploadId));
+webFilms.on('plan', () => broadcast({ type: 'publish-plan' }));
+webFilms.on('paused', ({ uploadId }) => broadcast({ type: 'upload-paused', uploadId }));
+webFilms.on('rip', ({ uploadId, filepath }) => void goOn(uploadId, filepath));
 seriesService.on('changed', () => broadcast({ type: 'publish-series' }));
 seriesService.on('detected', (event) => broadcast({ type: 'upload-detected', ...event }));
 seriesService.on('paused', ({ uploadId }) => broadcast({ type: 'upload-paused', uploadId }));
@@ -259,7 +274,7 @@ releaseManager.on('release-updated', ({ uploadId, releaseStatus, prompt, linked 
 // release goes on there (no new name asked)
 releaseManager.on('released-locally', async ({ uploadId }) => {
   broadcast({ type: 'released-locally', uploadId });
-  if (await isEpisode(uploadId)) return;
+  if (await isWebDl(uploadId)) return;
   torrentCleanup
     .handleUploadCompleted(uploadId)
     .catch((error) => logger.error({ uploadId, error }, 'Torrent cleanup failed'));
@@ -364,9 +379,9 @@ const handHold = async (upload: Upload): Promise<{ decision: HoldDecision; planI
 /**
  * With merging on, holds the upload instead of queueing it: when it was decided by hand
  * (handHold), else when it has no Italian audio or a twin of the same film is around
- * (services/merge/hold.ts). True when held.
+ * (services/merge/hold.ts). `byHandOnly`: only the first of the two. True when held.
  */
-const holdForMerge = async (uploadId: string): Promise<boolean> => {
+const holdForMerge = async (uploadId: string, byHandOnly = false): Promise<boolean> => {
   if (!mergeActive()) return false;
   const upload = await db.getUploadById(uploadId);
   if (!upload) return false;
@@ -378,7 +393,7 @@ const holdForMerge = async (uploadId: string): Promise<boolean> => {
   });
   const hold: HoldDecision | null =
     byHand?.decision ??
-    (await checkHold(upload).catch((error: Error) => {
+    (byHandOnly ? null : await checkHold(upload).catch((error: Error) => {
       // Never uploaded for a search that failed: held, with the reason
       logger.error({ uploadId, error }, 'Merge twin search failed');
       return { kind: 'POSSIBLE_TWIN' as const, message: `Could not look for a twin: ${error.message}` };
@@ -398,6 +413,40 @@ const holdForMerge = async (uploadId: string): Promise<boolean> => {
       .pairIfArrived(byHand.planId)
       .catch((error) => logger.error({ uploadId, planId: byHand.planId, error }, 'Planned pair failed'));
   }
+  return true;
+};
+
+const enqueue = async (uploadId: string, filepath: string) => {
+  await jobQueue.enqueueUpload({ uploadId, filepath });
+  broadcast({ type: 'upload-queued', uploadId, queueSize: jobQueue.getQueueSize() });
+};
+
+/** A film that is not a WEB-DL after all (issue #237): where the file of a rip goes. */
+const goOn = async (uploadId: string, filepath: string) => {
+  try {
+    if (!(await holdForMerge(uploadId))) await enqueue(uploadId, filepath);
+  } catch (error) {
+    logger.error({ uploadId, error }, 'Failed to go on with a file');
+    await db.updateUpload(uploadId, { status: 'FAILED', error: (error as Error).message }).catch(() => undefined);
+    broadcast({ type: 'upload-failed', uploadId });
+  }
+};
+
+/**
+ * A WEB-DL film (issue #237) goes where its setting says: no Italian or twin is looked for, but
+ * what was decided by hand (a planned pair, "Hold every new file") still holds it. True when the
+ * file is one, and has gone its way.
+ */
+const webFilmArrived = async (uploadId: string, media: MediaInfo): Promise<boolean> => {
+  const upload = await db.getUploadById(uploadId);
+  if (!upload || !config.PUBLISH.ENABLED || (await db.getRipByOutputFile(upload.filepath))) return false;
+  // Whatever goes wrong with its name, a file goes on as before
+  const recognized = await webFilms.recognize(uploadId, upload.filename, media).catch((error: Error) => {
+    logger.error({ uploadId, filename: upload.filename, error: error.message }, 'Cannot tell whether a file is a WEB-DL film');
+    return false;
+  });
+  if (!recognized) return false;
+  if (!(await holdForMerge(uploadId, true))) await webFilms.decide(uploadId);
   return true;
 };
 
@@ -469,22 +518,13 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
     if (mergedFrom) {
       await mergePairs.setOutputUpload(mergedFrom.id, upload.id);
       if (await mergePairs.holdMergedFile(upload.id)) return;
+    } else if (existingUploadId === undefined && (await webFilmArrived(upload.id, mediaInfo))) {
+      return;
     } else if (await holdForMerge(upload.id)) {
       // Merging on: a file without Italian audio, or one with a twin around, waits for a merge
       return;
     }
-
-    // Enqueue for upload
-    await jobQueue.enqueueUpload({
-      uploadId: upload.id,
-      filepath: event.filepath,
-    });
-
-    broadcast({
-      type: 'upload-queued',
-      uploadId: upload.id,
-      queueSize: jobQueue.getQueueSize(),
-    });
+    await enqueue(upload.id, event.filepath);
   } catch (error) {
     logger.error({ event, error }, 'Failed to process detected file');
     if (uploadId) {
@@ -618,7 +658,7 @@ const startServer = async () => {
     for (const upload of await db.getUploadsByStatus('PENDING')) {
       if (!upload.mediaInfo) continue;
       if (await mergePairs.isMergeOutput(upload.filepath)) await mergePairs.holdMergedFile(upload.id);
-      else await holdForMerge(upload.id);
+      else if (!(await webFilmArrived(upload.id, JSON.parse(upload.mediaInfo) as MediaInfo))) await holdForMerge(upload.id);
     }
 
     // Held files ripped again whose new file came while the backend was down (issue #184)

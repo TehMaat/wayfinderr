@@ -6,6 +6,7 @@
  * - the upload itself, by hand (or the last name confirmed in the rename dialog): it wins;
  * - its rip, chosen on the Rips page;
  * - its source .torrent, sent by the release plan with the film's version;
+ * - its film in the release plan, for a WEB-DL (issue #237);
  * - its merge plan (made by the release plan), and for a merged file the versions of its two files.
  *
  * When those agree the version is theirs; when they disagree nothing wins: the
@@ -16,7 +17,7 @@ import { sameVersion, versionTag } from './name.js';
 
 export const MAX_VERSION = 60;
 
-export type VersionOrigin = 'upload' | 'rip' | 'torrent' | 'plan' | 'merge';
+export type VersionOrigin = 'upload' | 'rip' | 'torrent' | 'plan' | 'merge' | 'film';
 
 export interface VersionSource {
   origin: VersionOrigin;

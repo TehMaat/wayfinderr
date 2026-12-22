@@ -13,6 +13,8 @@ import { HoldError, MANUAL_MESSAGE, manualHolds } from '../services/merge/manual
 import { mergePlans } from '../services/merge/plans.js';
 import { PlanError } from '../modules/publish/plan.js';
 import { seriesService } from '../modules/publish/series.js';
+import { webFilms } from '../modules/publish/webFilms.js';
+import type { WebFilmView } from '../modules/publish/webFilmService.js';
 import { packOf } from '../services/pack.js';
 import { parseVersion } from '../services/release/version.js';
 import { withReleaseVersion } from '../services/release/versionSources.js';
@@ -64,13 +66,15 @@ const ripAgainOf = async (ripId: string | null) => {
  * its twin on another machine with the copy of it, if any (issue #85), and its rip when it is
  * held and ripped again (issue #184)
  */
-const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T, episodes: Set<string>) => ({
+const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T, episodes: Set<string>, web: Map<string, WebFilmView>) => ({
   ...(await withReleaseVersion(upload)),
   // A season pack (issue #244): its files, without what was read of each
   packFiles: undefined,
   pack: packOf(upload)?.map(({ name, size, code, italian }) => ({ name, size, code, italian })) ?? null,
   // An episode or a pack: no source torrent, and its TMDB id is the one of a series
   series: episodes.has(upload.id),
+  // A film that arrived as a WEB-DL (issue #237): what its name says
+  web: web.get(upload.id) ?? null,
   localFile: !packOf(upload) && (await canDownload(upload.filepath, downloadRoots(), downloadExcluded())),
   holdTwin: parseRemoteTwin(upload.holdTwin),
   twinFetch: twinFetcher.state(upload.id),
@@ -92,8 +96,9 @@ router.get('/', async (req: Request, res: Response) => {
     const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
 
     const { uploads, total } = await db.getUploads(limit, offset);
-    const episodes = await seriesService.episodesOf(uploads.map((u) => u.id));
-    res.json({ uploads: await Promise.all(uploads.map((u) => asApi(u, episodes))), total, limit, offset });
+    const ids = uploads.map((u) => u.id);
+    const [episodes, web] = [await seriesService.episodesOf(ids), await webFilms.viewsOf(ids)];
+    res.json({ uploads: await Promise.all(uploads.map((u) => asApi(u, episodes, web))), total, limit, offset });
   } catch (error) {
     logger.error(error, 'Failed to fetch uploads');
     res.status(500).json({ error: 'Failed to fetch uploads' });
@@ -118,7 +123,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
-    res.json(await asApi(upload, await seriesService.episodesOf([upload.id])));
+    res.json(await asApi(upload, await seriesService.episodesOf([upload.id]), await webFilms.viewsOf([upload.id])));
   } catch (error) {
     logger.error(error, 'Failed to fetch upload');
     res.status(500).json({ error: 'Failed to fetch upload' });
@@ -511,20 +516,31 @@ router.get('/:id/torrent/file', async (req: Request, res: Response) => {
   }
 });
 
-// POST upload an episode of the plan that is paused (issue #236); released on this machine instead: /release?local=1
-router.post('/:id/paused/upload', async (req: Request, res: Response) => {
+const webDl = (work: (req: Request) => Promise<unknown>, what: string) => async (req: Request, res: Response) => {
   try {
-    await seriesService.upload(req.params.id);
+    await work(req);
     res.json(await db.getUploadById(req.params.id));
   } catch (error) {
     if (error instanceof PlanError) {
       res.status(error.status).json({ error: error.message });
       return;
     }
-    logger.error({ uploadId: req.params.id, error }, 'Failed to upload a paused episode');
-    res.status(500).json({ error: 'Failed to upload the episode' });
+    logger.error({ uploadId: req.params.id, error }, `Failed to ${what}`);
+    res.status(500).json({ error: `Failed to ${what}` });
   }
-});
+};
+
+// POST upload an episode of the plan (issue #236) or a WEB-DL film (issue #237) that is paused; released on this machine instead: /release?local=1
+router.post(
+  '/:id/paused/upload',
+  webDl(async ({ params: { id } }) => ((await webFilms.isWebFilm(id)) ? webFilms.upload(id) : seriesService.upload(id)), 'upload the paused file')
+);
+
+// PUT the service of a WEB-DL film: { service } (a name or a tag of the table)
+router.put('/:id/web', webDl((req) => webFilms.setService(req.params.id, req.body?.service), 'set the service'));
+
+// DELETE a paused film is not a WEB-DL: it goes on as the file of a rip
+router.delete('/:id/web', webDl((req) => webFilms.notWebDl(req.params.id), 'go on with the file'));
 
 // POST hold for a merge by hand a file not on a server yet (PENDING, QUEUED, FAILED, SKIPPED,
 // CANCELLED): out of the upload queue, then HELD with holdKind MANUAL

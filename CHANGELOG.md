@@ -4,6 +4,18 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-22
+
+### New
+
+- **Films from a WEB-DL**: a film that arrives ready in the watch folder, named `Title_year.Service.mkv` (a template you can change), is told from the ripped ones, renamed with a WEB-DL release name (`Title.2021.1080p.NF.WEB-DL…-TAG`, a template too) and then uploaded, released locally or kept for you. If the file has the signs of a disc (MakeMKV, TrueHD, DTS, PGS, a very high bitrate) it waits and says which; a service that is not in the table is asked with the release name. The ripped films do not change (#237).
+- **Plan**: a film can be marked *Make it from a WEB-DL*: no .torrent, rip or merge, only its arrival, its upload and the tracker. A film of the plan is marked by itself when its WEB-DL arrives (#237).
+- **Settings**: a *WEB-DL films* tab with the names, the services (the same table as the series) and what a film does once ready; a file name can be tried before saving. Also `FILM_WEB_FILE_NAME`, `FILM_WEB_RELEASE_NAME` and `FILM_WEB_AFTER` (#237).
+
+### Upgrade notes
+
+- With the publishing module on, a file of the watch folder that ends with a streaming service (`….Amazon.mkv`) is now taken for a WEB-DL. To set the new options in `.env` take the new `docker-compose.yml`. A migration adds a table and a column (#237).
+
 ## [0.80.0] - 2026-12-22
 
 ### New

@@ -15,12 +15,14 @@ const fakeDb = (data: {
   pairs?: Record<string, { id: string; uploadAId: string; uploadBId: string }[]>;
   planOfPair?: Record<string, { version: string | null; origin: string | null }>;
   uploads?: Record<string, Upload>;
+  webFilms?: Record<string, string>;
 }) => {
   mock.method(db, 'getRipsByOutputFile', async (f: string) => data.rips?.[f] ?? []);
   mock.method(db, 'getSourceTorrentVersion', async (h: string) => data.torrents?.[h] ?? null);
   mock.method(db, 'getMergePlansOfUpload', async (id: string) => data.plans?.[id] ?? []);
   mock.method(db, 'getMergePairsByOutputUpload', async (id: string) => data.pairs?.[id] ?? []);
   mock.method(db, 'getMergePlanByPairId', async (id: string) => data.planOfPair?.[id] ?? null);
+  mock.method(db, 'getWebFilmVersion', async (id: string) => data.webFilms?.[id] ?? null);
   mock.method(db, 'getUploadById', async (id: string) => data.uploads?.[id] ?? null);
 };
 
@@ -65,6 +67,12 @@ test("a merged file: its plan's version and its two files'", async () => {
     v.sources.map((s) => s.origin),
     ['plan', 'merge']
   );
+});
+
+test('a WEB-DL film: the version of its film in the plan', async () => {
+  fakeDb({ webFilms: { u1: 'Extended' } });
+  const v = await releaseVersionOf(upload({}));
+  assert.deepEqual([v.version, v.origin, v.toChoose], ['Extended', 'film', false]);
 });
 
 test('nothing chosen anywhere: no version', async () => {

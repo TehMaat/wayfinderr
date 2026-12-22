@@ -911,7 +911,7 @@ For a file already renamed on the server and uploaded to the tracker (before Way
 | `remotePath` | Where the file is on the server (set once uploaded, updated by the rename, by Link, and when the tracker command moved it: checked once it ends with `DONE`) |
 | `releaseStatus` | `null` · `CONFIRM` name to confirm · `RENAMED` (no tracker command) · `QUEUED` · `RUNNING` · `NEEDS_INPUT` the command waits on a question · `DONE` the tracker accepted it · `SKIPPED` duplicate skipped · `UNKNOWN` ended without a tracker answer · `FAILED` · `CANCELLED` |
 | `releaseName` | The file name after the rename |
-| `releasePrompt` | JSON `{ kind, text }` while `NEEDS_INPUT`: `kind` is `tmdb`, `duplicate`, `trailer` (Unit3Dup's questions) or `text` (an unfinished line ending like a question, after 15 s of silence). The TMDB question is answered on its own, once, with the rip's TMDB id |
+| `releasePrompt` | JSON `{ kind, text }` while `NEEDS_INPUT`: `kind` is `tmdb`, `duplicate`, `trailer` (Unit3Dup's questions) or `text` (an unfinished line ending like a question, after 15 s of silence). The TMDB question is answered on its own, once, with the TMDB id of the rip or of the WEB-DL film |
 | `releaseLog` | The command's output, cleaned, last 64 KB (only in `GET /api/uploads/:id`) |
 | `releaseMessage` | The outcome: the tracker's answer, or the error. Unit3Dup exits with 0 after a tracker error too, so its output decides |
 | `releaseStartedAt`, `releaseCompletedAt` | When the command started and ended |
@@ -1570,13 +1570,15 @@ GET /api/publish/plan
       "uploads": [],
       "others": [],
       "trackerUrl": "https://tracker.example.org/torrents?tmdbId=900901",
-      "suggestedVersion": ""
+      "suggestedVersion": "",
+      "webDl": false,
+      "web": null
     }
   ]
 }
 ```
 
-`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the torrents of others on the tracker, from the last check of sagas and lists.
+`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the torrents of others on the tracker, from the last check of sagas and lists. `webDl`: the film is made from a WEB-DL (#237); `web`: its upload once arrived, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` why it waits.
 
 ```
 GET    /api/publish/plan/films
@@ -1588,7 +1590,7 @@ DELETE /api/publish/plan/:id
 POST   /api/publish/plan/:id/search
 ```
 
-`films`: the TMDB ids of the films in the plan, whatever their status: `{ "tmdbIds": [900101, 900901] }`. `lookup`: a film before adding it, `q` a TMDB id, a themoviedb.org link or an IMDb id (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 for a series or a film TMDB does not know. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created with the film, 409 when it is there already; a film out already is searched on Prowlarr at once. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, 1 to 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, each optional; `version` `null` is not chosen, `""` none: it goes to the film's .torrent files, its pair and the uploads made from them. DELETE: 204, its .torrent files stay; its pair still waiting in Merge goes. `search`: 202, the film searched on Prowlarr now; 400 without Prowlarr.
+`films`: the TMDB ids of the films in the plan, whatever their status: `{ "tmdbIds": [900101, 900901] }`. `lookup`: a film before adding it, `q` a TMDB id, a themoviedb.org link or an IMDb id (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 for a series or a film TMDB does not know. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created with the film, 409 when it is there already; a film out already is searched on Prowlarr at once. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, 1 to 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, each optional; `version` `null` is not chosen, `""` none: it goes to the film's .torrent files, its pair and the uploads made from them. `"webDl": true` makes the film from a WEB-DL, 409 with .torrent files, which it then refuses. DELETE: 204, its .torrent files stay; its pair still waiting in Merge goes. `search`: 202, the film searched on Prowlarr now; 400 without Prowlarr.
 
 ```
 POST   /api/publish/plan/:id/torrents?position=&name=&label=
@@ -1628,6 +1630,21 @@ POST /api/publish/plan/import
 ```
 
 Administrators only. **Body:** the same file of `POST /api/publish/missing/import`, up to 256 MB. The films of the plan are written again (found by their id in bookrr, else by TMDB id), their .torrent files kept as source .torrent files, the pairs bookrr planned in Merge linked again by the plan's id or the hashes of their two files; a film with two files and no pair has it planned now. It can be repeated. **Response:** 200 OK `{ "films": 10, "torrents": 7, "merges": 1, "best": 48, "missingFiles": 0, "toPair": 0 }`: `missingFiles` are .torrent files bookrr no longer had and Wayfinderr does not have either.
+
+### WEB-DL films
+
+The films that arrive ready ([Films from a WEB-DL](usage.md#films-from-a-web-dl)). Their upload has `web`: `{ "title": "Il Faro Spento", "year": 2021, "tmdbId": 900909, "service": "Amazon", "tag": "AMZN", "signs": "" }`, `null` for the others; `tag` is `""` when the service is not in the table, `signs` lists the signs of a disc (`MakeMKV, PGS`). One that waits is `PAUSED`, with the reason in `holdMessage`.
+
+```
+POST   /api/uploads/:id/paused/upload
+PUT    /api/uploads/:id/web
+DELETE /api/uploads/:id/web
+POST   /api/publish/web-films/try
+```
+
+`paused/upload` sends a paused one to the queue. **Body (PUT):** `{ "service": "Amazon" }`, a name or a tag of the table: 400 otherwise, 404 for an upload that is not a WEB-DL film. `DELETE`: a paused one is not a WEB-DL, it goes on as a rip; 409 when it is not paused. The three answer with the upload. `try` (administrators): `{ "template": "…", "services": "Amazon = AMZN", "name": "…" }` reads a file name with settings not saved yet: `{ "film": { "title", "year", "service", "tag", "suffix" }, "error": "" }`.
+
+In the Release API a WEB-DL film has `episode: { "name", "missing", "film": { "service", "services" } }` in its proposal, and takes the whole name in the `name` field of the answers, as the episodes.
 
 ### Plan: the series
 

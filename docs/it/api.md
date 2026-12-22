@@ -911,7 +911,7 @@ Per un file già rinominato sul server e caricato sul tracker (prima che lo face
 | `remotePath` | Dove sta il file sul server (impostato dopo il caricamento, aggiornato dalla rinomina, da Link, e quando il comando del tracker l'ha spostato: si controlla quando finisce con `DONE`) |
 | `releaseStatus` | `null` · `CONFIRM` nome da confermare · `RENAMED` (nessun comando del tracker) · `QUEUED` · `RUNNING` · `NEEDS_INPUT` il comando aspetta una risposta · `DONE` il tracker l'ha accettato · `SKIPPED` doppione saltato · `UNKNOWN` finito senza risposta del tracker · `FAILED` · `CANCELLED` |
 | `releaseName` | Il nome del file dopo la rinomina |
-| `releasePrompt` | JSON `{ kind, text }` mentre è `NEEDS_INPUT`: `kind` è `tmdb`, `duplicate`, `trailer` (le domande di Unit3Dup) o `text` (una riga non finita che termina come una domanda, dopo 15 s di silenzio). Alla domanda su TMDB si risponde da soli, una volta, con l'id TMDB del rip |
+| `releasePrompt` | JSON `{ kind, text }` mentre è `NEEDS_INPUT`: `kind` è `tmdb`, `duplicate`, `trailer` (le domande di Unit3Dup) o `text` (una riga non finita che termina come una domanda, dopo 15 s di silenzio). Alla domanda su TMDB si risponde da soli, una volta, con l'id TMDB del rip o del film WEB-DL |
 | `releaseLog` | L'uscita del comando, ripulita, ultimi 64 KB (solo in `GET /api/uploads/:id`) |
 | `releaseMessage` | Il risultato: la risposta del tracker, o l'errore. Unit3Dup esce con 0 anche dopo un errore del tracker, quindi decide la sua uscita |
 | `releaseStartedAt`, `releaseCompletedAt` | Quando il comando è partito e finito |
@@ -1570,14 +1570,16 @@ GET /api/publish/plan
       "uploads": [],
       "others": [],
       "trackerUrl": "https://tracker.example.org/torrents?tmdbId=900901",
-      "suggestedVersion": ""
+      "suggestedVersion": "",
+      "webDl": false,
+      "web": null
     }
   ]
 }
 ```
 
 
-`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: i torrent di altri sul tracker, dall'ultimo controllo di saghe e liste.
+`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: i torrent di altri sul tracker, dall'ultimo controllo di saghe e liste. `webDl`: il film si fa da un WEB-DL (#237); `web`: il suo caricamento quando è arrivato, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` perché aspetta.
 
 ```
 GET    /api/publish/plan/films
@@ -1589,7 +1591,7 @@ DELETE /api/publish/plan/:id
 POST   /api/publish/plan/:id/search
 ```
 
-`films`: gli id TMDB dei film nel piano, in qualunque stato: `{ "tmdbIds": [900101, 900901] }`. `lookup`: un film prima di aggiungerlo, `q` un id TMDB, un link di themoviedb.org o un id IMDb (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 per una serie o un film che TMDB non conosce. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created con il film, 409 quando c'è già; un film già uscito si cerca subito su Prowlarr. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, da 1 a 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, ognuno facoltativo; `version` `null` è non scelta, `""` nessuna: va ai .torrent del film, alla sua coppia e ai caricamenti fatti da lì. DELETE: 204, i suoi .torrent restano; la sua coppia ancora in attesa in Merge se ne va. `search`: 202, il film cercato su Prowlarr adesso; 400 senza Prowlarr.
+`films`: gli id TMDB dei film nel piano, in qualunque stato: `{ "tmdbIds": [900101, 900901] }`. `lookup`: un film prima di aggiungerlo, `q` un id TMDB, un link di themoviedb.org o un id IMDb (`tt…`): `{ "movie": { "tmdbId": 900901, "title": "Lantern Bay", ... }, "inPlan": null, "best": { ... }, "uploads": [] }`; 400 per una serie o un film che TMDB non conosce. **Body (POST):** `{ "tmdb": "900901", "source": "", "sourceTitle": "", "note": "" }`: 201 Created con il film, 409 quando c'è già; un film già uscito si cerca subito su Prowlarr. **Body (bulk):** `{ "tmdbIds": [900101, 900102], "source": "saga", "sourceTitle": "Starfall Collection" }`, da 1 a 200: `{ "added": 2, "skipped": 0, "errors": [] }`. **Body (PUT):** `{ "status": "dropped", "note": "", "version": "Extended" }`, ognuno facoltativo; `version` `null` è non scelta, `""` nessuna: va ai .torrent del film, alla sua coppia e ai caricamenti fatti da lì. `"webDl": true` fa il film da un WEB-DL, 409 se ha dei .torrent, che poi rifiuta. DELETE: 204, i suoi .torrent restano; la sua coppia ancora in attesa in Merge se ne va. `search`: 202, il film cercato su Prowlarr adesso; 400 senza Prowlarr.
 
 ```
 POST   /api/publish/plan/:id/torrents?position=&name=&label=
@@ -1629,6 +1631,21 @@ POST /api/publish/plan/import
 ```
 
 Solo amministratori. **Body:** lo stesso file di `POST /api/publish/missing/import`, fino a 256 MB. I film del piano si riscrivono (ritrovati dal loro id in bookrr, altrimenti dall'id TMDB), i loro .torrent tenuti come .torrent sorgente, le coppie che bookrr aveva pianificato in Merge ricollegate dall'id del piano o dagli hash dei loro due file; un film con due file e nessuna coppia la ha pianificata adesso. Si può ripetere. **Risposta:** 200 OK `{ "films": 10, "torrents": 7, "merges": 1, "best": 48, "missingFiles": 0, "toPair": 0 }`: `missingFiles` sono i .torrent che bookrr non aveva più e che Wayfinderr non ha nemmeno.
+
+### Film WEB-DL
+
+I film che arrivano già pronti ([I film da un WEB-DL](usage.md#i-film-da-un-web-dl)). Il loro caricamento ha `web`: `{ "title": "Il Faro Spento", "year": 2021, "tmdbId": 900909, "service": "Amazon", "tag": "AMZN", "signs": "" }`, `null` per gli altri; `tag` è `""` quando il servizio non è nella tabella, `signs` elenca i segni di un disco (`MakeMKV, PGS`). Uno che aspetta è `PAUSED`, con il motivo in `holdMessage`.
+
+```
+POST   /api/uploads/:id/paused/upload
+PUT    /api/uploads/:id/web
+DELETE /api/uploads/:id/web
+POST   /api/publish/web-films/try
+```
+
+`paused/upload` ne manda in coda uno in pausa. **Body (PUT):** `{ "service": "Amazon" }`, un nome o un tag della tabella: 400 altrimenti, 404 per un caricamento che non è un film WEB-DL. `DELETE`: uno in pausa non è un WEB-DL, va avanti come un rip; 409 quando non è in pausa. I tre rispondono con il caricamento. `try` (amministratori): `{ "template": "…", "services": "Amazon = AMZN", "name": "…" }` legge un nome di file con impostazioni non ancora salvate: `{ "film": { "title", "year", "service", "tag", "suffix" }, "error": "" }`.
+
+Nella Release API un film WEB-DL ha `episode: { "name", "missing", "film": { "service", "services" } }` nella sua proposta, e prende il nome intero nel campo `name` delle risposte, come gli episodi.
 
 ### Piano: le serie
 

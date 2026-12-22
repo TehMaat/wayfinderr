@@ -32,6 +32,8 @@ import {
 } from '../modules/publish/gaps.js';
 import { ImportError, importMissing, parseMissingExport } from '../modules/publish/import.js';
 import { laddersOf } from '../modules/publish/ladder.js';
+import { NameTemplateError, parseServices } from '../modules/publish/episodeName.js';
+import { checkFilmTemplate, parseFilmName } from '../modules/publish/filmName.js';
 import { PlanError } from '../modules/publish/plan.js';
 import { parsePlanExport } from '../modules/publish/planImport.js';
 import { labelOf, MAX_TORRENT_FILE, planService } from '../modules/publish/planService.js';
@@ -511,6 +513,20 @@ router.post('/plan/refresh', async (req: Request, res: Response) => {
     res.status(202).json({ ok: true });
   } catch (error) {
     planFail(res, error, 'read the downloads');
+  }
+});
+
+// POST read a file name as the one of a WEB-DL film with the settings being typed, nothing saved
+// (issue #237): { template, services, name }
+router.post('/web-films/try', requireAdmin, (req: Request, res: Response) => {
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  try {
+    checkFilmTemplate(text(req.body?.template));
+    const film = parseFilmName(text(req.body?.name).trim(), text(req.body?.template), parseServices(text(req.body?.services)));
+    res.json({ film, error: film ? '' : 'The name does not follow the template' });
+  } catch (error) {
+    if (!(error instanceof NameTemplateError)) throw error;
+    res.json({ film: null, error: error.message });
   }
 });
 

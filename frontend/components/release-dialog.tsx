@@ -14,11 +14,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
 import { dismissRelease } from '@/lib/actions';
-import { releaseApi } from '@/lib/api';
+import { releaseApi, uploadsApi } from '@/lib/api';
 import { useAppStore, type ReleaseAnalysis, type ReleaseFlags, type ReleasePreview, type ReleaseProposal, type Upload } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { isTheatrical, versionLabel, versionOrigin } from '@/lib/release';
-import { t } from '@/lib/i18n';
+import { t, tr } from '@/lib/i18n';
 
 const OTHER = '__other';
 const CHOOSE = '__choose'; // the sources disagree: nothing selected until chosen
@@ -162,6 +162,21 @@ export function ReleaseDialog({
     return () => clearTimeout(timer);
   }, [proposal, title, year, versionChoice, customVersion, remux, theatrical, name, upload.id, local]);
 
+  // The service the name of a WEB-DL film did not say: kept, and the name made again with it (issue #237)
+  const pickService = async (service: string) => {
+    setPending(true);
+    try {
+      await uploadsApi.setWebService(upload.id, service);
+      const { data } = await releaseApi.proposal(upload.id, local);
+      setProposal(data);
+      setName(data.episode?.name ?? '');
+      void useAppStore.getState().refreshUpload(upload.id);
+    } catch (err) {
+      setPending(false);
+      setError(errorMessage(err));
+    }
+  };
+
   // Asked again each time the version changes
   useEffect(() => setTheatrical(null), [versionChoice, customVersion]);
 
@@ -250,13 +265,37 @@ export function ReleaseDialog({
               <SectionTitle>{t('Name')}</SectionTitle>
               {episode ? (
                 <div className="space-y-1.5">
+                  {episode.film && (
+                    <div className="space-y-1.5 pb-1.5">
+                      <Label htmlFor="release-service">{t('Service')}</Label>
+                      <Select id="release-service" value={episode.film.service} disabled={busy} onChange={(e) => pickService(e.target.value)}>
+                        {!episode.film.service && (
+                          <option value="" disabled>
+                            {t('Choose the service…')}
+                          </option>
+                        )}
+                        {/* Names with the same tag are one service */}
+                        {episode.film.services
+                          .filter((s, i, all) => all.findIndex((o) => o.tag === s.tag) === i)
+                          .map((s) => (
+                            <option key={s.tag} value={s.tag}>
+                              {s.name} · {s.tag}
+                            </option>
+                          ))}
+                      </Select>
+                    </div>
+                  )}
                   <Label htmlFor="release-name">{t('Release name')}</Label>
                   <Input id="release-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="font-mono text-xs" />
                   {episode.missing.length > 0 ? (
-                    <p className="text-xs text-warning">{t('Not found for the template: {list}. Complete the name by hand.', { list: episode.missing.join(', ') })}</p>
+                    <p className="text-xs text-warning">
+                      {episode.film && !episode.film.service
+                        ? t('Not found for the template: {list}. Choose the service, or complete the name by hand.', { list: episode.missing.join(', ') })
+                        : t('Not found for the template: {list}. Complete the name by hand.', { list: episode.missing.join(', ') })}
+                    </p>
                   ) : (
                     <p className="text-[11px] text-muted-foreground">
-                      {t('From the template of the series (Settings)')}
+                      {episode.film ? t('From the template of the WEB-DL films (Settings)') : t('From the template of the series (Settings)')}
                       {episode.files && ` · ${t('typed by hand, the files take it too, each with its episode')}`}
                     </p>
                   )}
@@ -440,7 +479,7 @@ export function ReleaseDialog({
         {versionMissing ? (
           <p className="text-sm text-warning">{t('Choose the version first')}</p>
         ) : (
-          preview?.error && <p className="text-sm text-destructive">{preview.error}</p>
+          preview?.error && <p className="text-sm text-destructive">{tr(preview.error)}</p>
         )}
         {error && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>

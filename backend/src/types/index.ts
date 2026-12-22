@@ -49,6 +49,7 @@ export interface ContainerInfo {
   duration: number | null; // seconds
   bitrate: number | null; // overall, bits per second
   chapters: number;
+  encoder?: string | null; // the program that wrote the file ("libmakemkv v1.17.8 …"); not kept before 0.81.0
 }
 
 export interface MediaInfo {

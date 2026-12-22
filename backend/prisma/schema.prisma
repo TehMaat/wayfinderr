@@ -75,7 +75,7 @@ model Upload {
   serverId             String?
   server               Server?  @relation(fields: [serverId], references: [id], onDelete: SetNull)
 
-  status               String   @default("PENDING")  // PENDING | QUEUED | UPLOADING | COMPLETED | FAILED | SKIPPED | CANCELLED | HELD | MERGED | PAUSED (an episode of the plan that waits for the user, holdMessage says why)
+  status               String   @default("PENDING")  // PENDING | QUEUED | UPLOADING | COMPLETED | FAILED | SKIPPED | CANCELLED | HELD | MERGED | PAUSED (an episode of the plan or a WEB-DL film that waits for the user, holdMessage says why)
   progress             Int      @default(0)          // 0-100
   progressBytes        BigInt   @default(0)          // Bytes uploaded
 
@@ -138,6 +138,8 @@ model Upload {
   holdKind             String?  // NO_ITALIAN | TWIN | POSSIBLE_TWIN | MANUAL (by hand, its rip, or "hold every new file") | PLANNED (a planned pair)
   holdMessage          String?  // why: the twin found, or what could not be searched
   holdTwin             String?  // JSON RemoteTwin: the twin in a client of another machine (issue #85, merge/remoteTwin.ts)
+  // A film that arrived as a WEB-DL (issue #237)
+  webFilm              PublishWebFilm?
   ripAgainId           String?  // held while its film is ripped again (issue #184): the rip (a join: its first part) whose new file it waits for
 
   createdAt            DateTime @default(now())
@@ -459,6 +461,8 @@ model PublishPlanEntry {
   releaseId     Int?      // the upload on the tracker (bookrr's id) that made it done
   version       String?   // the film's version for the release name: null not chosen, "" none
   mergePlanId   String?   // the pair of its two .torrent files
+  // Made from a WEB-DL (issue #237): no .torrent, rip nor merge. By hand, or once its file arrives
+  webDl         Boolean   @default(false)
   bookrrId      Int?      @unique // its id in bookrr, for an import done again
   doneAt        DateTime?
   downloadedAt  DateTime? // when its .torrent files were complete on a client
@@ -576,4 +580,21 @@ model PublishSeriesFile {
 
   @@index([nameKey])
   @@index([uploadId])
+}
+
+// A film that arrived ready as a WEB-DL (issue #237), told by its name: what the name says, and the
+// film it is. It goes with its upload
+model PublishWebFilm {
+  id        String   @id @default(cuid())
+  uploadId  String   @unique
+  upload    Upload   @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  title     String   // the one on TMDB once known, else as the file writes it
+  year      Int?
+  tmdbId    Int?     // null: not found, or more than one with that title
+  service   String   @default("") // as the file writes it: "Disney+"
+  suffix    String   @default("")
+  signs     String   @default("") // of a disc, found in the file: "MakeMKV, TrueHD"; "" when it agrees with the name
+  createdAt DateTime @default(now())
+
+  @@index([tmdbId])
 }

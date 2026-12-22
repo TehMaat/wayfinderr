@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, Package, RefreshCw, RotateCcw, Search, Square, Trash2, Upload as UploadIcon } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Disc3, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, Package, RefreshCw, RotateCcw, Search, Square, Trash2, Upload as UploadIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn } from '@/components/upload-actions';
 import { uploadsApi } from '@/lib/api';
-import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
+import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, notWebDl, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
 import {
   aspectLabel,
   audioCodecLabel,
@@ -40,7 +40,7 @@ import { PAIR_STATUS } from '@/lib/merge';
 import { tmdbUrl } from '@/lib/rips';
 import { useAppStore, type MergePair, type TorrentStatus, type Upload } from '@/lib/store';
 import { basename, cn, errorMessage, formatBitrate, formatBytes, formatDate, formatDuration, formatSpeed } from '@/lib/utils';
-import { t, tn } from '@/lib/i18n';
+import { t, tn, tr } from '@/lib/i18n';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -221,8 +221,8 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
   const inProgress = upload.status === 'PENDING' || upload.status === 'QUEUED' || upload.status === 'UPLOADING';
   const merging = upload.status === 'HELD' || upload.status === 'MERGED';
   if (
-    // The episodes of the series come from a program, not from a torrent (issue #236)
-    (upload.series && !upload.torrentStatus && !upload.torrentFileName) ||
+    // The episodes of the series and the WEB-DL films come from a program, not from a torrent (issues #236, #237)
+    ((upload.series || upload.web) && !upload.torrentStatus && !upload.torrentFileName) ||
     (upload.status !== 'COMPLETED' && !inProgress && !merging) ||
     (!upload.torrentStatus && !hasClients && !upload.torrentFileName)
   ) {
@@ -543,7 +543,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
       : null;
   const missing = missingInfo(upload);
   // The film the tracker command went on with, else the rip's
-  const tmdbId = upload.tmdbId ?? rip?.tmdbId ?? null;
+  const tmdbId = upload.tmdbId ?? upload.web?.tmdbId ?? rip?.tmdbId ?? null;
   const remotePath =
     upload.remotePath ?? (upload.server?.sshPath ? `${upload.server.sshPath.replace(/\/+$/, '')}/${upload.filename}` : null);
 
@@ -565,12 +565,13 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
             )}
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={upload.status} />
+              {upload.web && <Badge variant="outline">{['WEB-DL', upload.web.service].filter(Boolean).join(' · ')}</Badge>}
               <span className="text-xs text-muted-foreground tabular">
                 {upload.pack && `${tn(upload.pack.length, 'Pack of {n} file', 'Pack of {n} files')} · `}
                 {formatBytes(upload.size)}
               </span>
               {tmdbId && (
-                <Tooltip content={upload.series ? t('The series the tracker command went on with') : upload.tmdbId ? t('The film the tracker command went on with') : t('The film the disc was ripped as')}>
+                <Tooltip content={upload.series ? t('The series the tracker command went on with') : upload.tmdbId ? t('The film the tracker command went on with') : upload.web ? t('The film its name says') : t('The film the disc was ripped as')}>
                   <a
                     href={tmdbUrl(tmdbId, upload.series ? 'tv' : 'movie')}
                     target="_blank"
@@ -629,7 +630,13 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
 
       {upload.status === 'PAUSED' && (
         <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm sm:flex-row sm:items-center">
-          <p className="min-w-0 flex-1 break-words text-warning">{upload.holdMessage ?? t('Waits for you')}</p>
+          <p className="min-w-0 flex-1 break-words text-warning">{upload.holdMessage ? tr(upload.holdMessage) : t('Waits for you')}</p>
+          {upload.web?.signs && (
+            <Button size="sm" variant="outline" onClick={() => notWebDl(upload.id)}>
+              <Disc3 />
+              {t('It is a rip')}
+            </Button>
+          )}
           <Button size="sm" onClick={() => uploadPaused(upload.id)}>
             <UploadIcon />
             {upload.pack ? t('Upload the pack') : t('Upload it')}

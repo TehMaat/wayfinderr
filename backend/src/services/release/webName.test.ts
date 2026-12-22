@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MediaInfo } from '../../types/index.js';
 import { analyze } from './name.js';
-import { buildPackName, buildWebName, checkWebName, cleanName, DEFAULT_WEB_NAME, packFileName, WebNameError, WebNameOf, webNameProblem } from './webName.js';
+import { buildPackName, buildWebName, checkWebName, cleanName, DEFAULT_FILM_WEB_NAME, DEFAULT_WEB_NAME, FilmNameOf, packFileName, WebNameError, WebNameOf, webNameProblem } from './webName.js';
 
 const media = (over: { hdr?: string; codec?: string; width?: number; height?: number; audio?: object[]; subtitles?: string[] } = {}) =>
   ({
@@ -95,10 +95,44 @@ describe('the release name of a season pack (issue #244)', () => {
 
   it('checks a name typed by hand, and gives it to the files with their episode', () => {
     const typed = 'Il.Faro.Spento.S01.2160p.NF.WEB-DL-TAG';
-    assert.equal(webNameProblem(typed, true), null);
-    assert.match(webNameProblem('Il.Faro.Spento.S01E02.2160p-TAG', true)!, /season alone/);
-    assert.match(webNameProblem('Il.Faro.Spento.2160p-TAG', true)!, /season alone/);
+    assert.equal(webNameProblem(typed, 'pack'), null);
+    assert.match(webNameProblem('Il.Faro.Spento.S01E02.2160p-TAG', 'pack')!, /season alone/);
+    assert.match(webNameProblem('Il.Faro.Spento.2160p-TAG', 'pack')!, /season alone/);
     assert.match(webNameProblem(typed)!, /season and the episode/);
     assert.equal(packFileName(typed, 'S01E02'), 'Il.Faro.Spento.S01E02.2160p.NF.WEB-DL-TAG');
+  });
+});
+
+describe('the release name of a WEB-DL film', () => {
+  const film: FilmNameOf = { title: 'Il Faro Spento', year: '2021', version: '', service: 'NF', tag: 'TAG' };
+  const filmName = (over: Partial<FilmNameOf> = {}, m = media(), template = DEFAULT_FILM_WEB_NAME) => buildWebName(template, { ...film, ...over }, analyze(m));
+
+  it('follows the default template', () => {
+    assert.deepEqual(filmName(), { name: 'Il.Faro.Spento.2021.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG', missing: [] });
+  });
+
+  it('says the version, never Theatrical', () => {
+    assert.equal(filmName({ version: "Director's Cut" }).name, 'Il.Faro.Spento.2021.DIRECTORS.CUT.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG');
+    assert.equal(filmName({ version: 'Theatrical' }).name, filmName().name);
+  });
+
+  it('says that the service or the year is missing', () => {
+    const r = filmName({ service: '', year: '' });
+    assert.deepEqual(r.missing, ['{anno}', '{servizio}']);
+    assert.equal(r.name, 'Il.Faro.Spento.1080p.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG');
+  });
+
+  it('has its own parts, and an episode its own', () => {
+    assert.doesNotThrow(() => checkWebName(DEFAULT_FILM_WEB_NAME, 'film'));
+    assert.doesNotThrow(() => checkWebName('{title} {year} {version}', 'film'));
+    assert.throws(() => checkWebName('{titolo}.{servizio}', 'film'), /needs \{anno\}/);
+    assert.throws(() => checkWebName('{anno}.{servizio}', 'film'), /needs \{titolo\}/);
+    assert.throws(() => checkWebName('{titolo}.{anno}.{SxxExx}', 'film'), /unknown part: \{SxxExx\}/);
+    assert.throws(() => checkWebName('{serie}.{SxxExx}.{titolo}'), /unknown part: \{titolo\}/);
+  });
+
+  it('needs a year in a name typed by hand', () => {
+    assert.equal(webNameProblem('Il.Faro.Spento.2021.1080p-TAG', 'film'), null);
+    assert.match(webNameProblem('Il.Faro.Spento.1080p-TAG', 'film')!, /the year/);
   });
 });

@@ -585,6 +585,28 @@ La pagina **Piano** (sotto *Progettazione*) tiene i film che vuoi pubblicare, da
 
 ![La versione di un film del piano](../img/screenshot/it/publish-plan-version-dark.png)
 
+### I film da un WEB-DL
+
+Un film può anche arrivare già pronto, come WEB-DL, invece di essere rippato. Con il modulo di pubblicazione acceso, metti il suo file nella cartella di ascolto, la stessa dei rip: Wayfinderr lo riconosce dal nome, `Titolo_anno.Servizio.mkv` (`Il Faro Spento_2021.Amazon.mkv`), lo rinomina con un nome di release da WEB-DL e lo manda. I film rippati non cambiano.
+
+**Nel Piano.** Un film senza .torrent ha **Fallo da un WEB-DL** nel suo menu …: spariscono i .torrent, il rip e il merge, e il film aspetta il suo file (**Fallo da un disco** torna indietro). Non è obbligatorio: quando arriva il WEB-DL di un film del Piano, il film si segna da solo, a meno che abbia già un .torrent. Da lì tre passi: **Arrivato**, **Caricamento** e **Sul tracker**; è tra i *Fatti* quando il tuo caricamento è sul tracker, come gli altri. Un film che non è nel Piano va avanti lo stesso.
+
+**Nome e file devono essere d'accordo.** Niente in un file dice che è un WEB-DL, ma un disco lascia i suoi segni: scritto da MakeMKV, TrueHD, DTS, PCM, sottotitoli PGS o VobSub, video MPEG-2 o VC-1, un video sopra i 25 Mb/s (60 in 2160p). Un file con il nome da WEB-DL e uno di questi segni aspetta te, e dice quali: **Carica** se è davvero un WEB-DL, **È un rip** per farlo andare avanti come gli altri.
+
+![Un film con il nome da WEB-DL e i segni di un disco](../img/screenshot/it/upload-web-film-dark.png)
+
+Un servizio che non è nella tabella vale come WEB-DL solo quando il file non ha segni di un disco; poi il servizio si chiede nella finestra del nome. Un secondo WEB-DL di un film che c'è già si ferma in pausa.
+
+**Quando un film è pronto**, come dicono le impostazioni: **Carica sui server** (su quello con più spazio libero), **Pubblica in locale** ([Pubblicazione locale](#pubblicazione-locale); se non riesce il film aspetta, con il motivo) o **Aspetta me** (*Aspetta te* in **Caricamenti** e nel Piano, finché non scegli **Carica** o **Pubblica in locale…**). Un server che salta i file senza audio o sottotitoli italiani lo salta come gli altri. Da solo non viene tenuto per un merge; *Tieni ogni file nuovo* e una coppia pianificata lo tengono ancora.
+
+**Il nome di release** viene dal suo modello, per esempio `Il.Faro.Spento.2021.1080p.AMZN.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: titolo e anno da TMDB, la versione del film del Piano, il servizio dalla tabella, il resto letto dal file. Come per le serie non viene chiesto quando non manca niente, su un server con la pubblicazione dopo ogni caricamento e per una pubblicazione in locale.
+
+![Il servizio di un film WEB-DL, chiesto con il nome di release](../img/screenshot/it/release-web-film-dark.png)
+
+**Impostazioni** → *Film WEB-DL* (amministratori) ha il nome dei file, con un riquadro per provarne uno, i servizi (la stessa tabella delle serie), il nome di release e cosa fa un film quando è pronto.
+
+![Le impostazioni dei film WEB-DL](../img/screenshot/it/settings-films-dark.png)
+
 ### Le serie nel Piano
 
 La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi da WEB-DL, un episodio alla volta o una stagione alla volta. I file arrivano da soli, da un tuo programma, in una cartella separata (`SERIES_DIR`, [Configurazione](configuration.md#docker-compose)); Wayfinderr li riconosce dal nome, li rinomina e li manda.

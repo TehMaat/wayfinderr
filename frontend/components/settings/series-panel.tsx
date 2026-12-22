@@ -15,9 +15,16 @@ import { useAppStore } from '@/lib/store';
 import { errorMessage } from '@/lib/utils';
 import { t, tk, tr } from '@/lib/i18n';
 
+/** The same table for the series and the WEB-DL films. */
+export const SERVICES: Field = {
+  key: 'SERIES_SERVICES',
+  label: tk('Services'),
+  hint: tk('One "Name = TAG" a line: the name in the file, the tag in the release name. The series and the WEB-DL films share it'),
+  lines: true,
+};
 const ARRIVES: Field[] = [
   { key: 'SERIES_FILE_NAME', label: tk('Name of the files that arrive'), hint: '{serie} {SxxExx} {episodio} {servizio} {anno}', wide: true },
-  { key: 'SERIES_SERVICES', label: tk('Services'), hint: tk('One "Name = TAG" a line: the name in the file, the tag in the release name'), lines: true },
+  SERVICES,
 ];
 const RELEASE: Field[] = [
   {
