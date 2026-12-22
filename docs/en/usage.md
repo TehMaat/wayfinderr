@@ -484,10 +484,10 @@ Turn it on with `PUBLISH_ENABLED=true`, then fill in its settings (**Settings** 
 - **Films** → **Sagas**: the sagas on TMDB of the films you uploaded, in order of release; a film not out yet does not count;
 - **Films** → **Collections**: the lists of films you follow on MDBList ([Lists](#collections-from-mdblist));
 - **Films** → **To improve**, with Prowlarr ([To improve](#to-improve));
-- **Series** → **Series**: the series you uploaded at least one season pack of (`S01`, `S01-S05`, `Complete`); single episodes do not count;
+- **Series** → **Series**: the series you uploaded a season pack (`S01`, `S01-S05`, `Complete`) or an episode (`S01E02`) of; a season is there with a pack, or with every episode out one by one;
 - **Series** → **Collections**: the lists of series you follow on MDBList, a series a part.
 
-On the left, one card each, the most missing first and the complete ones at the bottom, with how many parts are missing and a bar of its parts coloured by how each stands: **Mine** (you uploaded it at least in the minimum quality), **By others** (others did), **Below the minimum** (on the tracker only below it), **Banned groups only** (in the minimum quality only from banned groups), **Absent** (not on the tracker), in grey what you accepted, ignored or marked complete. In a collection of series a series counts as there when its season packs, together, hold every season out: **Some seasons only** when the tracker has only some of them. The ones that cannot be checked (no TMDB id on the tracker, not on TMDB) are listed apart, with the reason.
+On the left, one card each, the most missing first and the complete ones at the bottom, with how many parts are missing and a bar of its parts coloured by how each stands: **Mine** (you uploaded it at least in the minimum quality), **By others** (others did), **Below the minimum** (on the tracker only below it), **Banned groups only** (in the minimum quality only from banned groups), **Absent** (not on the tracker), in grey what you accepted, ignored or marked complete. In a collection of series a series counts as there when its season packs and episodes, together, hold every season out: **Some seasons only** when the tracker has only some of them. In the same way a season of which the tracker has only some episodes is **Some episodes only**, and its line says which: yours, of others, missing. The episodes that count are those out on TMDB so far, so a season on air is complete until the next one; specials never count, and a season with a pack needs no episodes. The ones that cannot be checked (no TMDB id on the tracker, not on TMDB) are listed apart, with the reason.
 
 With more than 40 parts (a filmography of hundreds of films) the bar becomes a grid of squares, one per part in the same order, that wraps: small in the card, larger on the right, with the count of each colour in the legend; a square opens its part in the list below.
 
@@ -512,6 +512,8 @@ On the right the one chosen, part by part: its state, its best version on the tr
 **By quality.** **By quality** shows, instead of the parts, a row for each quality you uploaded the collection in, with a cell per part: *Mine*, *By others*, *Other qualities* (on the tracker only in other ones), *Banned groups only*, *Absent*. A cell opens on its torrents, with *Accept as is* and *Ignore* for that quality only; the eye hides a whole row. The choice is kept by the browser, for each tab. Series checked before this version are shown only this way until the next check.
 
 ![A series by quality](../img/screenshot/en/publish-missing-series-dark.png)
+
+![A series uploaded one episode at a time: a season has only some](../img/screenshot/en/publish-missing-episodes-dark.png)
 
 ### Ladder of the qualities
 

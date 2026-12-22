@@ -1489,13 +1489,13 @@ GET /api/publish/missing/:kind
 }
 ```
 
-The results of the last check with your choices applied. A unit's `torrents` is how many torrents hold it; the torrents themselves are asked for apart, part by part (below), as they are most of the size (#213). `parts`: each part against the minimum quality (`mine`, `available`, `below`, `banned`, `absent`, and for `series-lists` `partial`: the tracker has only some of its seasons), `null` for a result of an older check (only `rows`, by quality). A part's `unit` is the `number` of its unit; the choices name a unit by its `id` (the TMDB id of a film or, in `series-lists`, of a series; the number of a season). In `series-lists` a unit, its torrents and its part also have `seasons`: the seasons out, those each torrent holds, those on the tracker in any quality. `status: "unverifiable"` with a `note` for what cannot be checked. For `lists` and `series-lists` also `sources` (the lists followed as that kind: `id`, `source`, `path`, `mediatype`, `title`, `url`) and `listsDisabledReason` (`""` with an MDBList key).
+The results of the last check with your choices applied. A unit's `torrents` is how many torrents hold it; the torrents themselves are asked for apart, part by part (below), as they are most of the size (#213). `parts`: each part against the minimum quality (`mine`, `available`, `below`, `banned`, `absent`, and `partial`: the tracker has only some of its seasons, for `series-lists`, or of its episodes, for `series`), `null` for a result of an older check (only `rows`, by quality). A part's `unit` is the `number` of its unit; the choices name a unit by its `id` (the TMDB id of a film or, in `series-lists`, of a series; the number of a season). In `series-lists` a unit, its torrents and its part also have `seasons`: the seasons out, those each torrent holds, those on the tracker in any quality. In `series`, a season with single episodes on the tracker has in its part `episodes`: `{ "mine": [1, 2, 3], "others": [5], "missing": [4, 6] }`, those out so far by who has them, in any quality; its cells in `rows` can be `partial` too (#252). `status: "unverifiable"` with a `note` for what cannot be checked. For `lists` and `series-lists` also `sources` (the lists followed as that kind: `id`, `source`, `path`, `mediatype`, `title`, `url`) and `listsDisabledReason` (`""` with an MDBList key).
 
 ```
 GET /api/publish/missing/:kind/torrents?group=collection:900100&unit=1
 ```
 
-The torrents of a part (`unit`: the `number` of its unit). **Response:** 200 OK `{ "versions": [...], "cells": { "<row key>": [...] } }`: every torrent that holds it, best first, and those of each quality row (`id`, `name`, `url`, `quality`, `mine`, `group`, `banned`); 404 for an unknown group or part.
+The torrents of a part (`unit`: the `number` of its unit). **Response:** 200 OK `{ "versions": [...], "cells": { "<row key>": [...] } }`: every torrent that holds it, best first, and those of each quality row (`id`, `name`, `url`, `quality`, `mine`, `group`, `banned`, and for single episodes `part`: `{ "season": 2, "episodes": [5] }`); 404 for an unknown group or part.
 
 ### Check Now
 

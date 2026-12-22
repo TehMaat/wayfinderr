@@ -43,6 +43,8 @@ export interface Ref {
   url: string;
   quality: string;
   mine: boolean;
+  /** The episodes it holds, for a release of single episodes (issue #252). */
+  part?: { season: number; episodes: number[] };
   group?: string;
   banned?: boolean;
 }
@@ -83,7 +85,7 @@ export interface Row {
   hidden: boolean;
 }
 
-export type CellState = 'mine' | 'available' | 'other_quality' | 'absent' | 'banned';
+export type CellState = 'mine' | 'available' | 'other_quality' | 'partial' | 'absent' | 'banned';
 export type PartState = 'mine' | 'available' | 'below' | 'partial' | 'absent' | 'banned';
 
 /** What the line of a part says of a torrent. */
@@ -100,6 +102,8 @@ export interface Part {
   state: PartState;
   /** For a series of a list of series: the seasons on the tracker, in any quality. */
   seasons?: number[];
+  /** For a season with single episodes: its episodes out, in any quality, by who has them (issue #252). */
+  episodes?: { mine: number[]; others: number[]; missing: number[] };
   best: TorrentLine | null;
   mark: '' | 'accepted' | 'ignored' | 'complete';
   accepted: number;
