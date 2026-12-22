@@ -4,6 +4,17 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-22
+
+### New
+
+- **Plan**: season packs of the series. A series, or one season of it, can go as a *Season pack*: it waits for every episode of the season on TMDB, then goes as one release, a folder with its files (`Series.S01.1080p.NF.WEB-DL…-TAG`), uploaded, released locally or kept for you. The card says which episodes it waits for, with a button to go on with single episodes; no file is deleted before the whole pack is on the server. *Single episodes* stays the default, in **Settings** → *Series* or with `SERIES_METHOD` (#244).
+- **Servers** and **Clients**: a tracker command of its own for the season packs (#244).
+
+### Upgrade notes
+
+- To upload the season packs to the tracker fill in **Tracker command for the season packs** in the servers, and in the client of the local release: `{path}` is the folder, with Unit3Dup `-f {path}` (`-u` uploads the files of a folder one by one). Without it a pack is only renamed. A migration adds the fields (#244).
+
 ## [0.79.0] - 2026-12-22
 
 ### New

@@ -668,6 +668,7 @@ async function main() {
       releaseDir: 'downloads/qbittorrent',
       releaseTag: '-DEMO',
       trackerCommand: 'release-tool -u {path}',
+      packCommand: 'release-tool -f {path}',
       lastSpaceCheckAt: ago(0),
       cachedFreeSpaceBytes: BigInt(Math.round(1240 * GB)),
     },
@@ -714,6 +715,7 @@ async function main() {
       releaseDir: '/mnt/data/downloads/releases',
       releaseTag: '-DEMO',
       trackerCommand: 'release-tool -u {path}',
+      packCommand: 'release-tool -f {path}',
     },
   });
 

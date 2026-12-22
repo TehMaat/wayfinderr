@@ -225,7 +225,7 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
   const running = releaseRunning(upload);
   const live = upload.releaseStatus === 'RUNNING' || upload.releaseStatus === 'NEEDS_INPUT';
   const prompt = upload.releaseStatus === 'NEEDS_INPUT' ? parsePrompt(upload.releasePrompt) : null;
-  const hasCommand = Boolean(server?.trackerCommand);
+  const hasCommand = Boolean(upload.pack ? server?.packCommand : server?.trackerCommand);
   const canRerun = hasCommand && Boolean(upload.releaseName) && !running && upload.releaseStatus !== 'CONFIRM';
   const duration =
     upload.releaseStartedAt && upload.releaseCompletedAt
@@ -261,7 +261,7 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
         ) : (
           <p className="text-sm text-muted-foreground">
             {t('Rename the file on the server as a release')}{hasCommand ? t(', then upload it to the tracker') : ''}.
-            {!hasCommand && server && t(' No tracker command set for {name}.', { name: server.name })}
+            {!hasCommand && server && (upload.pack ? t(' No tracker command for the season packs set for {name}.', { name: server.name }) : t(' No tracker command set for {name}.', { name: server.name }))}
           </p>
         )}
 

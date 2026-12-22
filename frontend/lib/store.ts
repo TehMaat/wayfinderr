@@ -129,8 +129,9 @@ export interface ReleaseProposal {
   hasTrackerCommand: boolean;
   // Where it is released: the server, or the machine of a download client (local)
   target: { name: string; local: boolean };
-  // An episode (issue #236): the name of its template, and what the file does not give; null for a film
-  episode: { name: string; missing: string[] } | null;
+  // An episode or a season pack (issues #236 and #244): the name of its template, what the files do not
+  // give, and (pack) the episodes that would give another name; null for a film
+  episode: { name: string; missing: string[]; files?: string[]; others?: string[] } | null;
 }
 
 export interface ReleasePreview {
@@ -139,6 +140,7 @@ export interface ReleasePreview {
   path: string;
   autoHybrid: boolean;
   error: string | null;
+  files?: string[]; // of a season pack: the names in its folder
 }
 
 export const UPLOAD_STATUSES: UploadStatus[] = ['UPLOADING', 'QUEUED', 'PENDING', 'PAUSED', 'HELD', 'COMPLETED', 'MERGED', 'FAILED', 'CANCELLED', 'SKIPPED'];
@@ -198,6 +200,10 @@ export interface Upload {
   // The version its release name starts from: version chosen by hand (null: from its sources)
   version: string | null;
   releaseVersion?: ReleaseVersion;
+  // A season pack (issue #244): its files, filename is then its folder
+  pack?: { name: string; size: number; code: string; italian: boolean }[] | null;
+  // An episode or a pack of a series: tmdbId is then the one of the series
+  series?: boolean;
   // Its file is still on this machine and can be downloaded (uploadsApi.fileUrl, clipUrl)
   localFile?: boolean;
   // Held and ripped again (issue #184): no file until its rip is done, then the new one comes back here
@@ -234,6 +240,7 @@ export interface TorrentClient {
   releaseDir: string | null;
   releaseTag: string | null;
   trackerCommand: string | null;
+  packCommand: string | null; // the same for a season pack, which is a folder
   // Search only (issue #85): a client of another machine, only searched for twins
   searchOnly: boolean;
   qbitDir: string | null; // its downloads folder as qBittorrent sees it
@@ -265,6 +272,7 @@ export interface Server {
   releaseDir: string;
   releaseTag: string | null;
   trackerCommand: string | null;
+  packCommand: string | null; // the same for a season pack, which is a folder
   releaseAuto: boolean;
   // Ultra-API restart over SSH: automatic when unreachable, last run and why it failed
   autoRestartApi: boolean;

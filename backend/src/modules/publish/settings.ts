@@ -33,6 +33,7 @@ export const PUBLISH_SETTINGS = [
   { key: 'SERIES_SERVICES', secret: false, default: DEFAULT_SERVICES },
   { key: 'SERIES_RELEASE_NAME', secret: false, default: DEFAULT_WEB_NAME },
   { key: 'SERIES_AFTER', secret: false, default: 'upload' },
+  { key: 'SERIES_METHOD', secret: false, default: 'single' },
 ] as const;
 
 /**
@@ -88,6 +89,10 @@ export class SettingsError extends Error {}
 /** What happens to an episode that is ready: uploaded, released on this machine, or it waits. */
 export const SERIES_AFTER = ['upload', 'local', 'pause'] as const;
 export type SeriesAfter = (typeof SERIES_AFTER)[number];
+
+/** How the episodes of a season go: one by one, or all together in a pack (issue #244). */
+export const SERIES_METHOD = ['single', 'pack'] as const;
+export type SeriesMethod = (typeof SERIES_METHOD)[number];
 
 /** The minutes after midnight of a time of day ("04:00"), or null if it is not one. */
 export const minutesOf = (at: string): number | null => {
@@ -157,6 +162,9 @@ const normalizeValue = (key: PublishSettingKey, raw: string): string => {
       return v;
     case 'SERIES_AFTER':
       if (!(SERIES_AFTER as readonly string[]).includes(v)) throw new SettingsError(`${key}: one of ${SERIES_AFTER.join(', ')}`);
+      return v;
+    case 'SERIES_METHOD':
+      if (!(SERIES_METHOD as readonly string[]).includes(v)) throw new SettingsError(`${key}: one of ${SERIES_METHOD.join(', ')}`);
       return v;
     default:
       return v;

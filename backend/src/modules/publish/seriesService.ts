@@ -1,10 +1,13 @@
 /**
- * The series published as WEB-DL (issue #236), one episode at a time.
+ * The series published as WEB-DL (issue #236), one episode at a time or in season packs (issue #244).
  *
  * A file that arrives in the folder of the series is read from its name (episodeName.ts) and its
  * series is looked for on TMDB. When the series is in the plan the episode goes on: uploaded,
  * released on this machine, or paused, as the series says or the setting for all. When it is not,
  * nothing is done to the file: the series is among the found ones, to add or to ignore.
+ *
+ * A pack waits until every episode TMDB lists for the season is in the folder, then it is a single
+ * Upload with all of them (services/pack.ts). While it waits its files have no upload.
  *
  * An episode has its own road: it is an Upload like the films, but it never goes through the merges,
  * the search of a twin or the clean-up of the torrents (index.ts asks isEpisode()).
@@ -17,11 +20,12 @@ import logger from '../../config/logger.js';
 import type { FileDetectedEvent } from '../../services/fileWatcher.js';
 import { changed, changesOf } from '../../services/logs/changes.js';
 import type { ReleaseAnalysis } from '../../services/release/name.js';
-import { buildWebName, WebName } from '../../services/release/webName.js';
+import { buildPackName, buildWebName, WebName } from '../../services/release/webName.js';
+import { missingFileOf, newPackFile, packOf, packText } from '../../services/pack.js';
 import { normalizeTitle } from '../../services/ripper/tmdb.js';
 import { episodeCode, parseEpisodeName, parseServices, readable, seriesQueries, serviceTag } from './episodeName.js';
 import { PlanError } from './plan.js';
-import { PublishSettings, readSettings, SERIES_AFTER, SeriesAfter } from './settings.js';
+import { PublishSettings, readSettings, SERIES_AFTER, SERIES_METHOD, SeriesAfter, SeriesMethod } from './settings.js';
 import { Episode, FoundShow, outOn, TmdbNotFoundError, yearOf } from './tmdb.js';
 
 const HOUR = 3_600_000;
@@ -31,7 +35,11 @@ const REFRESH_EVERY_MS = HOUR;
 const SEASON_AGE_MS = 12 * HOUR;
 const MAX_CANDIDATES = 8;
 
+/** Before a pack is made its season is asked again when older than this: an episode may have been added. */
+const PACK_SEASON_AGE_MS = HOUR;
+
 export const PAUSED_MESSAGE = 'The episode is ready: it waits for you';
+export const PACK_PAUSED_MESSAGE = 'The pack is ready: it waits for you';
 
 /** What the service asks of TMDB (tmdb.ts). */
 export interface SeriesTmdb {
@@ -42,7 +50,7 @@ export interface SeriesTmdb {
 
 /** What the service does with an upload (index.ts). */
 export interface SeriesUploads {
-  /** Reads its media info into the upload and says to the browser that it is there. */
+  /** Reads its media info into the upload (of a pack, of each file) and says to the browser that it is there. */
   read(uploadId: string, event: FileDetectedEvent): Promise<void>;
   enqueue(uploadId: string, filepath: string): Promise<void>;
   /** Moves it into the release folder of the client on this machine, with the name of the template. */
@@ -60,6 +68,22 @@ export interface ShowView {
 
 export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
 
+export interface UploadView {
+  id: string;
+  status: string;
+  progress: number;
+  releaseStatus: string | null;
+  releaseName: string | null;
+}
+
+/** The pack of a season once it is made: its episodes are all in its state. */
+export interface PackView {
+  state: EpisodeState;
+  message: string;
+  files: number;
+  upload: UploadView;
+}
+
 export interface EpisodeView {
   episode: number;
   title: string;
@@ -70,7 +94,7 @@ export interface EpisodeView {
   fileId: string | null;
   filename: string;
   service: string;
-  upload: { id: string; status: string; progress: number; releaseStatus: string | null; releaseName: string | null } | null;
+  upload: UploadView | null;
 }
 
 const showOf = (s: FoundShow): ShowView => ({
@@ -91,7 +115,9 @@ const episodesOf = (text: string): SeasonEpisode[] => {
   }
 };
 
-type UploadRow = Pick<Upload, 'id' | 'status' | 'progress' | 'error' | 'holdMessage' | 'releaseStatus' | 'releaseName' | 'releaseMessage'>;
+type UploadRow = Pick<Upload, 'id' | 'status' | 'progress' | 'error' | 'holdMessage' | 'releaseStatus' | 'releaseName' | 'releaseMessage' | 'packFiles'>;
+
+const uploadView = ({ id, status, progress, releaseStatus, releaseName }: UploadRow): UploadView => ({ id, status, progress, releaseStatus, releaseName });
 
 /** Where an episode with a file stands. */
 export const episodeState = (file: Pick<PublishSeriesFile, 'startedAt' | 'uploadId'>, upload: UploadRow | undefined): { state: EpisodeState; message: string } => {
@@ -114,6 +140,10 @@ export const episodeState = (file: Pick<PublishSeriesFile, 'startedAt' | 'upload
   }
 };
 
+const isFallen = (file: PublishSeriesFile, upload: UploadRow | undefined) => FALLEN.includes(episodeState(file, upload).state);
+/** Its upload is there and goes, went or waits for the user. */
+const isLive = (file: PublishSeriesFile, upload: UploadRow | undefined) => Boolean(upload) && !isFallen(file, upload);
+
 /** Its upload came to nothing: another file of the same episode can take its place. */
 const FALLEN: EpisodeState[] = ['skipped', 'failed'];
 
@@ -129,6 +159,23 @@ const afterOf = (value: unknown): SeriesAfter | null => {
   if (typeof value === 'string' && (SERIES_AFTER as readonly string[]).includes(value)) return value as SeriesAfter;
   throw new PlanError(`after must be one of ${SERIES_AFTER.join(', ')}, or null for the setting`, 400);
 };
+
+const methodOf = (value: unknown): SeriesMethod | null => {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'string' && (SERIES_METHOD as readonly string[]).includes(value)) return value as SeriesMethod;
+  throw new PlanError(`method must be one of ${SERIES_METHOD.join(', ')}, or null for the one above`, 400);
+};
+
+/** The method chosen for a season: its own, else its series', else the setting. The specials go one by one. */
+const chosenMethod = (season: number, own: string | null | undefined, series: string | null, setting: string): SeriesMethod =>
+  methodOf(own) ?? (season === 0 ? 'single' : (methodOf(series) ?? (setting as SeriesMethod)));
+
+const seasonCode = (season: number) => `S${String(season).padStart(2, '0')}`;
+
+/** The folder of a pack on the server until its release: "Il Faro Spento S01". */
+const packTitle = (title: string, season: number) => `${title.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s.]+/, '').trim()} ${seasonCode(season)}`;
+
+const codesOf = (files: PublishSeriesFile[]) => files.map((f) => episodeCode(f)).join(', ');
 
 export class SeriesService extends EventEmitter {
   private timer: NodeJS.Timeout | null = null;
@@ -259,7 +306,111 @@ export class SeriesService extends EventEmitter {
       this.changed();
       return;
     }
+    if ((await this.goesAs(series, file.season)) === 'pack') {
+      await this.season(series, file.season);
+      if (!(await this.tryPack(series, file.season))) {
+        logger.info({ filename: file.filename, series: series.title, season: seasonCode(file.season) }, 'Episode in the folder: it waits for the pack of its season');
+      }
+      this.changed();
+      return;
+    }
     await this.begin(file, series);
+  }
+
+  // The packs (issue #244)
+
+  /** The files of a season of a series, with their uploads. */
+  private async ofSeason(tmdbId: number, season: number) {
+    const files = await this.prisma.publishSeriesFile.findMany({ where: { season, name: { tmdbId } }, orderBy: [{ episode: 'asc' }, { createdAt: 'asc' }] });
+    return { files, uploads: await this.uploadsOf(files) };
+  }
+
+  /** How a season goes now: one that already went one by one goes on that way, whatever is chosen. */
+  private async goesAs(series: PublishSeries, season: number): Promise<SeriesMethod> {
+    const own = await this.prisma.publishSeriesSeason.findUnique({ where: { seriesId_season: { seriesId: series.id, season } }, select: { method: true } });
+    const chosen = chosenMethod(season, own?.method, series.method, (await this.settings()).SERIES_METHOD);
+    if (chosen === 'single') return chosen;
+    const { files, uploads } = await this.ofSeason(series.tmdbId, season);
+    return this.wentAlone(files, uploads).length ? 'single' : 'pack';
+  }
+
+  /** The files of a season that went, go or are paused on their own. */
+  private wentAlone(files: PublishSeriesFile[], uploads: Map<string, UploadRow>) {
+    return files.filter((f) => {
+      const upload = f.uploadId ? uploads.get(f.uploadId) : undefined;
+      return isLive(f, upload) && !upload!.packFiles;
+    });
+  }
+
+  /**
+   * Makes the pack of a season and lets it go, once each of its episodes on TMDB has a file: also
+   * those not out yet are waited for. True when it went.
+   * again: a pack that came to nothing is made again, with a new file in it (never on a timer).
+   */
+  private async tryPack(series: PublishSeries, season: number, again = true): Promise<boolean> {
+    const { files, uploads } = await this.ofSeason(series.tmdbId, season);
+    const uploadOf = (f: PublishSeriesFile) => (f.uploadId ? uploads.get(f.uploadId) : undefined);
+    if (files.some((f) => isLive(f, uploadOf(f)))) return false;
+    const waiting = files.filter((f) => !f.uploadId && existsSync(f.path));
+    const fallen = again ? files.filter((f) => f.uploadId && isFallen(f, uploadOf(f)) && existsSync(f.path)) : [];
+    if (!waiting.length) return false;
+
+    // One file an episode: the first that arrived, a new one before one that came to nothing
+    const chosen: PublishSeriesFile[] = [];
+    for (const f of [...waiting, ...fallen.reverse()]) if (!chosen.some((c) => overlap(c, f))) chosen.push(f);
+    const complete = async () => {
+      const row = await this.prisma.publishSeriesSeason.findUnique({ where: { seriesId_season: { seriesId: series.id, season } } });
+      const listed = episodesOf(row?.episodes ?? '[]');
+      return listed.length > 0 && listed.every((e) => chosen.some((f) => covers(f, e.episode)));
+    };
+    if (!(await complete())) return false;
+    await this.season(series, season, PACK_SEASON_AGE_MS);
+    if (!(await complete())) return false;
+    await this.beginPack(series, season, chosen.sort((a, b) => a.episode - b.episode));
+    return true;
+  }
+
+  private async beginPack(series: PublishSeries, season: number, files: PublishSeriesFile[]): Promise<void> {
+    const pack = await Promise.all(files.map(async (f) => newPackFile({ path: f.path, size: (await stat(f.path)).size, code: episodeCode(f) })));
+    const upload = await this.prisma.upload.create({
+      data: {
+        filename: packTitle(series.title, season),
+        filepath: pack[0].path,
+        size: BigInt(pack.reduce((sum, f) => sum + f.size, 0)),
+        packFiles: packText(pack),
+        status: 'PENDING',
+      },
+      select: { id: true },
+    });
+    await this.prisma.publishSeriesFile.updateMany({ where: { id: { in: files.map((f) => f.id) } }, data: { uploadId: upload.id, startedAt: new Date() } });
+    logger.info({ uploadId: upload.id, series: series.title, season: seasonCode(season), episodes: files.length }, 'Season pack of the plan started');
+    await this.decide(upload.id);
+  }
+
+  /**
+   * The method of a season changed by hand: what only waits for the user follows it. A paused pack
+   * is undone, and so are the paused episodes that can join a pack; then the files go on.
+   */
+  private async regroup(series: PublishSeries, season: number): Promise<void> {
+    const own = await this.prisma.publishSeriesSeason.findUnique({ where: { seriesId_season: { seriesId: series.id, season } }, select: { method: true } });
+    const method = chosenMethod(season, own?.method, series.method, (await this.settings()).SERIES_METHOD);
+    const { files, uploads } = await this.ofSeason(series.tmdbId, season);
+    const paused = files.filter((f) => f.uploadId && uploads.get(f.uploadId)?.status === 'PAUSED' && Boolean(uploads.get(f.uploadId)!.packFiles) === (method === 'single'));
+    if (method === 'pack' && this.wentAlone(files, uploads).length > paused.length) return;
+    if (!paused.length) return;
+    const ids = [...new Set(paused.map((f) => f.uploadId!))];
+    // Only while they are still paused: one sent meanwhile is left alone
+    for (const id of ids) {
+      const { count } = await this.prisma.upload.deleteMany({ where: { id, status: 'PAUSED' } });
+      if (count) await this.prisma.publishSeriesFile.updateMany({ where: { uploadId: id }, data: { uploadId: null, startedAt: null } });
+    }
+    logger.info({ series: series.title, season: seasonCode(season), episodes: codesOf(paused) }, method === 'pack' ? 'Paused episodes back to wait for their pack' : 'Paused pack undone: its episodes go one by one');
+  }
+
+  /** The setting for all changed: the files that wait may go now. */
+  async methodChanged(): Promise<void> {
+    for (const series of await this.prisma.publishSeries.findMany()) await this.goOn(series.tmdbId);
+    this.changed();
   }
 
   private async begin(file: PublishSeriesFile, series: PublishSeries): Promise<void> {
@@ -277,18 +428,19 @@ export class SeriesService extends EventEmitter {
   private async decide(uploadId: string): Promise<void> {
     const found = await this.ofUpload(uploadId);
     if (!found) return;
-    const { file, series } = found;
+    const { file, series, pack } = found;
     try {
       await this.uploads.read(uploadId, { filepath: file.path, filename: file.filename });
-      const twin = await this.sameEpisode(file, series);
+      // The one of each episode is chosen when the pack is made
+      const twin = pack ? '' : await this.sameEpisode(file, series);
       if (twin) {
         await this.pause(uploadId, `Another file of ${episodeCode(file)} is already here: ${twin}`);
         return;
       }
       const after = afterOf(series?.after) ?? ((await this.settings()).SERIES_AFTER as SeriesAfter);
       if (after === 'upload') await this.uploads.enqueue(uploadId, file.path);
-      else if (after === 'pause') await this.pause(uploadId, PAUSED_MESSAGE);
-      else await this.releaseLocally(uploadId);
+      else if (after === 'pause') await this.pause(uploadId, pack ? PACK_PAUSED_MESSAGE : PAUSED_MESSAGE);
+      else await this.releaseLocally(uploadId, pack);
     } catch (error) {
       logger.error({ uploadId, error: (error as Error).message }, 'Failed to go on with an episode');
       await this.prisma.upload.update({ where: { id: uploadId }, data: { status: 'FAILED', error: (error as Error).message }, select: { id: true } }).catch(() => undefined);
@@ -309,14 +461,14 @@ export class SeriesService extends EventEmitter {
 
   private async pause(uploadId: string, message: string) {
     await this.prisma.upload.update({ where: { id: uploadId }, data: { status: 'PAUSED', holdMessage: message, error: null }, select: { id: true } });
-    logger.info({ uploadId, reason: message }, 'Episode paused');
+    logger.info({ uploadId, reason: message }, 'Upload of the plan paused');
     this.emit('paused', { uploadId });
   }
 
   /** Released on this machine; when it cannot be, it stays paused with the reason. */
-  private async releaseLocally(uploadId: string) {
+  private async releaseLocally(uploadId: string, pack: boolean) {
     // Not in the upload queue meanwhile, also if Wayfinderr stops now
-    await this.prisma.upload.update({ where: { id: uploadId }, data: { status: 'PAUSED', holdMessage: PAUSED_MESSAGE }, select: { id: true } });
+    await this.prisma.upload.update({ where: { id: uploadId }, data: { status: 'PAUSED', holdMessage: pack ? PACK_PAUSED_MESSAGE : PAUSED_MESSAGE }, select: { id: true } });
     try {
       await this.uploads.releaseLocally(uploadId);
     } catch (error) {
@@ -334,43 +486,62 @@ export class SeriesService extends EventEmitter {
     return (await this.prisma.publishSeriesFile.count({ where: { uploadId } })) > 0;
   }
 
-  private async ofUpload(uploadId: string) {
-    const file = await this.prisma.publishSeriesFile.findUnique({ where: { uploadId }, include: { name: true } });
-    if (!file) return null;
-    const { name, ...rest } = file;
-    const series = name?.tmdbId ? await this.prisma.publishSeries.findUnique({ where: { tmdbId: name.tmdbId } }) : null;
-    return { file: rest, name, series };
+  /** Which of these uploads are episodes, or packs, of the series. */
+  async episodesOf(uploadIds: string[]): Promise<Set<string>> {
+    const rows = await this.prisma.publishSeriesFile.findMany({ where: { uploadId: { in: uploadIds } }, select: { uploadId: true } });
+    return new Set(rows.map((r) => r.uploadId as string));
   }
 
-  /** Uploads a paused episode. */
+  /** A pack that came to nothing, with files that are in another one by now. */
+  async replaced(uploadId: string): Promise<boolean> {
+    const pack = packOf((await this.prisma.upload.findUnique({ where: { id: uploadId }, select: { packFiles: true } })) ?? {});
+    return Boolean(pack) && (await this.prisma.publishSeriesFile.count({ where: { uploadId } })) < pack!.length;
+  }
+
+  /** What an upload holds: its episode, or (pack) the first of them with all the files. */
+  private async ofUpload(uploadId: string) {
+    const files = await this.prisma.publishSeriesFile.findMany({ where: { uploadId }, include: { name: true }, orderBy: { episode: 'asc' } });
+    if (!files.length) return null;
+    const { name, ...file } = files[0];
+    const series = name?.tmdbId ? await this.prisma.publishSeries.findUnique({ where: { tmdbId: name.tmdbId } }) : null;
+    const upload = await this.prisma.upload.findUnique({ where: { id: uploadId }, select: { packFiles: true } });
+    return { file, files, name, series, pack: Boolean(upload?.packFiles) };
+  }
+
+  /** Uploads a paused episode or pack. */
   async upload(uploadId: string): Promise<void> {
-    const upload = await this.prisma.upload.findUnique({ where: { id: uploadId }, select: { status: true, filepath: true } });
+    const upload = await this.prisma.upload.findUnique({ where: { id: uploadId }, select: { status: true, filepath: true, packFiles: true } });
     if (!upload) throw new PlanError('Upload not found', 404);
     if (upload.status !== 'PAUSED') throw new PlanError(`Upload is ${upload.status}, not paused`);
-    if (!existsSync(upload.filepath)) throw new PlanError(`The file is no longer here: ${upload.filepath}`);
+    const gone = missingFileOf(upload);
+    if (gone) throw new PlanError(`The file is no longer here: ${gone}`);
     await this.prisma.upload.update({ where: { id: uploadId }, data: { holdMessage: null }, select: { id: true } });
-    logger.info({ uploadId }, 'Paused episode sent by hand');
+    logger.info({ uploadId }, 'Paused upload of the plan sent by hand');
     await this.uploads.enqueue(uploadId, upload.filepath);
     this.changed();
   }
 
-  /** The release name of an episode; null when the upload is not one. */
+  /** The release name of an episode, or of a pack and its files; null when the upload is neither. */
   async releaseName(uploadId: string, analysis: ReleaseAnalysis, tag: string): Promise<WebName | null> {
     const found = await this.ofUpload(uploadId);
     if (!found) return null;
-    const { file, name, series } = found;
+    const { file, files, name, series } = found;
     const s = await this.settings();
-    return buildWebName(
+    const of = (f: Pick<PublishSeriesFile, 'season' | 'episode' | 'episodeEnd' | 'title' | 'service'>) => ({
+      series: series?.title || name?.tmdbTitle || name?.title || '',
+      code: episodeCode(f),
+      episode: f.title,
+      year: series?.year || name?.tmdbYear || '',
+      service: serviceTag(f.service, parseServices(s.SERIES_SERVICES)),
+      tag,
+    });
+    const pack = packOf((await this.prisma.upload.findUnique({ where: { id: uploadId }, select: { packFiles: true } })) ?? {});
+    if (!pack) return buildWebName(s.SERIES_RELEASE_NAME, of(file), analysis);
+    const byPath = new Map(files.map((f) => [f.path, f]));
+    return buildPackName(
       s.SERIES_RELEASE_NAME,
-      {
-        series: series?.title || name?.tmdbTitle || name?.title || '',
-        code: episodeCode(file),
-        episode: file.title,
-        year: series?.year || name?.tmdbYear || '',
-        service: serviceTag(file.service, parseServices(s.SERIES_SERVICES)),
-        tag,
-      },
-      analysis
+      seasonCode(file.season),
+      pack.map((p) => ({ of: of(byPath.get(p.path) ?? file), analysis: p.analysis ?? analysis }))
     );
   }
 
@@ -390,8 +561,15 @@ export class SeriesService extends EventEmitter {
       const file = await this.prisma.publishSeriesFile.findUnique({ where: { id: fileId } });
       if (!file) throw new PlanError('Episode not found', 404);
       if (!existsSync(file.path)) throw new PlanError(`The file is no longer here: ${file.path}`);
+      // Of a pack, all its files start again
+      const same = file.uploadId ? (await this.prisma.publishSeriesFile.findMany({ where: { uploadId: file.uploadId } })).filter((f) => existsSync(f.path)) : [file];
       if (file.uploadId && (await this.prisma.upload.count({ where: { id: file.uploadId } })) > 0) throw new PlanError('The episode has its upload already');
-      await this.advance(await this.prisma.publishSeriesFile.update({ where: { id: fileId }, data: { uploadId: null, startedAt: null } }));
+      const ids = same.map((f) => f.id);
+      await this.prisma.publishSeriesFile.updateMany({ where: { id: { in: ids } }, data: { uploadId: null, startedAt: null } });
+      for (const id of ids) {
+        const again = await this.prisma.publishSeriesFile.findUnique({ where: { id } });
+        if (again) await this.advance(again);
+      }
     });
   }
 
@@ -408,9 +586,10 @@ export class SeriesService extends EventEmitter {
    * Adds a series to the plan; nameKey: the found title it is added from, tied to it from now on.
    * Its episodes already in the folder start now.
    */
-  async add(tmdbId: unknown, after: unknown, nameKey: unknown): Promise<PublishSeries> {
+  async add(tmdbId: unknown, after: unknown, nameKey: unknown, method?: unknown): Promise<PublishSeries> {
     if (!Number.isInteger(tmdbId) || (tmdbId as number) <= 0) throw new PlanError('tmdbId must be the TMDB id of the series', 400);
     const chosen = afterOf(after);
+    const way = methodOf(method);
     let show: ShowView;
     try {
       show = showOf(await this.tmdb().tv(tmdbId as number));
@@ -423,12 +602,12 @@ export class SeriesService extends EventEmitter {
 
     const before = await this.prisma.publishSeries.findUnique({ where: { tmdbId: show.tmdbId } });
     if (before && !name) throw new PlanError(`${show.title} is already in the plan`);
-    const series = before ?? (await this.prisma.publishSeries.create({ data: { ...show, after: chosen } }));
+    const series = before ?? (await this.prisma.publishSeries.create({ data: { ...show, after: chosen, method: way } }));
     const tied = { tmdbId: show.tmdbId, tmdbTitle: show.title, tmdbYear: show.year, posterPath: show.posterPath, ignored: false };
     if (name) await this.prisma.publishSeriesName.update({ where: { key: name.key }, data: tied });
     await this.prisma.publishSeriesName.updateMany({ where: { tmdbId: show.tmdbId }, data: { ignored: false } });
     if (before) logger.info({ series: show.title, tmdbId: show.tmdbId, name: name!.title }, 'Title tied to a series of the plan');
-    else logger.info({ series: show.title, tmdbId: show.tmdbId, after: chosen ?? 'default' }, 'Series added to the plan');
+    else logger.info({ series: show.title, tmdbId: show.tmdbId, after: chosen ?? 'default', method: way ?? 'default' }, 'Series added to the plan');
     this.changed();
     void this.goOn(show.tmdbId);
     return series;
@@ -441,19 +620,63 @@ export class SeriesService extends EventEmitter {
         where: { uploadId: null, name: { tmdbId } },
         orderBy: [{ season: 'asc' }, { episode: 'asc' }, { filename: 'asc' }],
       });
-      for (const file of files) if (existsSync(file.path)) await this.advance(file);
+      for (const { id, path } of files) {
+        // Read again: a pack takes more of them at once
+        const file = existsSync(path) ? await this.prisma.publishSeriesFile.findUnique({ where: { id } }) : null;
+        if (file) await this.advance(file);
+      }
     }).catch((error) => logger.error({ tmdbId, error: (error as Error).message }, 'Failed to start the episodes of a series'));
   }
 
-  async update(id: string, body: { after?: unknown }): Promise<PublishSeries> {
+  /** What happens to its episodes once ready, and how they go (null: as the settings say). */
+  async update(id: string, body: { after?: unknown; method?: unknown }): Promise<PublishSeries> {
     const before = await this.prisma.publishSeries.findUnique({ where: { id } });
     if (!before) throw new PlanError('Series not found', 404);
-    if (body.after === undefined) return before;
-    const series = await this.prisma.publishSeries.update({ where: { id }, data: { after: afterOf(body.after) } });
+    const data = {
+      ...(body.after === undefined ? {} : { after: afterOf(body.after) }),
+      ...(body.method === undefined ? {} : { method: methodOf(body.method) }),
+    };
+    if (!Object.keys(data).length) return before;
+    const series = await this.prisma.publishSeries.update({ where: { id }, data });
     const changes = changesOf(before, series, LOGGED);
     if (changed(changes)) logger.info({ series: series.title, changes }, 'Series of the plan changed');
     this.changed();
+    if (before.method !== series.method) {
+      const own = await this.prisma.publishSeriesSeason.findMany({ where: { seriesId: id, method: { not: null } }, select: { season: true } });
+      const follow = (await this.seasonsOf(series.tmdbId)).filter((n) => !own.some((o) => o.season === n));
+      void this.follow(series, follow);
+    }
     return series;
+  }
+
+  /** The method of one season, null for the one of its series. */
+  async updateSeason(id: string, season: number, body: { method?: unknown }): Promise<void> {
+    const series = await this.prisma.publishSeries.findUnique({ where: { id } });
+    if (!series) throw new PlanError('Series not found', 404);
+    if (!Number.isInteger(season) || season < 0) throw new PlanError('season must be its number', 400);
+    if (body.method === undefined) throw new PlanError('method is needed', 400);
+    const method = methodOf(body.method);
+    const { files, uploads } = await this.ofSeason(series.tmdbId, season);
+    const gone = this.wentAlone(files, uploads).filter((f) => uploads.get(f.uploadId!)!.status !== 'PAUSED');
+    if (method === 'pack' && gone.length) throw new PlanError(`Already on their own, no pack can be made: ${codesOf(gone)}`);
+    const where = { seriesId_season: { seriesId: id, season } };
+    const before = await this.prisma.publishSeriesSeason.findUnique({ where });
+    // Its episodes are still to be read from TMDB when there was nothing of it
+    await this.prisma.publishSeriesSeason.upsert({ where, create: { seriesId: id, season, method, checkedAt: new Date(0) }, update: { method } });
+    if ((before?.method ?? null) !== method) {
+      logger.info({ series: series.title, season: seasonCode(season), method: { from: before?.method ?? null, to: method } }, 'Season of the plan changed');
+    }
+    this.changed();
+    void this.follow(series, [season]);
+  }
+
+  /** After a change of the method: what waits goes the new way. */
+  private async follow(series: PublishSeries, seasons: number[]): Promise<void> {
+    await this.inTurn(async () => {
+      for (const season of seasons) await this.regroup(series, season);
+    }).catch((error) => logger.error({ series: series.title, error: (error as Error).message }, 'Failed to change how the episodes go'));
+    await this.goOn(series.tmdbId);
+    this.changed();
   }
 
   /** Out of the plan: its files and what already started stay as they are. */
@@ -479,10 +702,10 @@ export class SeriesService extends EventEmitter {
   // TMDB
 
   /** The episodes of a season, asked again when they are old; what is known stays when TMDB does not answer. */
-  private async season(series: PublishSeries, season: number): Promise<void> {
+  private async season(series: PublishSeries, season: number, age = SEASON_AGE_MS): Promise<void> {
     const where = { seriesId_season: { seriesId: series.id, season } };
     const known = await this.prisma.publishSeriesSeason.findUnique({ where });
-    if (known && Date.now() - known.checkedAt.getTime() < SEASON_AGE_MS) return;
+    if (known && Date.now() - known.checkedAt.getTime() < age) return;
     try {
       const episodes: SeasonEpisode[] = (await this.tmdb().season(series.tmdbId, season)).map((e) => ({ episode: e.episode_number, title: e.name ?? '', airDate: e.air_date ?? '' }));
       const data = { episodes: JSON.stringify(episodes), checkedAt: new Date() };
@@ -500,7 +723,11 @@ export class SeriesService extends EventEmitter {
         if (found.tmdbId) await this.goOn(found.tmdbId);
       }
       for (const series of await this.prisma.publishSeries.findMany()) {
-        for (const season of await this.seasonsOf(series.tmdbId)) await this.season(series, season);
+        for (const season of await this.seasonsOf(series.tmdbId)) {
+          await this.season(series, season);
+          // TMDB can drop an episode the pack was waiting for
+          if ((await this.goesAs(series, season)) === 'pack') await this.inTurn(() => this.tryPack(series, season, false));
+        }
       }
       this.changed();
     })()
@@ -522,7 +749,7 @@ export class SeriesService extends EventEmitter {
     const ids = files.map((f) => f.uploadId).filter((id): id is string => Boolean(id));
     const rows = await this.prisma.upload.findMany({
       where: { id: { in: ids } },
-      select: { id: true, status: true, progress: true, error: true, holdMessage: true, releaseStatus: true, releaseName: true, releaseMessage: true },
+      select: { id: true, status: true, progress: true, error: true, holdMessage: true, releaseStatus: true, releaseName: true, releaseMessage: true, packFiles: true },
     });
     return new Map(rows.map((r) => [r.id, r]));
   }
@@ -562,17 +789,30 @@ export class SeriesService extends EventEmitter {
           year: s.year,
           posterPath: s.posterPath,
           after: s.after,
+          method: s.method,
           createdAt: s.createdAt,
           seasons: [...new Set(own.map((f) => f.season))].map((season) => {
             const inSeason = own.filter((f) => f.season === season);
-            const onTmdb = episodesOf(s.seasons.find((x) => x.season === season)?.episodes ?? '[]');
+            const row = s.seasons.find((x) => x.season === season);
+            const onTmdb = episodesOf(row?.episodes ?? '[]');
+            const chosen = chosenMethod(season, row?.method, s.method, settings.SERIES_METHOD);
+            const method = chosen === 'pack' && this.wentAlone(inSeason, uploads).length ? 'single' : chosen;
             const numbers = new Set([...onTmdb.map((e) => e.episode), ...inSeason.flatMap((f) => Array.from({ length: (f.episodeEnd ?? f.episode) - f.episode + 1 }, (_, i) => f.episode + i))]);
+            const episodes = [...numbers]
+              .sort((a, b) => a - b)
+              .map((episode) => this.episode(episode, onTmdb.find((e) => e.episode === episode), inSeason, uploads, services, today, method));
             return {
               season,
+              /** Its own choice, null when it follows its series. */
+              ownMethod: row?.method ?? null,
+              /** The choice, and how it goes: one that already went one by one goes on that way. */
+              chosen,
+              method,
+              /** Whether TMDB said its episodes: no pack is made without. */
+              listed: onTmdb.length > 0,
+              ...this.pack(method, inSeason, episodes, uploads),
               services: [...new Set(inSeason.map((f) => serviceTag(f.service, services) || f.service).filter(Boolean))],
-              episodes: [...numbers]
-                .sort((a, b) => a - b)
-                .map((episode) => this.episode(episode, onTmdb.find((e) => e.episode === episode), inSeason, uploads, services, today)),
+              episodes,
             };
           }),
         };
@@ -585,7 +825,18 @@ export class SeriesService extends EventEmitter {
       unread: here.filter((f) => !f.nameKey).map((f) => ({ id: f.id, filename: f.filename, createdAt: f.createdAt })),
       template: settings.SERIES_FILE_NAME,
       after: settings.SERIES_AFTER as SeriesAfter,
+      method: settings.SERIES_METHOD as SeriesMethod,
     };
+  }
+
+  /** The pack of a season as the page shows it: its upload, or the episodes it still waits for. */
+  private pack(method: SeriesMethod, files: PublishSeriesFile[], episodes: EpisodeView[], uploads: Map<string, UploadRow>): { pack: PackView | null; waitsFor: number[] } {
+    const packs = files.filter((f) => f.uploadId && uploads.get(f.uploadId)?.packFiles);
+    const file = packs.find((f) => isLive(f, uploads.get(f.uploadId!))) ?? packs.sort((a, b) => Number(b.startedAt) - Number(a.startedAt))[0];
+    const upload = file && uploads.get(file.uploadId!);
+    if (upload) return { pack: { ...episodeState(file, upload), files: packOf(upload)?.length ?? 0, upload: uploadView(upload) }, waitsFor: [] };
+    if (method !== 'pack') return { pack: null, waitsFor: [] };
+    return { pack: null, waitsFor: episodes.filter((e) => ['missing', 'upcoming', 'gone'].includes(e.state)).map((e) => e.episode) };
   }
 
   private episode(
@@ -594,7 +845,8 @@ export class SeriesService extends EventEmitter {
     files: PublishSeriesFile[],
     uploads: Map<string, UploadRow>,
     services: ReturnType<typeof parseServices>,
-    today: string
+    today: string,
+    method: SeriesMethod
   ): EpisodeView {
     const own = files
       .filter((f) => covers(f, episode))
@@ -606,7 +858,10 @@ export class SeriesService extends EventEmitter {
     if (!best) {
       return { ...base, state: outOn(base.airDate, today) ? 'missing' : 'upcoming', message: '', fileId: null, filename: '', service: '', upload: null };
     }
-    const { file, upload, state, message } = best;
+    const { file, upload, state } = best;
+    // While a pack is waited for, a second file of an episode is only told: the first one goes in it
+    const twin = method === 'pack' && state === 'waiting' ? own.find((x) => x !== best && x.state === 'waiting') : undefined;
+    const message = twin ? `Another file of ${episodeCode(file)} is here too, the first one goes in the pack: ${twin.file.filename}` : best.message;
     return {
       ...base,
       state,
@@ -614,7 +869,7 @@ export class SeriesService extends EventEmitter {
       fileId: file.id,
       filename: file.filename,
       service: serviceTag(file.service, services) || file.service,
-      upload: upload ? { id: upload.id, status: upload.status, progress: upload.progress, releaseStatus: upload.releaseStatus, releaseName: upload.releaseName } : null,
+      upload: upload ? uploadView(upload) : null,
     };
   }
 }

@@ -10,7 +10,7 @@ import { Chip } from '@/components/chip';
 import { Input, Label } from '@/components/ui/input';
 import { SettingsSection } from '@/components/settings/section';
 import { Fields, SaveButtons, usePublishSettings, type Field } from '@/components/settings/publish-panels';
-import { AFTER_LABEL, SERIES_AFTER, seriesApi, type SeriesResult, type TriedName } from '@/lib/series';
+import { AFTER_LABEL, METHOD_LABEL, SERIES_AFTER, SERIES_METHOD, seriesApi, type SeriesResult, type TriedName } from '@/lib/series';
 import { useAppStore } from '@/lib/store';
 import { errorMessage } from '@/lib/utils';
 import { t, tk, tr } from '@/lib/i18n';
@@ -26,7 +26,8 @@ const RELEASE: Field[] = [
     hint: '{serie} {SxxExx} {episodio} {anno} {risoluzione} {servizio} {DV} {HDR} {audio} {lingue} {sottotitoli} {video} {tag}',
     wide: true,
   },
-  { key: 'SERIES_AFTER', label: tk('When an episode is ready'), options: SERIES_AFTER, optionLabels: AFTER_LABEL },
+  { key: 'SERIES_METHOD', label: tk('How the episodes go'), options: SERIES_METHOD, optionLabels: METHOD_LABEL, hint: tk('A season pack waits for every episode of its season') },
+  { key: 'SERIES_AFTER', label: tk('When an episode or a pack is ready'), options: SERIES_AFTER, optionLabels: AFTER_LABEL },
 ];
 
 /** A file name read with the template being typed, before saving it. */
@@ -112,7 +113,7 @@ export function SeriesSettingsPanel() {
 
       <SettingsSection
         title={t('How they are released')}
-        description={t('An empty part goes with its dot. A series of the plan can do otherwise once an episode is ready.')}
+        description={t('An empty part goes with its dot; for a pack {SxxExx} is the season alone. Each series of the plan can go another way, and each of its seasons too.')}
         footer={<SaveButtons st={st} />}
       >
         <Fields fields={RELEASE} st={st} />

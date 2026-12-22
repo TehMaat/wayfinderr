@@ -60,7 +60,7 @@ export const checkWebName = (template: string): void => {
 /** What the name says of the episode; the rest comes from the media info. */
 export interface WebNameOf {
   series: string;
-  code: string; // S01E02
+  code: string; // S01E02; S01 for a pack
   episode: string;
   year: string;
   service: string; // its tag, "" when not known
@@ -112,6 +112,10 @@ export interface WebName {
   name: string;
   /** The needed parts the file does not give, as the template writes them: "{servizio}". */
   missing: string[];
+  /** A season pack (issue #244): the name of each file, in the order of the pack. */
+  files?: string[];
+  /** The episodes that would give the pack another name: "S01E05: …". */
+  others?: string[];
 }
 
 export const buildWebName = (template: string, of: WebNameOf, analysis: ReleaseAnalysis): WebName => {
@@ -136,10 +140,38 @@ export const cleanName = (name: string): string =>
     .replace(/\.*-+(?=[.-])\.*|\.+-/g, '-')
     .replace(/^[.-]+|[.-]+$/g, '');
 
-/** Why a name typed by hand for an episode cannot be used, null when it can. */
-export const webNameProblem = (name: string): string | null => {
+/** The season alone: "S01", not "S01E02". */
+const SEASON = /\bS\d{2,}(?![\dE])/i;
+
+/**
+ * The names of a pack (issue #244): the folder says the season, each file its episode. The folder
+ * takes the name most episodes give; the others are told, as the pack is not all the same.
+ */
+export const buildPackName = (
+  template: string,
+  season: string,
+  episodes: { of: WebNameOf; analysis: ReleaseAnalysis }[]
+): WebName => {
+  const files = episodes.map((e) => buildWebName(template, e.of, e.analysis));
+  const packs = episodes.map((e) => buildWebName(template, { ...e.of, code: season, episode: '' }, e.analysis).name);
+  const count = (name: string) => packs.filter((p) => p === name).length;
+  const name = packs.reduce((best, p) => (count(p) > count(best) ? p : best), packs[0] ?? '');
+  return {
+    name,
+    missing: [...new Set(files.flatMap((f) => f.missing))],
+    files: files.map((f) => f.name),
+    others: episodes.flatMap((e, i) => (packs[i] === name ? [] : [`${e.of.code}: ${packs[i]}`])),
+  };
+};
+
+/** The name of a file of a pack whose own name was typed by hand: the same one, with its episode. */
+export const packFileName = (pack: string, code: string): string => cleanName(pack).replace(SEASON, code);
+
+/** Why a name typed by hand for an episode (or a pack) cannot be used, null when it can. */
+export const webNameProblem = (name: string, pack = false): string | null => {
   const clean = cleanName(name);
   if (!clean) return 'The release name is missing';
-  if (!/S\d{2,}E\d{2,}/i.test(clean)) return 'The release name must say the season and the episode (S01E01)';
+  if (pack && !SEASON.test(clean)) return 'The release name of a pack must say the season alone (S01)';
+  if (!pack && !/S\d{2,}E\d{2,}/i.test(clean)) return 'The release name must say the season and the episode (S01E01)';
   return Buffer.byteLength(clean) > 240 ? 'The release name is too long' : null;
 };

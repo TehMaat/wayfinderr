@@ -586,27 +586,42 @@ The **Plan** page (under *Planning*) holds the films you want to release, from t
 
 ### Series in the Plan
 
-The **Series** half of the Plan (the switch at the top) follows the series you release episode by episode from WEB-DL. The files arrive on their own, from a program of yours, in a folder apart (`SERIES_DIR`, [Configuration](configuration.md#docker-compose)); Wayfinderr recognises them by name, renames them and sends them. Whole season packs are not handled yet.
+The **Series** half of the Plan (the switch at the top) follows the series you release from WEB-DL, one episode at a time or a season at a time. The files arrive on their own, from a program of yours, in a folder apart (`SERIES_DIR`, [Configuration](configuration.md#docker-compose)); Wayfinderr recognises them by name, renames them and sends them.
 
-![The series of the plan: a series found in the folder, and the episodes of two seasons](../img/screenshot/en/publish-plan-series-dark.png)
+![The series of the plan: a series found in the folder, the episodes of the seasons, and a pack that waits for two of them](../img/screenshot/en/publish-plan-series-dark.png)
 
 **The name of the files.** `{serie}_{SxxExx}_{episodio}.{servizio}`, for example `La Costa Lunga_S02E03_Il molo.Netflix.mkv`. Change it in **Settings** → *Series*, where **Try it with a file name** shows how a name is read before saving. The table there gives each service its tag (`Netflix = NF`). A title with the characters a file name cannot have written as `_` is found all the same (`Squadra F_A_R_O_`). A file whose name is not understood is listed under **Names not understood**, and read again when the template changes.
 
-**Add a series.** A file of a series that is not in the plan is left alone: the series shows under **Found in the series folder**, with **Add to the plan…** and **Ignore** (its files are no longer shown, whatever arrives, until **Stop ignoring** in the settings). **Add series…** adds one before its episodes arrive. The series is found on TMDB by its title; when more have the same one you choose it, and the choice is kept for the next files. The episodes already in the folder start as soon as it is added. A file is taken once it has not changed for 30 seconds (up to a minute and a half for those that arrived while Wayfinderr was off).
+**Add a series.** A file of a series that is not in the plan is left alone: the series shows under **Found in the series folder**, with **Add to the plan…** and **Ignore** (its files are no longer shown, whatever arrives, until **Stop ignoring** in the settings). **Add series…** adds one before its episodes arrive. The series is found on TMDB by its title; when more have the same one you choose it, and the choice is kept for the next files. The episodes already in the folder start as soon as it is added (with season packs, once their season is complete). A file is taken once it has not changed for 30 seconds (up to a minute and a half for those that arrived while Wayfinderr was off).
 
 ![Add a series to the plan](../img/screenshot/en/publish-plan-series-add-dark.png)
 
-**When an episode is ready.** It is read as every file: without Italian audio or subtitles it is skipped, and the card says so. Then, as the settings say or as you choose for the series (the … of its card):
+**One by one or in packs.** *Single episodes* send each episode as soon as it is ready; a *Season pack* waits for every episode of the season and sends them together, as one release. The settings have the default (*Single episodes*), each series can go another way and each of its seasons too: … on the card → **Change how it goes…**
+
+![How a series goes, and one season of it](../img/screenshot/en/publish-plan-series-change-dark.png)
+
+**The season pack** is made once every episode that TMDB gives the season is in the folder, also those not out yet. Until then the card says which ones it waits for, and **Go on with single episodes** sends at once those already there: nothing changes way on its own. From then on:
+
+- it is one upload, with its files listed on its page: they go one after the other into a folder of the pack, and no file is deleted (`DELETE_AFTER_UPLOAD`) before all of them are on the server. Stopped halfway, what was sent is removed from the server;
+- if one episode has no Italian audio or subtitles the whole pack is skipped, and says which. Put a new file of that episode in the folder and the pack is made again;
+- its name has the season alone, `La.Costa.Lunga.S02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`, and each file its own with the episode. When the episodes are not all alike (one in 720p, one with other audio) the name is asked, with what differs;
+- it needs its own tracker command, **Tracker command for the season packs**, in the server and in the client of the local release: `{path}` is the folder. With Unit3Dup it is `-f {path}`; its `-u` would upload the files of a folder one by one. Without it the pack is only renamed.
+
+A season some of whose episodes already went on their own goes on that way, and cannot become a pack. The specials (season 0) go one by one unless you say otherwise for them. A pack cannot be held for a merge.
+
+![The upload of a season pack](../img/screenshot/en/upload-pack-dark.png)
+
+**When an episode or a pack is ready.** Each file is read as any other: without Italian audio or subtitles it is skipped, and the card says so. Then, as the settings say or as you choose for the series (the … of its card):
 
 - **Upload to the servers**: into the upload queue, to the server with more free space;
 - **Release locally**: into the release folder of the client on this machine ([Release locally](#release-locally)); the client needs its *Series folder* set, on the **Clients** page. If it does not work the episode waits, with the reason;
-- **Wait for me**: it stays paused (*Waits for you* in **Uploads** and in the plan) until **Upload it** or **Release locally…**.
+- **Wait for me**: it stays paused (*Waits for you* in **Uploads** and in the plan) until **Upload it** (**Upload the pack**) or **Release locally…**.
 
 **The release name** comes from its template, for example `La.Costa.Lunga.S02E03.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: the service from the table, the rest read from the file. On a server with the release after each upload, and for a local release, the name is not asked: the tracker command starts at once. When something is missing (a service not in the table, a file without a readable track) it is asked, as for the films. To look at every name first, choose *Wait for me*, or leave that option of the server off.
 
 **The squares** are the episodes of the season on TMDB, coloured by how they stand; the legend has those shown. Click one for its title, its file, why it stopped and its upload. A second file of an episode already on its way is paused, never uploaded twice. An uploaded file is deleted with `DELETE_AFTER_UPLOAD`, as the films.
 
-**Settings** → *Series* (administrators) has the folder, the name of the files, the services, the release name, what an episode does once ready and the ignored series.
+**Settings** → *Series* (administrators) has the folder, the name of the files, the services, the release name, how the episodes go (one by one or in packs), what they do once ready and the ignored series.
 
 ![The settings of the series](../img/screenshot/en/settings-series-dark.png)
 

@@ -7,6 +7,7 @@ import { config } from '../config/index.js';
 import { db } from './database.js';
 import { uploadManager } from './uploadManager.js';
 import { serverManager } from './serverManager.js';
+import { localFilesOf, packOf } from './pack.js';
 
 export interface UploadJob {
   uploadId: string;
@@ -159,9 +160,10 @@ export class JobQueue extends EventEmitter {
           { uploadId, serverId: server.id },
           'Skipping: No Italian audio/subtitles'
         );
+        const without = packOf(upload)?.filter((f) => !f.italian).map((f) => f.code) ?? [];
         await db.updateUpload(uploadId, {
           status: 'SKIPPED',
-          error: 'No Italian audio or subtitles found',
+          error: without.length ? `No Italian audio or subtitles in ${without.join(', ')}` : 'No Italian audio or subtitles found',
         });
         this.emit('upload-skipped', { uploadId });
         return;
@@ -178,6 +180,7 @@ export class JobQueue extends EventEmitter {
       const success = await uploadManager.uploadWithRetry({
         uploadId,
         filepath,
+        ...(packOf(upload) ? { pack: { folder: upload.filename, files: localFilesOf(upload), sent: [] } } : {}),
         server,
         signal,
         onProgress: (progress, bytes) => {
@@ -195,10 +198,13 @@ export class JobQueue extends EventEmitter {
       if (success) {
         logger.info({ uploadId, serverId: server.id }, 'Upload completed');
         if (config.DELETE_AFTER_UPLOAD) {
-          // The copy on the server is complete: free the local disk
-          await unlink(filepath)
-            .then(() => logger.info({ uploadId, filepath }, 'Local file deleted after upload'))
-            .catch((error) => logger.error({ uploadId, filepath, error }, 'Failed to delete local file'));
+          // The copy on the server is complete: free the local disk. The files of a pack go
+          // together, once all of them are there
+          for (const file of localFilesOf(upload)) {
+            await unlink(file)
+              .then(() => logger.info({ uploadId, filepath: file }, 'Local file deleted after upload'))
+              .catch((error) => logger.error({ uploadId, filepath: file, error }, 'Failed to delete local file'));
+          }
         }
         this.emit('upload-completed', { uploadId });
       } else {

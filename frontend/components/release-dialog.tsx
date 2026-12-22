@@ -255,7 +255,22 @@ export function ReleaseDialog({
                   {episode.missing.length > 0 ? (
                     <p className="text-xs text-warning">{t('Not found for the template: {list}. Complete the name by hand.', { list: episode.missing.join(', ') })}</p>
                   ) : (
-                    <p className="text-[11px] text-muted-foreground">{t('From the template of the series (Settings)')}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {t('From the template of the series (Settings)')}
+                      {episode.files && ` · ${t('typed by hand, the files take it too, each with its episode')}`}
+                    </p>
+                  )}
+                  {(episode.others?.length ?? 0) > 0 && (
+                    <div className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning">
+                      <p>{t('The episodes are not all alike. The pack has the name most of them give, but:')}</p>
+                      <ul className="mt-1 space-y-0.5 font-mono text-[11px]">
+                        {episode.others!.map((o) => (
+                          <li key={o} className="break-all">
+                            {o}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </div>
               ) : (
@@ -399,10 +414,14 @@ export function ReleaseDialog({
                       <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       {preview.folder}/
                     </p>
-                    <p className="flex items-center gap-1.5 pl-8 break-all font-medium">
-                      <FileVideo className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      {preview.filename}
-                    </p>
+                    <div className="max-h-60 space-y-1 overflow-y-auto scrollbar-thin">
+                      {(preview.files ?? [preview.filename]).map((f) => (
+                        <p key={f} className="flex items-center gap-1.5 pl-8 break-all font-medium">
+                          <FileVideo className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          {f}
+                        </p>
+                      ))}
+                    </div>
                   </>
                 ) : (
                   <p className="text-muted-foreground">…</p>

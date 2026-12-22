@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { ArrowRight, EyeOff, FileQuestion, FolderInput, ListChecks, Loader2, MoreHorizontal, Pause, Play, Plus, Search, Settings2, Trash2, TriangleAlert, Tv, Upload as UploadIcon } from 'lucide-react';
+import { ArrowRight, EyeOff, FileQuestion, FolderInput, ListChecks, Loader2, MoreHorizontal, Package, Pause, Play, Plus, Search, Settings2, Trash2, TriangleAlert, Tv, Upload as UploadIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,9 +17,9 @@ import { Input, Label } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { uploadPaused } from '@/lib/actions';
 import { useIsAdmin } from '@/lib/auth';
-import { AFTER_LABEL, episodeCode, SERIES_AFTER, seriesApi, type Episode, type EpisodeState, type FoundSeries, type PlanSeries, type Season, type SeriesAfter, type SeriesResult, type Show } from '@/lib/series';
+import { AFTER_LABEL, episodeCode, METHOD_HINT, METHOD_LABEL, SERIES_AFTER, SERIES_METHOD, seriesApi, type Episode, type EpisodeState, type FoundSeries, type PlanSeries, type Season, type SeriesAfter, type SeriesMethod, type SeriesResult, type Show } from '@/lib/series';
 import { useAppStore } from '@/lib/store';
-import { cn, errorMessage, formatDate } from '@/lib/utils';
+import { cn, errorMessage } from '@/lib/utils';
 import { t, tk, tn, tr } from '@/lib/i18n';
 
 /** Each state of an episode: its name and the look of its square. */
@@ -53,7 +53,7 @@ const useAct = (reload: () => void) => async (work: () => Promise<unknown>, fail
 };
 
 /** An episode: a square with what it is and what can be done with it. */
-function EpisodeSquare({ season, e, reload }: { season: number; e: Episode; reload: () => void }) {
+function EpisodeSquare({ season, e, pack, reload }: { season: number; e: Episode; pack: boolean; reload: () => void }) {
   const act = useAct(reload);
   const look = LOOK[e.state];
   const code = episodeCode(season, e.episode);
@@ -74,7 +74,7 @@ function EpisodeSquare({ season, e, reload }: { season: number; e: Episode; relo
         <div className="space-y-0.5 px-2 py-1.5 text-xs">
           <p className="text-sm font-medium">{label}</p>
           <p className="text-muted-foreground">
-            {[t(look.label), e.service, e.airDate && t('out on {date}', { date: formatDate(e.airDate) })].filter(Boolean).join(' · ')}
+            {[t(look.label), e.service, e.airDate && t('out on {date}', { date: e.airDate })].filter(Boolean).join(' · ')}
           </p>
           {e.message && <p className="break-words text-warning">{e.message}</p>}
           {e.filename && <p className="break-all font-mono text-[11px] text-muted-foreground">{e.upload?.releaseName ?? e.filename}</p>}
@@ -83,13 +83,13 @@ function EpisodeSquare({ season, e, reload }: { season: number; e: Episode; relo
         {e.state === 'paused' && e.upload && (
           <DropdownMenuItem onSelect={() => uploadPaused(e.upload!.id).then(reload)}>
             <UploadIcon />
-            {t('Upload it')}
+            {pack ? t('Upload the pack') : t('Upload it')}
           </DropdownMenuItem>
         )}
         {e.state === 'gone' && e.fileId && (
           <DropdownMenuItem onSelect={() => act(() => seriesApi.startFile(e.fileId!), t('Not started'))}>
             <Play />
-            {t('Start it again')}
+            {pack ? t('Wait for the pack again') : t('Start it again')}
           </DropdownMenuItem>
         )}
         {e.upload && (
@@ -105,13 +105,154 @@ function EpisodeSquare({ season, e, reload }: { season: number; e: Episode; relo
   );
 }
 
-function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries; season: Season | null; byDefault: SeriesAfter; reload: () => void; onRemove: () => void }) {
+type Defaults = { after: SeriesAfter; method: SeriesMethod };
+
+const inSettings = (label: string) => t('As in the settings ({what})', { what: t(label).toLowerCase() });
+
+type Option<T extends string> = { value: T | null; label: string; hint?: string };
+
+/** One of a few choices, each with a line that says what it does. */
+function Choices<T extends string>({ name, legend, value, options, onChange }: { name: string; legend: string; value: T | null; options: Option<T>[]; onChange: (value: T | null) => void }) {
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
+      {options.map((c) => (
+        <label key={c.value ?? 'default'} className="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10">
+          <input type="radio" name={name} checked={value === c.value} onChange={() => onChange(c.value)} className="mt-1 accent-primary" />
+          <span>
+            {c.label}
+            {c.hint && <span className="block text-xs text-muted-foreground">{c.hint}</span>}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+const methods = (first: string): Option<SeriesMethod>[] => [{ value: null, label: first }, ...SERIES_METHOD.map((m) => ({ value: m, label: t(METHOD_LABEL[m]), hint: t(METHOD_HINT[m]) }))];
+const afters = (by: Defaults): Option<SeriesAfter>[] => [{ value: null, label: inSettings(AFTER_LABEL[by.after]) }, ...SERIES_AFTER.map((a) => ({ value: a, label: t(AFTER_LABEL[a]) }))];
+
+/** How a series goes, and one season of it that does otherwise. */
+function ChangeDialog({ s, season, byDefault, onClose, reload }: { s: PlanSeries; season: Season | null; byDefault: Defaults; onClose: () => void; reload: () => void }) {
+  const [method, setMethod] = useState(s.method);
+  const [own, setOwn] = useState(season?.ownMethod ?? null);
+  const [after, setAfter] = useState(s.after);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      // The season first: it is the one that can be refused
+      if (season && own !== season.ownMethod) await seriesApi.updateSeason(s.id, season.season, own);
+      if (method !== s.method || after !== s.after) await seriesApi.update(s.id, { method, after });
+      onClose();
+    } catch (err) {
+      toast.error(t('Not saved'), { description: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+    reload();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{showTitle(s)}</DialogTitle>
+          <DialogDescription>{t('What already went stays as it is; what waits follows the new choice.')}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <Choices name="series-method" legend={t('How the series goes')} value={method} options={methods(inSettings(METHOD_LABEL[byDefault.method]))} onChange={(v) => setMethod(v)} />
+          {season && (
+            <Choices
+              name="season-method"
+              legend={t('Season {n}', { n: season.season })}
+              value={own}
+              options={methods(season.season === 0 ? t('As the specials (one by one)') : t('As the series ({what})', { what: t(METHOD_LABEL[method ?? byDefault.method]).toLowerCase() }))}
+              onChange={(v) => setOwn(v)}
+            />
+          )}
+          <Choices name="series-after" legend={t('When an episode or a pack is ready')} value={after} options={afters(byDefault)} onChange={(v) => setAfter(v)} />
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            {t('Cancel')}
+          </Button>
+          <Button onClick={save} disabled={busy}>
+            {busy && <Loader2 className="animate-spin" />}
+            {t('Save')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const short = (e: Episode) => `E${String(e.episode).padStart(2, '0')}`;
+
+/** The pack of a season: what it waits for, or where it is. */
+function PackLine({ s, season, reload }: { s: PlanSeries; season: Season; reload: () => void }) {
   const act = useAct(reload);
+  const { pack } = season;
+  if (!pack) {
+    const waited = season.episodes.filter((e) => season.waitsFor.includes(e.episode));
+    const list = (state: EpisodeState) => waited.filter((e) => e.state === state);
+    const [missing, upcoming, gone] = [list('missing'), list('upcoming'), list('gone')];
+    const last = upcoming.map((e) => e.airDate).sort().pop();
+    const parts = [
+      missing.length > 0 && t('not arrived: {list}', { list: missing.map(short).join(', ') }),
+      upcoming.length > 0 && (last ? t('not out yet: {list}, the last on {date}', { list: upcoming.map(short).join(', '), date: last }) : t('not out yet: {list}', { list: upcoming.map(short).join(', ') })),
+      gone.length > 0 && t('removed from the history: {list}', { list: gone.map(short).join(', ') }),
+    ].filter(Boolean);
+    return (
+      <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm sm:flex-row sm:items-center">
+        <p className="min-w-0 flex-1">
+          <span className="font-medium text-warning">{t('The pack waits')}</span>{' '}
+          <span className="text-muted-foreground">{season.listed ? parts.join(' · ') : t('for TMDB to say which episodes the season has')}</span>
+        </p>
+        <Button size="sm" variant="outline" onClick={() => act(() => seriesApi.updateSeason(s.id, season.season, 'single'), t('Not saved'))}>
+          {t('Go on with single episodes')}
+        </Button>
+      </div>
+    );
+  }
+  const { state, message, upload } = pack;
+  return (
+    <div className={cn('flex flex-col gap-2 rounded-md border px-3 py-2 text-sm sm:flex-row sm:items-center', state === 'paused' && 'border-warning/40 bg-warning/10')}>
+      <p className="min-w-0 flex-1 break-words">
+        <Package className="mr-1.5 inline h-4 w-4 align-text-bottom text-muted-foreground" />
+        <span className="font-medium">{tn(pack.files, 'Pack of {n} file', 'Pack of {n} files')}</span>
+        <span className={cn(state === 'failed' ? 'text-destructive' : ['paused', 'skipped'].includes(state) ? 'text-warning' : 'text-muted-foreground')}>
+          {' · '}
+          {t(LOOK[state].label)}
+          {upload.status === 'UPLOADING' && ` ${upload.progress}%`}
+        </span>
+        {message && message !== tr('The pack is ready: it waits for you') && <span className="block text-xs text-muted-foreground">{message}</span>}
+        {upload.releaseName && <span className="block break-all font-mono text-[11px] text-muted-foreground">{upload.releaseName}</span>}
+      </p>
+      <div className="flex gap-2">
+        {state === 'paused' && (
+          <Button size="sm" onClick={() => uploadPaused(upload.id).then(reload)}>
+            <UploadIcon />
+            {t('Upload the pack')}
+          </Button>
+        )}
+        <Button size="sm" variant="outline" asChild>
+          <Link href={uploadHref(upload.id)}>
+            {t('Open the upload')}
+            <ArrowRight />
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries; season: Season | null; byDefault: Defaults; reload: () => void; onRemove: () => void }) {
+  const [changing, setChanging] = useState(false);
+  const method = season?.method ?? s.method ?? byDefault.method;
+  const inPack = (e: Episode) => Boolean(season?.pack && e.upload?.id === season.pack.upload.id);
   // One that just waits says it with its colour: only another reason is told
-  const told = season?.episodes.filter((e) => TOLD.includes(e.state) && e.message !== tr('The episode is ready: it waits for you')) ?? [];
-  const waiting = (season?.episodes ?? []).filter((e) => e.state === 'paused' && e.upload);
+  const told = season?.episodes.filter((e) => !inPack(e) && (TOLD.includes(e.state) || e.message) && e.message !== tr('The episode is ready: it waits for you')) ?? [];
+  const waiting = (season?.episodes ?? []).filter((e) => e.state === 'paused' && e.upload && !inPack(e));
   const arrived = season?.episodes.filter((e) => e.state !== 'missing' && e.state !== 'upcoming').length ?? 0;
-  const setAfter = (after: SeriesAfter | null) => act(() => seriesApi.setAfter(s.id, after), t('Not saved'));
 
   return (
     <Card className="space-y-3 p-4">
@@ -134,7 +275,11 @@ function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries;
               </Badge>
             ))}
             <Badge variant="outline">
-              {t('When ready: {what}', { what: t(AFTER_LABEL[s.after ?? byDefault]).toLowerCase() })}
+              {t(METHOD_LABEL[method])}
+              {!s.method && !season?.ownMethod && ` · ${t('default')}`}
+            </Badge>
+            <Badge variant="outline">
+              {t('When ready: {what}', { what: t(AFTER_LABEL[s.after ?? byDefault.after]).toLowerCase() })}
               {!s.after && ` · ${t('default')}`}
             </Badge>
             {season && (
@@ -162,16 +307,10 @@ function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries;
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <p className="px-2 py-1.5 text-xs text-muted-foreground">{t('When an episode of the series is ready')}</p>
-            <DropdownMenuItem onSelect={() => setAfter(null)} disabled={s.after === null}>
-              {t('As in the settings ({what})', { what: t(AFTER_LABEL[byDefault]).toLowerCase() })}
+            <DropdownMenuItem onSelect={() => setChanging(true)}>
+              <Settings2 />
+              {t('Change how it goes…')}
             </DropdownMenuItem>
-            {SERIES_AFTER.map((a) => (
-              <DropdownMenuItem key={a} onSelect={() => setAfter(a)} disabled={s.after === a}>
-                {t(AFTER_LABEL[a])}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
             <DropdownMenuItem destructive onSelect={onRemove}>
               <Trash2 />
               {t('Remove from the plan…')}
@@ -183,11 +322,16 @@ function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries;
       {season ? (
         <div className="flex flex-wrap gap-1.5">
           {season.episodes.map((e) => (
-            <EpisodeSquare key={e.episode} season={season.season} e={e} reload={reload} />
+            <EpisodeSquare key={e.episode} season={season.season} e={e} pack={season.method === 'pack' || inPack(e)} reload={reload} />
           ))}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">{t('No episode has arrived yet: the first one to land in the folder starts on its own.')}</p>
+      )}
+
+      {season && (season.pack || season.method === 'pack') && <PackLine s={s} season={season} reload={reload} />}
+      {season && season.chosen !== season.method && (
+        <p className="text-xs text-muted-foreground">{t('It goes on one by one: some of its episodes already went on their own, so no pack can be made.')}</p>
       )}
 
       {told.length > 0 && (
@@ -195,12 +339,13 @@ function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries;
           {told.map((e) => (
             <li key={e.episode} className="flex gap-2">
               <span className="shrink-0 font-medium tabular">{episodeCode(season!.season, e.episode)}</span>
-              <span className={cn('shrink-0', e.state === 'failed' ? 'text-destructive' : e.state === 'gone' ? 'text-muted-foreground' : 'text-warning')}>{t(LOOK[e.state].label)}</span>
+              <span className={cn('shrink-0', e.state === 'failed' ? 'text-destructive' : ['gone', 'waiting'].includes(e.state) ? 'text-muted-foreground' : 'text-warning')}>{t(LOOK[e.state].label)}</span>
               <span className="min-w-0 break-words text-muted-foreground">{e.message}</span>
             </li>
           ))}
         </ul>
       )}
+      {changing && <ChangeDialog s={s} season={season} byDefault={byDefault} onClose={() => setChanging(false)} reload={reload} />}
     </Card>
   );
 }
@@ -248,7 +393,7 @@ export function AddSeriesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   found: FoundSeries | null;
-  byDefault: SeriesAfter;
+  byDefault: Defaults;
   onAdded: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -257,6 +402,7 @@ export function AddSeriesDialog({
   const [error, setError] = useState('');
   const [show, setShow] = useState<Show | null>(null);
   const [after, setAfter] = useState<SeriesAfter | null>(null);
+  const [method, setMethod] = useState<SeriesMethod | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -266,6 +412,7 @@ export function AddSeriesDialog({
     setError('');
     setShow(found?.tmdb ?? null);
     setAfter(null);
+    setMethod(null);
   }, [open, found]);
 
   // On TMDB, a moment after the user stops typing
@@ -296,7 +443,7 @@ export function AddSeriesDialog({
     if (!show) return;
     setBusy(true);
     try {
-      await seriesApi.add({ tmdbId: show.tmdbId, after, nameKey: found?.key });
+      await seriesApi.add({ tmdbId: show.tmdbId, after, method, nameKey: found?.key });
       toast.success(t('{title} added to the plan', { title: show.title }));
       onAdded();
       onOpenChange(false);
@@ -307,17 +454,12 @@ export function AddSeriesDialog({
     }
   };
 
-  const choices: { value: SeriesAfter | null; label: string }[] = [
-    { value: null, label: t('As in the settings ({what})', { what: t(AFTER_LABEL[byDefault]).toLowerCase() }) },
-    ...SERIES_AFTER.map((a) => ({ value: a, label: t(AFTER_LABEL[a]) })),
-  ];
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('Add a series to the plan')}</DialogTitle>
-          <DialogDescription>{t('From then on each of its episodes that arrives in the series folder is renamed and sent on its own.')}</DialogDescription>
+          <DialogDescription>{t('From then on its episodes that arrive in the series folder are renamed and sent, one by one or a season at a time.')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -370,19 +512,14 @@ export function AddSeriesDialog({
             </div>
           )}
 
-          <fieldset className="space-y-1.5">
-            <legend className="mb-1.5 text-sm font-medium">{t('When an episode is ready')}</legend>
-            {choices.map((c) => (
-              <label key={c.value ?? 'default'} className="flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10">
-                <input type="radio" name="series-after" checked={after === c.value} onChange={() => setAfter(c.value)} className="accent-primary" />
-                {c.label}
-              </label>
-            ))}
-          </fieldset>
+          <Choices name="series-method" legend={t('How the series goes')} value={method} options={methods(inSettings(METHOD_LABEL[byDefault.method]))} onChange={(v) => setMethod(v)} />
+          <Choices name="series-after" legend={t('When an episode or a pack is ready')} value={after} options={afters(byDefault)} onChange={(v) => setAfter(v)} />
 
           {found && (
             <p className="rounded-md border border-info/40 bg-info/10 p-3 text-sm text-info">
-              {tn(found.files.length, '{n} episode is already in the folder: it starts now.', '{n} episodes are already in the folder: they start now.')}
+              {(method ?? byDefault.method) === 'pack'
+                ? tn(found.files.length, '{n} episode is already in the folder: it waits for the rest of its season.', '{n} episodes are already in the folder: they go once their season is complete.')
+                : tn(found.files.length, '{n} episode is already in the folder: it starts now.', '{n} episodes are already in the folder: they start now.')}
             </p>
           )}
         </div>
@@ -564,7 +701,7 @@ export function SeriesPlan({ state, adding, onAdding }: { state: ReturnType<type
       ) : (
         <div className="space-y-3">
           {cards.map(({ s, season }) => (
-            <SeasonCard key={`${s.id}-${season?.season ?? ''}`} s={s} season={season} byDefault={data.after} reload={reload} onRemove={() => setRemoving(s)} />
+            <SeasonCard key={`${s.id}-${season?.season ?? ''}`} s={s} season={season} byDefault={data} reload={reload} onRemove={() => setRemoving(s)} />
           ))}
         </div>
       )}
@@ -588,7 +725,7 @@ export function SeriesPlan({ state, adding, onAdding }: { state: ReturnType<type
           if (!o) setFound(null);
         }}
         found={found}
-        byDefault={data.after}
+        byDefault={data}
         onAdded={reload}
       />
       <ConfirmDialog

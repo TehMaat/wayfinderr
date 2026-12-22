@@ -12,6 +12,9 @@ import { hostKeyFingerprint } from './sshHostKey.js';
 export interface UploadOptions {
   uploadId: string;
   filepath: string;
+  // A season pack (issue #244): its files, sent one after the other into this folder
+  // (sent: what this upload put there so far, removed when it is stopped)
+  pack?: { folder: string; files: string[]; sent: string[] };
   server: Server;
   // Aborted when the user stops the upload
   signal?: AbortSignal;
@@ -75,30 +78,26 @@ export class UploadManager extends EventEmitter {
   }
 
   async uploadFile(options: UploadOptions): Promise<boolean> {
-    const { uploadId, filepath, server, signal, onProgress } = options;
+    const { uploadId, server, signal, onProgress } = options;
     signal?.throwIfAborted();
 
     logger.info(
-      { uploadId, serverId: server.id, filepath },
-      'Starting file upload'
+      { uploadId, serverId: server.id, filepath: options.filepath, ...(options.pack ? { files: options.pack.files.length } : {}) },
+      options.pack ? 'Starting pack upload' : 'Starting file upload'
     );
 
-    const local = statSync(filepath);
-    const fileSize = local.size;
-    const filename = path.basename(filepath);
+    const files = (options.pack?.files ?? [options.filepath]).map((filepath) => ({ filepath, local: statSync(filepath) }));
+    const total = files.reduce((sum, f) => sum + f.local.size, 0);
 
     await db.updateUpload(uploadId, {
       status: 'UPLOADING',
       startedAt: new Date(),
-      size: BigInt(fileSize),
+      size: BigInt(total),
       progress: 0,
       progressBytes: 0n,
     });
 
-    const remoteDir = remoteDirOf(server);
-    const remotePath = path.posix.join(remoteDir, filename);
-    // Upload under a temporary name so the destination never sees a partial file
-    const tempPath = path.posix.join(remoteDir, `.${filename}.part`);
+    const remoteDir = options.pack ? path.posix.join(remoteDirOf(server), options.pack.folder) : remoteDirOf(server);
 
     const ssh = await this.connect(server);
     // Ends the transfer on a stop or a dropped connection. On a drop, ssh2's
@@ -117,63 +116,89 @@ export class UploadManager extends EventEmitter {
       signal?.throwIfAborted();
 
       let lastEmit = 0;
-      const transfer = sftpCall((cb) =>
-        sftp.fastPut(
-          filepath,
-          tempPath,
-          {
-            concurrency: SFTP_CONCURRENCY,
-            chunkSize: SFTP_CHUNK_SIZE,
-            step: (transferred) => {
-              if (signal?.aborted) return;
-              const now = Date.now();
-              if (now - lastEmit < PROGRESS_INTERVAL_MS) return;
-              lastEmit = now;
-              const progress = fileSize > 0 ? Math.floor((transferred / fileSize) * 100) : 100;
-              onProgress(progress, BigInt(transferred));
-            },
-          },
-          cb
-        )
-      );
-      try {
-        await Promise.race([transfer, interrupted]);
-      } catch (error) {
-        if (signal?.aborted) {
-          // Writes still in flight go to the unlinked file, freed when the
-          // connection closes
-          await Promise.race([
-            sftpCall((cb) => sftp.unlink(tempPath, cb)),
-            sleep(CLEANUP_TIMEOUT_MS),
-          ]).catch((err) =>
-            logger.warn({ uploadId, tempPath, error: (err as Error).message }, 'Could not remove partial file')
-          );
+      let done = 0; // bytes of the files already there
+      const sent = options.pack?.sent ?? [];
+      for (const { filepath, local } of files) {
+        const filename = path.basename(filepath);
+        const remotePath = path.posix.join(remoteDir, filename);
+        // Upload under a temporary name so the destination never sees a partial file
+        const tempPath = path.posix.join(remoteDir, `.${filename}.part`);
+
+        // A pack that starts again (retry, restart): the files that arrived whole stay
+        if (options.pack) {
+          const there = await sftpCall<{ size: number }>((cb) => sftp.stat(remotePath, cb)).catch(() => null);
+          if (there?.size === local.size) {
+            done += local.size;
+            continue;
+          }
         }
-        throw error;
+
+        const transfer = sftpCall((cb) =>
+          sftp.fastPut(
+            filepath,
+            tempPath,
+            {
+              concurrency: SFTP_CONCURRENCY,
+              chunkSize: SFTP_CHUNK_SIZE,
+              step: (transferred) => {
+                if (signal?.aborted) return;
+                const now = Date.now();
+                if (now - lastEmit < PROGRESS_INTERVAL_MS) return;
+                lastEmit = now;
+                const bytes = done + transferred;
+                onProgress(total > 0 ? Math.floor((bytes / total) * 100) : 100, BigInt(bytes));
+              },
+            },
+            cb
+          )
+        );
+        try {
+          await Promise.race([transfer, interrupted]);
+        } catch (error) {
+          if (signal?.aborted) {
+            // Writes still in flight go to the unlinked file, freed when the
+            // connection closes
+            await Promise.race([this.removeSent(sftp, [tempPath, ...sent], options.pack ? remoteDir : null), sleep(CLEANUP_TIMEOUT_MS)]).catch((err) =>
+              logger.warn({ uploadId, tempPath, error: (err as Error).message }, 'Could not remove partial file')
+            );
+          }
+          throw error;
+        }
+
+        // Still being written (a pause longer than the watcher's stability check):
+        // what was sent is not the whole file, and DELETE_AFTER_UPLOAD would delete it
+        const after = statSync(filepath);
+        if (after.size !== local.size || after.mtimeMs !== local.mtimeMs) {
+          throw new Error('The file changed during the upload');
+        }
+
+        // Verify the size, then move the file into place
+        const stats = await sftpCall<{ size: number }>((cb) => sftp.stat(tempPath, cb));
+        if (stats.size !== local.size) {
+          throw new Error(`Remote size mismatch: ${stats.size} != ${local.size}`);
+        }
+        await sftpCall((cb) => sftp.unlink(remotePath, cb)).catch(() => undefined);
+        await sftpCall((cb) => sftp.rename(tempPath, remotePath, cb));
+        sent.push(remotePath);
+        done += local.size;
+        if (options.pack) logger.info({ uploadId, remotePath, file: `${files.findIndex((f) => f.filepath === filepath) + 1}/${files.length}` }, 'File of the pack uploaded');
       }
 
-      // Still being written (a pause longer than the watcher's stability check):
-      // what was sent is not the whole file, and DELETE_AFTER_UPLOAD would delete it
-      const after = statSync(filepath);
-      if (after.size !== local.size || after.mtimeMs !== local.mtimeMs) {
-        throw new Error('The file changed during the upload');
-      }
-
-      // Verify the size, then move the file into place
-      const stats = await sftpCall<{ size: number }>((cb) => sftp.stat(tempPath, cb));
-      if (stats.size !== fileSize) {
-        throw new Error(`Remote size mismatch: ${stats.size} != ${fileSize}`);
-      }
-      await sftpCall((cb) => sftp.unlink(remotePath, cb)).catch(() => undefined);
-      await sftpCall((cb) => sftp.rename(tempPath, remotePath, cb));
-
-      onProgress(100, BigInt(fileSize));
-      logger.info({ uploadId, remotePath }, 'Upload completed');
+      onProgress(100, BigInt(total));
+      logger.info({ uploadId, remotePath: options.pack ? remoteDir : path.posix.join(remoteDir, path.basename(options.filepath)) }, 'Upload completed');
       return true;
     } finally {
       signal?.removeEventListener('abort', onAbort);
       ssh.end();
     }
+  }
+
+  /** What a stopped upload sent: its partial file and, of a pack, the files already in place and the folder once empty */
+  private async removeSent(sftp: SFTPWrapper, paths: string[], folder: string | null): Promise<void> {
+    const left = await Promise.allSettled(paths.map((p) => sftpCall((cb) => sftp.unlink(p, cb))));
+    if (folder) await sftpCall((cb) => sftp.rmdir(folder, cb)).catch(() => undefined);
+    const failed = left.find((r) => r.status === 'rejected');
+    if (failed) throw (failed as PromiseRejectedResult).reason;
   }
 
   async uploadWithRetry(options: UploadOptions): Promise<boolean> {
@@ -200,7 +225,7 @@ export class UploadManager extends EventEmitter {
             completedAt: new Date(),
             progress: 100,
             error: null,
-            remotePath: path.posix.join(remoteDirOf(server), path.basename(options.filepath)),
+            remotePath: path.posix.join(remoteDirOf(server), options.pack?.folder ?? path.basename(options.filepath)),
           });
           return true;
         }

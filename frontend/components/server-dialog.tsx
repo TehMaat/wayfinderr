@@ -38,6 +38,7 @@ const emptyForm = (server?: Server) => ({
   releaseDir: server?.releaseDir ?? ULTRA_RELEASE_DIR,
   releaseTag: server?.releaseTag ?? '',
   trackerCommand: server?.trackerCommand ?? '',
+  packCommand: server?.packCommand ?? '',
   releaseAuto: String(server?.releaseAuto ?? false),
 });
 
@@ -298,6 +299,12 @@ export function ServerDialog({
                 placeholder={t('uploader -u {path}')}
                 className="font-mono text-xs"
               />
+            </Field>
+            <Field
+              label={t('Tracker command for the season packs')}
+              hint={t('The same for a pack: {path} is the folder with its episodes. Unit3Dup wants -f for a folder. Blank = rename only')}
+            >
+              <Input name="packCommand" value={form.packCommand} onChange={update} placeholder={t('uploader -f {path}')} className="font-mono text-xs" />
             </Field>
             <Field label={t('After each upload')}>
               <Select name="releaseAuto" value={form.releaseAuto} onChange={update}>

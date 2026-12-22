@@ -159,7 +159,7 @@ export const useRealtime = () => {
           // An episode ready, of a series that waits for the user (issue #236)
           case 'upload-paused':
             await store.refreshUpload(uploadId);
-            toast.info(t('An episode waits for you'), {
+            toast.info(t('Ready: it waits for you'), {
               description: nameOf(uploadId),
               action: { label: t('Open'), onClick: () => routerRef.current.push(`/uploads/${uploadId}`) },
             });

@@ -93,6 +93,10 @@ router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
     if ('SERIES_FILE_NAME' in changes || 'SERIES_SERVICES' in changes) {
       void seriesService.readAgain().catch((error) => logger.error({ error: (error as Error).message }, 'Failed to read the episodes again'));
     }
+    // Episodes that wait for a pack may go on their own now, or the other way round (issue #244)
+    if ('SERIES_METHOD' in changes) {
+      void seriesService.methodChanged().catch((error) => logger.error({ error: (error as Error).message }, 'Failed to let the episodes go on'));
+    }
     res.json({ settings: await settingsView(db.client), status: publish.status() });
   } catch (error) {
     if (error instanceof SettingsError) {

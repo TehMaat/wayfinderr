@@ -249,11 +249,36 @@ export const shots = [
       await page.waitForTimeout(400);
     },
   },
-  // The series of the plan (issue #243): found, followed season by season, added
-  { name: 'publish-plan-series', path: '/publish/plan?tab=series', viewport: { width: 1440, height: 980 } },
+  // The series of the plan (issues #243 and #244): found, followed season by season or in packs, added
+  { name: 'publish-plan-series', path: '/publish/plan?tab=series', viewport: { width: 1440, height: 1240 } },
+  // The upload of a season pack: its files together (issue #244)
+  {
+    name: 'upload-pack',
+    path: '/publish/plan?tab=series',
+    viewport: { width: 1440, height: 1240 },
+    prepare: async (page, tx) => {
+      await page.getByRole('link', { name: tx('Open the upload') }).click();
+      await page.getByText(tx('Files of the pack')).waitFor();
+      await page.waitForTimeout(1000);
+    },
+  },
+  {
+    // How a series goes, and one season of it that does otherwise (issue #244)
+    name: 'publish-plan-series-change',
+    path: '/publish/plan?tab=series',
+    viewport: { width: 1440, height: 1100 },
+    prepare: async (page, tx) => {
+      const card = page.locator('div', { hasText: tx('The pack waits') }).filter({ has: page.getByRole('button', { name: tx('Actions') }) }).last();
+      await card.getByRole('button', { name: tx('Actions') }).click();
+      await page.getByRole('menuitem', { name: tx('Change how it goes…') }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   {
     name: 'publish-plan-series-add',
     path: '/publish/plan?tab=series',
+    viewport: { width: 1440, height: 1040 },
     prepare: async (page, tx) => {
       await page.getByRole('button', { name: tx('Add to the plan…') }).click();
       await page.getByRole('dialog').getByText('Il Faro Spento').waitFor();

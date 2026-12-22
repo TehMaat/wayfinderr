@@ -32,7 +32,7 @@ export const isPaused = (u: Upload) => u.status === 'PAUSED';
 export const canStop = (u: Upload) => u.status === 'QUEUED' || u.status === 'UPLOADING';
 // Held for a merge by hand: not on a server yet nor being sent there (a queued one is taken out of the queue)
 const HOLDABLE = ['PENDING', 'QUEUED', 'FAILED', 'SKIPPED', 'CANCELLED'];
-export const canHold = (u: Upload) => HOLDABLE.includes(u.status);
+export const canHold = (u: Upload) => HOLDABLE.includes(u.status) && !u.pack;
 /** Merging is on: files can be held for a merge */
 export const useMergeOn = () => useAppStore((s) => Boolean(s.mergeStatus?.enabled && s.mergeStatus.languageSupported));
 

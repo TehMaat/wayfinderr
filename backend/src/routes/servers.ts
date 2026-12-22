@@ -32,7 +32,7 @@ const STRING_FIELDS = [
 ] as const;
 const INT_FIELDS = ['sshPort', 'maxRetries'] as const;
 // Blank clears them
-const NULLABLE_FIELDS = ['releaseTag', 'trackerCommand'] as const;
+const NULLABLE_FIELDS = ['releaseTag', 'trackerCommand', 'packCommand'] as const;
 
 // Keeps only known fields, converts numbers, drops empty strings
 // (an empty password on edit means "keep the current one")
