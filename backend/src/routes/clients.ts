@@ -202,6 +202,7 @@ router.post('/:id/test', async (req: Request, res: Response) => {
       try {
         await releaseManager.testLocal(client);
       } catch (error) {
+        logger.warn({ clientId: client.id, name: client.name, step: 'local release', err: (error as Error).message }, 'Client test failed');
         res.status(502).json({ error: `Local release: ${(error as Error).message}` });
         return;
       }
@@ -212,12 +213,15 @@ router.post('/:id/test', async (req: Request, res: Response) => {
         await testRemoteLogin(client);
         ssh = true;
       } catch (error) {
+        logger.warn({ clientId: client.id, name: client.name, step: 'ssh', err: (error as Error).message }, 'Client test failed');
         res.status(502).json({ error: `SSH: ${(error as Error).message}` });
         return;
       }
     }
+    logger.info({ clientId: client.id, name: client.name, version, completedTorrents: torrents.length }, 'Client test passed');
     res.json({ ok: true, version, completedTorrents: torrents.length, localRelease: client.localRelease, searchOnly: client.searchOnly, ssh });
   } catch (error) {
+    logger.warn({ clientId: client.id, name: client.name, step: 'qbittorrent', err: describeError(error) }, 'Client test failed');
     res.status(502).json({ error: `qBittorrent: ${describeError(error)}` });
   }
 });

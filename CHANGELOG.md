@@ -31,6 +31,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 - **Logs**: every change to the settings leaves a line with the user and what changed: clients and servers added, changed or removed, and the *Publishing*, *Webhook*, *Merge* and *Rips* settings. Only the fields that changed; passwords, keys, tokens, the tracker command and the webhook's headers and body show only that they changed, the webhook's address only its host (#235).
 
+## [0.76.1] - 2026-12-22
+
+### Fixed
+
+- **Logs**: more of what happens reaches the Logs page. **Try it** of the plan webhook goes to the log like the other calls, and a refused call shows the start of the service's answer, in the log and in the message, with a hint that the test film is made up. The **Test** of a client or a server goes to the log, passed or failed. So do the errors the interface shows for an MDBList list, a full disc from Prowlarr, a release and matching an upload to its torrent again; a client the plan cannot read (once, and when it answers again); a refused API key, too many sign-in attempts, a cross-site request and an OIDC sign-in not completed (#233).
+
 ## [0.76.0] - 2026-12-21
 
 ### New

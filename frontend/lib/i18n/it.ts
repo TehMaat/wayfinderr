@@ -2871,6 +2871,8 @@ const it: Record<string, string> = {
   'Empty: every value as JSON': 'Vuoto: tutti i valori in JSON',
   'Webhook answered': 'Il webhook ha risposto',
   'Webhook failed': 'Il webhook non ha funzionato',
+  'The test sends a made-up film: a service that checks its TMDB or IMDb id may refuse it.': 'La prova manda un film inventato: un servizio che controlla il suo id TMDB o IMDb può rifiutarlo.',
+  'HTTP {a}: {b}': 'HTTP {a}: {b}',
   'Webhook when a film is added to the plan': 'Webhook quando un film entra nel Piano',
   'A call for each film added by hand or in bulk, not by the import from bookrr. In the address, the headers and the body:': 'Una chiamata per ogni film aggiunto a mano o in blocco, non con l\'import da bookrr. Nell\'indirizzo, nelle intestazioni e nel corpo:',
   'Try it': 'Prova',

@@ -625,7 +625,7 @@ Authorization: Bearer your-token
 {"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}
 ```
 
-One call per film, one after the other, after the film is saved: a webhook that is slow or down never holds up the plan. Without an answer in 10 seconds, or with a 5xx or 429, it is tried once more; the outcome goes to the backend log with the host, never the headers.
+One call per film, one after the other, after the film is saved: a webhook that is slow or down never holds up the plan. Without an answer in 10 seconds, or with a 5xx or 429, it is tried once more; the outcome goes to the backend log with the host, never the headers. **Try it** goes to the log too (`event: test`). When the service refuses a call, the log and the message of **Try it** show the start of its answer, which usually says why: with **Try it** a 4xx may only mean that the service does not know the made-up film.
 
 ## Settings
 
@@ -635,7 +635,7 @@ One call per film, one after the other, after the film is saved: a webhook that 
 
 ## Logs
 
-What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)).
+What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)). The **Test** of a client or a server goes to the log, passed or failed and at which step; so do what the interface refuses with an error (an MDBList list that cannot be read, a full disc Prowlarr does not give, a release that cannot be done, an upload that cannot be matched to its torrent again), a client that stops answering to the plan (once, and again when it answers), and on the access side a refused API key, too many sign-in attempts, a request from another site and an OIDC sign-in not completed. Never a password, a key, a token or the query of an address.
 
 Every change to the settings leaves an `info` line with the user who made it and what changed (`changes`): adding, changing or removing a client or a server (`Client changed`, `Server added`…), and saving **Settings** → *Publishing*, *Webhook*, *Merge* and *Rips* (`Publishing settings changed`, `Merge settings changed`, `Rip exclusions changed`). Only the fields that changed, each with its new value; a list shows what was added and removed. A password, a key, a token, the tracker command, the headers and the body of the webhook show only `set`, `changed` or `removed`; the address of the webhook shows only its host. A save that changes nothing writes nothing.
 

@@ -440,6 +440,7 @@ router.post('/:id/torrent/check', async (req: Request, res: Response) => {
   try {
     res.json(await torrentCleanup.recheck(req.params.id));
   } catch (error) {
+    logger.warn({ uploadId: req.params.id, err: describeError(error) }, 'Matching the upload to its torrent again failed');
     res.status(409).json({ error: describeError(error) });
   }
 });
