@@ -1,6 +1,7 @@
 import { IncomingHttpHeaders } from 'http';
 import { CookieOptions, NextFunction, Request, Response } from 'express';
 import {
+  API_KEY_HEADER,
   Auth,
   authenticate,
   ensureSetupCode,
@@ -14,8 +15,12 @@ import {
 } from '../services/auth.js';
 import { getSessionPolicy } from '../services/accessSettings.js';
 import { runAsUser } from '../config/requestContext.js';
+import logger from '../config/logger.js';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** The path of a request without its query, for the log (a query may hold a secret). */
+export const pathOf = (req: Request) => req.originalUrl.split('?')[0];
 
 /**
  * True for a browser request sent by another site (CSRF, cross-site WebSocket).
@@ -43,6 +48,7 @@ export const securityMiddleware = (req: Request, res: Response, next: NextFuncti
     'Cache-Control': 'no-store',
   });
   if (UNSAFE_METHODS.has(req.method) && isCrossSite(req.headers)) {
+    logger.warn({ ip: req.ip, method: req.method, path: pathOf(req) }, 'Cross-site request refused');
     res.status(403).json({ error: 'Cross-site request refused', code: 'cross_site_request' });
     return;
   }
@@ -87,6 +93,8 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     }
     const auth = await authenticate(req.headers);
     if (!auth) {
+      // A wrong API key is worth a line (issue #233); a browser without a session is not
+      if (req.headers[API_KEY_HEADER]) logger.warn({ ip: req.ip, method: req.method, path: pathOf(req) }, 'API key refused');
       res.status(401).json({ error: 'Login required', code: 'auth_required' });
       return;
     }

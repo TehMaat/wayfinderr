@@ -24,6 +24,7 @@ const handle =
       res.json(await action(req));
     } catch (error) {
       if (error instanceof ReleaseError) {
+        logger.warn({ uploadId: req.params.id, code: error.code, status: error.status, err: error.message }, failure);
         res.status(error.status).json({ error: error.message, code: error.code });
         return;
       }
