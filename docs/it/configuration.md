@@ -129,8 +129,9 @@ Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni so
 | `PUBLISH_CHECK_AT` | `04:00` | Ora del controllo notturno, nel fuso orario del backend: UTC in Docker, se non aggiungi `TZ` (es. `TZ=Europe/Rome`) all'`environment` del backend |
 | `SERIES_FILE_NAME` | `{serie}_{SxxExx}_{episodio}.{servizio}` | Come si chiamano i file delle [serie](usage.md#le-serie-nel-piano), senza l'estensione: `{serie}` e `{SxxExx}` servono, `{episodio}`, `{servizio}` e `{anno}` no (in inglese `{series}`, `{episode}`, `{service}`, `{year}`) |
 | `SERIES_SERVICES` | Netflix, Amazon, Disney+… | I servizi di streaming, `Nome = TAG`, uno per riga (in `.env`, separati da virgole): il nome nel file, il tag nel nome di release. L'elenco sostituisce quello predefinito |
-| `SERIES_RELEASE_NAME` | `{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | Il nome di release di un episodio; una parte vuota sparisce con il suo punto |
-| `SERIES_AFTER` | `upload` | Cosa fa un episodio quando è pronto: `upload` sui server, `local` pubblicazione su questa macchina, `pause` finché non lo dici tu. Ogni serie del Piano può fare altro |
+| `SERIES_RELEASE_NAME` | `{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | Il nome di release di un episodio, e di un pack, dove `{SxxExx}` è solo la stagione; una parte vuota sparisce con il suo punto |
+| `SERIES_METHOD` | `single` | Come partono gli episodi: `single` ognuno per conto suo, `pack` una stagione alla volta, quando ci sono tutti. Ogni serie del Piano, e ogni stagione, può fare diversamente |
+| `SERIES_AFTER` | `upload` | Cosa fa un episodio o un pack quando è pronto: `upload` sui server, `local` pubblicazione su questa macchina, `pause` finché non lo dici tu. Ogni serie del Piano può fare altro |
 | `PLAN_WEBHOOK_URL` | – | Indirizzo chiamato quando un film entra nel piano ([Webhook del Piano](usage.md#webhook-del-piano)); vuoto: nessuna chiamata |
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` o `GET` (mandato senza corpo) |
 | `PLAN_WEBHOOK_HEADERS` | – | Intestazioni della chiamata, una `Nome: valore` per riga (nel `.env` separale con `\n`), es. `Authorization: Bearer …`; trattate come una chiave, mai rimostrate |

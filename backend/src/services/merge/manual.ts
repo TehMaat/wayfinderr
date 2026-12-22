@@ -38,7 +38,8 @@ export const HOLD_ALL_MESSAGE = 'Held by hand: "Hold every new file" is on';
 const HOLD_ALL_KEY = 'merge.holdAll';
 
 /** Why an upload cannot be held now, or null when it can. `allowHeld`: already held is fine (its reason changes). */
-export const holdRefusal = (upload: Pick<Upload, 'status' | 'filename'>, allowHeld = false): string | null => {
+export const holdRefusal = (upload: Pick<Upload, 'status' | 'filename'> & { packFiles?: string | null }, allowHeld = false): string | null => {
+  if (upload.packFiles) return `${upload.filename} is a season pack: it cannot be held`;
   if (upload.status === 'HELD') return allowHeld ? null : `${upload.filename} is already held for a merge`;
   if (upload.status === 'UPLOADING') return `${upload.filename} is being uploaded: stop it first`;
   if (upload.status === 'COMPLETED') return `${upload.filename} is already on a server`;

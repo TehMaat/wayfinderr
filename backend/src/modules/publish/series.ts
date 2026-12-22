@@ -8,7 +8,9 @@ import { db } from '../../services/database.js';
 import { FileWatcher } from '../../services/fileWatcher.js';
 import { jobQueue } from '../../services/jobQueue.js';
 import { mediaInfoParser } from '../../services/mediaInfo.js';
+import { packOf, packText, readPackFile } from '../../services/pack.js';
 import { releaseManager } from '../../services/release/index.js';
+import type { MediaInfo } from '../../types/index.js';
 import { PlanError } from './plan.js';
 import { SeriesService } from './seriesService.js';
 import { TmdbClient } from './tmdb.js';
@@ -38,6 +40,22 @@ export const seriesService: SeriesService = new SeriesService(
   },
   {
     async read(uploadId, { filepath, filename }) {
+      const row = await db.getUploadById(uploadId);
+      const pack = row && packOf(row);
+      if (pack) {
+        // Every file: each has its name, and the rule of the server on the Italian audio is for all
+        const medias: MediaInfo[] = [];
+        for (const file of pack) medias.push(await mediaInfoParser.parseFile(file.path));
+        const files = pack.map((file, i) => readPackFile(file, medias[i]));
+        const upload = await db.updateUpload(uploadId, {
+          packFiles: packText(files),
+          mediaInfo: JSON.stringify(medias[0]),
+          hasItalianAudio: medias.every((m) => m.hasItalianAudio),
+          hasItalianSubtitles: files.every((f) => f.italian),
+        });
+        seriesService.emit('detected', { uploadId, filename: upload.filename, mediaInfo: medias[0], size: upload.size.toString() });
+        return;
+      }
       const media = await mediaInfoParser.parseFile(filepath);
       const upload = await db.updateUpload(uploadId, {
         mediaInfo: JSON.stringify(media),

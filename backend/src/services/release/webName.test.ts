@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { MediaInfo } from '../../types/index.js';
 import { analyze } from './name.js';
-import { buildWebName, checkWebName, cleanName, DEFAULT_WEB_NAME, WebNameError, WebNameOf, webNameProblem } from './webName.js';
+import { buildPackName, buildWebName, checkWebName, cleanName, DEFAULT_WEB_NAME, packFileName, WebNameError, WebNameOf, webNameProblem } from './webName.js';
 
 const media = (over: { hdr?: string; codec?: string; width?: number; height?: number; audio?: object[]; subtitles?: string[] } = {}) =>
   ({
@@ -73,5 +73,32 @@ describe('the release name of a WEB-DL', () => {
     assert.equal(webNameProblem('Il.Faro.Spento.S01E02-TAG'), null);
     assert.match(webNameProblem('Il.Faro.Spento-TAG')!, /season and the episode/);
     assert.match(webNameProblem(' .-')!, /missing/);
+  });
+});
+
+describe('the release name of a season pack (issue #244)', () => {
+  const episode = (n: number, m: MediaInfo, over: Partial<WebNameOf> = {}) => ({ of: { ...of, code: `S01E0${n}`, episode: `Parte ${n}`, ...over }, analysis: analyze(m) });
+
+  it('has the season alone, and leaves out the title of the episodes', () => {
+    const r = buildPackName('{serie}.{SxxExx}.{episodio}.{risoluzione}.{servizio}-{tag}', 'S01', [episode(1, media()), episode(2, media())]);
+    assert.equal(r.name, 'Il.Faro.Spento.S01.1080p.NF-TAG');
+    assert.deepEqual(r.files, ['Il.Faro.Spento.S01E01.Parte.1.1080p.NF-TAG', 'Il.Faro.Spento.S01E02.Parte.2.1080p.NF-TAG']);
+    assert.deepEqual([r.missing, r.others], [[], []]);
+  });
+
+  it('takes the name of most episodes, and tells the others and what lacks', () => {
+    const r = buildPackName(DEFAULT_WEB_NAME, 'S01', [episode(1, media({ codec: 'hevc' })), episode(2, media()), episode(3, media()), episode(4, media(), { service: '' })]);
+    assert.equal(r.name, 'Il.Faro.Spento.S01.1080p.NF.WEB-DL.DDP5.1.ENG.ITA.H.264-TAG'.replace('ENG.ITA', 'ITA.ENG'));
+    assert.deepEqual(r.others!.map((o) => o.slice(0, 7)), ['S01E01:', 'S01E04:']);
+    assert.deepEqual(r.missing, ['{servizio}']);
+  });
+
+  it('checks a name typed by hand, and gives it to the files with their episode', () => {
+    const typed = 'Il.Faro.Spento.S01.2160p.NF.WEB-DL-TAG';
+    assert.equal(webNameProblem(typed, true), null);
+    assert.match(webNameProblem('Il.Faro.Spento.S01E02.2160p-TAG', true)!, /season alone/);
+    assert.match(webNameProblem('Il.Faro.Spento.2160p-TAG', true)!, /season alone/);
+    assert.match(webNameProblem(typed)!, /season and the episode/);
+    assert.equal(packFileName(typed, 'S01E02'), 'Il.Faro.Spento.S01E02.2160p.NF.WEB-DL-TAG');
   });
 });

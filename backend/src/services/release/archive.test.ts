@@ -82,3 +82,15 @@ test("named as Unit3Dup does: after the file without its extension, or after its
   assert.equal((await findTorrent(folder, [ARCHIVE], file))?.tracker, 'ITT');
   assert.equal(await findTorrent(folder, [ARCHIVE], { ...file, size: 10 }), null);
 });
+
+test('of a season pack: the .torrent with every file of it, named after its folder (issue #244)', async () => {
+  const release = 'Il.Faro.Spento.S01.1080p-TAG';
+  const names = ['Il.Faro.Spento.S01E01.1080p-TAG.mkv', 'Il.Faro.Spento.S01E02.1080p-TAG.mkv'];
+  const files = names.map((n, i) => `d6:lengthi${i + 7}e4:pathl${n.length}:${n}ee`).join('');
+  const sftp = fakeSftp({ [`${ARCHIVE}/ITT/${release}.torrent`]: { data: Buffer.from(`d4:infod5:filesl${files}e4:name${release.length}:${release}ee`) } });
+  const pack = names.map((name, i) => ({ name, size: i + 7 }));
+  const path = `/home/u/downloads/${release}`;
+  assert.equal((await findTorrent(sftp, [ARCHIVE], { path, size: 15, pack }))?.tracker, 'ITT');
+  // One of them is another file: the .torrent of an earlier pack
+  assert.equal(await findTorrent(sftp, [ARCHIVE], { path, size: 15, pack: [pack[0], { ...pack[1], size: 9 }] }), null);
+});

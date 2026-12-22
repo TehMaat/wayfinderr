@@ -31,13 +31,14 @@ import logger from '../../config/logger.js';
 import { db } from '../database.js';
 import { fromProbe, mediaInfoParser, ProbeData } from '../mediaInfo.js';
 import { jobQueue } from '../jobQueue.js';
+import { missingFileOf, PackFile, packOf, packText } from '../pack.js';
 import { remoteDirOf, sftpCall, SshLogin, uploadManager } from '../uploadManager.js';
 import { parseReleaseName } from '../ripper/releaseName.js';
 import { ReleaseVersion } from './version.js';
 import { releaseVersionOf } from './versionSources.js';
 import { MediaInfo } from '../../types/index.js';
 import { analyze, buildReleaseName, isAutoHybrid, ReleaseAnalysis, ReleaseFlags, validateFlags, VERSIONS } from './name.js';
-import { cleanName, WebName, webNameProblem } from './webName.js';
+import { cleanName, packFileName, WebName, webNameProblem } from './webName.js';
 import { appendOutput, detectPrompt, exitCode, EXIT_MARKER, hashedFor, parseOutcome, Prompt, tmdbIdOf, withoutMarker } from './output.js';
 import { parseTorrent, TorrentFile, trackerHost } from './torrentFile.js';
 
@@ -81,7 +82,7 @@ export class ReleaseError extends Error {
  */
 export type ReleaseTarget = Pick<
   Server,
-  'id' | 'name' | 'sshHost' | 'sshPort' | 'sshUsername' | 'sshPassword' | 'sshPath' | 'releaseDir' | 'releaseTag' | 'trackerCommand'
+  'id' | 'name' | 'sshHost' | 'sshPort' | 'sshUsername' | 'sshPassword' | 'sshPath' | 'releaseDir' | 'releaseTag' | 'trackerCommand' | 'packCommand'
 > & {
   local: boolean;
   seriesPath?: string | null; // local: the folder of the series as that machine sees it (issue #236)
@@ -110,6 +111,7 @@ export const localTarget = (client: TorrentClient): ReleaseTarget => {
     releaseDir: client.releaseDir!,
     releaseTag: client.releaseTag,
     trackerCommand: client.trackerCommand,
+    packCommand: client.packCommand,
     local: true,
   };
 };
@@ -135,7 +137,7 @@ export interface Proposal {
   releaseTag: string | null;
   hasTrackerCommand: boolean;
   target: { name: string; local: boolean };
-  // An episode (issue #236): the whole name from its template, and what the file does not give
+  // An episode or a pack (issues #236 and #244): the whole name from its template, and what the file does not give
   episode: WebName | null;
 }
 
@@ -145,6 +147,7 @@ export interface Preview {
   path: string; // as configured (releaseDir may be relative to the SSH home)
   autoHybrid: boolean;
   error: string | null;
+  files?: string[]; // of a pack: the names in its folder
 }
 
 interface Run {
@@ -179,11 +182,14 @@ const runPaths = (uploadId: string) => ({
 /** A shell word: 'it'\''s' */
 export const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
-/** The command with {path}, {folder} and {name} replaced (the path is appended when none is there) */
-export const trackerCommandFor = (template: string, remotePath: string) => {
+/**
+ * The command with {path}, {folder} and {name} replaced (the path is appended when none is there).
+ * A pack is its folder: {path} and {folder} are the same (issue #244).
+ */
+export const trackerCommandFor = (template: string, remotePath: string, pack = false) => {
   const values: Record<string, string> = {
     path: remotePath,
-    folder: path.posix.dirname(remotePath),
+    folder: pack ? remotePath : path.posix.dirname(remotePath),
     name: path.posix.basename(remotePath),
   };
   const replaced = template.replace(/\{(path|folder|name)\}/g, (_, key: string) => shellQuote(values[key]));
@@ -213,17 +219,27 @@ const parseMedia = (upload: Upload): MediaInfo | null => {
 // Uploads probed before the video details were stored have no videoTracks
 const isDetailed = (media: MediaInfo | null): media is MediaInfo => Array.isArray(media?.videoTracks);
 
+/** The tracker command for an upload, "" when there is none: a pack has its own (Unit3Dup takes a folder with -f) */
+const commandOf = (upload: Pick<Upload, 'packFiles'>, server: Pick<ReleaseTarget, 'trackerCommand' | 'packCommand'>) =>
+  (packOf(upload) ? server.packCommand : server.trackerCommand)?.trim() ?? '';
+
+/** A file of this machine as the client's machine sees it */
+const localPathOf = (filepath: string, server: ReleaseTarget) => {
+  const series = config.SERIES.WATCH_DIR;
+  if (series && hostPathOf(filepath, series, '/')) {
+    if (!server.seriesPath) throw new ReleaseError(`${server.name} has no series folder: set it in its local release (Clients page)`);
+    return hostPathOf(filepath, series, server.seriesPath)!;
+  }
+  const hostPath = hostPathOf(filepath, config.WATCH_DIR, server.sshPath);
+  if (!hostPath) throw new ReleaseError(`Only files in the watch folder can be released locally: ${filepath}`);
+  return hostPath;
+};
+
 /** Where the file is on the target: before a local release, the local file as the client's machine sees it */
 const remotePathOf = (upload: Upload, server: ReleaseTarget) => {
   if (server.local && !upload.localClientId) {
-    const series = config.SERIES.WATCH_DIR;
-    if (series && hostPathOf(upload.filepath, series, '/')) {
-      if (!server.seriesPath) throw new ReleaseError(`${server.name} has no series folder: set it in its local release (Clients page)`);
-      return hostPathOf(upload.filepath, series, server.seriesPath)!;
-    }
-    const hostPath = hostPathOf(upload.filepath, config.WATCH_DIR, server.sshPath);
-    if (!hostPath) throw new ReleaseError(`Only files in the watch folder can be released locally: ${upload.filepath}`);
-    return hostPath;
+    const hostPath = localPathOf(upload.filepath, server);
+    return packOf(upload) ? path.posix.dirname(hostPath) : hostPath;
   }
   return upload.remotePath ?? path.posix.join(remoteDirOf(server), upload.filename);
 };
@@ -272,10 +288,12 @@ const statOf = (sftp: SFTPWrapper, p: string) => sftpCall<Stats>((cb) => sftp.st
 export const locate = async (
   ssh: SSHClient,
   sftp: SFTPWrapper,
-  upload: Pick<Upload, 'remotePath' | 'filename' | 'size'>,
+  upload: Pick<Upload, 'remotePath' | 'filename' | 'size'> & { packFiles?: string | null },
   server: Pick<ReleaseTarget, 'releaseDir' | 'sshPath'>,
   absolute: (p: string) => string
 ): Promise<string | null> => {
+  const pack = packOf(upload);
+  if (pack) return locatePack(ssh, sftp, upload, pack, server, absolute);
   const size = Number(upload.size);
   for (const known of [upload.remotePath, path.posix.join(remoteDirOf(server), upload.filename)]) {
     if (!known) continue;
@@ -303,6 +321,32 @@ export const locate = async (
   );
 };
 
+/** The folder of a pack on the server (issue #244): where it was last seen, else the one with all its files */
+const locatePack = async (
+  ssh: SSHClient,
+  sftp: SFTPWrapper,
+  upload: Pick<Upload, 'remotePath' | 'filename'>,
+  pack: PackFile[],
+  server: Pick<ReleaseTarget, 'releaseDir' | 'sshPath'>,
+  absolute: (p: string) => string
+): Promise<string | null> => {
+  const complete = async (folder: string) => {
+    for (const file of pack) {
+      const stats = await statOf(sftp, path.posix.join(folder, file.name));
+      if (!stats || isDir(stats) || stats.size !== file.size) return false;
+    }
+    return true;
+  };
+  for (const known of [upload.remotePath, path.posix.join(remoteDirOf(server), upload.filename)]) {
+    if (known && (await complete(absolute(known)))) return absolute(known);
+  }
+  const roots = [...new Set([absolute(releaseDirOf(server)), absolute(remoteDirOf(server))])];
+  const listed = await exec(ssh, `find ${roots.map(shellQuote).join(' ')} -maxdepth 4 -type f -size ${pack[0].size}c 2>/dev/null`);
+  const folders = [...new Set(listed.stdout.split('\n').filter(Boolean).map((p) => path.posix.dirname(p)))].slice(0, MAX_LINK_CANDIDATES);
+  for (const folder of folders) if (await complete(folder)) return folder;
+  return null;
+};
+
 /** Where a released file is now, compared with its remotePath */
 export type Whereabouts =
   | { kind: 'in-place'; path: string }
@@ -319,7 +363,7 @@ export type Whereabouts =
 export const whereabouts = async (
   ssh: SSHClient,
   sftp: SFTPWrapper,
-  upload: Pick<Upload, 'remotePath' | 'filename' | 'size'> & { remotePath: string },
+  upload: Pick<Upload, 'remotePath' | 'filename' | 'size'> & { remotePath: string; packFiles?: string | null },
   server: Pick<ReleaseTarget, 'releaseDir' | 'sshPath'>,
   home: string
 ): Promise<Whereabouts> => {
@@ -363,16 +407,17 @@ export const archiveDirs = async (sftp: SFTPWrapper, home: string, log: string):
  * folders (<archive>/<TRACKER>/<name>.torrent) or right in them. Unit3Dup names it
  * after the file without its extension (or after its folder, when given one):
  * only one made for this very file counts, holding it with the same name and size,
- * alone or in its folder. The tracker that accepted the upload wins, else the newest.
+ * alone or in its folder; one of a pack holds all its files. The tracker that accepted the upload wins, else the newest.
  */
 export const findTorrent = async (
   sftp: SFTPWrapper,
   dirs: string[],
-  file: { path: string; size: number },
+  file: { path: string; size: number; pack?: Pick<PackFile, 'name' | 'size'>[] | null },
   preferTracker?: string | null
 ): Promise<FoundTorrent | null> => {
   const found: FoundTorrent[] = [];
   const name = path.posix.basename(file.path);
+  const wanted = file.pack ?? [{ name, size: file.size }];
   const torrentNames = [
     ...new Set([name, path.posix.basename(name, path.posix.extname(name)), path.posix.basename(path.posix.dirname(file.path))]),
   ]
@@ -392,7 +437,7 @@ export const findTorrent = async (
         try {
           const data = await sftpCall<Buffer>((cb) => sftp.readFile(candidate, cb));
           const torrent = parseTorrent(data);
-          if (!torrent.files.some((f) => f.path === name && f.length === file.size)) continue;
+          if (!wanted.every((w) => torrent.files.some((f) => f.path === w.name && f.length === w.size))) continue;
           found.push({ path: candidate, tracker, infoHash: torrent.infoHash, data, mtime: stats.mtime });
         } catch (error) {
           logger.warn({ path: candidate, error: (error as Error).message }, 'Unreadable .torrent');
@@ -436,7 +481,8 @@ class ReleaseManager extends EventEmitter {
       if (upload.status === 'COMPLETED') throw new ReleaseError('The file is already on a server: release it from there');
       if (upload.status === 'PENDING') throw new ReleaseError('The file is still being read: try again in a moment');
       if (upload.status === 'HELD') throw new ReleaseError('The file is held for a merge: upload it as it is, or delete it, first');
-      if (!existsSync(upload.filepath)) throw new ReleaseError(`The file is no longer here: ${upload.filepath}`);
+      const gone = missingFileOf(upload);
+      if (gone) throw new ReleaseError(`The file is no longer here: ${gone}`);
       return { upload, server: localTarget(await this.localClientFor(upload)) };
     }
     if (upload.status !== 'COMPLETED') throw new ReleaseError('The file is not on a server yet');
@@ -512,6 +558,7 @@ class ReleaseManager extends EventEmitter {
   /** The media info read again from the copy on the server (the local file is gone) */
   async reprobe(uploadId: string): Promise<Upload> {
     const { upload, server } = await this.load(uploadId);
+    if (packOf(upload)) throw new ReleaseError('The media info of a pack is read once, before it goes');
     return db.updateUpload(upload.id, mediaFields(await this.probeOnServer(upload, server)));
   }
 
@@ -525,6 +572,7 @@ class ReleaseManager extends EventEmitter {
     const { upload, server } = await this.load(uploadId);
     if (this.isActive(upload)) throw new ReleaseError('The tracker upload of this file is still running');
     const size = Number(upload.size);
+    const pack = packOf(upload);
 
     const { ssh, sftp, home } = await this.connect(server);
     const absolute = (p: string) => (path.posix.isAbsolute(p) ? p : path.posix.join(home, p));
@@ -537,7 +585,9 @@ class ReleaseManager extends EventEmitter {
       if (!located) {
         await db.updateUpload(uploadId, { remoteFound: false });
         throw new ReleaseError(
-          `No file of ${size} bytes on the server, in ${absolute(releaseDirOf(server))} or ${absolute(remoteDirOf(server))}`,
+          pack
+            ? `No folder with the ${pack.length} files of the pack on the server, in ${absolute(releaseDirOf(server))} or ${absolute(remoteDirOf(server))}`
+            : `No file of ${size} bytes on the server, in ${absolute(releaseDirOf(server))} or ${absolute(remoteDirOf(server))}`,
           404
         );
       }
@@ -545,13 +595,16 @@ class ReleaseManager extends EventEmitter {
 
       const dirs = await archiveDirs(sftp, home, upload.releaseLog ?? '');
       const accepted = upload.releaseLog ? ACCEPTED_BY.exec(upload.releaseLog)?.[1] : null;
-      torrent = await findTorrent(sftp, dirs, { path: file, size }, accepted);
+      torrent = await findTorrent(sftp, dirs, { path: file, size, pack }, accepted);
       if (!torrent) problems.push(`no .torrent of it in ${dirs.join(', ') || 'the uploader’s .torrent archive'}`);
 
-      media = await probe(ssh, file).catch((error: Error) => {
-        problems.push(`media info: ${error.message}`);
-        return null;
-      });
+      // Of a pack it was read before it went
+      if (!pack) {
+        media = await probe(ssh, file).catch((error: Error) => {
+          problems.push(`media info: ${error.message}`);
+          return null;
+        });
+      }
     } finally {
       ssh.end();
     }
@@ -598,7 +651,11 @@ class ReleaseManager extends EventEmitter {
     }
     const size = Number(upload.size);
     // By size only: the file may have been renamed since the .torrent was made
-    if (!torrent.files.some((f) => f.length === size)) {
+    const pack = packOf(upload);
+    if (pack && !pack.every((p) => torrent.files.some((f) => f.length === p.size))) {
+      throw new ReleaseError('This .torrent is not of this pack: some of its files are not there', 400);
+    }
+    if (!pack && !torrent.files.some((f) => f.length === size)) {
       throw new ReleaseError(`This .torrent is not of this file: none of its files is ${size} bytes`, 400);
     }
 
@@ -663,7 +720,7 @@ class ReleaseManager extends EventEmitter {
     const sftp = run.sftp;
     const home = await sftpCall<string>((cb) => sftp.realpath('.', cb));
     const dirs = await archiveDirs(sftp, home, log);
-    const file = { path: upload.remotePath, size: Number(upload.size) };
+    const file = { path: upload.remotePath, size: Number(upload.size), pack: packOf(upload) };
     return findTorrent(sftp, dirs, file, ACCEPTED_BY.exec(log)?.[1]);
   }
 
@@ -696,7 +753,7 @@ class ReleaseManager extends EventEmitter {
       remotePath: remotePathOf(upload, server),
       releaseDir: releaseDirOf(server),
       releaseTag: server.releaseTag,
-      hasTrackerCommand: Boolean(server.trackerCommand?.trim()),
+      hasTrackerCommand: Boolean(commandOf(upload, server)),
       target: { name: server.name, local: server.local },
       episode: await this.episodeName(upload.id, analysis, server.releaseTag ?? ''),
     };
@@ -710,20 +767,30 @@ class ReleaseManager extends EventEmitter {
     const episode = await this.episodeName(upload.id, analysis, server.releaseTag ?? '');
     if (episode) {
       const folder = cleanName(flags.name ?? episode.name);
-      return { analysis, filename: `${folder}.${extension}`, folder, episode: true, error: webNameProblem(folder) };
+      const pack = packOf(upload);
+      if (!pack) return { analysis, filename: `${folder}.${extension}`, folder, episode: true, pack: null, error: webNameProblem(folder) };
+      // Each file as the template says; with the name typed by hand, as that one
+      const names = pack.map((f, i) => {
+        const name = folder === episode.name && episode.files ? episode.files[i] : packFileName(folder, f.code);
+        return { ...f, name: `${name}${path.posix.extname(f.path) || '.mkv'}` };
+      });
+      const twice = names.find((f, i) => names.findIndex((o) => o.name.toLowerCase() === f.name.toLowerCase()) !== i);
+      const error = webNameProblem(folder, true) ?? (twice ? `Two files of the pack would have the same name: ${twice.name}` : null);
+      return { analysis, filename: folder, folder, episode: true, pack: names, error };
     }
     const filename = buildReleaseName(flags, analysis, extension, server.releaseTag);
     const folder = filename.slice(0, filename.length - extension.length - 1);
-    return { analysis, filename, folder, episode: false, error: validateFlags(flags) };
+    return { analysis, filename, folder, episode: false, pack: null, error: validateFlags(flags) };
   }
 
   async preview(uploadId: string, flags: ReleaseFlags, local = false): Promise<Preview> {
     const { upload, server } = await this.load(uploadId, local);
-    const { analysis, filename, folder, episode, error } = await this.name(upload, server, flags);
+    const { analysis, filename, folder, episode, pack, error } = await this.name(upload, server, flags);
     return {
       filename,
       folder,
-      path: path.posix.join(releaseDirOf(server), folder, filename),
+      path: pack ? path.posix.join(releaseDirOf(server), folder) : path.posix.join(releaseDirOf(server), folder, filename),
+      ...(pack ? { files: pack.map((f) => f.name) } : {}),
       autoHybrid: !episode && isAutoHybrid(flags, analysis),
       error,
     };
@@ -740,7 +807,7 @@ class ReleaseManager extends EventEmitter {
     if (upload.releaseStatus && ACTIVE.includes(upload.releaseStatus)) {
       throw new ReleaseError('The tracker upload of this file is still running');
     }
-    const { filename, folder, episode, error: invalid } = await this.name(upload, server, flags);
+    const { filename, folder, episode, pack, error: invalid } = await this.name(upload, server, flags);
     if (invalid) throw new ReleaseError(invalid, 400);
 
     const { ssh, sftp, home } = await this.connect(server);
@@ -751,7 +818,7 @@ class ReleaseManager extends EventEmitter {
       const absolute = (p: string) => (path.posix.isAbsolute(p) ? p : path.posix.join(home, p));
       const source = absolute(remotePathOf(upload, server));
       const dir = path.posix.join(absolute(releaseDirOf(server)), folder);
-      target = path.posix.join(dir, filename);
+      target = pack ? dir : path.posix.join(dir, filename);
 
       const exists = (p: string) =>
         sftpCall<unknown>((cb) => sftp.stat(p, cb))
@@ -765,7 +832,17 @@ class ReleaseManager extends EventEmitter {
         );
       }
 
-      if (source !== target) {
+      if (pack) {
+        const before = packOf(upload)!;
+        const moves = pack.map((f, i) => ({
+          from: moving ? absolute(localPathOf(f.path, server)) : path.posix.join(source, before[i].name),
+          to: path.posix.join(dir, f.name),
+        }));
+        await this.movePack(sftp, moves, { overwrite, moving, server, exists, ready: () => (moving ? this.stopUpload(uploadId) : Promise.resolve()) });
+        logger.info({ uploadId, target, files: moves.length, on: server.name }, 'Pack renamed on the server');
+        // Its earlier folder goes if it is now empty; the one of the series on this machine stays
+        if (!moving && source !== target) await sftpCall((cb) => sftp.rmdir(source, cb)).catch(() => undefined);
+      } else if (source !== target) {
         const taken = await exists(target);
         if (taken && !overwrite) throw new ReleaseError(`${filename} is already in ${dir}`, 409, 'exists');
         // Before anything is replaced: it may still be stopping
@@ -787,7 +864,9 @@ class ReleaseManager extends EventEmitter {
       ssh.end();
     }
 
-    const hasCommand = Boolean(server.trackerCommand?.trim());
+    const hasCommand = Boolean(commandOf(upload, server));
+    // Renamed and no more: a pack without its command, on a server that has the one for the files
+    const noPackCommand = pack && server.trackerCommand?.trim() ? `: ${server.name} has no tracker command for the packs` : '';
     const updated = await this.update(uploadId, {
       ...torrentFields(null),
       // Released on the client's machine instead of uploaded: done, it is there
@@ -803,11 +882,12 @@ class ReleaseManager extends EventEmitter {
           }
         : {}),
       remotePath: target,
+      ...(pack ? { packFiles: packText(pack) } : {}),
       remoteFound: true,
       version,
       releaseName: filename,
       releaseStatus: hasCommand ? 'QUEUED' : 'RENAMED',
-      releaseMessage: hasCommand ? null : server.local ? `Moved on ${server.name}` : 'Renamed on the server',
+      releaseMessage: hasCommand ? null : `${server.local ? `Moved on ${server.name}` : 'Renamed on the server'}${noPackCommand}`,
       releaseLog: null,
       releasePrompt: null,
       releaseOffset: 0,
@@ -820,6 +900,53 @@ class ReleaseManager extends EventEmitter {
   }
 
   /**
+   * The files of a pack into the folder of its release, all of them or none: when one cannot be
+   * moved, those already moved go back.
+   */
+  private async movePack(
+    sftp: SFTPWrapper,
+    moves: { from: string; to: string }[],
+    { overwrite, moving, server, exists, ready }: { overwrite: boolean; moving: boolean; server: ReleaseTarget; exists: (p: string) => Promise<boolean>; ready: () => Promise<void> }
+  ): Promise<void> {
+    for (const { from } of moves) {
+      if (await exists(from)) continue;
+      throw new ReleaseError(
+        moving
+          ? `${server.name} does not see ${from}: check the series folder of its local release`
+          : `The file is no longer on the server: ${from}`
+      );
+    }
+    const sources = new Set(moves.map((m) => m.from));
+    const due = moves.filter((m) => m.from !== m.to);
+    const taken: string[] = [];
+    for (const { to } of due) if (!sources.has(to) && (await exists(to))) taken.push(to);
+    if (taken.length && !overwrite) {
+      throw new ReleaseError(`${path.posix.basename(taken[0])} is already in ${path.posix.dirname(taken[0])}`, 409, 'exists');
+    }
+    await ready();
+    for (const p of taken) await sftpCall((cb) => sftp.unlink(p, cb));
+    if (due.length) await uploadManager.ensureRemoteDir(sftp, path.posix.dirname(due[0].to));
+    const done: typeof due = [];
+    for (const move of due) {
+      try {
+        await sftpCall((cb) => sftp.rename(move.from, move.to, cb));
+        done.push(move);
+      } catch (error) {
+        for (const { from, to } of done.reverse()) {
+          await sftpCall((cb) => sftp.rename(to, from, cb)).catch((err: Error) =>
+            logger.error({ from: to, to: from, error: err.message }, 'A file of a pack could not go back to its place')
+          );
+        }
+        if (!moving) throw error;
+        throw new ReleaseError(
+          `Cannot move the file on ${server.name} (the series and release folders must be on the same disk): ${(error as Error).message}`,
+          502
+        );
+      }
+    }
+  }
+
+  /**
    * An episode takes the name of its template without asking (issue #236): the user chose what
    * happens to it, and pauses it to look first. A name that lacks something is left to the user.
    */
@@ -828,6 +955,9 @@ class ReleaseManager extends EventEmitter {
     const episode = await this.episodeName(uploadId, analyze(await this.media(upload, server)), server.releaseTag ?? '');
     if (!episode) throw new ReleaseError('Not an episode of the series');
     if (episode.missing.length) throw new ReleaseError(`The release name lacks ${episode.missing.join(', ')}: check it`, 409, 'incomplete');
+    if (episode.others?.length) {
+      throw new ReleaseError(`The episodes of the pack are not all alike, check its name: ${episode.others.slice(0, 3).join('; ')}`, 409, 'incomplete');
+    }
     return this.confirm(uploadId, { title: '', year: '', version: '', remux: false, name: episode.name }, false, local);
   }
 
@@ -851,7 +981,7 @@ class ReleaseManager extends EventEmitter {
     const { sftp, ssh, home } = await this.connect(server);
     try {
       const dirs = await archiveDirs(sftp, home, log);
-      const found = await findTorrent(sftp, dirs, { path: upload.remotePath, size: Number(upload.size) }, tracker);
+      const found = await findTorrent(sftp, dirs, { path: upload.remotePath, size: Number(upload.size), pack: packOf(upload) }, tracker);
       if (!found?.tracker) return null; // right in the archive folder: the command does not look there
       return !tracker || found.tracker.toLowerCase() === tracker.toLowerCase() ? found : null;
     } finally {
@@ -877,7 +1007,10 @@ class ReleaseManager extends EventEmitter {
     if (!upload.releaseStatus || !RERUNNABLE.includes(upload.releaseStatus) || !upload.releaseName) {
       throw new ReleaseError('Rename the file first');
     }
-    if (!server.trackerCommand?.trim()) throw new ReleaseError(`${server.name} has no tracker command`);
+    if (!commandOf(upload, server)) {
+      if (packOf(upload)) throw new ReleaseError(`${server.name} has no tracker command for the packs`);
+      throw new ReleaseError(`${server.name} has no tracker command`);
+    }
     const made = await this.madeTorrentOrNull(upload, server);
     if (made) logger.info({ uploadId, torrent: made.path }, 'Re-upload with the .torrent made before');
     const updated = await this.update(uploadId, {
@@ -913,10 +1046,9 @@ class ReleaseManager extends EventEmitter {
         if (!seriesStats || !isDir(seriesStats)) throw new ReleaseError(`No folder ${series} on ${client.name}`, 502);
       }
       await uploadManager.ensureRemoteDir(sftp, absolute(releaseDirOf(server)));
-      // The command's program, when it starts with one (not e.g. VAR=value or cd)
-      const program = server.trackerCommand?.trim().split(/\s+/)[0];
-      for (const tool of ['tmux', program && /^[\w./~-]+$/.test(program) ? program : null]) {
-        if (!tool) continue;
+      // The commands' program, when they start with one (not e.g. VAR=value or cd)
+      const programs = [server.trackerCommand, server.packCommand].map((c) => c?.trim().split(/\s+/)[0] ?? '').filter((p) => /^[\w./~-]+$/.test(p));
+      for (const tool of new Set(['tmux', ...programs])) {
         const found = await exec(ssh, `bash -lc ${shellQuote(`command -v ${shellQuote(tool)}`)}`);
         if (found.code !== 0) throw new ReleaseError(`${tool} is not installed on ${client.name}`, 502);
       }
@@ -1039,8 +1171,10 @@ class ReleaseManager extends EventEmitter {
       await fail((error as Error).message);
       return;
     }
-    if (!server?.trackerCommand?.trim() || !upload.remotePath) {
-      await fail(server ? `${server.name} has no tracker command` : 'The server no longer exists');
+    const template = server ? commandOf(upload, server) : '';
+    if (!server || !template || !upload.remotePath) {
+      const lacks = packOf(upload) ? `${server?.name} has no tracker command for the packs` : `${server?.name} has no tracker command`;
+      await fail(server ? lacks : 'The server no longer exists');
       return;
     }
 
@@ -1053,7 +1187,7 @@ class ReleaseManager extends EventEmitter {
     }
     const { ssh, sftp } = conn;
     const { session, logPath, scriptPath } = runPaths(uploadId);
-    const command = trackerCommandFor(server.trackerCommand.trim(), upload.remotePath);
+    const command = trackerCommandFor(template, upload.remotePath, Boolean(packOf(upload)));
 
     // stdout and stderr through tee into the log; stdin stays the tmux terminal, for the
     // answers. tee ignores Ctrl-C so the command's last words still reach the log
@@ -1343,7 +1477,7 @@ class ReleaseManager extends EventEmitter {
         const target = await this.targetOfUpload(upload).catch(() => null);
         const targetId = upload.localClientId ?? upload.serverId;
         if (!targetId || this.stopped) continue;
-        const made = target?.trackerCommand?.trim() ? await this.madeTorrentOrNull(upload, target) : null;
+        const made = target && commandOf(upload, target) ? await this.madeTorrentOrNull(upload, target) : null;
         this.enqueue(upload.id, targetId, Boolean(made));
       }
     })();

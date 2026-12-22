@@ -503,6 +503,16 @@ In **Piano** → *Serie*:
 - In **Nomi non capiti**: il nome non segue il modello. Provalo in **Impostazioni** → *Serie*; i file si rileggono quando premi **Salva**.
 - Nemmeno lì: su Windows, macOS o una condivisione di rete imposta `WATCH_USE_POLLING=true`. Una serie ignorata è nominata in fondo alla pagina.
 
+### Un pack di stagione non parte
+
+La scheda della stagione dice cosa aspetta: nella cartella devono esserci tutti gli episodi che TMDB dà alla stagione, anche quelli non ancora usciti. **Passa agli episodi singoli** manda quelli già arrivati. Se TMDB elenca episodi che non arriveranno mai (uno speciale contato nella stagione), gli episodi singoli sono la via d'uscita. «che TMDB dica quali episodi ha la stagione»: controlla `TMDB_API_KEY` e che la stagione sia su TMDB.
+
+«Va avanti un episodio alla volta»: alcuni sono già partiti da soli, e un pack senza quelli non sarebbe la stagione.
+
+### «… non ha un comando del tracker per i pack»
+
+Il pack è sul server con il suo nome, ma nessuno l'ha caricato sul tracker: un pack è una cartella e ha un comando tutto suo. Compila **Comando del tracker per i pack di stagione** nel server (o nel client, per una pubblicazione locale), con Unit3Dup `-f {path}` al posto di `-u {path}`, poi premi **Carica di nuovo sul tracker** nella scheda **Tracker** del caricamento.
+
 ### Un episodio chiede il suo nome
 
 «Nel nome di release manca {servizio}»: il servizio nel nome del file non è nella tabella di **Impostazioni** → *Serie*. Aggiungilo lì e completa questo nome a mano: gli episodi successivi non lo chiedono più. Lo stesso per una traccia che il file non nomina.

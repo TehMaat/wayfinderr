@@ -84,3 +84,10 @@ test('the command gets the path quoted for the shell', () => {
   assert.equal(trackerCommandFor('unit3dup -u {folder}', file), `unit3dup -u '/home/u/downloads/qbittorrent/L'\\''Uomo.1972'`);
   assert.equal(trackerCommandFor('unit3dup -u', '/a b.mkv'), `unit3dup -u '/a b.mkv'`);
 });
+
+test('the command of a pack gets its folder (issue #244)', () => {
+  const folder = '/home/u/downloads/qbittorrent/Il.Faro.Spento.S01-TAG';
+  assert.equal(trackerCommandFor('unit3dup -f {folder}', folder, true), `unit3dup -f '${folder}'`);
+  assert.equal(trackerCommandFor('unit3dup -f {path}', folder, true), `unit3dup -f '${folder}'`);
+  assert.equal(trackerCommandFor('unit3dup -f', folder, true), `unit3dup -f '${folder}'`);
+});

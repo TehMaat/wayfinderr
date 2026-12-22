@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, RefreshCw, RotateCcw, Search, Square, Trash2, Upload as UploadIcon } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, Package, RefreshCw, RotateCcw, Search, Square, Trash2, Upload as UploadIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -221,6 +221,8 @@ function TorrentCard({ upload, source }: { upload: Upload; source?: string }) {
   const inProgress = upload.status === 'PENDING' || upload.status === 'QUEUED' || upload.status === 'UPLOADING';
   const merging = upload.status === 'HELD' || upload.status === 'MERGED';
   if (
+    // The episodes of the series come from a program, not from a torrent (issue #236)
+    (upload.series && !upload.torrentStatus && !upload.torrentFileName) ||
     (upload.status !== 'COMPLETED' && !inProgress && !merging) ||
     (!upload.torrentStatus && !hasClients && !upload.torrentFileName)
   ) {
@@ -484,7 +486,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
     error: null,
     tried: false,
   });
-  const needsProbe = Boolean(upload) && upload?.status !== 'PENDING' && !media.detailed;
+  const needsProbe = Boolean(upload) && upload?.status !== 'PENDING' && !upload?.pack && !media.detailed;
   useEffect(() => {
     if (!needsProbe || probe.tried) return;
     setProbe({ running: true, error: null, tried: true });
@@ -554,7 +556,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
-            <FileVideo className="h-5 w-5" />
+            {upload.pack ? <Package className="h-5 w-5" /> : <FileVideo className="h-5 w-5" />}
           </div>
           <div className="min-w-0 space-y-1.5">
             <h1 className="break-all text-lg font-semibold leading-tight">{uploadName(upload)}</h1>
@@ -563,11 +565,14 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
             )}
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={upload.status} />
-              <span className="text-xs text-muted-foreground tabular">{formatBytes(upload.size)}</span>
+              <span className="text-xs text-muted-foreground tabular">
+                {upload.pack && `${tn(upload.pack.length, 'Pack of {n} file', 'Pack of {n} files')} · `}
+                {formatBytes(upload.size)}
+              </span>
               {tmdbId && (
-                <Tooltip content={upload.tmdbId ? t('The film the tracker command went on with') : t('The film the disc was ripped as')}>
+                <Tooltip content={upload.series ? t('The series the tracker command went on with') : upload.tmdbId ? t('The film the tracker command went on with') : t('The film the disc was ripped as')}>
                   <a
-                    href={tmdbUrl(tmdbId)}
+                    href={tmdbUrl(tmdbId, upload.series ? 'tv' : 'movie')}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"
@@ -627,7 +632,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
           <p className="min-w-0 flex-1 break-words text-warning">{upload.holdMessage ?? t('Waits for you')}</p>
           <Button size="sm" onClick={() => uploadPaused(upload.id)}>
             <UploadIcon />
-            {t('Upload it')}
+            {upload.pack ? t('Upload the pack') : t('Upload it')}
           </Button>
         </div>
       )}
@@ -684,7 +689,7 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
           </CardHeader>
           <CardContent className="divide-y divide-border/60">
             <Row label={t('Local path')}>
-              <span className="font-mono text-xs">{upload.filepath}</span>
+              <span className="font-mono text-xs">{upload.pack ? upload.filepath.replace(/[\\/][^\\/]*$/, '') : upload.filepath}</span>
             </Row>
             <Row label={t('Detected')}>{formatDate(upload.createdAt)}</Row>
             <Row label={t('Started')}>{formatDate(upload.startedAt)}</Row>
@@ -698,6 +703,26 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
         </Card>
       </div>
 
+      {upload.pack && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('Files of the pack')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border/60 text-sm">
+              {upload.pack.map((f) => (
+                <li key={f.code} className="flex items-baseline gap-3 py-1.5 first:pt-0 last:pb-0">
+                  <span className="shrink-0 font-medium tabular">{f.code}</span>
+                  <span className="min-w-0 flex-1 break-all font-mono text-xs text-muted-foreground">{f.name}</span>
+                  {!f.italian && upload.mediaInfo && <span className="shrink-0 text-xs text-warning">{t('no Italian')}</span>}
+                  <span className="shrink-0 text-xs text-muted-foreground tabular">{formatBytes(f.size)}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       {mergedFrom ? <MergeSourcesCard pair={mergedFrom} /> : <TorrentCard upload={upload} />}
 
       <MergePairsCard upload={upload} />
@@ -706,18 +731,18 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
 
       {upload.status !== 'PENDING' && (
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium">{t('Media info')}</h2>
-          <Tooltip content="Read the file's tracks again (after fixing their languages with mkvpropedit, say)">
+          <h2 className="text-sm font-medium">{upload.pack ? t('Media info of {code}', { code: upload.pack[0].code }) : t('Media info')}</h2>
+          {!upload.pack && <Tooltip content="Read the file's tracks again (after fixing their languages with mkvpropedit, say)">
             <Button variant="outline" size="sm" onClick={readMediaAgain} disabled={probe.running}>
               <RefreshCw className={cn(probe.running && 'animate-spin')} />
               {t('Read again')}</Button>
-          </Tooltip>
+          </Tooltip>}
         </div>
       )}
 
       {media.detailed && media.container ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <GeneralCard container={media.container} size={upload.size} />
+          <GeneralCard container={media.container} size={upload.pack ? String(upload.pack[0].size) : upload.size} />
           <VideoCard tracks={media.video} />
         </div>
       ) : probe.running ? (

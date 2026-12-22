@@ -40,6 +40,7 @@ const emptyForm = (client?: TorrentClient) => ({
   releaseDir: client?.releaseDir ?? '',
   releaseTag: client?.releaseTag ?? '',
   trackerCommand: client?.trackerCommand ?? '',
+  packCommand: client?.packCommand ?? '',
   searchOnly: client?.searchOnly ?? false,
   qbitDir: client?.qbitDir ?? '',
   sshDir: client?.sshDir ?? '',
@@ -337,6 +338,12 @@ export function ClientDialog({
                         <Input name="trackerCommand" value={form.trackerCommand} onChange={update} placeholder={t('uploader -u {path}')} className="font-mono" />
                       </Field>
                     </div>
+                    <Field
+                      label={t('Tracker command for the season packs')}
+                      hint={t('The same for a pack: {path} is the folder with its episodes. Unit3Dup wants -f for a folder. Blank = rename only')}
+                    >
+                      <Input name="packCommand" value={form.packCommand} onChange={update} placeholder={t('uploader -f {path}')} className="font-mono" />
+                    </Field>
                   </>
                 )}
               </div>

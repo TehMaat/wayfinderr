@@ -90,14 +90,14 @@ export const changesOf = (before: Fields, after: Fields, opts: ChangesOptions = 
 
 /** What a save of a download client shows (issue #235): never a password, a key or the tracker command. */
 export const LOGGED_CLIENT: ChangesOptions = {
-  secrets: ['password', 'apiKey', 'sshPassword', 'trackerCommand'],
+  secrets: ['password', 'apiKey', 'sshPassword', 'trackerCommand', 'packCommand'],
   urls: ['url'],
   ignore: ['id', 'createdAt', 'updatedAt', 'sshHostKey', 'spacePausedAt', 'spaceMessage'],
 };
 
 /** What a save of a server shows (issue #235): never a password, a token or the tracker command. */
 export const LOGGED_SERVER: ChangesOptions = {
-  secrets: ['sshPassword', 'apiToken', 'trackerCommand'],
+  secrets: ['sshPassword', 'apiToken', 'trackerCommand', 'packCommand'],
   urls: ['apiEndpoint'],
   ignore: ['id', 'createdAt', 'updatedAt', 'sshHostKey', 'apiRestartAt', 'apiRestartError', 'lastSpaceCheckAt', 'cachedFreeSpaceBytes'],
 };

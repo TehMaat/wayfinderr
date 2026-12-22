@@ -34,6 +34,7 @@ const STRING_FIELDS = [
   'releaseDir',
   'releaseTag',
   'trackerCommand',
+  'packCommand',
   // Search only (issue #85): its downloads folder as qBittorrent sees it and over SSH
   'qbitDir',
   'sshDir',

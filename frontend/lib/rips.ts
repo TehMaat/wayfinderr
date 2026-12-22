@@ -20,7 +20,7 @@ export const matchesRipFilter = (rip: Rip, filter: RipFilter) =>
 export const ripName = (rip: Pick<Rip, 'title' | 'year' | 'downloadName'>) =>
   rip.title ? `${rip.title}${rip.year ? ` (${rip.year})` : ''}` : rip.downloadName;
 
-export const tmdbUrl = (tmdbId: number) => `https://www.themoviedb.org/movie/${tmdbId}`;
+export const tmdbUrl = (tmdbId: number, kind: 'movie' | 'tv' = 'movie') => `https://www.themoviedb.org/${kind}/${tmdbId}`;
 
 export const UNPACK_DISKS: Record<UnpackDisk, string> = {
   downloads: t('the downloads disk'),

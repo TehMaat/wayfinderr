@@ -13,6 +13,7 @@ import { HoldError, MANUAL_MESSAGE, manualHolds } from '../services/merge/manual
 import { mergePlans } from '../services/merge/plans.js';
 import { PlanError } from '../modules/publish/plan.js';
 import { seriesService } from '../modules/publish/series.js';
+import { packOf } from '../services/pack.js';
 import { parseVersion } from '../services/release/version.js';
 import { withReleaseVersion } from '../services/release/versionSources.js';
 import { attachmentHeader } from '../services/merge/reportName.js';
@@ -63,9 +64,14 @@ const ripAgainOf = async (ripId: string | null) => {
  * its twin on another machine with the copy of it, if any (issue #85), and its rip when it is
  * held and ripped again (issue #184)
  */
-const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T) => ({
+const asApi = async <T extends Parameters<typeof withReleaseVersion>[0]>(upload: T, episodes: Set<string>) => ({
   ...(await withReleaseVersion(upload)),
-  localFile: await canDownload(upload.filepath, downloadRoots(), downloadExcluded()),
+  // A season pack (issue #244): its files, without what was read of each
+  packFiles: undefined,
+  pack: packOf(upload)?.map(({ name, size, code, italian }) => ({ name, size, code, italian })) ?? null,
+  // An episode or a pack: no source torrent, and its TMDB id is the one of a series
+  series: episodes.has(upload.id),
+  localFile: !packOf(upload) && (await canDownload(upload.filepath, downloadRoots(), downloadExcluded())),
   holdTwin: parseRemoteTwin(upload.holdTwin),
   twinFetch: twinFetcher.state(upload.id),
   ripAgain: await ripAgainOf(upload.ripAgainId),
@@ -86,7 +92,8 @@ router.get('/', async (req: Request, res: Response) => {
     const offset = req.query.offset ? parseInt(req.query.offset as string) : 0;
 
     const { uploads, total } = await db.getUploads(limit, offset);
-    res.json({ uploads: await Promise.all(uploads.map(asApi)), total, limit, offset });
+    const episodes = await seriesService.episodesOf(uploads.map((u) => u.id));
+    res.json({ uploads: await Promise.all(uploads.map((u) => asApi(u, episodes))), total, limit, offset });
   } catch (error) {
     logger.error(error, 'Failed to fetch uploads');
     res.status(500).json({ error: 'Failed to fetch uploads' });
@@ -111,7 +118,7 @@ router.get('/:id', async (req: Request, res: Response) => {
       res.status(404).json({ error: 'Upload not found' });
       return;
     }
-    res.json(await asApi(upload));
+    res.json(await asApi(upload, await seriesService.episodesOf([upload.id])));
   } catch (error) {
     logger.error(error, 'Failed to fetch upload');
     res.status(500).json({ error: 'Failed to fetch upload' });
@@ -359,6 +366,12 @@ router.post('/:id/retry', async (req: Request, res: Response) => {
       return;
     }
 
+    // The files of a pack that came to nothing may be in a new one by now (issue #244)
+    if (await seriesService.replaced(upload.id)) {
+      res.status(409).json({ error: 'Another upload took the place of this pack' });
+      return;
+    }
+
     // Reset upload state and put it back in the queue
     await db.updateUpload(req.params.id, {
       progress: 0,
@@ -409,6 +422,10 @@ router.post('/:id/media', async (req: Request, res: Response) => {
       return;
     }
     if (rippingAgain(upload, res)) return;
+    if (packOf(upload)) {
+      res.status(409).json({ error: 'The media info of a pack is read once, before it goes' });
+      return;
+    }
     if (!existsSync(upload.filepath)) {
       if (upload.status !== 'COMPLETED') {
         res.status(409).json({ error: 'The local file is no longer there' });

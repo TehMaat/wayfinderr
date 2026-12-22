@@ -263,6 +263,7 @@ Il token dell'API e la password SSH non vengono mai restituiti: `hasApiToken` e 
     "releaseDir": "downloads/qbittorrent",
     "releaseTag": "TAG",
     "trackerCommand": "unit3dup -u {path}",
+    "packCommand": "unit3dup -f {path}",
     "releaseAuto": false,
     "lastSpaceCheckAt": "2026-10-04T15:30:00Z",
     "createdAt": "2026-10-04T10:00:00Z"
@@ -312,11 +313,11 @@ Content-Type: application/json
 }
 ```
 
-I campi lasciati fuori o vuoti tengono il valore salvato (quindi un `apiToken` o una `sshPassword` vuoti tengono quelli di adesso), tranne `releaseTag` e `trackerCommand`, che un valore vuoto svuota.
+I campi lasciati fuori o vuoti tengono il valore salvato (quindi un `apiToken` o una `sshPassword` vuoti tengono quelli di adesso), tranne `releaseTag`, `trackerCommand` e `packCommand`, che un valore vuoto svuota.
 
 `type` può cambiare: il server si controlla di nuovo come il tipo nuovo (un server che diventa `ULTRA` vuole `apiEndpoint` e `apiToken`), e uno che smette di essere `ULTRA` perde `apiEndpoint`, `apiToken`, `autoRestartApi` e l'ultimo riavvio. `POST /api/servers/:id/restart-api` risponde `400` per un server che non è `ULTRA`.
 
-**Campi della pubblicazione** (vedi [Release API](#release-api)): `releaseDir` la cartella dove vanno i file rinominati, come `<releaseDir>/<name>/<name>.mkv` (relativa alla home SSH, o assoluta; predefinita `downloads/qbittorrent`); `releaseTag` il `-TAG` in fondo al nome (vuoto = nessuno); `trackerCommand` lanciato sul server dopo la rinomina, con `{path}`, `{folder}` e `{name}` sostituiti dal percorso del file, dalla sua cartella e dal suo nome tra virgolette per la shell (il percorso si aggiunge in fondo quando non c'è; vuoto = solo rinomina); `releaseAuto` true per chiedere il nome subito dopo ogni caricamento (`releaseStatus` `CONFIRM`).
+**Campi della pubblicazione** (vedi [Release API](#release-api)): `releaseDir` la cartella dove vanno i file rinominati, come `<releaseDir>/<name>/<name>.mkv` (relativa alla home SSH, o assoluta; predefinita `downloads/qbittorrent`); `releaseTag` il `-TAG` in fondo al nome (vuoto = nessuno); `packCommand` come `trackerCommand` ma per un pack di stagione, dove `{path}` è la sua cartella; `trackerCommand` lanciato sul server dopo la rinomina, con `{path}`, `{folder}` e `{name}` sostituiti dal percorso del file, dalla sua cartella e dal suo nome tra virgolette per la shell (il percorso si aggiunge in fondo quando non c'è; vuoto = solo rinomina); `releaseAuto` true per chiedere il nome subito dopo ogni caricamento (`releaseStatus` `CONFIRM`).
 
 **Risposta:** 200 OK
 
@@ -955,7 +956,8 @@ DELETE /api/clients/:id
   "hostSeriesDir": "/mnt/data/series",
   "releaseDir": "/mnt/data/downloads/releases",
   "releaseTag": "TAG",
-  "trackerCommand": "uploader -u {path}"
+  "trackerCommand": "uploader -u {path}",
+  "packCommand": "uploader -f {path}"
 }
 ```
 
@@ -1642,10 +1644,10 @@ GET /api/publish/series
 {
   "series": [
     {
-      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null,
+      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null, "method": null,
       "seasons": [
         {
-          "season": 2, "services": ["NF"],
+          "season": 2, "services": ["NF"], "ownMethod": null, "chosen": "single", "method": "single", "listed": true, "pack": null, "waitsFor": [],
           "episodes": [
             {
               "episode": 3, "title": "Il molo", "airDate": "2026-12-08", "state": "paused", "message": "The episode is ready: it waits for you",
@@ -1662,17 +1664,19 @@ GET /api/publish/series
   "unread": [{ "id": "file3", "filename": "…" }],
   "template": "{serie}_{SxxExx}_{episodio}.{servizio}",
   "after": "upload",
+  "method": "single",
   "folder": { "path": "/series", "error": "" },
   "disabled": ""
 }
 ```
 
-`state`: `missing` (uscito, non arrivato), `upcoming`, `waiting` (nella cartella), `working`, `paused`, `uploaded`, `released` (sul tracker), `skipped`, `failed`, `gone` (il suo caricamento è stato tolto dallo storico). `after`: `upload`, `local` o `pause`; su una serie `null` è l'impostazione. `found[].tmdb` è `null` quando nessuna serie, o più di una, ha quel titolo. `folder.error` dice perché non arriva nessun episodio, `disabled` perché non si possono aggiungere serie.
+`state`: `missing` (uscito, non arrivato), `upcoming`, `waiting` (nella cartella), `working`, `paused`, `uploaded`, `released` (sul tracker), `skipped`, `failed`, `gone` (il suo caricamento è stato tolto dallo storico). `after`: `upload`, `local` o `pause`; su una serie `null` è l'impostazione. `method`: `single` o `pack`, allo stesso modo; su una stagione `ownMethod` è la sua scelta, `chosen` quella che vale per lei e `method` come va (`single` anche con `pack` scelto, quando alcuni episodi sono già partiti da soli). Con `pack`, `waitsFor` ha i numeri degli episodi che il pack aspetta, `listed` se TMDB ha detto gli episodi, `pack` il pack una volta fatto: `{ "state", "message", "files", "upload" }`. `found[].tmdb` è `null` quando nessuna serie, o più di una, ha quel titolo. `folder.error` dice perché non arriva nessun episodio, `disabled` perché non si possono aggiungere serie.
 
 ```
 GET    /api/publish/series/search?q=
 POST   /api/publish/series
 PUT    /api/publish/series/:id
+PUT    /api/publish/series/:id/seasons/:season
 DELETE /api/publish/series/:id
 POST   /api/publish/series/ignore
 POST   /api/publish/series/files/:id/start
@@ -1680,13 +1684,15 @@ POST   /api/publish/series/try
 ```
 
 - `search`: le serie su TMDB con quel titolo.
-- `POST /series`: `{ "tmdbId": 900912, "after": null, "nameKey": "ilfarospento" }`; `nameKey` è la `key` di una serie trovata, da allora legata a questa. I suoi file nella cartella partono. 409 quando è già nel Piano.
-- `PUT`: `{ "after": "pause" }`, per gli episodi successivi. `DELETE`: fuori dal Piano, i file e i caricamenti restano.
+- `POST /series`: `{ "tmdbId": 900912, "after": null, "method": null, "nameKey": "ilfarospento" }`; `nameKey` è la `key` di una serie trovata, da allora legata a questa. I suoi file nella cartella partono. 409 quando è già nel Piano.
+- `PUT`: `{ "after": "pause", "method": "pack" }`, uno o tutti e due, per gli episodi successivi; quelli in attesa seguono il nuovo `method`. Su una stagione `{ "method": "single" }`, `null` come la sua serie: 409 per `pack` quando alcuni episodi sono già partiti da soli. `DELETE`: fuori dal Piano, i file e i caricamenti restano.
 - `ignore`: `{ "key": "ilfarospento", "ignored": true }`.
 - `files/:id/start`: fa ripartire un episodio nello stato `gone`; 409 quando ha un caricamento.
 - `try` (amministratori): `{ "template": "…", "services": "Netflix = NF", "name": "…" }` legge un nome di file con impostazioni non ancora salvate: `{ "episode": { … }, "error": "" }`.
 
 Un episodio pronto che aspetta è un caricamento nello stato `PAUSED`, con il motivo in `holdMessage`: `POST /api/uploads/:id/paused/upload` lo manda in coda, la [pubblicazione locale](#release-api) lo pubblica su questa macchina. Nella Release API un episodio ha `episode: { "name", "missing" }` nella proposta, e prende il nome intero nel campo `name` delle risposte.
+
+Un pack di stagione è un solo caricamento: `pack` ha i suoi file (`[{ "name", "size", "code", "italian" }]`, `null` per gli altri), `filename` il suo nome, `remotePath` la sua cartella. Nella Release API l'anteprima ha i nomi dei file in `files`, la proposta `episode.files` e, in `episode.others`, gli episodi che darebbero un altro nome. `file`, `media` e `hold` non prendono un pack; un pack di cui un altro ha preso il posto non si riprova (409).
 
 ## Logs API
 

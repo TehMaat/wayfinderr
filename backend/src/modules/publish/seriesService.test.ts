@@ -7,6 +7,7 @@ import path from 'node:path';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import { MediaInfo } from '../../types/index.js';
+import { packOf, packText, readPackFile } from '../../services/pack.js';
 import { analyze } from '../../services/release/name.js';
 import { PlanError } from './plan.js';
 import { folderProblem } from './series.js';
@@ -36,6 +37,7 @@ describe('the series of the plan', () => {
   let env: NodeJS.ProcessEnv;
   let tmdbDown: boolean;
   let localError: string;
+  let season: Episode[];
 
   before(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wayfinderr-series-'));
@@ -61,7 +63,7 @@ describe('the series of the plan', () => {
           return SHOWS.filter((s) => words.some((w) => s.name.toLowerCase().includes(w)));
         },
         async season() {
-          return SEASON;
+          return season;
         },
       }),
       {
@@ -88,6 +90,7 @@ describe('the series of the plan', () => {
     env = {};
     tmdbDown = false;
     localError = '';
+    season = SEASON;
     await prisma.publishSeriesFile.deleteMany();
     await prisma.publishSeriesName.deleteMany();
     await prisma.publishSeries.deleteMany();
@@ -260,6 +263,193 @@ describe('the series of the plan', () => {
     assert.deepEqual(await service.releaseName(episode.id, analysis, 'TAG'), { name: 'Il.Faro.Spento.S01E01.1080p.NF.WEB-DL.DDP5.1.ITA.H.264-TAG', missing: [] });
     assert.equal(await service.releaseName(film.id, analysis, 'TAG'), null);
     assert.deepEqual([await service.isEpisode(episode.id), await service.isEpisode(film.id)], [true, false]);
+    assert.deepEqual([...(await service.episodesOf([episode.id, film.id]))], [episode.id]);
+  });
+
+  // Season packs (issue #244)
+  const file = (n: number, title = 'Nebbia', service = 'Netflix') => `Il Faro Spento_S01E0${n}_${title}.${service}.mkv`;
+  const season1 = async () => (await service.view(TODAY)).series[0].seasons.find((s) => s.season === 1)!;
+  /** What was started in the background, also after a change of the method. */
+  const quiet = async () => {
+    for (let i = 0; i < 6; i++) await settled();
+  };
+
+  it('makes the pack once every episode of the season is here, also those not out yet', async () => {
+    await service.add(101, null, undefined, 'pack');
+    await arrive(file(1));
+    await arrive(file(3, 'Alba'), 'xxx');
+    assert.deepEqual(await uploads(), []);
+    const s = await season1();
+    assert.deepEqual([s.method, s.pack, s.waitsFor, s.listed], ['pack', null, [2], true]);
+    assert.deepEqual(s.episodes.map((e) => e.state), ['waiting', 'missing', 'waiting']);
+
+    await arrive(file(2, 'Marea'), 'xx');
+    assert.deepEqual(await uploads(), ['Il Faro Spento S01: QUEUED']);
+    const upload = (await prisma.upload.findFirst())!;
+    assert.equal(upload.size, 6n);
+    assert.deepEqual(packOf(upload)!.map((f) => [f.code, f.name, f.size]), [
+      ['S01E01', file(1), 1],
+      ['S01E02', file(2, 'Marea'), 2],
+      ['S01E03', file(3, 'Alba'), 3],
+    ]);
+    const went = await season1();
+    assert.deepEqual([went.pack!.state, went.pack!.files, went.waitsFor], ['working', 3, []]);
+    assert.deepEqual(went.episodes.map((e) => e.state), ['working', 'working', 'working']);
+    assert.equal(await service.isEpisode(upload.id), true);
+  });
+
+  it('waits for an episode TMDB added since, and goes when TMDB drops it', async () => {
+    const series = await service.add(101, null, undefined, 'pack');
+    await arrive(file(1));
+    await arrive(file(2, 'Marea'));
+    // Read a while ago: asked again before the pack is made
+    await prisma.publishSeriesSeason.updateMany({ data: { checkedAt: new Date(Date.now() - 2 * 3_600_000) } });
+    season = [...SEASON, { episode_number: 4, name: 'Notte', air_date: '2027-01-12' }];
+    await arrive(file(3, 'Alba'));
+    assert.deepEqual([await uploads(), (await season1()).waitsFor], [[], [4]]);
+
+    await prisma.publishSeriesSeason.updateMany({ where: { seriesId: series.id }, data: { checkedAt: new Date(0) } });
+    season = SEASON;
+    await service.refresh();
+    assert.deepEqual(await uploads(), ['Il Faro Spento S01: QUEUED']);
+  });
+
+  it('goes one by one again when the season says so, and nothing starts before', async () => {
+    const series = await service.add(101, null, undefined, 'pack');
+    await arrive(file(1));
+    await arrive(file(2, 'Marea'));
+    await service.refresh();
+    assert.deepEqual(await uploads(), []);
+    await service.updateSeason(series.id, 1, { method: 'single' });
+    await quiet();
+    assert.deepEqual(await uploads(), [`${file(1)}: QUEUED`, `${file(2, 'Marea')}: QUEUED`]);
+    const s = await season1();
+    assert.deepEqual([s.ownMethod, s.method], ['single', 'single']);
+    // Another season keeps the method of the series
+    await arrive('Il Faro Spento_S02E01_Ritorno.Netflix.mkv');
+    assert.equal((await uploads()).length, 2);
+    await assert.rejects(service.updateSeason(series.id, 1, { method: 'pack' }), /Already on their own, no pack can be made: S01E01, S01E02/);
+    await assert.rejects(service.updateSeason(series.id, 1, { method: 'all' }), PlanError);
+    await assert.rejects(service.updateSeason(series.id, 1, {}), PlanError);
+  });
+
+  it('undoes a paused pack, and gathers paused episodes in one', async () => {
+    const series = await service.add(101, 'pause', undefined, 'pack');
+    for (const n of [1, 2, 3]) await arrive(file(n));
+    assert.deepEqual(await uploads(), ['Il Faro Spento S01: PAUSED']);
+    assert.equal((await prisma.upload.findFirst())!.holdMessage, 'The pack is ready: it waits for you');
+    await service.updateSeason(series.id, 1, { method: 'single' });
+    await quiet();
+    assert.deepEqual(await uploads(), [1, 2, 3].map((n) => `${file(n)}: PAUSED`));
+    await service.updateSeason(series.id, 1, { method: null });
+    await quiet();
+    assert.deepEqual(await uploads(), ['Il Faro Spento S01: PAUSED']);
+    // One gone meanwhile stays in the pack that went
+    await service.upload((await prisma.upload.findFirst())!.id);
+    await service.updateSeason(series.id, 1, { method: 'single' });
+    await quiet();
+    assert.deepEqual(await uploads(), ['Il Faro Spento S01: QUEUED']);
+  });
+
+  it('leaves as it is a season already gone one by one when the series or the setting change', async () => {
+    const series = await service.add(101, null, undefined);
+    await arrive(file(1));
+    env.SERIES_METHOD = 'pack';
+    await service.methodChanged();
+    await arrive(file(2, 'Marea'));
+    await service.update(series.id, { method: 'pack' });
+    await quiet();
+    await arrive(file(3, 'Alba'));
+    assert.equal((await uploads()).length, 3);
+    const s = await season1();
+    assert.deepEqual([s.chosen, s.method], ['pack', 'single']);
+  });
+
+  it('lets the files that wait for a pack go when the setting changes', async () => {
+    env.SERIES_METHOD = 'pack';
+    await service.add(101, null, undefined);
+    await arrive(file(1));
+    assert.deepEqual(await uploads(), []);
+    delete env.SERIES_METHOD;
+    await service.methodChanged();
+    assert.deepEqual(await uploads(), [`${file(1)}: QUEUED`]);
+  });
+
+  it('sends the specials one by one, but when their season says otherwise', async () => {
+    const series = await service.add(101, null, undefined, 'pack');
+    await arrive('Il Faro Spento_S00E01_Dietro la lampada.Netflix.mkv');
+    assert.equal((await uploads()).length, 1);
+    assert.equal((await service.view(TODAY)).series[0].seasons[0].method, 'single');
+    assert.equal((await service.updateSeason(series.id, 2, { method: 'single' })) ?? 'done', 'done');
+  });
+
+  it('puts the first file of an episode in the pack, and says of the other', async () => {
+    await service.add(101, null, undefined, 'pack');
+    await arrive(file(1));
+    await arrive(file(1, 'Nebbia', 'Amazon'));
+    assert.match((await season1()).episodes[0].message, /Another file of S01E01 is here too.*Amazon\.mkv/);
+    await arrive(file(2, 'Marea'));
+    await arrive(file(3, 'Alba'));
+    assert.deepEqual(packOf((await prisma.upload.findFirst())!)!.map((f) => f.name), [file(1), file(2, 'Marea'), file(3, 'Alba')]);
+  });
+
+  it('makes a pack again only with a new file, when it came to nothing', async () => {
+    await service.add(101, null, undefined, 'pack');
+    for (const n of [1, 2, 3]) await arrive(file(n));
+    const first = (await prisma.upload.findFirst())!;
+    await prisma.upload.update({ where: { id: first.id }, data: { status: 'SKIPPED', error: 'No Italian audio or subtitles in S01E02' } });
+    await prisma.publishSeriesSeason.updateMany({ data: { checkedAt: new Date(0) } });
+    await service.refresh();
+    assert.equal((await uploads()).length, 1);
+    assert.deepEqual([(await season1()).pack!.state, (await season1()).pack!.message], ['skipped', 'No Italian audio or subtitles in S01E02']);
+
+    await arrive(file(2, 'Marea', 'Amazon'));
+    assert.deepEqual(await uploads(), ['Il Faro Spento S01: SKIPPED', 'Il Faro Spento S01: QUEUED']);
+    const second = (await prisma.upload.findFirst({ where: { status: 'QUEUED' } }))!;
+    assert.deepEqual(packOf(second)!.map((f) => f.name), [file(1), file(2, 'Marea', 'Amazon'), file(3)]);
+    assert.deepEqual([await service.replaced(first.id), await service.replaced(second.id)], [true, false]);
+  });
+
+  it('starts again the whole pack once its upload left the history', async () => {
+    await service.add(101, 'pause', undefined, 'pack');
+    for (const n of [1, 2, 3]) await arrive(file(n));
+    await prisma.upload.deleteMany();
+    const s = await season1();
+    assert.deepEqual([s.pack, s.waitsFor, s.episodes[1].state], [null, [1, 2, 3], 'gone']);
+    await service.startFile(s.episodes[1].fileId!);
+    assert.deepEqual(await uploads(), ['Il Faro Spento S01: PAUSED']);
+  });
+
+  it('does not send a paused pack that lost a file', async () => {
+    await service.add(101, 'pause', undefined, 'pack');
+    for (const n of [1, 2, 3]) await arrive(file(n));
+    fs.rmSync(path.join(folder, file(2)));
+    await assert.rejects(service.upload((await prisma.upload.findFirst())!.id), /no longer here: .*S01E02/);
+  });
+
+  it('names the pack by its season, its files by their episode, and says which ones differ', async () => {
+    await service.add(101, 'pause', undefined, 'pack');
+    for (const n of [1, 2, 3]) await arrive(file(n));
+    const media = (codec: string) =>
+      ({
+        videoTracks: [{ index: 0, codec: 'h264', width: 1920, height: 1080, hdr: null }],
+        audioTracks: [{ index: 1, codec, language: 'ita', channels: 6 }],
+        subtitles: [],
+        hasItalianAudio: true,
+      }) as unknown as MediaInfo;
+    const upload = (await prisma.upload.findFirst())!;
+    const pack = packOf(upload)!;
+    const read = (codecs: string[]) => prisma.upload.update({ where: { id: upload.id }, data: { packFiles: packText(pack.map((f, i) => readPackFile(f, media(codecs[i])))) } });
+    await read(['eac3', 'eac3', 'eac3']);
+    assert.deepEqual(await service.releaseName(upload.id, analyze(media('eac3')), 'TAG'), {
+      name: 'Il.Faro.Spento.S01.1080p.NF.WEB-DL.DDP5.1.ITA.H.264-TAG',
+      missing: [],
+      files: [1, 2, 3].map((n) => `Il.Faro.Spento.S01E0${n}.1080p.NF.WEB-DL.DDP5.1.ITA.H.264-TAG`),
+      others: [],
+    });
+    await read(['eac3', 'ac3', 'eac3']);
+    const mixed = (await service.releaseName(upload.id, analyze(media('eac3')), 'TAG'))!;
+    assert.deepEqual([mixed.name, mixed.others], ['Il.Faro.Spento.S01.1080p.NF.WEB-DL.DDP5.1.ITA.H.264-TAG', ['S01E02: Il.Faro.Spento.S01.1080p.NF.WEB-DL.DD5.1.ITA.H.264-TAG']]);
   });
 
   it('refuses a series twice, one that is not there and a wrong choice', async () => {

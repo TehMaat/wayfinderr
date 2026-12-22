@@ -484,6 +484,16 @@ Under **Plan** → *Series*:
 - Under **Names not understood**: the name does not follow the template. Try it in **Settings** → *Series*; the files are read again on **Save**.
 - Not even there: on Windows, macOS or a network share set `WATCH_USE_POLLING=true`. An ignored series is named at the bottom of the page.
 
+### A season pack does not start
+
+The card of the season says what it waits for: every episode TMDB gives the season must be in the folder, also those not out yet. **Go on with single episodes** sends the ones already there. If TMDB lists episodes that will never come (a special counted in the season), single episodes are the way out. "for TMDB to say which episodes the season has": check `TMDB_API_KEY` and that the season is on TMDB.
+
+"It goes on one by one": some of its episodes already went on their own, and a pack without them would not be the season.
+
+### "… has no tracker command for the packs"
+
+The pack is on the server with its name, but nothing uploaded it to the tracker: a pack is a folder and has its own command. Fill in **Tracker command for the season packs** in the server (or in the client, for a local release), with Unit3Dup `-f {path}` in place of `-u {path}`, then **Upload to the tracker again** in the **Tracker** card of the upload.
+
 ### An episode asks for its name
 
 "The release name lacks {servizio}": the service in the file name is not in the table of **Settings** → *Series*. Add it there and complete this name by hand: the next episodes no longer ask. The same for a track that the file does not name.

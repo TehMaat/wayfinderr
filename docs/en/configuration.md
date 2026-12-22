@@ -129,8 +129,9 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 | `PUBLISH_CHECK_AT` | `04:00` | Time of the nightly check, in the backend's time zone: UTC in Docker, unless you add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment` |
 | `SERIES_FILE_NAME` | `{serie}_{SxxExx}_{episodio}.{servizio}` | How the files of the [series](usage.md#series-in-the-plan) are named, without the extension: `{serie}` and `{SxxExx}` are needed, `{episodio}`, `{servizio}` and `{anno}` are not (`{series}`, `{episode}`, `{service}`, `{year}` in English) |
 | `SERIES_SERVICES` | Netflix, Amazon, Disney+… | The streaming services, `Name = TAG`, one a line (in `.env`, split by commas): the name in the file, the tag in the release name. The list replaces the default one |
-| `SERIES_RELEASE_NAME` | `{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | The release name of an episode; an empty part goes with its dot |
-| `SERIES_AFTER` | `upload` | What an episode does once ready: `upload` to the servers, `local` release on this machine, `pause` until you say. Each series of the plan can do otherwise |
+| `SERIES_RELEASE_NAME` | `{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | The release name of an episode, and of a pack, where `{SxxExx}` is the season alone; an empty part goes with its dot |
+| `SERIES_METHOD` | `single` | How the episodes go: `single` each on its own, `pack` a whole season at a time, once every episode is there. Each series of the plan, and each season, can go another way |
+| `SERIES_AFTER` | `upload` | What an episode or a pack does once ready: `upload` to the servers, `local` release on this machine, `pause` until you say. Each series of the plan can do otherwise |
 | `PLAN_WEBHOOK_URL` | – | Address called when a film is added to the plan ([Plan webhook](usage.md#plan-webhook)); empty: no call |
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` or `GET` (sent without a body) |
 | `PLAN_WEBHOOK_HEADERS` | – | Headers of the call, one `Name: value` a line (in `.env`, split them with `\n`), e.g. `Authorization: Bearer …`; kept like a key, never shown back |

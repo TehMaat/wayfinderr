@@ -37,6 +37,7 @@ model Server {
   releaseDir           String   @default("downloads/qbittorrent") // relative to the SSH home, or absolute
   releaseTag           String?  // "-TAG" at the end of the name (blank = none)
   trackerCommand       String?  // {path} {folder} {name} are replaced; blank = rename only
+  packCommand          String?  // the same for a season pack, whose {path} is a folder; blank = rename only (issue #244)
   releaseAuto          Boolean  @default(false) // after each upload, ask for the name right away
 
   // Ultra-API restart (services/ultraApi.ts): runs Ultra's Ultra-API script over SSH, "Restart" entry
@@ -60,7 +61,10 @@ model Upload {
   id                   String   @id @default(cuid())
   filename             String
   filepath             String
-  size                 BigInt   // File size in bytes
+  size                 BigInt   // File size in bytes (of a pack: all its files)
+  // A season pack (issue #244): JSON of its files (services/pack.ts). filename is then the name of its
+  // folder on the server, filepath its first file, remotePath the folder. Null: a single file
+  packFiles            String?
 
   // Media information
   mediaInfo            String?  // JSON: {audioTracks: [{lang, codec}], subtitles: [{lang, codec}]}
@@ -178,6 +182,7 @@ model TorrentClient {
   releaseDir           String?  // Relative to the SSH home, or absolute
   releaseTag           String?  // "-TAG" at the end of the name (blank = none)
   trackerCommand       String?  // {path} {folder} {name} are replaced; blank = rename only
+  packCommand          String?  // the same for a season pack, whose {path} is a folder; blank = rename only (issue #244)
 
   // Search only (issue #85): a client of another machine, only looked at for the twin of a
   // held file, never changed (no cleanup, no pause, no local release). With an SSH login
@@ -513,7 +518,8 @@ model PublishSeries {
   originalTitle String   @default("")
   year          String   @default("") // "2021", "" unknown
   posterPath    String   @default("")
-  after         String?  // when an episode is ready: upload | local | pause; null: the setting (SERIES_AFTER)
+  after         String?  // when an episode or a pack is ready: upload | local | pause; null: the setting (SERIES_AFTER)
+  method        String?  // single | pack; null: the setting (SERIES_METHOD)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -526,6 +532,7 @@ model PublishSeriesSeason {
   season    Int
   episodes  String   @default("[]") // JSON [{episode, title, airDate}]
   checkedAt DateTime
+  method    String?  // single | pack; null: as its series (issue #244)
 
   series    PublishSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
 
@@ -561,11 +568,12 @@ model PublishSeriesFile {
   title      String    @default("")
   service    String    @default("") // as the file writes it: "Disney+"
   suffix     String    @default("")
-  uploadId   String?   @unique // its Upload once started (that record can be deleted from the history)
+  uploadId   String?   // its Upload once started, the same for all the files of a pack (that record can be deleted from the history)
   startedAt  DateTime?
   createdAt  DateTime  @default(now())
 
   name       PublishSeriesName? @relation(fields: [nameKey], references: [key], onDelete: SetNull)
 
   @@index([nameKey])
+  @@index([uploadId])
 }

@@ -587,27 +587,42 @@ La pagina **Piano** (sotto *Progettazione*) tiene i film che vuoi pubblicare, da
 
 ### Le serie nel Piano
 
-La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi episodio per episodio da WEB-DL. I file arrivano da soli, da un tuo programma, in una cartella separata (`SERIES_DIR`, [Configurazione](configuration.md#docker-compose)); Wayfinderr li riconosce dal nome, li rinomina e li manda. I pack di una stagione intera non sono ancora gestiti.
+La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi da WEB-DL, un episodio alla volta o una stagione alla volta. I file arrivano da soli, da un tuo programma, in una cartella separata (`SERIES_DIR`, [Configurazione](configuration.md#docker-compose)); Wayfinderr li riconosce dal nome, li rinomina e li manda.
 
-![Le serie del Piano: una serie trovata nella cartella e gli episodi di due stagioni](../img/screenshot/it/publish-plan-series-dark.png)
+![Le serie del Piano: una serie trovata nella cartella, gli episodi delle stagioni e un pack che ne aspetta due](../img/screenshot/it/publish-plan-series-dark.png)
 
 **Il nome dei file.** `{serie}_{SxxExx}_{episodio}.{servizio}`, per esempio `La Costa Lunga_S02E03_Il molo.Netflix.mkv`. Si cambia in **Impostazioni** → *Serie*, dove **Provalo con un nome di file** mostra come viene letto un nome prima di salvare. La tabella lì accanto dà a ogni servizio il suo tag (`Netflix = NF`). Un titolo in cui i caratteri vietati nei nomi dei file sono scritti `_` si trova lo stesso (`Squadra F_A_R_O_`). Un file dal nome che non si capisce compare in **Nomi non capiti**, e si rilegge quando cambia il modello.
 
-**Aggiungere una serie.** Un file di una serie che non è nel Piano non si tocca: la serie compare in **Trovate nella cartella delle serie**, con **Aggiungi al Piano…** e **Ignora** (i suoi file non si vedono più, qualunque cosa arrivi, finché non premi **Non ignorare più** nelle impostazioni). **Aggiungi serie…** ne aggiunge una prima che arrivino i suoi episodi. La serie si trova su TMDB dal titolo; quando più serie hanno lo stesso la scegli tu, e la scelta resta per i file successivi. Gli episodi già nella cartella partono appena la aggiungi. Un file si prende quando non cambia da 30 secondi (fino a un minuto e mezzo per quelli arrivati a Wayfinderr spento).
+**Aggiungere una serie.** Un file di una serie che non è nel Piano non si tocca: la serie compare in **Trovate nella cartella delle serie**, con **Aggiungi al Piano…** e **Ignora** (i suoi file non si vedono più, qualunque cosa arrivi, finché non premi **Non ignorare più** nelle impostazioni). **Aggiungi serie…** ne aggiunge una prima che arrivino i suoi episodi. La serie si trova su TMDB dal titolo; quando più serie hanno lo stesso la scegli tu, e la scelta resta per i file successivi. Gli episodi già nella cartella partono appena la aggiungi (con i pack di stagione, quando la stagione è completa). Un file si prende quando non cambia da 30 secondi (fino a un minuto e mezzo per quelli arrivati a Wayfinderr spento).
 
 ![Aggiungere una serie al Piano](../img/screenshot/it/publish-plan-series-add-dark.png)
 
-**Quando un episodio è pronto.** Si legge come ogni file: senza audio o sottotitoli italiani si salta, e la scheda lo dice. Poi, come dicono le impostazioni o come scegli per la serie (il … della sua scheda):
+**Uno per uno o in pack.** Con *Episodi singoli* ogni episodio parte appena è pronto; un *Pack di stagione* aspetta tutti gli episodi della stagione e li manda insieme, come una sola release. Le impostazioni hanno la scelta predefinita (*Episodi singoli*), ogni serie può fare diversamente e ogni sua stagione anche: … sulla scheda → **Cambia come parte…**
+
+![Come parte una serie, e una sua stagione](../img/screenshot/it/publish-plan-series-change-dark.png)
+
+**Il pack di stagione** si fa quando nella cartella ci sono tutti gli episodi che TMDB dà alla stagione, anche quelli non ancora usciti. Fino ad allora la scheda dice quali aspetta, e **Passa agli episodi singoli** manda subito quelli già arrivati: niente cambia da solo. Da lì in poi:
+
+- è un solo caricamento, con i suoi file elencati nella sua pagina: vanno uno dopo l'altro nella cartella del pack, e nessun file si cancella (`DELETE_AFTER_UPLOAD`) prima che siano tutti sul server. Se lo fermi a metà, quello che era già arrivato si toglie dal server;
+- se un episodio non ha audio o sottotitoli italiani si salta tutto il pack, che dice quale. Metti nella cartella un file nuovo di quell'episodio e il pack si rifà;
+- il nome ha solo la stagione, `La.Costa.Lunga.S02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`, e ogni file il suo con l'episodio. Quando gli episodi non sono tutti uguali (uno in 720p, uno con un altro audio) il nome si chiede, con quello che cambia;
+- gli serve un comando del tracker tutto suo, **Comando del tracker per i pack di stagione**, nel server e nel client della pubblicazione locale: `{path}` è la cartella. Con Unit3Dup è `-f {path}`; il suo `-u` caricherebbe uno per uno i file della cartella. Senza, il pack viene solo rinominato.
+
+Una stagione di cui alcuni episodi sono già partiti da soli va avanti così, e non può diventare un pack. Gli speciali (stagione 0) vanno uno per uno, se per loro non dici altro. Un pack non si può trattenere per un merge.
+
+![Il caricamento di un pack di stagione](../img/screenshot/it/upload-pack-dark.png)
+
+**Quando un episodio o un pack è pronto.** Ogni file si legge come gli altri: senza audio o sottotitoli italiani si salta, e la scheda lo dice. Poi, come dicono le impostazioni o come scegli per la serie (il … della sua scheda):
 
 - **Carica sui server**: nella coda dei caricamenti, sul server con più spazio libero;
 - **Pubblica in locale**: nella cartella di pubblicazione del client su questa macchina ([Pubblicazione locale](#pubblicazione-locale)); al client serve la sua *Cartella delle serie*, nella pagina **Client**. Se non riesce l'episodio aspetta, con il motivo;
-- **Aspetta me**: resta in attesa (*Aspetta te* in **Caricamenti** e nel Piano) finché non premi **Carica** o lo pubblichi in locale.
+- **Aspetta me**: resta in attesa (*Aspetta te* in **Caricamenti** e nel Piano) finché non premi **Carica** (**Carica il pack**) o lo pubblichi in locale.
 
 **Il nome di release** viene dal suo modello, per esempio `La.Costa.Lunga.S02E03.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: il servizio dalla tabella, il resto letto dal file. Su un server con la release dopo ogni caricamento, e per la pubblicazione locale, il nome non si chiede: il comando del tracker parte subito. Quando manca qualcosa (un servizio che non è in tabella, un file con una traccia illeggibile) si chiede, come per i film. Per guardare prima ogni nome scegli *Aspetta me*, o lascia spenta quell'opzione del server.
 
 **I quadratini** sono gli episodi della stagione su TMDB, colorati secondo il loro stato; la legenda ha quelli presenti. Con un clic mostrano il titolo, il file, perché l'episodio si è fermato e il suo caricamento. Un secondo file di un episodio già in viaggio resta in attesa, non si carica mai due volte. Un file caricato si cancella con `DELETE_AFTER_UPLOAD`, come i film.
 
-**Impostazioni** → *Serie* (amministratori) ha la cartella, il nome dei file, i servizi, il nome di release, cosa fa un episodio quando è pronto e le serie ignorate.
+**Impostazioni** → *Serie* (amministratori) ha la cartella, il nome dei file, i servizi, il nome di release, come partono gli episodi (uno per uno o in pack), cosa fanno quando sono pronti e le serie ignorate.
 
 ![Le impostazioni delle serie](../img/screenshot/it/settings-series-dark.png)
 

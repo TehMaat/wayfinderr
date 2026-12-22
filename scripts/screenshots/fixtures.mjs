@@ -312,7 +312,7 @@ const lookupFixture = () => ({
   uploads: [],
 });
 
-/** The series of the plan (issue #243): two followed, one found in the folder, one ignored. */
+/** The series of the plan (issues #243 and #244): three followed, one in packs, one found in the folder, one ignored. */
 const seriesFixture = () => {
   const show = (tmdbId, title, year) => ({ tmdbId, title, originalTitle: title, year });
   const episodes = (service, titles, states, messages = {}) =>
@@ -331,6 +331,9 @@ const seriesFixture = () => {
         upload: arrived ? { id: `episode-${service}-${i}`, status: 'COMPLETED', progress: 100, releaseStatus: null, releaseName: null } : null,
       };
     });
+  // A season one by one, but for what is said otherwise
+  const season = (n, service, list, over = {}) => ({ season: n, ownMethod: null, chosen: 'single', method: 'single', listed: true, pack: null, waitsFor: [], services: [service], episodes: list, ...over });
+  const packed = (titles, id) => episodes('NF', titles, titles.map(() => 'released')).map((e) => ({ ...e, upload: { ...e.upload, id } }));
   const file = (filename, code, service) => ({ id: filename, filename, code, service, createdAt: hours(1) });
   return {
     series: [
@@ -338,35 +341,61 @@ const seriesFixture = () => {
         id: 'series-1',
         ...show(900911, 'La Costa Lunga', '2029'),
         after: null,
+        method: null,
         createdAt: hours(960),
         seasons: [
-          { season: 1, services: ['NF'], episodes: episodes('NF', ['Il porto', 'Bassa marea', 'Il guardiano', 'Vento contrario', 'La lanterna', 'Rotta a nord'], Array(6).fill('released')) },
-          {
-            season: 2,
-            services: ['NF'],
-            episodes: episodes(
+          season(
+            2,
+            'NF',
+            episodes(
               'NF',
               ['Ritorno', 'La secca', 'Il molo', 'Nebbia', 'Il relitto', 'Tre luci', 'La mareggiata', 'Terraferma'],
               ['released', 'released', 'uploaded', 'skipped', 'working', 'missing', 'upcoming', 'upcoming'],
               { 4: 'No Italian audio or subtitles found' }
-            ),
-          },
+            )
+          ),
         ],
       },
       {
         id: 'series-2',
         ...show(900912, 'Squadra F.A.R.O.', '2030'),
         after: 'pause',
+        method: null,
         createdAt: hours(144),
         seasons: [
-          {
-            season: 1,
-            services: ['DSNP'],
-            episodes: episodes('DSNP', ['Pilota', 'La sirena', 'Codice blu', 'Alta tensione', 'Il faro cieco', 'Ultima chiamata'], ['uploaded', 'paused', 'paused', 'missing', 'upcoming', 'upcoming'], {
+          season(
+            1,
+            'DSNP',
+            episodes('DSNP', ['Pilota', 'La sirena', 'Codice blu', 'Alta tensione', 'Il faro cieco', 'Ultima chiamata'], ['uploaded', 'paused', 'paused', 'missing', 'upcoming', 'upcoming'], {
               2: 'The episode is ready: it waits for you',
               3: 'The episode is ready: it waits for you',
-            }),
-          },
+            })
+          ),
+        ],
+      },
+      {
+        id: 'series-3',
+        ...show(900915, 'Vento di Cava', '2029'),
+        after: null,
+        method: 'pack',
+        createdAt: hours(90),
+        seasons: [
+          season(1, 'NF', packed(['La cava', 'Polvere', 'Il turno di notte', 'Marmo'], 'pack-1'), {
+            chosen: 'pack',
+            method: 'pack',
+            pack: {
+              state: 'released',
+              message: '',
+              files: 4,
+              upload: { id: 'pack-1', status: 'COMPLETED', progress: 100, releaseStatus: 'DONE', releaseName: 'Vento.di.Cava.S01.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG' },
+            },
+          }),
+          season(
+            2,
+            'NF',
+            episodes('NF', ['Il ritorno', 'La frana', 'Pietra viva', 'Il carico', 'Sotto il ponte', 'Vento forte'], ['waiting', 'waiting', 'waiting', 'missing', 'waiting', 'upcoming']).map((e) => ({ ...e, upload: null })),
+            { chosen: 'pack', method: 'pack', waitsFor: [4, 6] }
+          ),
         ],
       },
     ],
@@ -382,8 +411,77 @@ const seriesFixture = () => {
     unread: [],
     template: '{serie}_{SxxExx}_{episodio}.{servizio}',
     after: 'upload',
+    method: 'single',
     folder: { path: '/series', error: '' },
     disabled: '',
+  };
+};
+
+/** The id of its server, known once the servers are read */
+let alphaId = '';
+
+/** The upload of a season pack (issue #244), released on the tracker. */
+const packFixture = () => {
+  const name = (code) => `Vento.di.Cava.${code}.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`;
+  const pack = [2.41, 2.26, 2.38, 2.52].map((gb, i) => ({ name: `${name(`S01E0${i + 1}`)}.mkv`, size: Math.round(gb * GB), code: `S01E0${i + 1}`, italian: true }));
+  const size = String(pack.reduce((sum, f) => sum + f.size, 0));
+  const audio = (index, language, title, isDefault) => ({ index, codec: 'eac3', language, channels: 6, channelLayout: '5.1(side)', sampleRate: 48000, bitrate: 640000, title, isDefault });
+  const subtitle = (index, language, title, isForced) => ({ index, codec: 'subrip', language, title, isDefault: false, isForced });
+  return {
+    id: 'pack-1',
+    filename: 'Vento di Cava S01',
+    filepath: '/series/Vento di Cava_S01E01_La cava.Netflix.mkv',
+    size,
+    status: 'COMPLETED',
+    progress: 100,
+    progressBytes: size,
+    hasItalianAudio: true,
+    hasItalianSubtitles: true,
+    mediaInfo: JSON.stringify({
+      container: { format: 'Matroska / WebM', title: null, duration: 3120, bitrate: 6900000, chapters: 0 },
+      videoTracks: [{ index: 0, codec: 'h264', profile: 'High', width: 1920, height: 1080, frameRate: 25, bitrate: 6000000 }],
+      audioTracks: [audio(1, 'ita', 'Italiano', true), audio(2, 'eng', 'Original', false)],
+      subtitles: [subtitle(3, 'ita', 'Forced', true), subtitle(4, 'ita', 'Italiano', false), subtitle(5, 'eng', 'English', false)],
+      hasItalianAudio: true,
+      hasItalianSubtitles: true,
+    }),
+    serverId: alphaId,
+    server: { id: alphaId, name: 'Seedbox Alpha' },
+    localClientId: null,
+    localClient: null,
+    currentRetryCount: 0,
+    startedAt: hours(30),
+    completedAt: hours(29.8),
+    error: null,
+    torrentStatus: null,
+    torrentClientId: null,
+    torrentHash: null,
+    torrentName: null,
+    torrentScore: null,
+    torrentMessage: null,
+    torrentTracker: null,
+    torrentFileName: null,
+    remotePath: `/home/demo/downloads/qbittorrent/${name('S01')}`,
+    remoteFound: true,
+    releaseStatus: 'DONE',
+    releaseName: name('S01'),
+    releasePrompt: null,
+    releaseMessage: 'Uploaded to the tracker, seeding',
+    releaseStartedAt: hours(29.8),
+    releaseCompletedAt: hours(29.7),
+    releaseTracker: 'DEMO',
+    releaseTorrentName: `${name('S01')}.torrent`,
+    releaseTorrentPath: null,
+    releaseTorrentHash: 'c4f1d0a97b3e5268c4f1d0a97b3e5268c4f1d0a9',
+    tmdbId: 900915,
+    series: true,
+    holdKind: null,
+    holdMessage: null,
+    version: null,
+    pack,
+    localFile: false,
+    createdAt: hours(30.1),
+    updatedAt: hours(29.7),
   };
 };
 
@@ -394,6 +492,7 @@ export const fixedResponse = (url, method) => {
   // The plan (issue #206): downloads, rips and searches the demo cannot have
   if (url.pathname === '/api/publish/plan') return planFixture();
   if (url.pathname === '/api/publish/series') return seriesFixture();
+  if (url.pathname === '/api/uploads/pack-1') return packFixture();
   if (url.pathname === '/api/publish/series/try') {
     return { episode: { series: 'La Costa Lunga', season: 2, episode: 3, title: 'Il molo', service: 'Netflix', code: 'S02E03', tag: 'NF' }, error: '' };
   }
@@ -425,6 +524,7 @@ export const fixedResponse = (url, method) => {
         setting('SERIES_FILE_NAME', '{serie}_{SxxExx}_{episodio}.{servizio}'),
         setting('SERIES_SERVICES', 'Amazon = AMZN\nNetflix = NF\nDisney+ = DSNP\nApple TV+ = ATVP\nHBO Max = HMAX'),
         setting('SERIES_RELEASE_NAME', '{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}'),
+        setting('SERIES_METHOD', 'single'),
         setting('SERIES_AFTER', 'upload'),
         // The plan's webhook (issue #218)
         setting('PLAN_WEBHOOK_URL', 'https://list.example.invalid/api/entries'),
@@ -499,6 +599,7 @@ export const patchResponse = (url, body) => {
   if (p.startsWith('/api/publish/missing/') && json.groups) {
     return { ...json, ready: true, missingSettings: [], state: publishCheck(), checkAt: '03:00', listsDisabledReason: json.sources ? '' : undefined };
   }
+  if (p === '/api/servers' && Array.isArray(json)) alphaId = json.find((s) => s.name === 'Seedbox Alpha')?.id ?? '';
   if (p === '/api/uploads') return { ...json, uploads: json.uploads.map(runningUpload) };
   if (/^\/api\/uploads\/[^/]+$/.test(p) && json.filename) return runningUpload(json);
   if (p === '/api/uploads/stats') {
