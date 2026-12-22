@@ -11,7 +11,7 @@ import type { PlanEntryWithTorrents } from './plan.js';
 const CHUNK = 400;
 
 /** Reads the rows of these values, some at a time. */
-const inChunks = async <T>(values: Iterable<string | null | undefined>, read: (some: string[]) => Promise<T[]>): Promise<T[]> => {
+export const inChunks = async <T>(values: Iterable<string | null | undefined>, read: (some: string[]) => Promise<T[]>): Promise<T[]> => {
   const all = [...new Set([...values].filter((v): v is string => Boolean(v)))];
   const out: T[] = [];
   for (let i = 0; i < all.length; i += CHUNK) out.push(...(await read(all.slice(i, i + CHUNK))));

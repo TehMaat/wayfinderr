@@ -1414,7 +1414,7 @@ The missing films of what you uploaded to a UNIT3D tracker and the plan of the f
 GET /api/publish
 ```
 
-**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`, `series lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr).
+**Response:** 200 OK `{ "enabled": true, "missing": [], "lists": true, "check": { "running": false, "lastRunAt": "2026-12-19T03:00:12Z", "lastResult": "5 sagas, 7 missing films · 1 collection, 3 missing films · 2 series, 4 missing seasons", "lastError": "", "nextRunAt": "2026-12-20T03:00:00.000Z", "phase": "", "done": 0, "total": 0 } }`. `missing`: the settings still needed before the check can run (`UNIT3D_URL`, `UNIT3D_API_KEY`, `TMDB_API_KEY`); `lists`: an MDBList key is set; `check`: `null` until the worker thread says how it stands. While it runs, `phase` (`series`, `movies`, `sagas`, `lists`, `series lists`), `done` and `total` say how far it is. Also `prowlarr` (Prowlarr is set) and `search`, the searches of the best versions: `{ "running": false, "lastRunAt": "…", "lastResult": "48 films searched, 4 in a better version than yours, 6 of the release plan", "lastError": "", "nextRunAt": "…", "done": 0, "total": 0, "recheck": "7d", "searching": ["tmdb:900901"] }` (`null` without Prowlarr), and `listo` (ListO's address is set).
 
 ### Publishing Settings
 
@@ -1432,6 +1432,23 @@ POST /api/publish/settings/webhook/test
 ```
 
 Administrators only (issue #218). Calls the plan's webhook, with the saved settings, for a made-up film. **Response:** 200 OK `{ "ok": true, "status": 201, "error": "" }`: `status` is the HTTP status of the answer (`0` without one), `error` why it failed (`HTTP 401`, `no answer in time`, `Set the webhook address first`).
+
+### ListO
+
+```
+GET    /api/publish/listo
+PUT    /api/publish/listo
+DELETE /api/publish/listo
+POST   /api/publish/listo/test
+POST   /api/publish/listo/send-all
+```
+
+The list on [ListO](usage.md#listo) of the user who asks (with an API key, of its user). **Response:** 200 OK `{ "url": "https://list.example.org", "connected": true, "username": "faro", "error": "", "syncedAt": "2026-12-22T09:00:00.000Z", "entries": 23, "sending": false, "unclaimed": 6 }`: `url` is `""` until an administrator sets `LISTO_URL`; `error` why the last sending stopped, or that the address changed; `entries` how many entries of the plan are on the list; `unclaimed` the films and series nobody is known to have added. The token never comes back.
+
+- `PUT` `{ "token": "listo_…" }` connects the list, once ListO says whose the token is: 400 without a token or an address, 502 with why when ListO refuses it or does not answer.
+- `DELETE` forgets the token, 200 `{ "ok": true }`; the entries stay on ListO.
+- `test` asks ListO again whose the saved token is, and sends what was waiting (400 when not connected, 502 as above).
+- `send-all` makes the user's what nobody is known to have added, and sends everything again in the background: `sending` is `true` until it ends.
 
 ### Missing
 

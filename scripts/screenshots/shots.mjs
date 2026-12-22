@@ -195,6 +195,27 @@ export const shots = [
     },
   },
   {
+    // ListO's address (issue #234)
+    name: 'settings-listo',
+    path: '/settings?tab=listo',
+    prepare: async (page, tx) => {
+      await page.getByLabel(tx('ListO address')).waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    // The user's own list on ListO, from the account menu (issue #234)
+    name: 'account-listo',
+    path: '/',
+    user: 'laboratorio',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: 'laboratorio' }).click();
+      await page.getByRole('menuitem', { name: tx('ListO') }).click();
+      await page.getByRole('button', { name: tx('Send the whole plan') }).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
     // The films the user uploaded that exist in a better version (issue #206)
     name: 'publish-improve',
     path: '/publish/missing?tab=improve',

@@ -223,6 +223,10 @@ model User {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
+  listo              ListoAccount?
+  planEntries        PublishPlanEntry[]
+  planSeries         PublishSeries[]
+
   @@unique([oidcIssuer, oidcSubject])
 }
 
@@ -466,6 +470,9 @@ model PublishPlanEntry {
   bookrrId      Int?      @unique // its id in bookrr, for an import done again
   doneAt        DateTime?
   downloadedAt  DateTime? // when its .torrent files were complete on a client
+  // Who added it, also with their API key: it goes to their list on ListO (issue #234). Null: not known
+  addedById     String?
+  addedBy       User?     @relation(fields: [addedById], references: [id], onDelete: SetNull)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -524,6 +531,8 @@ model PublishSeries {
   posterPath    String   @default("")
   after         String?  // when an episode or a pack is ready: upload | local | pause; null: the setting (SERIES_AFTER)
   method        String?  // single | pack; null: the setting (SERIES_METHOD)
+  addedById     String?  // who added it, as for the films (issue #234)
+  addedBy       User?    @relation(fields: [addedById], references: [id], onDelete: SetNull)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -597,4 +606,34 @@ model PublishWebFilm {
   createdAt DateTime @default(now())
 
   @@index([tmdbId])
+}
+
+// The list of a user on ListO (issue #234): what they add to the plan goes there and follows it
+model ListoAccount {
+  userId      String    @id
+  token       String    // "listo_…", never shown back
+  url         String    // the address it was connected on: with another one (LISTO_URL) nothing is sent
+  listoUserId Int
+  listoName   String
+  error       String    @default("") // why the last sending stopped, "" when it worked
+  syncedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries     ListoEntry[]
+}
+
+// An entry of that list: what was sent last, so only what changed is sent and what the user wrote there stays
+model ListoEntry {
+  userId    String
+  mediaType String // movie | tv | season | episode
+  tmdbId    Int
+  season    Int    @default(-1) // -1: none
+  episode   Int    @default(-1)
+  entryId   Int
+  sent      String @default("{}") // JSON {status, resolution, dynamic_range, source, video_codec}
+
+  account   ListoAccount @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, mediaType, tmdbId, season, episode])
 }

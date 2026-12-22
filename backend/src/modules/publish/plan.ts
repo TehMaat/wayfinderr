@@ -141,7 +141,7 @@ export class PlanStore {
   }
 
   /** Adds a film, to do; PlanError if it is there already. */
-  async add(movie: PlanMovie, extra: { source?: string; sourceTitle?: string; note?: string } = {}): Promise<PlanEntryWithTorrents> {
+  async add(movie: PlanMovie, extra: { source?: string; sourceTitle?: string; note?: string; addedById?: string } = {}): Promise<PlanEntryWithTorrents> {
     if (!(movie.tmdbId > 0)) throw new PlanError('Film without TMDB id', 400);
     try {
       return await this.prisma.publishPlanEntry.create({
@@ -151,6 +151,7 @@ export class PlanStore {
           source: extra.source?.trim().slice(0, 200) ?? '',
           sourceTitle: extra.sourceTitle?.trim().slice(0, 200) ?? '',
           note: extra.note?.trim().slice(0, MAX_NOTE) ?? '',
+          addedById: extra.addedById ?? null,
         },
         include: withTorrents,
       });

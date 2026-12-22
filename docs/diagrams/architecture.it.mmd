@@ -19,6 +19,7 @@ flowchart LR
     UT["Tracker UNIT3D<br/><i>facoltativo · chiave API</i><br/>i tuoi upload, torrent di serie, saghe, film"]:::opt
     ML["MDBList<br/><i>facoltativo · liste di film</i>"]:::opt
     PR["Prowlarr<br/><i>facoltativo · i tuoi indexer</i><br/>la versione migliore, i Full Disc"]:::opt
+    LO["ListO<br/><i>facoltativo · il token di ogni utente</i><br/>il Piano, nella lista di ognuno"]:::opt
     O["Provider OIDC<br/><i>facoltativo · Authentik, Keycloak…</i><br/>accesso degli utenti che l'hanno collegato"]:::opt
   end
   B -- "pagine, /api, /ws (HTTP o HTTPS)" --> F
@@ -37,6 +38,7 @@ flowchart LR
   K -- "caricamento SFTP" --> S
   K -- "API HTTP" --> Q
   K -- "API HTTP" --> T
+  K -- "API HTTP" --> LO
   K -- "API HTTP, lettura SFTP" --> Q2
   B -. "accesso" .-> O
   K -- "discovery, ID token" --> O

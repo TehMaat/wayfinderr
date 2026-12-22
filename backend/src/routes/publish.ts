@@ -5,7 +5,7 @@
  */
 import express, { NextFunction, Request, Response, Router } from 'express';
 import logger from '../config/logger.js';
-import { requireAdmin } from '../middleware/security.js';
+import { authOf, requireAdmin } from '../middleware/security.js';
 import { db } from '../services/database.js';
 import {
   ACTION_ACCEPT,
@@ -43,8 +43,10 @@ import { publish } from '../modules/publish/service.js';
 import { GapList, ListExistsError, PrismaGapStore, isMediaType } from '../modules/publish/store.js';
 import { LOGGED_SETTINGS as LOGGED, SettingsError, readSettings, saveSettings, settingsView } from '../modules/publish/settings.js';
 import { changed, changesOf } from '../services/logs/changes.js';
+import { listo } from '../modules/publish/listo.js';
 import { seriesService } from '../modules/publish/series.js';
 import { planWebhook } from '../modules/publish/webhook.js';
+import listoRoutes from './listo.js';
 import seriesRoutes from './series.js';
 
 const router = Router();
@@ -74,6 +76,8 @@ router.use((req: Request, res: Response, next: NextFunction) => {
 
 // The series of the plan (issue #236)
 router.use('/series', seriesRoutes);
+// The list on ListO of each user (issue #234)
+router.use('/listo', listoRoutes);
 
 // Settings
 
@@ -92,6 +96,7 @@ router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
     const changes = changesOf(before, await readSettings(db.client), LOGGED);
     if (changed(changes)) logger.info({ changes }, 'Publishing settings changed');
     await publish.reload();
+    if ('LISTO_URL' in changes) listo.touch();
     // Files whose name was not understood may be now (issue #236)
     if ('SERIES_FILE_NAME' in changes || 'SERIES_SERVICES' in changes) {
       void seriesService.readAgain().catch((error) => logger.error({ error: (error as Error).message }, 'Failed to read the episodes again'));
@@ -512,7 +517,7 @@ router.get('/plan/films', async (req: Request, res: Response) => {
 
 router.post('/plan', async (req: Request, res: Response) => {
   try {
-    res.status(201).json(await planService.add(req.body ?? {}));
+    res.status(201).json(await planService.add(req.body ?? {}, authOf(res).user.id));
   } catch (error) {
     planFail(res, error, 'add the film');
   }
@@ -521,7 +526,7 @@ router.post('/plan', async (req: Request, res: Response) => {
 // POST the missing films of a saga or of a list: { tmdbIds, source, sourceTitle }
 router.post('/plan/bulk', async (req: Request, res: Response) => {
   try {
-    res.json(await planService.addBulk(req.body ?? {}));
+    res.json(await planService.addBulk(req.body ?? {}, authOf(res).user.id));
   } catch (error) {
     planFail(res, error, 'add the films');
   }

@@ -3,7 +3,7 @@ import { useIsAdmin } from '@/lib/auth';
 import { useAppStore } from '@/lib/store';
 import { tk } from '@/lib/i18n';
 
-export const SETTINGS_TABS = ['publish', 'films', 'series', 'webhook', 'merge', 'rips'] as const;
+export const SETTINGS_TABS = ['publish', 'films', 'series', 'webhook', 'listo', 'merge', 'rips'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export interface SettingsTabView {
@@ -25,6 +25,7 @@ export function useSettingsTabs(): { tabs: SettingsTabView[]; loaded: boolean } 
     tabs.push({ key: 'films', label: tk('WEB-DL films'), needsSetup: false });
     tabs.push({ key: 'series', label: tk('Series'), needsSetup: false });
     tabs.push({ key: 'webhook', label: tk('Webhook'), needsSetup: false });
+    tabs.push({ key: 'listo', label: tk('ListO'), needsSetup: false });
   }
   if (merge?.enabled) tabs.push({ key: 'merge', label: tk('Merge'), needsSetup: false });
   if (rip?.enabled) tabs.push({ key: 'rips', label: tk('Rips'), needsSetup: false });

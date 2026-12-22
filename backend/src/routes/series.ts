@@ -6,16 +6,16 @@ import { existsSync } from 'fs';
 import { Router, Request, Response } from 'express';
 import { config } from '../config/index.js';
 import logger from '../config/logger.js';
-import { requireAdmin } from '../middleware/security.js';
+import { authOf, requireAdmin } from '../middleware/security.js';
 import { checkEpisodeTemplate, episodeCode, NameTemplateError, parseEpisodeName, parseServices, serviceTag } from '../modules/publish/episodeName.js';
 import { PlanError } from '../modules/publish/plan.js';
 import { seriesDisabled, seriesProblem, seriesService } from '../modules/publish/series.js';
 
 const router = Router();
 
-const handle = (work: (req: Request) => Promise<unknown>, what: string) => async (req: Request, res: Response) => {
+const handle = (work: (req: Request, res: Response) => Promise<unknown>, what: string) => async (req: Request, res: Response) => {
   try {
-    res.json((await work(req)) ?? { ok: true });
+    res.json((await work(req, res)) ?? { ok: true });
   } catch (error) {
     if (error instanceof PlanError) {
       res.status(error.status).json({ error: error.message });
@@ -39,7 +39,7 @@ router.get('/', handle(async () => ({ ...(await seriesService.view()), folder: f
 router.get('/search', handle((req) => seriesService.search(typeof req.query.q === 'string' ? req.query.q : ''), 'search the series'));
 
 // POST a series to the plan: { tmdbId, after, method, nameKey } (nameKey: the found title it is)
-router.post('/', handle((req) => seriesService.add(req.body?.tmdbId, req.body?.after, req.body?.nameKey, req.body?.method), 'add the series'));
+router.post('/', handle((req, res) => seriesService.add(req.body?.tmdbId, req.body?.after, req.body?.nameKey, req.body?.method, authOf(res).user.id), 'add the series'));
 
 // POST leave a found series alone, or not any more: { key, ignored }
 router.post('/ignore', handle((req) => seriesService.ignore(req.body?.key, req.body?.ignored), 'ignore the series'));

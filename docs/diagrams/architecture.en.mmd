@@ -19,6 +19,7 @@ flowchart LR
     UT["UNIT3D tracker<br/><i>optional · API key</i><br/>your uploads, torrents of series, sagas, films"]:::opt
     ML["MDBList<br/><i>optional · lists of films</i>"]:::opt
     PR["Prowlarr<br/><i>optional · your indexers</i><br/>the best version, full discs"]:::opt
+    LO["ListO<br/><i>optional · each user's token</i><br/>the plan, on each one's list"]:::opt
     O["OIDC provider<br/><i>optional · Authentik, Keycloak…</i><br/>sign-in of the users who linked it"]:::opt
   end
   B -- "pages, /api, /ws (HTTP or HTTPS)" --> F
@@ -37,6 +38,7 @@ flowchart LR
   K -- "SFTP upload" --> S
   K -- "HTTP APIs" --> Q
   K -- "HTTP APIs" --> T
+  K -- "HTTP APIs" --> LO
   K -- "HTTP API, SFTP read" --> Q2
   B -. "sign-in" .-> O
   K -- "discovery, ID token" --> O

@@ -586,7 +586,7 @@ export class SeriesService extends EventEmitter {
    * Adds a series to the plan; nameKey: the found title it is added from, tied to it from now on.
    * Its episodes already in the folder start now.
    */
-  async add(tmdbId: unknown, after: unknown, nameKey: unknown, method?: unknown): Promise<PublishSeries> {
+  async add(tmdbId: unknown, after: unknown, nameKey: unknown, method?: unknown, userId?: string): Promise<PublishSeries> {
     if (!Number.isInteger(tmdbId) || (tmdbId as number) <= 0) throw new PlanError('tmdbId must be the TMDB id of the series', 400);
     const chosen = afterOf(after);
     const way = methodOf(method);
@@ -602,7 +602,7 @@ export class SeriesService extends EventEmitter {
 
     const before = await this.prisma.publishSeries.findUnique({ where: { tmdbId: show.tmdbId } });
     if (before && !name) throw new PlanError(`${show.title} is already in the plan`);
-    const series = before ?? (await this.prisma.publishSeries.create({ data: { ...show, after: chosen, method: way } }));
+    const series = before ?? (await this.prisma.publishSeries.create({ data: { ...show, after: chosen, method: way, addedById: userId ?? null } }));
     const tied = { tmdbId: show.tmdbId, tmdbTitle: show.title, tmdbYear: show.year, posterPath: show.posterPath, ignored: false };
     if (name) await this.prisma.publishSeriesName.update({ where: { key: name.key }, data: tied });
     await this.prisma.publishSeriesName.updateMany({ where: { tmdbId: show.tmdbId }, data: { ignored: false } });

@@ -56,7 +56,7 @@ Wayfinderr resta chiuso finché non esiste il suo primo utente, l'amministratore
 
 Chiunque abbia il codice può creare l'amministratore: tratta quella riga del log come un segreto, e crealo prima di rendere l'app raggiungibile da fuori della LAN. Poi aggiungi gli altri utenti nella pagina **Utenti** ([Utenti](#utenti)).
 
-Un accesso dura 7 giorni, rinnovati mentre usi Wayfinderr (cookie HttpOnly; la pagina **Accesso** cambia l'uno e l'altro). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce dai tuoi altri dispositivi), **Chiave API** (la tua, per gli script e gli altri servizi, mandata come `X-Api-Key`), **Collega a …** il tuo account OIDC quando un amministratore l'ha configurato ([Accesso con OIDC](#accesso-con-oidc)), **Esci** e **Esci da tutti i dispositivi** (solo i tuoi). Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
+Un accesso dura 7 giorni, rinnovati mentre usi Wayfinderr (cookie HttpOnly; la pagina **Accesso** cambia l'uno e l'altro). Il menu dell'account in fondo alla barra laterale (il tuo nome utente) ha **Cambia password** (esce dai tuoi altri dispositivi), **Chiave API** (la tua, per gli script e gli altri servizi, mandata come `X-Api-Key`), **ListO** (la tua lista lì, quando un amministratore ne ha impostato l'indirizzo: [ListO](#listo)), **Collega a …** il tuo account OIDC quando un amministratore l'ha configurato ([Accesso con OIDC](#accesso-con-oidc)), **Esci** e **Esci da tutti i dispositivi** (solo i tuoi). Dopo 5 tentativi falliti in 15 minuti, un client deve aspettare prima di riprovare.
 
 ![Schermata di accesso](../img/screenshot/it/login-dark.png)
 
@@ -665,9 +665,54 @@ Authorization: Bearer il-tuo-token
 
 Una chiamata per film, una dopo l'altra, dopo che il film è salvato: un webhook lento o giù non blocca mai il piano. Senza risposta in 10 secondi, o con un 5xx o un 429, si prova un'altra volta; l'esito va nel log del backend con l'host, mai con le intestazioni. Anche **Prova** va nel log (`event: test`). Quando il servizio rifiuta una chiamata, il log e il messaggio di **Prova** mostrano l'inizio della sua risposta, che di solito dice il perché: con **Prova** un 4xx può voler dire solo che il servizio non conosce il film inventato.
 
+### ListO
+
+ListO è una lista di film e serie, una per utente, dove ogni voce ha il suo stato e i dettagli della sua release. Wayfinderr può tenere la tua lista allineata al Piano: quello che aggiungi ha la sua voce, e la voce lo segue fino al tracker.
+
+Un amministratore scrive l'indirizzo di ListO in **Impostazioni** → *ListO* (o `LISTO_URL` nel compose). Poi ogni utente collega la sua lista: entra su ListO, crea un token in *Token API* e incollalo nel menu dell'account (il tuo nome utente, in fondo alla barra laterale) → **ListO** → **Collega**. Wayfinderr chiede a ListO di chi è il token prima di salvarlo, e non lo mostra mai più.
+
+![L'indirizzo di ListO nelle impostazioni](../img/screenshot/it/settings-listo-dark.png)
+
+![ListO nel menu dell'account: la lista collegata, con le sue voci](../img/screenshot/it/account-listo-dark.png)
+
+Un film o una serie va nella lista di **chi l'ha aggiunto** al Piano, a mano o da Mancanti, uno o molti alla volta; l'import da bookrr non manda niente. Una voce già nella tua lista viene presa com'è, mai raddoppiata.
+
+| In Wayfinderr | Stato su ListO |
+| --- | --- |
+| Film da fare, senza niente sul server | `todo` |
+| Film in corso o scaricato, fino al suo caricamento | `wip` |
+| Film caricato su un server, non ancora sul tracker | `ready` |
+| Film fatto: la tua release è sul tracker | `done` |
+| Film lasciato perdere o tolto dal Piano | la sua voce resta com'è |
+| Serie aggiunta, ancora nessun episodio qui | `todo` (la serie) |
+| Serie con episodi | `wip` (la serie); non diventa mai `done` da sola |
+| Episodio, o pack di stagione: qui, in lavorazione o in attesa di te | `wip`, in una voce sua |
+| Episodio, o pack di stagione: caricato, non ancora pubblicato | `ready` |
+| Episodio, o pack di stagione: pubblicato | `done` |
+
+I dettagli si riempiono man mano che si conoscono, e solo quelli: ciò che Wayfinderr non sa non svuota mai quello che hai scritto.
+
+| Campo su ListO | Da dove | Valori |
+| --- | --- | --- |
+| Risoluzione | Il tracker, il file, i nomi | `480p`, `576p`, `720p`, `1080p`, `2160p` |
+| Gamma dinamica | Il file, i nomi (un `HDR` da solo è `hdr10`; se il nome tace resta vuota finché il file non è letto) | `sdr`, `hdr10`, `hdr10plus`, `hlg`, `dv`, `dv_hdr10`, `dv_hdr10plus` |
+| Sorgente | Il tipo sul tracker, come è fatto il film (il rip di un disco è un remux, un file che arriva pronto un WEB-DL), i nomi; un encode o un WEBRip lì non ha un valore | `webdl`, `remux` |
+| Codec video | I nomi, altrimenti il file, scritto come fa la sorgente (`hevc` per un remux, `h265` per un WEB-DL) | `avc`, `h264`, `x264`, `hevc`, `h265`, `x265`, `av1`, `vp9`, `vc1`, `mpeg2` |
+
+Per un merge i dettagli sono quelli del video, mai del file che dà l'audio italiano.
+
+- Si manda solo ciò che è cambiato, pochi secondi dopo il cambio e mai mentre aspetti: un ListO lento o giù non blocca niente. Ciò che non è andato si riprova ogni 15 minuti, e la finestra dice il perché.
+- Quello che cambi a mano su ListO resta, finché quello stesso campo non cambia in Wayfinderr. Una voce che cancelli lì torna solo quando il suo film va avanti.
+- **Manda tutto il Piano** rimanda tutto, anche sopra a ciò che hai cambiato a mano. I film e le serie che non si sa chi ha aggiunto (quelli nel Piano da prima di questa versione, o da bookrr) diventano tuoi: con più utenti, lo preme chi deve averli.
+- **Scollega** dimentica il token; le voci restano su ListO.
+- Se un amministratore cambia l'indirizzo, ogni utente si collega di nuovo: un token non va mai a un indirizzo che il suo utente non ha visto.
+- Su ListO chi è entrato può leggere le liste di tutti.
+
+Se il [Webhook del Piano](#webhook-del-piano) chiama già ListO, svuota il suo indirizzo: con tutti e due, il secondo trova la voce già lì.
+
 ## Impostazioni
 
-**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)) e **Webhook** (il [Webhook del Piano](#webhook-del-piano)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
+**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
 
 ![La pagina Impostazioni, sulla scheda Rip](../img/screenshot/it/settings-rips-dark.png)
 

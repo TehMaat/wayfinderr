@@ -189,14 +189,15 @@ class PlanService extends EventEmitter {
     return { movie, inPlan: inPlan?.id ?? null, best, uploads: this.mine(tracker, [movie.tmdbId]).get(movie.tmdbId) ?? [] };
   }
 
-  /** Adds a film by TMDB id, link or IMDb id; searched on Prowlarr at once when it is out. */
-  async add(input: { tmdb?: unknown; source?: unknown; sourceTitle?: unknown; note?: unknown }) {
+  /** Adds a film by TMDB id, link or IMDb id, for the user who asks (userId); searched on Prowlarr at once when it is out. */
+  async add(input: { tmdb?: unknown; source?: unknown; sourceTitle?: unknown; note?: unknown }, userId?: string) {
     if (typeof input.tmdb !== 'string' && typeof input.tmdb !== 'number') throw new PlanError('Enter the film', 400);
     const movie = await this.movie(await this.tmdbIdOf(String(input.tmdb)));
     const entry = await this.store.add(movie, {
       source: typeof input.source === 'string' ? input.source : '',
       sourceTitle: typeof input.sourceTitle === 'string' ? input.sourceTitle : '',
       note: typeof input.note === 'string' ? input.note : '',
+      addedById: userId,
     });
     this.searchIfOut([entry]);
     planWebhook.notify('plan.added', [entry]);
@@ -210,7 +211,7 @@ class PlanService extends EventEmitter {
   }
 
   /** Adds films by TMDB id (the missing films of a saga or of a list), leaving out those already there. */
-  async addBulk(input: { tmdbIds?: unknown; source?: unknown; sourceTitle?: unknown }) {
+  async addBulk(input: { tmdbIds?: unknown; source?: unknown; sourceTitle?: unknown }, userId?: string) {
     const ids = Array.isArray(input.tmdbIds) ? [...new Set(input.tmdbIds.filter((x): x is number => Number.isInteger(x) && x > 0))] : [];
     if (ids.length === 0 || ids.length > MAX_PLAN_BULK) throw new PlanError(`From 1 to ${MAX_PLAN_BULK} films at a time`, 400);
     const added: PlanEntryWithTorrents[] = [];
@@ -226,6 +227,7 @@ class PlanService extends EventEmitter {
           await this.store.add(await this.movie(id), {
             source: typeof input.source === 'string' ? input.source : '',
             sourceTitle: typeof input.sourceTitle === 'string' ? input.sourceTitle : '',
+            addedById: userId,
           })
         );
       } catch (err) {
