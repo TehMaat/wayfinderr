@@ -17,11 +17,26 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Tooltip } from '@/components/ui/tooltip';
 import { t, tx } from '@/lib/i18n';
 
-const NAV = [
-  { href: '/', label: t('Dashboard'), icon: LayoutDashboard },
-  { href: '/uploads', label: t('Uploads'), icon: UploadCloud },
+/*
+ * The menu in three groups (issue #239), after the Dashboard: Planning (what to do, only with the
+ * publishing module on), Production (the files, in the order they go through) and System. The plan
+ * acts until a file exists; from then on the work is in Rips, Merge and Uploads.
+ */
+const HOME = { href: '/', label: t('Dashboard'), icon: LayoutDashboard };
+
+// The publishing module, only when it is on (PUBLISH_ENABLED, issues #205 and #206)
+const PLANNING_NAV = [
+  { href: '/publish/missing', label: tx('page', 'Missing'), icon: SearchX },
+  { href: '/publish/plan', label: t('Plan'), icon: ListChecks },
+];
+
+const PRODUCTION_NAV = [
   { href: '/rips', label: t('Rips'), icon: Disc3 },
   { href: '/merge', label: t('Merge'), icon: Merge },
+  { href: '/uploads', label: t('Uploads'), icon: UploadCloud },
+];
+
+const SYSTEM_NAV = [
   { href: '/servers', label: t('Servers'), icon: ServerIcon },
   { href: '/clients', label: t('Clients'), icon: Magnet },
   { href: '/logs', label: t('Logs'), icon: ScrollText },
@@ -32,12 +47,6 @@ const NAV = [
 const ADMIN_NAV = [
   { href: '/users', label: t('Users'), icon: Users },
   { href: '/access', label: t('Access'), icon: ShieldCheck },
-];
-
-// The publishing module, only when it is on (PUBLISH_ENABLED, issues #205 and #206)
-const PUBLISH_NAV = [
-  { href: '/publish/missing', label: tx('page', 'Missing'), icon: SearchX },
-  { href: '/publish/plan', label: t('Plan'), icon: ListChecks },
 ];
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
@@ -66,7 +75,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     onNavigate?.();
   };
 
-  const navLink = ({ href, label, icon: Icon }: (typeof NAV)[number]) => {
+  const navLink = ({ href, label, icon: Icon }: typeof HOME) => {
     const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
     return (
       <Link
@@ -122,18 +131,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <span className="text-[15px] font-semibold tracking-tight text-foreground">{t('wayfinderr')}</span>
       </div>
 
-      <nav className="space-y-0.5 px-3 pt-2">
-        {(admin ? [...NAV, ...ADMIN_NAV] : NAV).map(navLink)}
-      </nav>
+      <nav className="space-y-0.5 px-3 pt-2">{navLink(HOME)}</nav>
 
-      {publish?.enabled && (
-        <>
-          <div className="px-5 pb-1.5 pt-4">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Publishing')}</span>
-          </div>
-          <nav className="space-y-0.5 px-3">{PUBLISH_NAV.map(navLink)}</nav>
-        </>
-      )}
+      {publish?.enabled && <NavGroup title={tx('menu', 'Planning')}>{PLANNING_NAV.map(navLink)}</NavGroup>}
+      <NavGroup title={tx('menu', 'Production')}>{PRODUCTION_NAV.map(navLink)}</NavGroup>
+      <NavGroup title={tx('menu', 'System')}>{(admin ? [...SYSTEM_NAV, ...ADMIN_NAV] : SYSTEM_NAV).map(navLink)}</NavGroup>
 
       <div className="mx-5 my-4 h-px bg-border" />
 
@@ -196,5 +198,17 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A group of the menu, with its title (issue #239). */
+function NavGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <>
+      <div className="px-5 pb-1.5 pt-4">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</span>
+      </div>
+      <nav className="space-y-0.5 px-3">{children}</nav>
+    </>
   );
 }

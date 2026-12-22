@@ -2356,6 +2356,9 @@ const it: Record<string, string> = {
   'Collections': 'Collezioni',
   // Missing: films and series apart, lists of series (#229) and the bar of big collections (#230)
   'page|Missing': 'Mancanti',
+  'menu|Planning': 'Progettazione',
+  'menu|Production': 'Lavorazione',
+  'menu|System': 'Sistema',
   'Films or series': 'Film o serie',
   'Missing series': 'Serie mancanti',
   'one|{n} missing': '{n} mancante',
