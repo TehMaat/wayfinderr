@@ -20,6 +20,7 @@ HTTPS, built into the frontend or behind a reverse proxy, see [Deployment](deplo
   any SSH server (VPS, NAS, a machine on the LAN). A password or an SSH key for each.
 - **Docker** with Compose v2 (methods A and B), or **Node.js 20.19+** and **ffmpeg/ffprobe** on the
   `PATH` (method C).
+- A browser from March 2023 or later: Chrome or Edge 111, Firefox 111, Safari 16.4.
 - Optional: **MakeMKV** (a registration key, or the free `BETA` key) to rip discs, **qBittorrent**
   with its WebUI to clean up torrents, a **TMDB** API key to name the rips, **Dyadrr** to merge two
   rips of a film.

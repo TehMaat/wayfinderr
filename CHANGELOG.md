@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-22
+
+### New
+
+- **The web interface runs on React 19 and Next.js 16**, in place of React 18 and Next.js 14: nothing changes in how it looks or works (#136).
+
+### Upgrade notes
+
+- The interface now needs Chrome or Edge 111, Firefox 111 or Safari 16.4, or later (all from March 2023) (#136).
+
 ## [0.85.0] - 2026-12-22
 
 ### New

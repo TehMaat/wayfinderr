@@ -32,14 +32,20 @@ const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
   poweredByHeader: false,
+  // next dev would write an AGENTS.md of its own in the repo
+  agentRules: false,
   env: {
     NEXT_PUBLIC_APP_VERSION: appVersion,
     NEXT_PUBLIC_APP_COMMIT: appCommit,
   },
   experimental: {
+    agentUpgrade: false, // as agentRules
     // Testing a server (SSH + API) can take longer than the 30s default, and
     // restarting its Ultra-API up to about 4 minutes (script + API check)
     proxyTimeout: 300_000,
+    // Next.js cuts what it proxies at 10 MB, and the request then hangs: above the largest
+    // body the backend takes (256 MB, the import of the plan), which answers for itself
+    proxyClientMaxBodySize: '300mb',
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

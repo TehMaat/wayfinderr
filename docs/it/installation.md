@@ -21,6 +21,7 @@ HTTPS, integrato nel frontend o dietro un reverse proxy, vedi [Messa in servizio
   SSH per ciascuno.
 - **Docker** con Compose v2 (modi A e B), oppure **Node.js 20.19+** e **ffmpeg/ffprobe** nel `PATH`
   (modo C).
+- Un browser da marzo 2023 in poi: Chrome o Edge 111, Firefox 111, Safari 16.4.
 - Facoltativi: **MakeMKV** (una chiave di registrazione, o la chiave gratuita `BETA`) per il rip dei
   dischi, **qBittorrent** con la sua WebUI per la pulizia dei torrent, una chiave API di **TMDB**
   per dare un nome ai rip, **Dyadrr** per unire due rip di un film.
