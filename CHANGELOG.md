@@ -14,6 +14,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 - **Menu**: Uploads moved below Rips and Merge, in *Production*; Missing and Plan are under *Planning*, no longer *Publishing* (#239).
 
+## [0.76.1] - 2026-12-22
+
+### Fixed
+
+- **Logs**: more of what happens reaches the Logs page. **Try it** of the plan webhook goes to the log like the other calls, and a refused call shows the start of the service's answer, in the log and in the message, with a hint that the test film is made up. The **Test** of a client or a server goes to the log, passed or failed. So do the errors the interface shows for an MDBList list, a full disc from Prowlarr, a release and matching an upload to its torrent again; a client the plan cannot read (once, and when it answers again); a refused API key, too many sign-in attempts, a cross-site request and an OIDC sign-in not completed (#233).
+
 ## [0.76.0] - 2026-12-21
 
 ### New

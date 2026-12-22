@@ -44,6 +44,7 @@ const clientKey = (req: Request) => req.ip || 'unknown';
 const limited = (req: Request, res: Response): boolean => {
   const wait = loginLimiter.retryAfter(clientKey(req));
   if (wait === null) return false;
+  logger.warn({ ip: clientKey(req), path: req.originalUrl.split('?')[0], retryAfterSec: wait }, 'Too many sign-in attempts: refused');
   res.set('Retry-After', String(wait));
   res.status(429).json({ error: `Too many attempts: try again in ${Math.ceil(wait / 60)} min`, code: 'auth_too_many_attempts' });
   return true;
