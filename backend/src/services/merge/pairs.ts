@@ -18,6 +18,7 @@ import { reportFileName, ReportStep } from './reportName.js';
 import { InputFile, InputNameTaken, orderMoves, pairLabels, planInputTargets, sideMedia, withoutLabel } from './inputNames.js';
 import { MediaInfo } from '../../types/index.js';
 import { analyzedMarks, changedInputs, HandMarks, marksPending } from './marks.js';
+import { mergeTracks, parseTrackSelection, TRACKS_SINCE, TrackSelection } from './tracks.js';
 
 export type { HandMarks } from './marks.js';
 
@@ -322,6 +323,10 @@ export const EXPECT_SCOPE_SINCE = '0.38.0';
  */
 export const expectsInputsOnly = (pair: Pick<MergePair, 'dyadrrVersion'>): boolean =>
   pair.dyadrrVersion !== null && versionAtLeast(pair.dyadrrVersion, EXPECT_SCOPE_SINCE);
+
+/** Whether the tracks of the merged file can be chosen by hand (#253): the Dyadrr that analyzed the pair takes them */
+export const takesTracks = (pair: Pick<MergePair, 'dyadrrVersion'>): boolean =>
+  pair.dyadrrVersion !== null && versionAtLeast(pair.dyadrrVersion, TRACKS_SINCE);
 
 /** The marks of a pair as job options: only those there are, so an older Dyadrr still works */
 export const markOptions = (marks: HandMarks) => ({
@@ -799,11 +804,19 @@ class MergePairs extends EventEmitter {
     return reportFileName(film, step, report);
   }
 
-  /** What the merge dialog needs: the default name, and whether a file with that name is already there. */
+  /**
+   * What the merge dialog needs: the default name, whether a file with that name is already there,
+   * and the tracks of the two files (#253; null when Dyadrr doesn't take a choice of tracks).
+   */
   async mergePreview(id: string, name?: unknown) {
     const pair = await this.find(id);
     const outputPath = this.outputPath(pair, typeof name === 'string' && name.trim() ? name : await this.defaultOutputName(pair));
-    return { outputName: path.basename(outputPath, '.mkv'), ...(await this.existing(outputPath)), inputsAfter: await this.getInputsAfter() };
+    return {
+      outputName: path.basename(outputPath, '.mkv'),
+      ...(await this.existing(outputPath)),
+      inputsAfter: await this.getInputsAfter(),
+      tracks: takesTracks(pair) ? mergeTracks(parseJson<DyadrrReport>(pair.report)) : null,
+    };
   }
 
   private outputPath(pair: MergePair, name: string): string {
@@ -828,9 +841,10 @@ class MergePairs extends EventEmitter {
    * Merges an eligible pair: every choice the analysis left pending must be given;
    * the ones it decided are passed again. A file with the merged file's name already
    * there is replaced only with `replaceExisting` (deleted here; on the server the
-   * upload replaces it), else 409 OUTPUT_EXISTS for the GUI to ask.
+   * upload replaces it), else 409 OUTPUT_EXISTS for the GUI to ask. `tracks` (#253) are the
+   * tracks chosen by hand, for one file or both.
    */
-  async merge(id: string, body: { choices?: unknown; outputName?: unknown; replaceExisting?: unknown }): Promise<PublicPair> {
+  async merge(id: string, body: { choices?: unknown; tracks?: unknown; outputName?: unknown; replaceExisting?: unknown }): Promise<PublicPair> {
     if (!mergeActive()) throw new MergeError('Merging is off (MERGE_ENABLED, RIP_LANGUAGE=it)');
     const pair = await this.find(id);
     if (pair.status !== 'ELIGIBLE') throw new MergeError(`The pair is ${pair.status}: only an eligible pair is merged`);
@@ -846,7 +860,8 @@ class MergePairs extends EventEmitter {
       }
     }
 
-    const choices = this.mergeChoicesOf(report, body.choices);
+    const tracks = this.trackSelectionOf(pair, report, body.tracks);
+    const choices = { ...this.mergeChoicesOf(report, body.choices, tracks), ...tracks };
     const outputPath = this.outputPath(pair, typeof body.outputName === 'string' && body.outputName.trim() ? body.outputName : await this.defaultOutputName(pair));
     const { existsLocally, existsOnServer } = await this.existing(outputPath);
     if ((existsLocally || existsOnServer) && body.replaceExisting !== true) {
@@ -909,7 +924,7 @@ class MergePairs extends EventEmitter {
       await mkdir(path.dirname(expect), { recursive: true });
       await writeFile(expect, pair.report!, { mode: 0o666 });
     }
-    const choices = parseJson<DyadrrChoices>(pair.mergeChoices) ?? {};
+    const choices = parseJson<DyadrrChoices & TrackSelection>(pair.mergeChoices) ?? {};
     const jobId = await dyadrr.submit({
       command: 'merge',
       inputs: [pair.fileA, pair.fileB],
@@ -927,14 +942,28 @@ class MergePairs extends EventEmitter {
     return db.updateMergePair(pair.id, { jobId });
   }
 
-  /** The choices for the merge: decided ones as the analysis used them, pending ones as given. */
-  private mergeChoicesOf(report: Record<string, any>, given: unknown): DyadrrChoices {
+  /** The tracks chosen by hand for the merge (#253), checked against the report. */
+  private trackSelectionOf(pair: MergePair, report: DyadrrReport, given: unknown): TrackSelection {
+    const selection = parseTrackSelection(given, mergeTracks(report));
+    if ('error' in selection) throw new MergeError(selection.error, 400);
+    if (Object.keys(selection).length > 0 && !takesTracks(pair)) {
+      throw new MergeError(`Choosing the tracks needs a pair analyzed by Dyadrr ${TRACKS_SINCE} or later: analyze again`);
+    }
+    return selection;
+  }
+
+  /**
+   * The choices for the merge: decided ones as the analysis used them, pending ones as given.
+   * The ones about the tracks of a file chosen by hand (#253) are neither asked nor passed.
+   */
+  private mergeChoicesOf(report: Record<string, any>, given: unknown, tracks: TrackSelection): DyadrrChoices {
     const values = given && typeof given === 'object' && !Array.isArray(given) ? (given as Record<string, unknown>) : {};
     const choices: Record<string, string> = {};
     const missing: string[] = [];
     for (const choice of (report.choices ?? []) as Record<string, any>[]) {
       if (!choice.needed || !CHOICE_NAMES.includes(choice.name)) continue;
       const name = choice.name as ChoiceName;
+      if ((name === 'italian' && tracks.donorTracks) || (name === 'referenceItalianSubs' && tracks.referenceTracks)) continue;
       if (choice.status === 'decided' && typeof choice.value === 'string') {
         choices[name] = choice.value;
         continue;

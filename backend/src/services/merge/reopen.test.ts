@@ -329,3 +329,47 @@ test('a merge with marks not analyzed, Dyadrr 0.38.0 or later: --expect with --e
     u.done();
   }
 });
+
+test('a merge with the tracks chosen by hand (#253): checked, passed to Dyadrr, the choices about them not asked', async () => {
+  const over = { pair: { status: 'ELIGIBLE', outputPath: null, outputUploadId: null, mergedAt: null, mergeReport: null, dyadrrVersion: '0.41.0' }, uploads: heldUploads };
+  const withTracks = async (fileA: string, fileB: string) => {
+    const report = JSON.parse(await eligibleReport(fileA, fileB));
+    report.inputs[0].tracks = [{ id: 0, type: 'video' }, { id: 1, type: 'audio', codec: 'TrueHD', language: 'eng' }];
+    report.inputs[1].tracks = [
+      { id: 0, type: 'video' },
+      { id: 1, type: 'audio', codec: 'DTS-HD Master Audio', language: 'ita' },
+      { id: 2, type: 'audio', codec: 'AC-3', language: 'ita' },
+      { id: 3, type: 'audio', codec: 'AC-3', language: 'eng', name: 'Commentary' },
+    ];
+    report.plan = { audio: [{ id: 1, role: 'main', taken: null }, { id: 2, role: 'other', taken: null }], subtitles: [], referenceItalianSubtitles: [] };
+    report.choices = [{ name: 'italian', needed: true, status: 'pending' }];
+    return JSON.stringify(report);
+  };
+  const t = setUp(over);
+  try {
+    (t.pair() as { report: string }).report = await withTracks(t.fileA, t.fileB);
+    const outputName = 'Il Faro sul Delta (1987)';
+    assert.deepEqual((await mergePairs.mergePreview('p', 'Il Faro sul Delta (1987)')).tracks?.donor.tracks.map((x) => x.id), [1, 2, 3]);
+    await assert.rejects(mergePairs.merge('p', { outputName }), /Choose before the merge: italian/);
+    await assert.rejects(mergePairs.merge('p', { outputName, tracks: { donor: [3] } }), /at least one Italian audio track/);
+    // Only the better video's tracks: the Italian ones are still to choose
+    await assert.rejects(mergePairs.merge('p', { outputName, tracks: { reference: [] } }), /Choose before the merge: italian/);
+    assert.equal(t.jobs.length, 0);
+    await mergePairs.merge('p', { outputName, choices: { italian: 'all' }, tracks: { donor: [3, 1], reference: [] } });
+    assert.deepEqual(t.jobs[0]!.donorTracks, [1, 3]);
+    assert.deepEqual(t.jobs[0]!.referenceTracks, []);
+    assert.equal(t.jobs[0]!.italian, undefined);
+    assert.ok(t.jobs[0]!.expect);
+  } finally {
+    t.done();
+  }
+  // Analyzed by an older Dyadrr: nothing to choose from, and a choice is refused
+  const u = setUp({ ...over, pair: { ...over.pair, dyadrrVersion: '0.40.1' } });
+  try {
+    (u.pair() as { report: string }).report = await withTracks(u.fileA, u.fileB);
+    assert.equal((await mergePairs.mergePreview('p', 'Il Faro sul Delta (1987)')).tracks, null);
+    await assert.rejects(mergePairs.merge('p', { outputName: 'Il Faro sul Delta (1987)', tracks: { donor: [1] } }), /Dyadrr 0\.41\.0 or later/);
+  } finally {
+    u.done();
+  }
+});
