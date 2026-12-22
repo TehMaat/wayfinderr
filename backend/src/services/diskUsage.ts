@@ -23,6 +23,10 @@ const localFolders = (): LocalFolder[] => {
   if (config.RIP.ENABLED) {
     folders.push({ key: 'downloads', label: 'Downloads', path: path.resolve(config.RIP.SOURCE_DIR) });
   }
+  // The episodes of the series arrive in a folder of their own (issue #236)
+  if (config.PUBLISH.ENABLED && config.SERIES.WATCH_DIR) {
+    folders.push({ key: 'series', label: 'Series', path: path.resolve(config.SERIES.WATCH_DIR) });
+  }
   if (config.DATABASE_URL.startsWith('file:')) {
     folders.push({ key: 'data', label: 'Database', path: dataDir(config.DATABASE_URL) });
   }

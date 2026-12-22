@@ -82,6 +82,10 @@ export const loadConfig = (): Config => {
     PUBLISH: {
       ENABLED: process.env.PUBLISH_ENABLED === 'true',
     },
+    // The folder the episodes of the series arrive in (issue #236), apart from the films' one
+    SERIES: {
+      WATCH_DIR: (process.env.SERIES_WATCH_DIR || '').trim(),
+    },
     LOGS: {
       DIR: path.resolve(process.env.LOG_DIR || path.join(dataDir(databaseUrl), 'logs')),
       RETENTION_DAYS: wholeNumber(process.env.LOG_RETENTION_DAYS, 30),

@@ -95,6 +95,8 @@ export interface ReleaseFlags {
   remux: boolean;
   // A Theatrical version: asked every time whether it goes in the name (issue #108); null not answered
   theatrical?: 'write' | 'omit' | null;
+  // An episode (issue #236): the whole name, without the extension; the rest does not count
+  name?: string;
 }
 
 const languageLabel = (language: string | undefined) => {

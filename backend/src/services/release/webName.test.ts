@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { MediaInfo } from '../../types/index.js';
+import { analyze } from './name.js';
+import { buildWebName, checkWebName, cleanName, DEFAULT_WEB_NAME, WebNameError, WebNameOf, webNameProblem } from './webName.js';
+
+const media = (over: { hdr?: string; codec?: string; width?: number; height?: number; audio?: object[]; subtitles?: string[] } = {}) =>
+  ({
+    videoTracks: [{ index: 0, codec: over.codec ?? 'h264', width: over.width ?? 1920, height: over.height ?? 1080, hdr: over.hdr ?? null }],
+    audioTracks: over.audio ?? [
+      { index: 1, codec: 'eac3', language: 'eng', channels: 6, bitrate: 640000 },
+      { index: 2, codec: 'eac3', language: 'ita', channels: 6, bitrate: 640000 },
+    ],
+    subtitles: (over.subtitles ?? []).map((language, i) => ({ index: 10 + i, codec: 'subrip', language })),
+  }) as unknown as MediaInfo;
+
+const of: WebNameOf = { series: 'Il Faro Spento', code: 'S01E02', episode: "L'ultima nebbia", year: '2021', service: 'NF', tag: 'TAG' };
+const name = (m: MediaInfo, over: Partial<WebNameOf> = {}, template = DEFAULT_WEB_NAME) => buildWebName(template, { ...of, ...over }, analyze(m));
+
+describe('the release name of a WEB-DL', () => {
+  it('follows the default template', () => {
+    assert.deepEqual(name(media()), { name: 'Il.Faro.Spento.S01E02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG', missing: [] });
+  });
+
+  it('says Dolby Vision, HDR10+ and Atmos', () => {
+    const m = media({
+      codec: 'hevc',
+      width: 3840,
+      height: 2160,
+      hdr: 'Dolby Vision P8 (HDR10+)',
+      audio: [{ index: 1, codec: 'eac3', language: 'ita', channels: 6, title: 'Dolby Atmos' }],
+    });
+    assert.equal(name(m).name, 'Il.Faro.Spento.S01E02.2160p.NF.WEB-DL.DV.HDR10P.DDP5.1.Atmos.ITA.H.265-TAG');
+  });
+
+  it('leaves out what is not there, with its separator', () => {
+    assert.equal(name(media(), { tag: '' }).name, 'Il.Faro.Spento.S01E02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264');
+    assert.equal(name(media(), {}, '{serie} {SxxExx} {DV} - {tag}').name, 'Il.Faro.Spento.S01E02-TAG');
+  });
+
+  it('names the Italian audio, and more than two languages as MULTI', () => {
+    const m = media({
+      audio: [
+        { index: 1, codec: 'eac3', language: 'eng', channels: 8 },
+        { index: 2, codec: 'aac', language: 'ita', channels: 2 },
+        { index: 3, codec: 'eac3', language: 'fra', channels: 6 },
+      ],
+    });
+    assert.equal(name(m).name, 'Il.Faro.Spento.S01E02.1080p.NF.WEB-DL.AAC2.0.ITA.ENG.MULTI.H.264-TAG');
+  });
+
+  it('says which needed parts are missing', () => {
+    const r = name(media({ audio: [] }), { service: '' });
+    assert.deepEqual(r.missing, ['{servizio}', '{audio}', '{lingue}']);
+    assert.equal(r.name, 'Il.Faro.Spento.S01E02.1080p.WEB-DL.H.264-TAG');
+  });
+
+  it('writes the episode, the year and the subtitles in a template that asks for them', () => {
+    const r = name(media({ subtitles: ['ita', 'eng'] }), {}, '{series}.{year}.{SxxExx}.{episode}.{resolution}.{subtitles}-{tag}');
+    assert.equal(r.name, 'Il.Faro.Spento.2021.S01E02.L.ultima.nebbia.1080p.SUBS.ITA.ENG-TAG');
+  });
+
+  it('refuses a template that gives no name', () => {
+    checkWebName(DEFAULT_WEB_NAME);
+    for (const t of ['{SxxExx}', '{serie}', '{serie}.{SxxExx}.{regista}', '{serie}/{SxxExx}', '{serie}.{SxxExx}.{']) {
+      assert.throws(() => checkWebName(t), WebNameError, t);
+    }
+  });
+
+  it('cleans and checks a name typed by hand', () => {
+    assert.equal(cleanName(' Il Faro: Spento/S01E02 .-TAG. '), 'Il.Faro.SpentoS01E02-TAG');
+    assert.equal(cleanName('Il.Faro.S01E01.WEB-DL.H.264-TAG'), 'Il.Faro.S01E01.WEB-DL.H.264-TAG');
+    assert.equal(webNameProblem('Il.Faro.Spento.S01E02-TAG'), null);
+    assert.match(webNameProblem('Il.Faro.Spento-TAG')!, /season and the episode/);
+    assert.match(webNameProblem(' .-')!, /missing/);
+  });
+});

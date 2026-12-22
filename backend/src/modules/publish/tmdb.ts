@@ -39,6 +39,16 @@ export interface Movie {
   belongs_to_collection: { id: number; name: string } | null;
 }
 
+/** A series as a search finds it. */
+export type FoundShow = Pick<Show, 'id' | 'name' | 'original_name' | 'first_air_date' | 'poster_path'>;
+
+/** An episode of a season. */
+export interface Episode {
+  episode_number: number;
+  name: string;
+  air_date: string | null;
+}
+
 /** A film of a saga. */
 export interface Part {
   id: number;
@@ -81,6 +91,18 @@ export class TmdbClient {
   /** A series with its seasons: GET /tv/{id}. */
   tv(id: number, signal?: AbortSignal) {
     return this.get<Show>(`/tv/${id}`, { language: this.language }, signal);
+  }
+
+  /** The series with a title, the likeliest first: GET /search/tv. */
+  async searchTv(query: string, year?: number | null, signal?: AbortSignal): Promise<FoundShow[]> {
+    const params: Record<string, string> = { query, language: this.language, include_adult: 'false' };
+    if (year) params.first_air_date_year = String(year);
+    return (await this.get<{ results?: FoundShow[] }>('/search/tv', params, signal)).results ?? [];
+  }
+
+  /** The episodes of a season: GET /tv/{id}/season/{n}. */
+  async season(id: number, season: number, signal?: AbortSignal): Promise<Episode[]> {
+    return (await this.get<{ episodes?: Episode[] }>(`/tv/${id}/season/${season}`, { language: this.language }, signal)).episodes ?? [];
   }
 
   /** The TMDB id of the series with this TheTVDB id. */

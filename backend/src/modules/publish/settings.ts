@@ -5,6 +5,8 @@
  * browser: only whether they are set.
  */
 import { PrismaClient } from '@prisma/client';
+import { DEFAULT_WEB_NAME, checkWebName, WebNameError } from '../../services/release/webName.js';
+import { checkEpisodeTemplate, DEFAULT_EPISODE_TEMPLATE, DEFAULT_SERVICES, NameTemplateError, parseServices, servicesText } from './episodeName.js';
 import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, LadderError, ladderText, parseLadder } from './ladder.js';
 import { checkBody, checkHeaders, checkPlaceholders, WEBHOOK_METHODS, WebhookTemplateError } from './webhookTemplate.js';
 
@@ -25,6 +27,12 @@ export const PUBLISH_SETTINGS = [
   { key: 'PLAN_WEBHOOK_METHOD', secret: false, default: 'POST' },
   { key: 'PLAN_WEBHOOK_HEADERS', secret: true, default: '' },
   { key: 'PLAN_WEBHOOK_BODY', secret: false, default: '' },
+  // The episodes of the series (issue #236): how their files are named, their release name and what
+  // happens when one is ready
+  { key: 'SERIES_FILE_NAME', secret: false, default: DEFAULT_EPISODE_TEMPLATE },
+  { key: 'SERIES_SERVICES', secret: false, default: DEFAULT_SERVICES },
+  { key: 'SERIES_RELEASE_NAME', secret: false, default: DEFAULT_WEB_NAME },
+  { key: 'SERIES_AFTER', secret: false, default: 'upload' },
 ] as const;
 
 /**
@@ -77,6 +85,10 @@ export const settingsView = async (prisma: PrismaClient, env: NodeJS.ProcessEnv 
 
 export class SettingsError extends Error {}
 
+/** What happens to an episode that is ready: uploaded, released on this machine, or it waits. */
+export const SERIES_AFTER = ['upload', 'local', 'pause'] as const;
+export type SeriesAfter = (typeof SERIES_AFTER)[number];
+
 /** The minutes after midnight of a time of day ("04:00"), or null if it is not one. */
 export const minutesOf = (at: string): number | null => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(at.trim());
@@ -98,7 +110,7 @@ const normalize = (key: PublishSettingKey, raw: string): string => {
   try {
     return normalizeValue(key, raw);
   } catch (err) {
-    if (err instanceof WebhookTemplateError || err instanceof LadderError) throw new SettingsError(`${key}: ${err.message}`);
+    if ([WebhookTemplateError, LadderError, NameTemplateError, WebNameError].some((known) => err instanceof known)) throw new SettingsError(`${key}: ${(err as Error).message}`);
     throw err;
   }
 };
@@ -134,6 +146,17 @@ const normalizeValue = (key: PublishSettingKey, raw: string): string => {
       return v;
     case 'PLAN_WEBHOOK_BODY':
       checkBody(v);
+      return v;
+    case 'SERIES_FILE_NAME':
+      checkEpisodeTemplate(v);
+      return v;
+    case 'SERIES_SERVICES':
+      return servicesText(parseServices(v));
+    case 'SERIES_RELEASE_NAME':
+      checkWebName(v);
+      return v;
+    case 'SERIES_AFTER':
+      if (!(SERIES_AFTER as readonly string[]).includes(v)) throw new SettingsError(`${key}: one of ${SERIES_AFTER.join(', ')}`);
       return v;
     default:
       return v;

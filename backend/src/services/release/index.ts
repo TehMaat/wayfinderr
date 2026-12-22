@@ -37,6 +37,7 @@ import { ReleaseVersion } from './version.js';
 import { releaseVersionOf } from './versionSources.js';
 import { MediaInfo } from '../../types/index.js';
 import { analyze, buildReleaseName, isAutoHybrid, ReleaseAnalysis, ReleaseFlags, validateFlags, VERSIONS } from './name.js';
+import { cleanName, WebName, webNameProblem } from './webName.js';
 import { appendOutput, detectPrompt, exitCode, EXIT_MARKER, hashedFor, parseOutcome, Prompt, tmdbIdOf, withoutMarker } from './output.js';
 import { parseTorrent, TorrentFile, trackerHost } from './torrentFile.js';
 
@@ -81,7 +82,10 @@ export class ReleaseError extends Error {
 export type ReleaseTarget = Pick<
   Server,
   'id' | 'name' | 'sshHost' | 'sshPort' | 'sshUsername' | 'sshPassword' | 'sshPath' | 'releaseDir' | 'releaseTag' | 'trackerCommand'
-> & { local: boolean };
+> & {
+  local: boolean;
+  seriesPath?: string | null; // local: the folder of the series as that machine sees it (issue #236)
+};
 
 const serverTarget = (server: Server): ReleaseTarget => ({ ...server, local: false });
 
@@ -102,6 +106,7 @@ export const localTarget = (client: TorrentClient): ReleaseTarget => {
     sshUsername: client.sshUsername!,
     sshPassword: client.sshPassword,
     sshPath: client.hostWatchDir!,
+    seriesPath: client.hostSeriesDir,
     releaseDir: client.releaseDir!,
     releaseTag: client.releaseTag,
     trackerCommand: client.trackerCommand,
@@ -130,6 +135,8 @@ export interface Proposal {
   releaseTag: string | null;
   hasTrackerCommand: boolean;
   target: { name: string; local: boolean };
+  // An episode (issue #236): the whole name from its template, and what the file does not give
+  episode: WebName | null;
 }
 
 export interface Preview {
@@ -209,6 +216,11 @@ const isDetailed = (media: MediaInfo | null): media is MediaInfo => Array.isArra
 /** Where the file is on the target: before a local release, the local file as the client's machine sees it */
 const remotePathOf = (upload: Upload, server: ReleaseTarget) => {
   if (server.local && !upload.localClientId) {
+    const series = config.SERIES.WATCH_DIR;
+    if (series && hostPathOf(upload.filepath, series, '/')) {
+      if (!server.seriesPath) throw new ReleaseError(`${server.name} has no series folder: set it in its local release (Clients page)`);
+      return hostPathOf(upload.filepath, series, server.seriesPath)!;
+    }
     const hostPath = hostPathOf(upload.filepath, config.WATCH_DIR, server.sshPath);
     if (!hostPath) throw new ReleaseError(`Only files in the watch folder can be released locally: ${upload.filepath}`);
     return hostPath;
@@ -401,6 +413,12 @@ class ReleaseManager extends EventEmitter {
   // The same for the re-uploads with their .torrent already made, beside the other queue
   private reuploads = new Map<string, Promise<void>>();
   private stopped = false;
+  /** The name of an episode from its template, null for a film (modules/publish/series.ts) */
+  private episodeName: (uploadId: string, analysis: ReleaseAnalysis, tag: string) => Promise<WebName | null> = async () => null;
+
+  setEpisodeName(name: typeof this.episodeName) {
+    this.episodeName = name;
+  }
 
   /**
    * The upload and where it is released: its server, the client it was released on,
@@ -680,6 +698,7 @@ class ReleaseManager extends EventEmitter {
       releaseTag: server.releaseTag,
       hasTrackerCommand: Boolean(server.trackerCommand?.trim()),
       target: { name: server.name, local: server.local },
+      episode: await this.episodeName(upload.id, analysis, server.releaseTag ?? ''),
     };
   }
 
@@ -688,20 +707,25 @@ class ReleaseManager extends EventEmitter {
     if (!isDetailed(media)) throw new ReleaseError('Open the rename dialog first: the media details are missing');
     const analysis = analyze(media);
     const extension = path.posix.extname(upload.filename).slice(1) || 'mkv';
+    const episode = await this.episodeName(upload.id, analysis, server.releaseTag ?? '');
+    if (episode) {
+      const folder = cleanName(flags.name ?? episode.name);
+      return { analysis, filename: `${folder}.${extension}`, folder, episode: true, error: webNameProblem(folder) };
+    }
     const filename = buildReleaseName(flags, analysis, extension, server.releaseTag);
     const folder = filename.slice(0, filename.length - extension.length - 1);
-    return { analysis, filename, folder };
+    return { analysis, filename, folder, episode: false, error: validateFlags(flags) };
   }
 
   async preview(uploadId: string, flags: ReleaseFlags, local = false): Promise<Preview> {
     const { upload, server } = await this.load(uploadId, local);
-    const { analysis, filename, folder } = await this.name(upload, server, flags);
+    const { analysis, filename, folder, episode, error } = await this.name(upload, server, flags);
     return {
       filename,
       folder,
       path: path.posix.join(releaseDirOf(server), folder, filename),
-      autoHybrid: isAutoHybrid(flags, analysis),
-      error: validateFlags(flags),
+      autoHybrid: !episode && isAutoHybrid(flags, analysis),
+      error,
     };
   }
 
@@ -716,13 +740,12 @@ class ReleaseManager extends EventEmitter {
     if (upload.releaseStatus && ACTIVE.includes(upload.releaseStatus)) {
       throw new ReleaseError('The tracker upload of this file is still running');
     }
-    const invalid = validateFlags(flags);
+    const { filename, folder, episode, error: invalid } = await this.name(upload, server, flags);
     if (invalid) throw new ReleaseError(invalid, 400);
 
-    const { filename, folder } = await this.name(upload, server, flags);
     const { ssh, sftp, home } = await this.connect(server);
     // The version confirmed is the upload's own from now on (it settles a disagreement)
-    const version = flags.version.trim();
+    const version = episode ? upload.version : flags.version.trim();
     let target = '';
     try {
       const absolute = (p: string) => (path.posix.isAbsolute(p) ? p : path.posix.join(home, p));
@@ -794,6 +817,18 @@ class ReleaseManager extends EventEmitter {
     if (moving) this.emit('released-locally', { uploadId });
     if (hasCommand) this.enqueue(updated.id, server.id);
     return updated;
+  }
+
+  /**
+   * An episode takes the name of its template without asking (issue #236): the user chose what
+   * happens to it, and pauses it to look first. A name that lacks something is left to the user.
+   */
+  async confirmEpisode(uploadId: string, local = false): Promise<Upload> {
+    const { upload, server } = await this.load(uploadId, local);
+    const episode = await this.episodeName(uploadId, analyze(await this.media(upload, server)), server.releaseTag ?? '');
+    if (!episode) throw new ReleaseError('Not an episode of the series');
+    if (episode.missing.length) throw new ReleaseError(`The release name lacks ${episode.missing.join(', ')}: check it`, 409, 'incomplete');
+    return this.confirm(uploadId, { title: '', year: '', version: '', remux: false, name: episode.name }, false, local);
   }
 
   /** A file released locally is not uploaded: its queued or running upload stops first */
@@ -872,6 +907,11 @@ class ReleaseManager extends EventEmitter {
       const watch = absolute(remoteDirOf(server));
       const stats = await statOf(sftp, watch);
       if (!stats || !isDir(stats)) throw new ReleaseError(`No folder ${watch} on ${client.name}`, 502);
+      if (server.seriesPath) {
+        const series = absolute(server.seriesPath.replace(/\\/g, '/'));
+        const seriesStats = await statOf(sftp, series);
+        if (!seriesStats || !isDir(seriesStats)) throw new ReleaseError(`No folder ${series} on ${client.name}`, 502);
+      }
       await uploadManager.ensureRemoteDir(sftp, absolute(releaseDirOf(server)));
       // The command's program, when it starts with one (not e.g. VAR=value or cd)
       const program = server.trackerCommand?.trim().split(/\s+/)[0];
@@ -944,8 +984,11 @@ class ReleaseManager extends EventEmitter {
     return this.runs.has(upload.id) || (upload.releaseStatus !== null && ACTIVE.includes(upload.releaseStatus));
   }
 
-  /** A finished upload: on a server with releaseAuto, the name is asked right away */
-  async handleUploadCompleted(uploadId: string): Promise<void> {
+  /**
+   * A finished upload: on a server with releaseAuto, the name is asked right away. An episode
+   * takes the one of its template, and is asked only when that cannot be used.
+   */
+  async handleUploadCompleted(uploadId: string, episode = false): Promise<void> {
     if (this.runs.has(uploadId)) return;
     const upload = await db.getUploadById(uploadId);
     const server = upload?.serverId ? await db.getServerById(upload.serverId) : null;
@@ -955,7 +998,7 @@ class ReleaseManager extends EventEmitter {
     await this.update(uploadId, {
       ...torrentFields(null),
       remoteFound: null,
-      releaseStatus: server.releaseAuto ? 'CONFIRM' : null,
+      releaseStatus: server.releaseAuto && !episode ? 'CONFIRM' : null,
       releaseName: null,
       releaseMessage: null,
       releaseLog: null,
@@ -964,6 +1007,13 @@ class ReleaseManager extends EventEmitter {
       releaseStartedAt: null,
       releaseCompletedAt: null,
     });
+    if (!episode || !server.releaseAuto) return;
+    try {
+      await this.confirmEpisode(uploadId);
+    } catch (error) {
+      logger.warn({ uploadId, error: (error as Error).message }, 'The name of an episode is left to the user');
+      await this.update(uploadId, { releaseStatus: 'CONFIRM', releaseMessage: (error as Error).message });
+    }
   }
 
   /** In the queue of the server, or (reupload) in the one of the re-uploads with their .torrent made */

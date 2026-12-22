@@ -71,7 +71,7 @@ model Upload {
   serverId             String?
   server               Server?  @relation(fields: [serverId], references: [id], onDelete: SetNull)
 
-  status               String   @default("PENDING")  // PENDING | QUEUED | UPLOADING | COMPLETED | FAILED | SKIPPED | CANCELLED | HELD | MERGED
+  status               String   @default("PENDING")  // PENDING | QUEUED | UPLOADING | COMPLETED | FAILED | SKIPPED | CANCELLED | HELD | MERGED | PAUSED (an episode of the plan that waits for the user, holdMessage says why)
   progress             Int      @default(0)          // 0-100
   progressBytes        BigInt   @default(0)          // Bytes uploaded
 
@@ -174,6 +174,7 @@ model TorrentClient {
   sshPassword          String?  // Optional: if empty, SSH_PRIVATE_KEY_PATH is used
   sshHostKey           String?  // SHA256:… of the SSH host key, kept at the first connection (issue #102)
   hostWatchDir         String?  // The watch folder as that machine sees it
+  hostSeriesDir        String?  // The folder of the series as that machine sees it (issue #236)
   releaseDir           String?  // Relative to the SSH home, or absolute
   releaseTag           String?  // "-TAG" at the end of the name (blank = none)
   trackerCommand       String?  // {path} {folder} {name} are replaced; blank = rename only
@@ -501,4 +502,70 @@ model PublishDiscSearch {
   error     String    @default("")
   discs     String    @default("[]")
   updatedAt DateTime  @updatedAt
+}
+
+// A series the user is publishing as WEB-DL (issue #236): its episodes go on as they arrive in the
+// folder of the series (SERIES_WATCH_DIR). TMDB numbers films and series apart, so it has its own table
+model PublishSeries {
+  id            String   @id @default(cuid())
+  tmdbId        Int      @unique
+  title         String   // in TMDB_LANGUAGE
+  originalTitle String   @default("")
+  year          String   @default("") // "2021", "" unknown
+  posterPath    String   @default("")
+  after         String?  // when an episode is ready: upload | local | pause; null: the setting (SERIES_AFTER)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  seasons       PublishSeriesSeason[]
+}
+
+// The episodes of a season on TMDB, only for the seasons that have a file here
+model PublishSeriesSeason {
+  seriesId  String
+  season    Int
+  episodes  String   @default("[]") // JSON [{episode, title, airDate}]
+  checkedAt DateTime
+
+  series    PublishSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  @@id([seriesId, season])
+}
+
+// A title of a series as the files write it, and the series it is on TMDB. Kept for the files to
+// come: chosen once by hand, it is not asked again. ignored: its files are left alone, until removed
+model PublishSeriesName {
+  key        String    @id // letters and digits only: "squadrafaro"
+  title      String    // as the first file wrote it
+  tmdbId     Int?      // null: not found, or more than one with this title
+  tmdbTitle  String    @default("")
+  tmdbYear   String    @default("")
+  posterPath String    @default("")
+  ignored    Boolean   @default(false)
+  checkedAt  DateTime? // when TMDB was asked; null: not yet
+  createdAt  DateTime  @default(now())
+
+  files      PublishSeriesFile[]
+}
+
+// An episode in the folder of the series. Until its series is in the plan it only waits (no upload)
+model PublishSeriesFile {
+  id         String    @id @default(cuid())
+  path       String    @unique
+  filename   String
+  size       BigInt
+  nameKey    String?   // null: its name does not follow the template
+  season     Int       @default(0)
+  episode    Int       @default(0)
+  episodeEnd Int?      // the last one of a file with more episodes
+  title      String    @default("")
+  service    String    @default("") // as the file writes it: "Disney+"
+  suffix     String    @default("")
+  uploadId   String?   @unique // its Upload once started (that record can be deleted from the history)
+  startedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  name       PublishSeriesName? @relation(fields: [nameKey], references: [key], onDelete: SetNull)
+
+  @@index([nameKey])
 }
