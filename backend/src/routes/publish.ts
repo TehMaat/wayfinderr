@@ -40,7 +40,9 @@ import { publish } from '../modules/publish/service.js';
 import { GapList, ListExistsError, PrismaGapStore, isMediaType } from '../modules/publish/store.js';
 import { LOGGED_SETTINGS as LOGGED, SettingsError, readSettings, saveSettings, settingsView } from '../modules/publish/settings.js';
 import { changed, changesOf } from '../services/logs/changes.js';
+import { seriesService } from '../modules/publish/series.js';
 import { planWebhook } from '../modules/publish/webhook.js';
+import seriesRoutes from './series.js';
 
 const router = Router();
 const store = () => new PrismaGapStore(db.client);
@@ -67,6 +69,9 @@ router.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
+// The series of the plan (issue #236)
+router.use('/series', seriesRoutes);
+
 // Settings
 
 router.get('/settings', requireAdmin, async (req: Request, res: Response) => {
@@ -84,6 +89,10 @@ router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
     const changes = changesOf(before, await readSettings(db.client), LOGGED);
     if (changed(changes)) logger.info({ changes }, 'Publishing settings changed');
     await publish.reload();
+    // Files whose name was not understood may be now (issue #236)
+    if ('SERIES_FILE_NAME' in changes || 'SERIES_SERVICES' in changes) {
+      void seriesService.readAgain().catch((error) => logger.error({ error: (error as Error).message }, 'Failed to read the episodes again'));
+    }
     res.json({ settings: await settingsView(db.client), status: publish.status() });
   } catch (error) {
     if (error instanceof SettingsError) {

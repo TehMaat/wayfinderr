@@ -492,7 +492,7 @@ GET /api/uploads?limit=50&offset=0&status=COMPLETED
 **Parametri della query:**
 - `limit`: risultati massimi (predefinito 50)
 - `offset`: scostamento per la paginazione (predefinito 0)
-- `status`: filtro per stato (PENDING, QUEUED, UPLOADING, COMPLETED, FAILED, SKIPPED, CANCELLED, HELD, MERGED)
+- `status`: filtro per stato (PENDING, QUEUED, UPLOADING, COMPLETED, FAILED, SKIPPED, CANCELLED, HELD, MERGED, PAUSED)
 - `serverId`: filtro per server
 
 **Risposta:**
@@ -952,6 +952,7 @@ DELETE /api/clients/:id
   "sshUsername": "root",
   "sshPassword": "secret",
   "hostWatchDir": "/mnt/data/extracted-mkv",
+  "hostSeriesDir": "/mnt/data/series",
   "releaseDir": "/mnt/data/downloads/releases",
   "releaseTag": "TAG",
   "trackerCommand": "uploader -u {path}"
@@ -962,7 +963,7 @@ DELETE /api/clients/:id
 
 `minFreeGB` (`null` = spento): quando un disco di questa macchina con la cartella osservata, i download o il database ha meno spazio libero, ogni torrent attivo del client (di qualsiasi categoria) va in pausa e riceve l'etichetta `wayfinderr-low-space` in qBittorrent; si controlla ogni 30 secondi e subito dopo un salvataggio. Quando il disco ha il 10% di spazio libero in più (almeno 1 GB in più), ripartono solo i torrent con l'etichetta, così quelli messi in pausa a mano restano in pausa. Ripartono anche quando il valore si svuota, il client si spegne o si cancella. Le risposte hanno anche `spacePausedAt` (impostato durante la pausa) e `spaceMessage` (l'ultima pausa o ripartenza, o perché è fallita).
 
-**Pubblicazione locale** (vedi [Release API](#release-api)): `localRelease` aggiunge la pubblicazione sulla macchina dove gira questo client, raggiunta via SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, vuota = la chiave in `SSH_PRIVATE_KEY_PATH`; una password vuota tiene quella salvata, `"clearSshPassword": true` la toglie, le risposte hanno solo `hasSshPassword`). `hostWatchDir` è la cartella osservata come la vede quella macchina; `releaseDir`, `releaseTag` e `trackerCommand` funzionano come su un server. Con `localRelease` acceso servono `sshHost`, `sshUsername`, `hostWatchDir` e `releaseDir` (`400`).
+**Pubblicazione locale** (vedi [Release API](#release-api)): `localRelease` aggiunge la pubblicazione sulla macchina dove gira questo client, raggiunta via SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, vuota = la chiave in `SSH_PRIVATE_KEY_PATH`; una password vuota tiene quella salvata, `"clearSshPassword": true` la toglie, le risposte hanno solo `hasSshPassword`). `hostWatchDir` è la cartella osservata come la vede quella macchina, `hostSeriesDir` quella delle serie (facoltativa, solo per pubblicare i loro episodi); `releaseDir`, `releaseTag` e `trackerCommand` funzionano come su un server. Con `localRelease` acceso servono `sshHost`, `sshUsername`, `hostWatchDir` e `releaseDir` (`400`).
 
 **Solo ricerca** (issue #85): `"searchOnly": true` è un client di un'altra macchina, solo cercato per il gemello di un file tenuto (vedi [File tenuti per un merge](#file-tenuti-per-un-merge)) e mai modificato: `autoRemove`, `deleteFiles` e `localRelease` si salvano `false` e `minFreeGB` `null`, e la pulizia dei torrent, la pausa per poco spazio, le coppie pianificate e la pubblicazione locale lo lasciano fuori. Con `sshHost` e `sshUsername` (gli stessi campi di sopra) il suo gemello si può recuperare via SSH; `qbitDir` e `sshDir` (tutti e due o nessuno, `400`) fanno corrispondere la sua cartella dei download come la vede qBittorrent, per un qBittorrent in un container, alla stessa cartella via SSH: `"qbitDir": "/downloads", "sshDir": "/srv/torrents"`. **Prova** allora entra anche via SSH e controlla `sshDir` (`"ssh": true` nella risposta).
 
@@ -1627,6 +1628,66 @@ POST /api/publish/plan/import
 
 Solo amministratori. **Body:** lo stesso file di `POST /api/publish/missing/import`, fino a 256 MB. I film del piano si riscrivono (ritrovati dal loro id in bookrr, altrimenti dall'id TMDB), i loro .torrent tenuti come .torrent sorgente, le coppie che bookrr aveva pianificato in Merge ricollegate dall'id del piano o dagli hash dei loro due file; un film con due file e nessuna coppia la ha pianificata adesso. Si può ripetere. **Risposta:** 200 OK `{ "films": 10, "torrents": 7, "merges": 1, "best": 48, "missingFiles": 0, "toPair": 0 }`: `missingFiles` sono i .torrent che bookrr non aveva più e che Wayfinderr non ha nemmeno.
 
+### Piano: le serie
+
+Gli episodi WEB-DL delle serie ([Le serie nel Piano](usage.md#le-serie-nel-piano)).
+
+```
+GET /api/publish/series
+```
+
+**Risposta:** 200 OK
+
+```json
+{
+  "series": [
+    {
+      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null,
+      "seasons": [
+        {
+          "season": 2, "services": ["NF"],
+          "episodes": [
+            {
+              "episode": 3, "title": "Il molo", "airDate": "2026-12-08", "state": "paused", "message": "The episode is ready: it waits for you",
+              "fileId": "file1", "filename": "La Costa Lunga_S02E03_Il molo.Netflix.mkv", "service": "NF",
+              "upload": { "id": "upload123", "status": "PAUSED", "progress": 0, "releaseStatus": null, "releaseName": null }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "found": [{ "key": "ilfarospento", "title": "Il Faro Spento", "tmdb": { "tmdbId": 900912, "title": "Il Faro Spento", "year": "2021" }, "files": [{ "id": "file2", "code": "S01E01", "service": "AMZN", "filename": "…" }] }],
+  "ignored": [],
+  "unread": [{ "id": "file3", "filename": "…" }],
+  "template": "{serie}_{SxxExx}_{episodio}.{servizio}",
+  "after": "upload",
+  "folder": { "path": "/series", "error": "" },
+  "disabled": ""
+}
+```
+
+`state`: `missing` (uscito, non arrivato), `upcoming`, `waiting` (nella cartella), `working`, `paused`, `uploaded`, `released` (sul tracker), `skipped`, `failed`, `gone` (il suo caricamento è stato tolto dallo storico). `after`: `upload`, `local` o `pause`; su una serie `null` è l'impostazione. `found[].tmdb` è `null` quando nessuna serie, o più di una, ha quel titolo. `folder.error` dice perché non arriva nessun episodio, `disabled` perché non si possono aggiungere serie.
+
+```
+GET    /api/publish/series/search?q=
+POST   /api/publish/series
+PUT    /api/publish/series/:id
+DELETE /api/publish/series/:id
+POST   /api/publish/series/ignore
+POST   /api/publish/series/files/:id/start
+POST   /api/publish/series/try
+```
+
+- `search`: le serie su TMDB con quel titolo.
+- `POST /series`: `{ "tmdbId": 900912, "after": null, "nameKey": "ilfarospento" }`; `nameKey` è la `key` di una serie trovata, da allora legata a questa. I suoi file nella cartella partono. 409 quando è già nel Piano.
+- `PUT`: `{ "after": "pause" }`, per gli episodi successivi. `DELETE`: fuori dal Piano, i file e i caricamenti restano.
+- `ignore`: `{ "key": "ilfarospento", "ignored": true }`.
+- `files/:id/start`: fa ripartire un episodio nello stato `gone`; 409 quando ha un caricamento.
+- `try` (amministratori): `{ "template": "…", "services": "Netflix = NF", "name": "…" }` legge un nome di file con impostazioni non ancora salvate: `{ "episode": { … }, "error": "" }`.
+
+Un episodio pronto che aspetta è un caricamento nello stato `PAUSED`, con il motivo in `holdMessage`: `POST /api/uploads/:id/paused/upload` lo manda in coda, la [pubblicazione locale](#release-api) lo pubblica su questa macchina. Nella Release API un episodio ha `episode: { "name", "missing" }` nella proposta, e prende il nome intero nel campo `name` delle risposte.
+
 ## Logs API
 
 ```
@@ -1758,6 +1819,12 @@ Una coppia è cambiata (`{ "type": "merge-pair-updated", "pairId": "pair123", "s
 
 #### publish-plan
 È cambiato il piano (un film aggiunto o cambiato, un .torrent caricato, un download completo, un tuo caricamento sul tracker): `{ "type": "publish-plan" }`; rileggilo con `GET /api/publish/plan`.
+
+#### publish-series
+Le serie del Piano sono cambiate (una aggiunta, un file arrivato, un episodio andato avanti): `{ "type": "publish-series" }`; si rileggono con `GET /api/publish/series`.
+
+#### upload-paused
+Un episodio è pronto e aspetta l'utente: `{ "type": "upload-paused", "uploadId": "upload123" }`.
 
 #### upload-skipped
 Caricamento saltato (niente contenuto italiano).

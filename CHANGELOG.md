@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-22
+
+### New
+
+- **Plan**: series released episode by episode from WEB-DL. The Plan has two halves, *Films* and *Series*; the episodes arrive in a folder of their own (`SERIES_DIR`), are recognised by name (`{serie}_{SxxExx}_{episodio}.{servizio}`, a template you can change, with a table of the services and their tags), renamed with a release template (`Series.S01E01.1080p.NF.WEB-DL…-TAG`) and then uploaded, released locally or kept for you, by default or for each series. A series not in the plan is only listed, to add or to ignore; each season shows its episodes, coloured by how they stand, and why one was skipped (#243).
+- **Settings**: a *Series* tab with the folder, the names, the services, what an episode does once ready and the ignored series; a file name can be tried before saving (#243).
+
+### Upgrade notes
+
+- Compose mounts a new folder, `SERIES_DIR` (`./series` by default), as `/series`: take the new `docker-compose.yml`. It must not be inside the watch folder, nor the other way round. To release episodes locally set also the *Series folder* of the client. A migration adds the tables of the series (#243).
 ## [0.78.0] - 2026-12-22
 
 ### New
@@ -13,7 +23,6 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 ### Upgrade notes
 
 - **Menu**: Uploads moved below Rips and Merge, in *Production*; Missing and Plan are under *Planning*, no longer *Publishing* (#239).
-
 ## [0.77.0] - 2026-12-22
 
 ### New

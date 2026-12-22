@@ -139,6 +139,8 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `User` | A local user: username, scrypt hash, role (`ADMIN`, `USER`), token version (its sessions), API key, disabled, must change password, the OIDC account linked (issuer + subject, unique, and its name) |
 | `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | The missing parts: the result of each series, saga and collection (JSON, as in bookrr), the choices on them, the lists followed on MDBList, each as a list of films or of series (`mediatype`) |
 | `PublishPlanEntry` / `PublishPlanTorrent` | The plan: a film to release (TMDB id, status, version, note, its id in bookrr) and its .torrent files, by position (1 video, 2 Italian), each a `SourceTorrent` by info hash; its pair is a `MergePlan` |
+| `PublishSeries` / `PublishSeriesSeason` | The series of the plan (TMDB id, what its episodes do once ready) and the episodes of each season on TMDB (JSON) |
+| `PublishSeriesName` / `PublishSeriesFile` | The titles read in the file names, each tied to its TMDB series or ignored, and the files of the series folder: episode, service, their `Upload` once started |
 | `PublishBestResolution` / `PublishDiscSearch` | The best version found on Prowlarr of each film, and the last search of the full discs of a film |
 | `Setting` | Key/value: the session key, the access settings saved on the Access page, rip exclusions, merge choices, the publishing settings and options (`publish_*`) |
 

@@ -46,8 +46,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { SourceRole } from '@/components/source-role';
 import { Tooltip } from '@/components/ui/tooltip';
 import { VersionDialog } from '@/components/version-dialog';
+import { SeriesPlan, useSeries } from '@/components/publish/series-plan';
 import { AddFilmDialog, BestBadge, DiscsDialog, SendDialog } from '@/components/publish/plan-dialogs';
 import { downloadOf, isOpen, planApi, roleOf, yearOf, type PlanEntry, type PlanResult, type PlanStatus, type PlanTorrent } from '@/lib/plan';
+import { type Side } from '@/lib/publish';
 import { versionLabel } from '@/lib/release';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, formatBytes, formatDate, formatSpeed, timeAgo } from '@/lib/utils';
@@ -677,11 +679,20 @@ export function PlanPage() {
   const [versionOf, setVersionOf] = useState<PlanEntry | null>(null);
   const [removing, setRemoving] = useState<PlanEntry | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Films or series (issue #236), as on the Missing page
+  const [side, setSide] = useState<Side>('films');
+  const series = useSeries(status?.enabled ?? false);
 
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get('tab');
-    if (isTab(asked)) setTab(asked);
+    if (asked === 'series') setSide('series');
+    else if (isTab(asked)) setTab(asked);
   }, []);
+
+  const openSide = (to: Side) => {
+    setSide(to);
+    window.history.replaceState(null, '', `/publish/plan?tab=${to === 'series' ? 'series' : tab}`);
+  };
 
   const openTab = (k: Tab) => {
     setTab(k);
@@ -731,7 +742,7 @@ export function PlanPage() {
     setRefreshing(true);
     try {
       await planApi.refresh();
-      await load();
+      await Promise.all([load(), series.reload()]);
     } catch (err) {
       toast.error(t('Not read again'), { description: errorMessage(err) });
     } finally {
@@ -775,14 +786,18 @@ export function PlanPage() {
     <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">
       <PageHeader
         title={t('Plan')}
-        description={t(
+        description={
+          side === 'series'
+            ? t('The series you follow in WEB-DL. Each episode that arrives in the series folder is read, renamed with its template and uploaded, released here or kept for you, as you chose.')
+            : t(
           'The films you want to release. For each the best version that exists (Prowlarr), the .torrent files of the source and their download; then the rip, the merge and the upload, until your release is on the tracker.'
-        )}
+        )
+        }
         actions={
           <>
-            <Button size="sm" onClick={() => setAdding(true)} disabled={!plan}>
+            <Button size="sm" onClick={() => setAdding(true)} disabled={side === 'series' ? !series.data || Boolean(series.data.disabled) : !plan}>
               <Plus />
-              {t('Add film…')}
+              {side === 'series' ? t('Add series…') : t('Add film…')}
             </Button>
             <Tooltip content={t('Read the downloads and your uploads again')}>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t('Read again')} onClick={refresh} disabled={refreshing}>
@@ -793,6 +808,34 @@ export function PlanPage() {
         }
       />
 
+      <div role="tablist" aria-label={t('Films or series')} className="flex w-fit rounded-lg border bg-muted/40 p-0.5">
+        {(['films', 'series'] as Side[]).map((sd) => {
+          const active = sd === side;
+          const found = sd === 'series' ? (series.data?.found.length ?? 0) : 0;
+          return (
+            <button
+              key={sd}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => openSide(sd)}
+              className={cn(
+                'flex items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium transition-colors',
+                active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {sd === 'films' ? t('Films') : t('Series')}
+              <span className="text-xs tabular">{sd === 'films' ? counts.open : (series.data?.series.length ?? 0)}</span>
+              {found > 0 && !active && <span className="h-2 w-2 rounded-full bg-info" title={t('Found in the series folder ({n})', { n: found })} />}
+            </button>
+          );
+        })}
+      </div>
+
+      {side === 'series' ? (
+        <SeriesPlan state={series} adding={adding} onAdding={setAdding} />
+      ) : (
+      <>
       {plan && <SetupStrip plan={plan} />}
       {failed && !plan && <Card className="border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{tr(failed)}</Card>}
 
@@ -866,8 +909,11 @@ export function PlanPage() {
         <div className="space-y-3">{[...shown.filter(isOpen), ...closed].map(card)}</div>
       )}
 
+      </>
+      )}
+
       <AddFilmDialog
-        open={adding}
+        open={adding && side === 'films'}
         onOpenChange={setAdding}
         disabledReason={plan?.disabledReason ?? ''}
         onAdded={load}

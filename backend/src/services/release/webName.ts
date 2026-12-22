@@ -1,0 +1,145 @@
+/**
+ * The release name of a WEB-DL (issue #236), from a template the user can change:
+ * "{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}" ->
+ * "Il.Faro.Spento.S01E02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG".
+ * What a file does not have (Dolby Vision, a tag) leaves its place with its separator. The names of
+ * the remuxes and of the discs stay those of name.ts.
+ */
+import { dotted, ReleaseAnalysis } from './name.js';
+
+export class WebNameError extends Error {}
+
+export const DEFAULT_WEB_NAME = '{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}';
+
+type Part = 'series' | 'code' | 'episode' | 'year' | 'resolution' | 'service' | 'dv' | 'hdr' | 'audio' | 'languages' | 'subtitles' | 'video' | 'tag';
+
+/** The parts of the template, with their name in English and in Italian. */
+const PARTS: Record<string, Part> = {
+  serie: 'series',
+  series: 'series',
+  sxxexx: 'code',
+  episodio: 'episode',
+  episode: 'episode',
+  anno: 'year',
+  year: 'year',
+  risoluzione: 'resolution',
+  resolution: 'resolution',
+  servizio: 'service',
+  service: 'service',
+  dv: 'dv',
+  hdr: 'hdr',
+  audio: 'audio',
+  lingue: 'languages',
+  languages: 'languages',
+  sottotitoli: 'subtitles',
+  subtitles: 'subtitles',
+  video: 'video',
+  tag: 'tag',
+};
+
+/** Without these a name says something wrong: it is not confirmed on its own. */
+const NEEDED: Part[] = ['resolution', 'service', 'audio', 'languages', 'video'];
+
+const PLACEHOLDER = /\{([^{}]*)\}/g;
+
+/** Refuses a template that cannot give a name. */
+export const checkWebName = (template: string): void => {
+  const parts: Part[] = [];
+  const rest = template.replace(PLACEHOLDER, (all, name: string) => {
+    const part = PARTS[name.trim().toLowerCase()];
+    if (!part) throw new WebNameError(`unknown part: ${all}`);
+    parts.push(part);
+    return '';
+  });
+  if (/[{}]/.test(rest)) throw new WebNameError('a brace without its pair');
+  if (/[<>:"/\\|?*]/.test(rest)) throw new WebNameError('a sign a file name cannot have');
+  if (!parts.includes('series')) throw new WebNameError('the template needs {serie}');
+  if (!parts.includes('code')) throw new WebNameError('the template needs {SxxExx}');
+};
+
+/** What the name says of the episode; the rest comes from the media info. */
+export interface WebNameOf {
+  series: string;
+  code: string; // S01E02
+  episode: string;
+  year: string;
+  service: string; // its tag, "" when not known
+  tag: string;
+}
+
+const AUDIO: Record<string, string> = { EAC3: 'DDP', AC3: 'DD', 'TRUEHD': 'TrueHD', 'DTSHD.MA': 'DTS-HD.MA', 'DTSHD.HRA': 'DTS-HD.HRA' };
+const CHANNELS: Record<number, string> = { 1: '1.0', 2: '2.0', 3: '2.1', 6: '5.1', 7: '6.1', 8: '7.1' };
+const VIDEO: Record<string, string> = { H264: 'H.264', AVC: 'H.264', HEVC: 'H.265', H265: 'H.265', AV1: 'AV1', VP9: 'VP9', MPEG2VIDEO: 'MPEG2' };
+
+/** The audio of the name: the Italian track, else the best one ("DDP5.1", "DDP5.1.Atmos", "AAC2.0"). */
+const audioOf = (analysis: ReleaseAnalysis): string => {
+  const best = analysis.audio.find((a) => a.language === 'ITA') ?? analysis.audio[0];
+  if (!best) return '';
+  const channels = Math.max(
+    0,
+    ...analysis.audioStreams.filter((s) => s.language === best.language && s.codec === best.codec).map((s) => s.channels ?? 0)
+  );
+  const atmos = best.codec.endsWith('.ATMOS');
+  const codec = atmos ? best.codec.slice(0, -'.ATMOS'.length) : best.codec;
+  return `${AUDIO[codec] ?? codec}${CHANNELS[channels] ?? ''}${atmos ? '.Atmos' : ''}`;
+};
+
+const firstTwo = (languages: string[]) => (languages.length > 2 ? [...languages.slice(0, 2), 'MULTI'] : languages).join('.');
+
+const valuesOf = (of: WebNameOf, analysis: ReleaseAnalysis): Record<Part, string> => {
+  const { video } = analysis;
+  const languages = analysis.audio.map((a) => a.language).filter((l) => l !== 'UND');
+  const subtitles = analysis.subtitles.filter((l) => l !== 'UND');
+  return {
+    series: dotted(of.series),
+    code: of.code,
+    episode: dotted(of.episode),
+    year: of.year,
+    resolution: (video.resolution ?? '').toLowerCase(),
+    service: of.service,
+    dv: video.dv ? 'DV' : '',
+    hdr: (video.hdr ?? '').replace('+', 'P'),
+    audio: audioOf(analysis),
+    languages: firstTwo(languages),
+    subtitles: subtitles.length ? `SUBS.${firstTwo(subtitles)}` : '',
+    video: video.codec ? (VIDEO[video.codec] ?? video.codec) : '',
+    tag: of.tag.trim().replace(/^-+/, ''),
+  };
+};
+
+export interface WebName {
+  /** Without the extension. */
+  name: string;
+  /** The needed parts the file does not give, as the template writes them: "{servizio}". */
+  missing: string[];
+}
+
+export const buildWebName = (template: string, of: WebNameOf, analysis: ReleaseAnalysis): WebName => {
+  const values = valuesOf(of, analysis);
+  const missing: string[] = [];
+  const name = template.trim().replace(PLACEHOLDER, (all, raw: string) => {
+    const part = PARTS[raw.trim().toLowerCase()];
+    if (!part) return '';
+    if (!values[part] && NEEDED.includes(part)) missing.push(all);
+    return values[part];
+  });
+  return { name: cleanName(name), missing: [...new Set(missing)] };
+};
+
+/** A name typed or built: no sign a file name cannot have, one separator at a time. */
+export const cleanName = (name: string): string =>
+  name
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+    .trim()
+    .replace(/\s+/g, '.')
+    .replace(/\.{2,}/g, '.')
+    .replace(/\.*-+(?=[.-])\.*|\.+-/g, '-')
+    .replace(/^[.-]+|[.-]+$/g, '');
+
+/** Why a name typed by hand for an episode cannot be used, null when it can. */
+export const webNameProblem = (name: string): string | null => {
+  const clean = cleanName(name);
+  if (!clean) return 'The release name is missing';
+  if (!/S\d{2,}E\d{2,}/i.test(clean)) return 'The release name must say the season and the episode (S01E01)';
+  return Buffer.byteLength(clean) > 240 ? 'The release name is too long' : null;
+};

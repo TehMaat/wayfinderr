@@ -12,6 +12,7 @@ const flagsOf = (body: Record<string, unknown>): ReleaseFlags => ({
   year: typeof body.year === 'string' || typeof body.year === 'number' ? String(body.year) : '',
   version: typeof body.version === 'string' ? body.version.slice(0, 60) : '',
   remux: body.remux === true,
+  ...(typeof body.name === 'string' ? { name: body.name.slice(0, 300) } : {}),
   theatrical: body.theatrical === 'write' || body.theatrical === 'omit' ? body.theatrical : null,
 });
 

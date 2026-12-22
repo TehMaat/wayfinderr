@@ -1,0 +1,74 @@
+/**
+ * The series of the plan (issue #236), mounted on /api/publish/series behind the switch of the
+ * publishing module.
+ */
+import { existsSync } from 'fs';
+import { Router, Request, Response } from 'express';
+import { config } from '../config/index.js';
+import logger from '../config/logger.js';
+import { requireAdmin } from '../middleware/security.js';
+import { checkEpisodeTemplate, episodeCode, NameTemplateError, parseEpisodeName, parseServices, serviceTag } from '../modules/publish/episodeName.js';
+import { PlanError } from '../modules/publish/plan.js';
+import { seriesDisabled, seriesProblem, seriesService } from '../modules/publish/series.js';
+
+const router = Router();
+
+const handle = (work: (req: Request) => Promise<unknown>, what: string) => async (req: Request, res: Response) => {
+  try {
+    res.json((await work(req)) ?? { ok: true });
+  } catch (error) {
+    if (error instanceof PlanError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    logger.error({ err: error instanceof Error ? error.message : error }, `Failed to ${what}`);
+    res.status(500).json({ error: `Failed to ${what}` });
+  }
+};
+
+const folder = () => {
+  const problem = seriesProblem();
+  const path = config.SERIES.WATCH_DIR;
+  return { path, error: problem || (existsSync(path) ? '' : `the folder ${path} is not there`) };
+};
+
+// GET the series of the plan with their episodes, the found, the ignored ones and the files not understood
+router.get('/', handle(async () => ({ ...(await seriesService.view()), folder: folder(), disabled: seriesDisabled() }), 'read the series'));
+
+// GET series on TMDB (?q=)
+router.get('/search', handle((req) => seriesService.search(typeof req.query.q === 'string' ? req.query.q : ''), 'search the series'));
+
+// POST a series to the plan: { tmdbId, after, nameKey } (nameKey: the found title it is)
+router.post('/', handle((req) => seriesService.add(req.body?.tmdbId, req.body?.after, req.body?.nameKey), 'add the series'));
+
+// POST leave a found series alone, or not any more: { key, ignored }
+router.post('/ignore', handle((req) => seriesService.ignore(req.body?.key, req.body?.ignored), 'ignore the series'));
+
+// POST read a file name with the settings being typed, nothing saved: { template, services, name }
+router.post(
+  '/try',
+  requireAdmin,
+  handle(async (req) => {
+    const text = (v: unknown) => (typeof v === 'string' ? v : '');
+    try {
+      const services = parseServices(text(req.body?.services));
+      checkEpisodeTemplate(text(req.body?.template));
+      const e = parseEpisodeName(text(req.body?.name).trim(), text(req.body?.template), services);
+      return e ? { episode: { ...e, code: episodeCode(e), tag: serviceTag(e.service, services) }, error: '' } : { episode: null, error: 'The name does not follow the template' };
+    } catch (error) {
+      if (error instanceof NameTemplateError) return { episode: null, error: error.message };
+      throw error;
+    }
+  }, 'try the template')
+);
+
+// POST start again an episode whose upload was removed from the history
+router.post('/files/:id/start', handle((req) => seriesService.startFile(req.params.id), 'start the episode'));
+
+// PUT what happens to its episodes: { after: upload | local | pause | null }
+router.put('/:id', handle((req) => seriesService.update(req.params.id, req.body ?? {}), 'change the series'));
+
+// DELETE out of the plan: the files stay
+router.delete('/:id', handle((req) => seriesService.remove(req.params.id), 'remove the series'));
+
+export default router;

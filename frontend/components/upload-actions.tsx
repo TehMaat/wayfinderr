@@ -14,7 +14,7 @@ import {
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ReleaseDialog } from '@/components/release-dialog';
 import { canRelease, localReleaseClient, releaseRunning } from '@/components/release-badge';
-import { deleteHeld, deleteUpload, holdUpload, retryUpload, setUploadVersion, stopUpload, uploadHeld } from '@/lib/actions';
+import { deleteHeld, deleteUpload, holdUpload, retryUpload, setUploadVersion, stopUpload, uploadHeld, uploadPaused } from '@/lib/actions';
 import { uploadName } from '@/lib/release';
 import { VersionDialog } from '@/components/version-dialog';
 import { ClipDialog, DownloadMenuItems } from '@/components/file-download';
@@ -27,6 +27,8 @@ export const canRetry = (u: Upload) => u.status === 'FAILED' || u.status === 'SK
 export const canDelete = (u: Upload) =>
   u.status !== 'QUEUED' && u.status !== 'UPLOADING' && u.status !== 'HELD' && !releaseRunning(u);
 export const isHeld = (u: Upload) => u.status === 'HELD';
+/** An episode ready that waits for the user (issue #236) */
+export const isPaused = (u: Upload) => u.status === 'PAUSED';
 export const canStop = (u: Upload) => u.status === 'QUEUED' || u.status === 'UPLOADING';
 // Held for a merge by hand: not on a server yet nor being sent there (a queued one is taken out of the queue)
 const HOLDABLE = ['PENDING', 'QUEUED', 'FAILED', 'SKIPPED', 'CANCELLED'];
@@ -151,6 +153,11 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
             <DropdownMenuItem onSelect={() => uploadHeld(upload.id)}>
               <UploadIcon />
               {t('Upload as it is')}</DropdownMenuItem>
+          )}
+          {isPaused(upload) && (
+            <DropdownMenuItem onSelect={() => uploadPaused(upload.id)}>
+              <UploadIcon />
+              {t('Upload it')}</DropdownMenuItem>
           )}
           {canRetry(upload) && (
             <DropdownMenuItem onSelect={() => retryUpload(upload.id)}>

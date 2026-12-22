@@ -40,9 +40,14 @@ export class FileWatcher extends EventEmitter {
   private rescanTimer: NodeJS.Timeout | null = null;
   private stopped = false;
 
-  constructor(watchDir: string) {
+  /**
+   * existing: the files already there at the start are emitted too, and whoever listens knows
+   * which ones it has handled (the folder of the series, issue #236).
+   */
+  constructor(watchDir: string, private options: { existing?: boolean } = {}) {
     super();
     this.watchDir = watchDir;
+    this.baselineDone = options.existing === true;
   }
 
   start(): void {
@@ -51,6 +56,8 @@ export class FileWatcher extends EventEmitter {
 
       this.watcher = chokidar.watch(this.watchDir, {
         persistent: true,
+        // Also with options.existing: chokidar does not wait for the files there at the start to be
+        // written whole, the rescan does
         ignoreInitial: true,
         // Polling is needed when the folder is a Windows/network mount seen from Docker
         usePolling: config.WATCH_USE_POLLING,
@@ -106,7 +113,7 @@ export class FileWatcher extends EventEmitter {
     this.known.set(key, 'detected');
     this.pending.delete(key);
 
-    logger.info({ filepath }, 'New MKV file detected');
+    logger[this.options.existing ? 'debug' : 'info']({ filepath }, 'New MKV file detected');
     const filename = path.basename(filepath);
     this.emit('file-detected', { filepath, filename } as FileDetectedEvent);
   }
@@ -162,7 +169,7 @@ export class FileWatcher extends EventEmitter {
       if (!prev || prev.size !== file.size || prev.mtimeMs !== file.mtimeMs) {
         this.pending.set(key, { ...file, since: now });
       } else if (now - prev.since >= RESCAN_STABILITY_MS) {
-        logger.warn({ filepath: file.filepath }, 'MKV file found by the folder rescan, missed by the watcher');
+        if (!this.options.existing) logger.warn({ filepath: file.filepath }, 'MKV file found by the folder rescan, missed by the watcher');
         this.detect(file.filepath);
       }
     }

@@ -381,7 +381,7 @@ Quello che dice il nome del file (`…Extended.Cut…`, `…Directors.Cut…`) v
 Con spazio su questa macchina, un file si può pubblicare dal client qBittorrent di qui invece di caricarlo su un server: la stessa rinomina e lo stesso comando del tracker che su un server (la scheda **Tracker**), lanciati via SSH sulla macchina dove gira qBittorrent.
 
 1. Su quella macchina: un accesso SSH, `tmux`, e il comando di upload del tracker impostato per fare il seeding in questo qBittorrent. Il comando passa a qBittorrent la cartella del file come la vede lui, quindi qBittorrent deve vedere la cartella di pubblicazione allo stesso percorso: con qBittorrent in Docker, montala anche lì (per esempio `- /mnt/data/downloads/releases:/mnt/data/downloads/releases`); se l'uploader può mettere tutte le pubblicazioni in una cartella fissa (`SHARED_QBIT_PATH` negli uploader in stile Unit3Dup), spegnilo (`no_path`)
-2. **Client** → modifica il client → **Pubblicazione locale** acceso: host SSH (da Docker, l'indirizzo dell'host sulla rete Docker) e accesso, la **cartella osservata** come la vede quella macchina (per esempio `/mnt/data/extracted-mkv` per la `/makemkv-output` di un container), la **cartella di pubblicazione** (per esempio `/mnt/data/downloads/releases`, una cartella che vede anche qBittorrent), il tag della release e il comando del tracker (per esempio `uploader -u {path}`). La cartella osservata e quella di pubblicazione devono stare sullo stesso disco: il file si sposta, non si copia
+2. **Client** → modifica il client → **Pubblicazione locale** acceso: host SSH (da Docker, l'indirizzo dell'host sulla rete Docker) e accesso, la **cartella osservata** come la vede quella macchina (per esempio `/mnt/data/extracted-mkv` per la `/makemkv-output` di un container), la **cartella delle serie** se vuoi pubblicare lì anche gli episodi del Piano, la **cartella di pubblicazione** (per esempio `/mnt/data/downloads/releases`, una cartella che vede anche qBittorrent), il tag della release e il comando del tracker (per esempio `uploader -u {path}`). La cartella osservata e quella di pubblicazione devono stare sullo stesso disco: il file si sposta, non si copia
 3. **Prova il collegamento** controlla anche l'accesso SSH, le due cartelle, tmux e il comando
 
 Poi **Pubblica in locale…** compare nel menu di un caricamento che non è ancora su un server (in coda, in caricamento, fallito, saltato o fermato) e nella sua scheda **Tracker**: il caricamento si ferma, il file si sposta in `<cartella di pubblicazione>/<nome>/<nome>.mkv` su quella macchina e il comando del tracker lo carica e ne fa il seeding lì. Il caricamento conta allora come completato (sul client, "qBittorrent (local)"), e il suo torrent d'origine si pulisce come dopo un caricamento (per un file unito, i torrent d'origine dei suoi due file). Il torrent di una pubblicazione, locale o su un server, resta in seeding per sempre: la pulizia dei torrent non lo prende mai per un torrent d'origine e non lo toglie mai, neanche a mano. Per unire più tardi un film pubblicato in locale (arriva un video migliore), monta la cartella di pubblicazione con `SEEDING_DIR`.
@@ -585,6 +585,32 @@ La pagina **Piano** (sotto *Progettazione*) tiene i film che vuoi pubblicare, da
 
 ![La versione di un film del piano](../img/screenshot/it/publish-plan-version-dark.png)
 
+### Le serie nel Piano
+
+La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi episodio per episodio da WEB-DL. I file arrivano da soli, da un tuo programma, in una cartella separata (`SERIES_DIR`, [Configurazione](configuration.md#docker-compose)); Wayfinderr li riconosce dal nome, li rinomina e li manda. I pack di una stagione intera non sono ancora gestiti.
+
+![Le serie del Piano: una serie trovata nella cartella e gli episodi di due stagioni](../img/screenshot/it/publish-plan-series-dark.png)
+
+**Il nome dei file.** `{serie}_{SxxExx}_{episodio}.{servizio}`, per esempio `La Costa Lunga_S02E03_Il molo.Netflix.mkv`. Si cambia in **Impostazioni** → *Serie*, dove **Provalo con un nome di file** mostra come viene letto un nome prima di salvare. La tabella lì accanto dà a ogni servizio il suo tag (`Netflix = NF`). Un titolo in cui i caratteri vietati nei nomi dei file sono scritti `_` si trova lo stesso (`Squadra F_A_R_O_`). Un file dal nome che non si capisce compare in **Nomi non capiti**, e si rilegge quando cambia il modello.
+
+**Aggiungere una serie.** Un file di una serie che non è nel Piano non si tocca: la serie compare in **Trovate nella cartella delle serie**, con **Aggiungi al Piano…** e **Ignora** (i suoi file non si vedono più, qualunque cosa arrivi, finché non premi **Non ignorare più** nelle impostazioni). **Aggiungi serie…** ne aggiunge una prima che arrivino i suoi episodi. La serie si trova su TMDB dal titolo; quando più serie hanno lo stesso la scegli tu, e la scelta resta per i file successivi. Gli episodi già nella cartella partono appena la aggiungi. Un file si prende quando non cambia da 30 secondi (fino a un minuto e mezzo per quelli arrivati a Wayfinderr spento).
+
+![Aggiungere una serie al Piano](../img/screenshot/it/publish-plan-series-add-dark.png)
+
+**Quando un episodio è pronto.** Si legge come ogni file: senza audio o sottotitoli italiani si salta, e la scheda lo dice. Poi, come dicono le impostazioni o come scegli per la serie (il … della sua scheda):
+
+- **Carica sui server**: nella coda dei caricamenti, sul server con più spazio libero;
+- **Pubblica in locale**: nella cartella di pubblicazione del client su questa macchina ([Pubblicazione locale](#pubblicazione-locale)); al client serve la sua *Cartella delle serie*, nella pagina **Client**. Se non riesce l'episodio aspetta, con il motivo;
+- **Aspetta me**: resta in attesa (*Aspetta te* in **Caricamenti** e nel Piano) finché non premi **Carica** o lo pubblichi in locale.
+
+**Il nome di release** viene dal suo modello, per esempio `La.Costa.Lunga.S02E03.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: il servizio dalla tabella, il resto letto dal file. Su un server con la release dopo ogni caricamento, e per la pubblicazione locale, il nome non si chiede: il comando del tracker parte subito. Quando manca qualcosa (un servizio che non è in tabella, un file con una traccia illeggibile) si chiede, come per i film. Per guardare prima ogni nome scegli *Aspetta me*, o lascia spenta quell'opzione del server.
+
+**I quadratini** sono gli episodi della stagione su TMDB, colorati secondo il loro stato; la legenda ha quelli presenti. Con un clic mostrano il titolo, il file, perché l'episodio si è fermato e il suo caricamento. Un secondo file di un episodio già in viaggio resta in attesa, non si carica mai due volte. Un file caricato si cancella con `DELETE_AFTER_UPLOAD`, come i film.
+
+**Impostazioni** → *Serie* (amministratori) ha la cartella, il nome dei file, i servizi, il nome di release, cosa fa un episodio quando è pronto e le serie ignorate.
+
+![Le impostazioni delle serie](../img/screenshot/it/settings-series-dark.png)
+
 ### Webhook del Piano
 
 Wayfinderr può chiamare un tuo indirizzo ogni volta che un film entra nel piano, a mano o in blocco dai *Mancanti*: per tenere allineata un'altra lista o per ricevere una notifica (ntfy, Gotify, Home Assistant…). L'import da bookrr non chiama niente. Si imposta in **Impostazioni** → *Webhook* (amministratori), o nel compose ([Configurazione](configuration.md#pubblicazione)): l'indirizzo, il metodo, le intestazioni (una `Nome: valore` per riga, trattate come una chiave) e il corpo. **Prova** salva e la chiama con un film di fantasia.
@@ -604,7 +630,7 @@ Una chiamata per film, una dopo l'altra, dopo che il film è salvato: un webhook
 
 ## Impostazioni
 
-**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr) e **Webhook** (il [Webhook del Piano](#webhook-del-piano)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
+**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)) e **Webhook** (il [Webhook del Piano](#webhook-del-piano)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
 
 ![La pagina Impostazioni, sulla scheda Rip](../img/screenshot/it/settings-rips-dark.png)
 

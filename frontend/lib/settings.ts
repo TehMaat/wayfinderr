@@ -3,7 +3,7 @@ import { useIsAdmin } from '@/lib/auth';
 import { useAppStore } from '@/lib/store';
 import { tk } from '@/lib/i18n';
 
-export const SETTINGS_TABS = ['publish', 'webhook', 'merge', 'rips'] as const;
+export const SETTINGS_TABS = ['publish', 'series', 'webhook', 'merge', 'rips'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export interface SettingsTabView {
@@ -22,6 +22,7 @@ export function useSettingsTabs(): { tabs: SettingsTabView[]; loaded: boolean } 
   const tabs: SettingsTabView[] = [];
   if (admin && publish?.enabled) {
     tabs.push({ key: 'publish', label: tk('Publishing'), needsSetup: publish.missing.length > 0 });
+    tabs.push({ key: 'series', label: tk('Series'), needsSetup: false });
     tabs.push({ key: 'webhook', label: tk('Webhook'), needsSetup: false });
   }
   if (merge?.enabled) tabs.push({ key: 'merge', label: tk('Merge'), needsSetup: false });

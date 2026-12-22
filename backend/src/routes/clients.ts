@@ -30,6 +30,7 @@ const STRING_FIELDS = [
   'sshUsername',
   'sshPassword',
   'hostWatchDir',
+  'hostSeriesDir',
   'releaseDir',
   'releaseTag',
   'trackerCommand',

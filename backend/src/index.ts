@@ -32,6 +32,7 @@ import mergeRoutes from './routes/merge.js';
 import publishRoutes, { IMPORT_PATHS } from './routes/publish.js';
 import { publish } from './modules/publish/service.js';
 import { planService } from './modules/publish/planService.js';
+import { seriesProblem, seriesService, seriesWatcher } from './modules/publish/series.js';
 import sourceTorrentRoutes from './routes/sourceTorrents.js';
 import logRoutes from './routes/logs.js';
 import { logs } from './services/logs/index.js';
@@ -218,15 +219,36 @@ jobQueue.on('upload-completed', ({ uploadId }) => {
     type: 'upload-completed',
     uploadId,
   });
-  // Uploaded: the source torrent can go; for a merged file, the ones of both its inputs
-  torrentCleanup
-    .handleUploadCompleted(uploadId)
-    .catch((error) => logger.error({ uploadId, error }, 'Torrent cleanup failed'));
+  void uploadCompleted(uploadId);
+});
+
+const uploadCompleted = async (uploadId: string) => {
+  const episode = await isEpisode(uploadId);
+  // Uploaded: the source torrent can go; for a merged file, the ones of both its inputs. An
+  // episode has none (issue #236)
+  if (!episode) {
+    torrentCleanup
+      .handleUploadCompleted(uploadId)
+      .catch((error) => logger.error({ uploadId, error }, 'Torrent cleanup failed'));
+  }
   // On the server: the name to confirm (releaseAuto), then the tracker
   releaseManager
-    .handleUploadCompleted(uploadId)
+    .handleUploadCompleted(uploadId, episode)
     .catch((error) => logger.error({ uploadId, error }, 'Release setup failed'));
-});
+};
+
+const isEpisode = (uploadId: string) =>
+  seriesService.isEpisode(uploadId).catch((error: Error) => {
+    logger.error({ uploadId, error: error.message }, 'Cannot tell whether an upload is an episode');
+    return false;
+  });
+
+// The episodes of the series (issue #236): their name comes from its template
+releaseManager.setEpisodeName((uploadId, analysis, tag) => seriesService.releaseName(uploadId, analysis, tag));
+seriesService.on('changed', () => broadcast({ type: 'publish-series' }));
+seriesService.on('detected', (event) => broadcast({ type: 'upload-detected', ...event }));
+seriesService.on('paused', ({ uploadId }) => broadcast({ type: 'upload-paused', uploadId }));
+seriesService.on('failed', ({ uploadId }) => broadcast({ type: 'upload-failed', uploadId }));
 
 // Rename and tracker command (see services/release): status changes refetch the
 // upload, the output replaces the shown log
@@ -235,8 +257,9 @@ releaseManager.on('release-updated', ({ uploadId, releaseStatus, prompt, linked 
 );
 // Released on a client's machine instead of uploaded: done, as after an upload, but the
 // release goes on there (no new name asked)
-releaseManager.on('released-locally', ({ uploadId }) => {
+releaseManager.on('released-locally', async ({ uploadId }) => {
   broadcast({ type: 'released-locally', uploadId });
+  if (await isEpisode(uploadId)) return;
   torrentCleanup
     .handleUploadCompleted(uploadId)
     .catch((error) => logger.error({ uploadId, error }, 'Torrent cleanup failed'));
@@ -513,6 +536,8 @@ const resumeRippedAgain = async () => {
 };
 
 fileWatcher.on('file-detected', (event: FileDetectedEvent) => processFile(event));
+seriesWatcher?.on('file-detected', (event: FileDetectedEvent) => seriesService.arrived(event));
+seriesWatcher?.on('error', (error) => logger.error(error, 'File watcher error'));
 ripper.on('file-ready', ({ uploadId, filepath, filename }) => processFile({ filepath, filename }, uploadId));
 // The rip of a planned merge is named after what it brings: "<film> ITA" or "<film> 2160p" (issue #112)
 ripper.setFileLabel(async (rip, file) =>
@@ -534,6 +559,8 @@ const shutdown = async (signal: string) => {
 
     // Close file watcher and the rip loop (a running rip goes on in the MakeMKV container)
     await fileWatcher.stop();
+    await seriesWatcher?.stop();
+    seriesService.stop();
     ripper.stop();
     // A running analysis goes on in the Dyadrr container, followed again at the next start
     mergePairs.stop();
@@ -586,6 +613,8 @@ const startServer = async () => {
     if (!(await isConfigured())) ensureSetupCode();
 
     // Files still being read when the backend stopped: checked for a merge before they resume
+    // (an episode goes where its series says, never through a merge)
+    await seriesService.resumePending();
     for (const upload of await db.getUploadsByStatus('PENDING')) {
       if (!upload.mediaInfo) continue;
       if (await mergePairs.isMergeOutput(upload.filepath)) await mergePairs.holdMergedFile(upload.id);
@@ -625,6 +654,11 @@ const startServer = async () => {
     await publish.start().catch((error) => logger.error({ error }, 'Publishing module failed to start'));
     // and the release plan, whose downloads are read from the clients
     if (publish.enabled()) planService.start();
+    // and the series: the folder their episodes arrive in
+    if (seriesWatcher) {
+      seriesWatcher.start();
+      seriesService.start();
+    } else if (publish.enabled() && seriesProblem()) logger.warn(`Series: ${seriesProblem()}`);
 
     // Start HTTP server
     httpServer.listen(config.PORT, () => {

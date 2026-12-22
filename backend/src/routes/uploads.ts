@@ -11,6 +11,8 @@ import { releaseManager, ReleaseError } from '../services/release/index.js';
 import { mergePairs } from '../services/merge/pairs.js';
 import { HoldError, MANUAL_MESSAGE, manualHolds } from '../services/merge/manual.js';
 import { mergePlans } from '../services/merge/plans.js';
+import { PlanError } from '../modules/publish/plan.js';
+import { seriesService } from '../modules/publish/series.js';
 import { parseVersion } from '../services/release/version.js';
 import { withReleaseVersion } from '../services/release/versionSources.js';
 import { attachmentHeader } from '../services/merge/reportName.js';
@@ -34,7 +36,11 @@ const router = Router();
 
 // The folders an upload's file is downloaded from (issue #142): the watch folder, and the archives
 // unpacked next to the downloads; never the release folder of a local release (it has its .torrent)
-const downloadRoots = () => [config.WATCH_DIR, path.join(config.RIP.SOURCE_DIR, '.wayfinderr', 'unpack')];
+const downloadRoots = () => [
+  config.WATCH_DIR,
+  path.join(config.RIP.SOURCE_DIR, '.wayfinderr', 'unpack'),
+  ...(config.SERIES.WATCH_DIR ? [config.SERIES.WATCH_DIR] : []),
+];
 const downloadExcluded = () => [config.MERGE.SEEDING_DIR];
 
 /**
@@ -486,6 +492,21 @@ router.get('/:id/torrent/file', async (req: Request, res: Response) => {
   } catch (error) {
     logger.error({ uploadId: req.params.id, error }, 'Failed to send the source .torrent');
     res.status(500).json({ error: 'Failed to send the source .torrent' });
+  }
+});
+
+// POST upload an episode of the plan that is paused (issue #236); released on this machine instead: /release?local=1
+router.post('/:id/paused/upload', async (req: Request, res: Response) => {
+  try {
+    await seriesService.upload(req.params.id);
+    res.json(await db.getUploadById(req.params.id));
+  } catch (error) {
+    if (error instanceof PlanError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    logger.error({ uploadId: req.params.id, error }, 'Failed to upload a paused episode');
+    res.status(500).json({ error: 'Failed to upload the episode' });
   }
 });
 

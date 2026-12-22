@@ -186,6 +186,8 @@ export const uploadsApi = {
   setVersion: (id: string, version: string | null) => apiClient.put<Upload>(`/api/uploads/${id}/version`, { version }),
   // A file held for a merge: uploaded as it is, or deleted with its file
   uploadHeld: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/hold/upload`),
+  // An episode that waits for the user (issue #236)
+  uploadPaused: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/paused/upload`),
   deleteHeld: (id: string) => apiClient.post(`/api/uploads/${id}/hold/delete`),
   // The twin on another machine (issue #85): what fetching it would do, and the copy
   twin: (id: string) => apiClient.get<TwinPlan>(`/api/uploads/${id}/twin`),

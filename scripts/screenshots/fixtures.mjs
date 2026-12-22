@@ -312,12 +312,91 @@ const lookupFixture = () => ({
   uploads: [],
 });
 
+/** The series of the plan (issue #243): two followed, one found in the folder, one ignored. */
+const seriesFixture = () => {
+  const show = (tmdbId, title, year) => ({ tmdbId, title, originalTitle: title, year });
+  const episodes = (service, titles, states, messages = {}) =>
+    titles.map((title, i) => {
+      const state = states[i];
+      const arrived = state !== 'missing' && state !== 'upcoming';
+      return {
+        episode: i + 1,
+        title,
+        airDate: `2031-0${1 + Math.floor(i / 4)}-${String(3 + (i % 4) * 7).padStart(2, '0')}`,
+        state,
+        message: messages[i + 1] ?? '',
+        fileId: arrived ? `file-${service}-${i}` : null,
+        filename: arrived ? `Episode ${i + 1}.mkv` : '',
+        service: arrived ? service : '',
+        upload: arrived ? { id: `episode-${service}-${i}`, status: 'COMPLETED', progress: 100, releaseStatus: null, releaseName: null } : null,
+      };
+    });
+  const file = (filename, code, service) => ({ id: filename, filename, code, service, createdAt: hours(1) });
+  return {
+    series: [
+      {
+        id: 'series-1',
+        ...show(900911, 'La Costa Lunga', '2029'),
+        after: null,
+        createdAt: hours(960),
+        seasons: [
+          { season: 1, services: ['NF'], episodes: episodes('NF', ['Il porto', 'Bassa marea', 'Il guardiano', 'Vento contrario', 'La lanterna', 'Rotta a nord'], Array(6).fill('released')) },
+          {
+            season: 2,
+            services: ['NF'],
+            episodes: episodes(
+              'NF',
+              ['Ritorno', 'La secca', 'Il molo', 'Nebbia', 'Il relitto', 'Tre luci', 'La mareggiata', 'Terraferma'],
+              ['released', 'released', 'uploaded', 'skipped', 'working', 'missing', 'upcoming', 'upcoming'],
+              { 4: 'No Italian audio or subtitles found' }
+            ),
+          },
+        ],
+      },
+      {
+        id: 'series-2',
+        ...show(900912, 'Squadra F.A.R.O.', '2030'),
+        after: 'pause',
+        createdAt: hours(144),
+        seasons: [
+          {
+            season: 1,
+            services: ['DSNP'],
+            episodes: episodes('DSNP', ['Pilota', 'La sirena', 'Codice blu', 'Alta tensione', 'Il faro cieco', 'Ultima chiamata'], ['uploaded', 'paused', 'paused', 'missing', 'upcoming', 'upcoming'], {
+              2: 'The episode is ready: it waits for you',
+              3: 'The episode is ready: it waits for you',
+            }),
+          },
+        ],
+      },
+    ],
+    found: [
+      {
+        key: 'ilfarospento',
+        title: 'Il Faro Spento',
+        tmdb: show(900913, 'Il Faro Spento', '2031'),
+        files: [file('Il Faro Spento_S01E01_Nebbia.Amazon.mkv', 'S01E01', 'AMZN'), file('Il Faro Spento_S01E02_Marea.Amazon.mkv', 'S01E02', 'AMZN')],
+      },
+    ],
+    ignored: [{ key: 'orbitabassa', title: 'Orbita Bassa', tmdb: show(900914, 'Orbita Bassa', '2028'), files: [] }],
+    unread: [],
+    template: '{serie}_{SxxExx}_{episodio}.{servizio}',
+    after: 'upload',
+    folder: { path: '/series', error: '' },
+    disabled: '',
+  };
+};
+
 export const fixedResponse = (url, method) => {
   if (method !== 'GET') return undefined;
   // The demo has no tracker, TMDB or Prowlarr to check with: the module looks set up
   if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck(), prowlarr: true, search: publishSearch() };
   // The plan (issue #206): downloads, rips and searches the demo cannot have
   if (url.pathname === '/api/publish/plan') return planFixture();
+  if (url.pathname === '/api/publish/series') return seriesFixture();
+  if (url.pathname === '/api/publish/series/try') {
+    return { episode: { series: 'La Costa Lunga', season: 2, episode: 3, title: 'Il molo', service: 'Netflix', code: 'S02E03', tag: 'NF' }, error: '' };
+  }
   if (url.pathname === '/api/publish/plan/films') return { tmdbIds: planFixture().entries.map((e) => e.tmdbId) };
   if (url.pathname === '/api/publish/improve') return improveFixture();
   if (url.pathname === '/api/publish/plan/clients') return planClientsFixture();
@@ -342,6 +421,11 @@ export const fixedResponse = (url, method) => {
         // The ladders of the qualities (issue #219)
         setting('QUALITY_LADDER_MOVIES', '2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL'),
         setting('QUALITY_LADDER_SERIES', '2160p WEB-DL, 1080p WEB-DL'),
+        // The series of the plan (issue #243)
+        setting('SERIES_FILE_NAME', '{serie}_{SxxExx}_{episodio}.{servizio}'),
+        setting('SERIES_SERVICES', 'Amazon = AMZN\nNetflix = NF\nDisney+ = DSNP\nApple TV+ = ATVP\nHBO Max = HMAX'),
+        setting('SERIES_RELEASE_NAME', '{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}'),
+        setting('SERIES_AFTER', 'upload'),
         // The plan's webhook (issue #218)
         setting('PLAN_WEBHOOK_URL', 'https://list.example.invalid/api/entries'),
         setting('PLAN_WEBHOOK_METHOD', 'POST'),

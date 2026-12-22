@@ -12,6 +12,8 @@ services:
       - PORT=3001
       - DATABASE_URL=file:/app/data/wayfinderr.db
       - WATCH_DIR=/makemkv-output
+      # The WEB-DL episodes of the series of the Plan (SERIES_DIR), with PUBLISH_ENABLED
+      - SERIES_WATCH_DIR=/series
       - WATCH_USE_POLLING=${WATCH_USE_POLLING:-false}
       - MAX_CONCURRENT_UPLOADS=${MAX_CONCURRENT_UPLOADS:-2}
       - LOG_LEVEL=${LOG_LEVEL:-info}
@@ -64,6 +66,10 @@ services:
       - QUALITY_LADDER_MOVIES=${QUALITY_LADDER_MOVIES:-}
       - QUALITY_LADDER_SERIES=${QUALITY_LADDER_SERIES:-}
       - PUBLISH_CHECK_AT=${PUBLISH_CHECK_AT:-}
+      - SERIES_FILE_NAME=${SERIES_FILE_NAME:-}
+      - SERIES_SERVICES=${SERIES_SERVICES:-}
+      - SERIES_RELEASE_NAME=${SERIES_RELEASE_NAME:-}
+      - SERIES_AFTER=${SERIES_AFTER:-}
       - PLAN_WEBHOOK_URL=${PLAN_WEBHOOK_URL:-}
       - PLAN_WEBHOOK_METHOD=${PLAN_WEBHOOK_METHOD:-}
       - PLAN_WEBHOOK_HEADERS=${PLAN_WEBHOOK_HEADERS:-}
@@ -76,6 +82,9 @@ services:
       # Folder where MakeMKV saves the .mkv files (set MAKEMKV_OUTPUT_DIR in .env).
       # Writable: rips are moved in, uploaded files deleted (DELETE_AFTER_UPLOAD)
       - ${MAKEMKV_OUTPUT_DIR:-./makemkv-output}:/makemkv-output
+      # Folder where the WEB-DL episodes arrive (set SERIES_DIR in .env), apart from the one above.
+      # Writable: uploaded files deleted (DELETE_AFTER_UPLOAD)
+      - ${SERIES_DIR:-./series}:/series
       # Downloads with the discs to rip (ISO, BDMV, VIDEO_TS) and RAR archives, read only...
       - ${DOWNLOADS_DIR:-./downloads}:/downloads:ro
       # ...but for Wayfinderr's own folder in them: a RAR archive is unpacked there when the

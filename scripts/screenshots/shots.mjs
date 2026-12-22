@@ -249,6 +249,27 @@ export const shots = [
       await page.waitForTimeout(400);
     },
   },
+  // The series of the plan (issue #243): found, followed season by season, added
+  { name: 'publish-plan-series', path: '/publish/plan?tab=series', viewport: { width: 1440, height: 980 } },
+  {
+    name: 'publish-plan-series-add',
+    path: '/publish/plan?tab=series',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Add to the plan…') }).click();
+      await page.getByRole('dialog').getByText('Il Faro Spento').waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'settings-series',
+    path: '/settings?tab=series',
+    viewport: { width: 1440, height: 1340 },
+    prepare: async (page, tx) => {
+      await page.getByLabel(tx('Try it with a file name')).fill('La Costa Lunga_S02E03_Il molo.Netflix.mkv');
+      await page.getByText('S02E03 · Il molo').waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
   { name: 'clients', path: '/clients' },
   {
     // A client of another machine, only searched for twins (issue #85)

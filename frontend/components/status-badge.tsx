@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   CircleDashed,
+  CirclePause,
   CircleStop,
   Clock,
   Combine,
@@ -30,6 +31,7 @@ export const STATUS_META: Record<
   FAILED: { label: t('Failed'), icon: XCircle, variant: 'destructive', color: 'text-destructive' },
   CANCELLED: { label: t('Stopped'), icon: CircleStop, variant: 'secondary', color: 'text-muted-foreground' },
   SKIPPED: { label: t('Skipped'), icon: SkipForward, variant: 'warning', color: 'text-warning' },
+  PAUSED: { label: t('Waits for you'), icon: CirclePause, variant: 'warning', color: 'text-warning' },
   HELD: { label: t('Held for merge'), icon: Merge, variant: 'info', color: 'text-info' },
   MERGED: { label: t('Merged'), icon: Merge, variant: 'success', color: 'text-success' },
 };

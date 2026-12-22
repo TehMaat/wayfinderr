@@ -88,7 +88,7 @@ export interface SelectedServer {
 
 // Local disk types (the machine Wayfinderr runs on)
 export interface LocalFolder {
-  key: 'watch' | 'downloads' | 'data' | 'logs';
+  key: 'watch' | 'downloads' | 'series' | 'data' | 'logs';
   label: string;
   path: string;
 }
@@ -129,11 +129,17 @@ export interface Config {
   MERGE: MergeConfig;
   LOGS: LogsConfig;
   PUBLISH: PublishConfig;
+  SERIES: SeriesConfig;
 }
 
 /** The publishing module (issue #205): the missing films, moved here from bookrr */
 export interface PublishConfig {
   ENABLED: boolean;
+}
+
+/** The episodes of the series, WEB-DL only (issue #236): needs the publishing module */
+export interface SeriesConfig {
+  WATCH_DIR: string; // where they arrive, '' when off
 }
 
 

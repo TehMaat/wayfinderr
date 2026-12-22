@@ -55,6 +55,18 @@ export async function uploadHeld(id: string) {
   }
 }
 
+/** An episode that waits goes to the upload queue; quiet: one of many, only a failure is told */
+export async function uploadPaused(id: string, quiet = false) {
+  try {
+    await uploadsApi.uploadPaused(id);
+    await useAppStore.getState().refreshUpload(id);
+    useAppStore.getState().loadStats().catch(() => undefined);
+    if (!quiet) toast.success(t('Upload queued'));
+  } catch (err) {
+    toast.error(t('Upload failed'), { description: errorMessage(err) });
+  }
+}
+
 /** A file not on a server yet is held for a merge, by hand */
 export async function holdUpload(id: string) {
   try {

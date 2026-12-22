@@ -22,6 +22,7 @@ its [HTTPS settings](#frontend-https) are read at start.
 | Variable | Default | Description |
 |---|---|---|
 | `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Host folder with the `.mkv` files (the watch folder), mounted as `/makemkv-output` in the backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
+| `SERIES_DIR` | `./series` | Host folder where the WEB-DL episodes of the [series of the plan](usage.md#series-in-the-plan) arrive, mounted as `/series` in the backend. Apart from the watch folder: neither inside the other |
 | `DOWNLOADS_DIR` | `./downloads` | Host folder with the downloads (discs, RAR archives): read-only in the backend (`/downloads`, but for its `.wayfinderr` folder where archives are unpacked), MakeMKV (`/storage`) and Dyadrr (`/data/downloads`) |
 | `SEEDING_DIR` | `./seeding` | Host folder where the films released locally seed (the **release folder** of the download client on this machine, **Clients** page): read-only in the backend (`/seeding`) and Dyadrr (`/data/seeding`), so a film released locally can still be merged where it seeds. Wayfinderr never writes or deletes there |
 | `WAYFINDERR_TAG` | `latest` | Image version: `latest` (last commit on `main`), a release like `0.32.1`, or `sha-<commit>` |
@@ -36,6 +37,7 @@ its [HTTPS settings](#frontend-https) are read at start.
 | Variable | Default | Description |
 |---|---|---|
 | `WATCH_DIR` | `/makemkv-output` | Folder watched for new `.mkv` files, subfolders included. *Fixed in compose* |
+| `SERIES_WATCH_DIR` | `/series` | Folder watched for the episodes of the series of the plan, with `PUBLISH_ENABLED`; empty: none. *Fixed in compose* |
 | `WATCH_USE_POLLING` | `false` | Poll the folder instead of using file events: needed on Docker Desktop (Windows/macOS) and network shares |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | SQLite file, relative to `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fixed in compose*: `/app/data`, the `wayfinderr-data` volume |
 | `PORT` | `3001` | Backend port. *Fixed in compose* (not published) |
@@ -125,6 +127,10 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 | `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | The [ladder of the qualities](usage.md#ladder-of-the-qualities) of the films: steps "resolution type" (Remux or WEB-DL, the only acceptable types), best first, separated by commas; a step holds that type from that resolution up, a Full Disc counts as a Remux; what is on no step does not count. Also in *Settings* → *Publishing*, *Ladders of the qualities* |
 | `QUALITY_LADDER_SERIES` | `2160p WEB-DL, 1080p WEB-DL` | The ladder of the series, written the same way |
 | `PUBLISH_CHECK_AT` | `04:00` | Time of the nightly check, in the backend's time zone: UTC in Docker, unless you add `TZ` (e.g. `TZ=Europe/Rome`) to the backend's `environment` |
+| `SERIES_FILE_NAME` | `{serie}_{SxxExx}_{episodio}.{servizio}` | How the files of the [series](usage.md#series-in-the-plan) are named, without the extension: `{serie}` and `{SxxExx}` are needed, `{episodio}`, `{servizio}` and `{anno}` are not (`{series}`, `{episode}`, `{service}`, `{year}` in English) |
+| `SERIES_SERVICES` | Netflix, Amazon, Disney+… | The streaming services, `Name = TAG`, one a line (in `.env`, split by commas): the name in the file, the tag in the release name. The list replaces the default one |
+| `SERIES_RELEASE_NAME` | `{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | The release name of an episode; an empty part goes with its dot |
+| `SERIES_AFTER` | `upload` | What an episode does once ready: `upload` to the servers, `local` release on this machine, `pause` until you say. Each series of the plan can do otherwise |
 | `PLAN_WEBHOOK_URL` | – | Address called when a film is added to the plan ([Plan webhook](usage.md#plan-webhook)); empty: no call |
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` or `GET` (sent without a body) |
 | `PLAN_WEBHOOK_HEADERS` | – | Headers of the call, one `Name: value` a line (in `.env`, split them with `\n`), e.g. `Authorization: Bearer …`; kept like a key, never shown back |
