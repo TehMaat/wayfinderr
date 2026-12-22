@@ -180,7 +180,7 @@ export default function UploadsPage() {
               onClick={() => set({ serverId: server.id })}
               icon={
                 <span
-                  className={cn('mx-[3px] !h-2 !w-2 rounded-full', SERVER_STATES[serverState(server)].dot)}
+                  className={cn('mx-[3px] h-2! w-2! rounded-full', SERVER_STATES[serverState(server)].dot)}
                 />
               }
               label={server.name}

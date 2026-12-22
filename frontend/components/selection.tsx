@@ -23,7 +23,7 @@ export function SelectCell({
 }) {
   const enabled = selection.canSelect(id);
   return (
-    <td data-select className={cn('w-10 !pl-3 !pr-0', className)} title={enabled ? undefined : disabledReason}>
+    <td data-select className={cn('w-10 pl-3! pr-0!', className)} title={enabled ? undefined : disabledReason}>
       <label className={cn('flex items-center py-2', enabled && 'cursor-pointer')}>
         <Checkbox
           checked={selection.has(id)}
@@ -39,7 +39,7 @@ export function SelectCell({
 
 export function SelectAllCell({ selection, className }: { selection: Selection; className?: string }) {
   return (
-    <th className={cn('w-10 !pl-3 !pr-0', className)}>
+    <th className={cn('w-10 pl-3! pr-0!', className)}>
       <Checkbox
         checked={selection.allSelected}
         indeterminate={selection.someSelected}
@@ -67,7 +67,7 @@ export function SelectionBar({
   onClear: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 border-b bg-primary/[0.06] px-3 py-1.5">
+    <div className="flex items-center gap-2 border-b bg-primary/6 px-3 py-1.5">
       <span className="text-[13px] font-medium tabular">
         {count} {count === 1 ? noun[0] : noun[1]} {' '}{t('selected')}</span>
       <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" onClick={onClear}>

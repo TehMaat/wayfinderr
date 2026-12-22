@@ -39,7 +39,7 @@ function PromptBox({ upload, prompt }: { upload: Upload; prompt: ReleasePrompt |
   const numeric = prompt?.kind === 'tmdb';
   return (
     <div className={prompt ? 'space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3' : 'space-y-2'}>
-      {prompt && <p className="break-words font-mono text-xs text-warning">{prompt.text}</p>}
+      {prompt && <p className="wrap-break-word font-mono text-xs text-warning">{prompt.text}</p>}
       {prompt?.kind === 'duplicate' ? (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={busy} onClick={() => send('c')}>

@@ -110,7 +110,7 @@ function SettingField({ f, s, values, setValues }: { f: Field; s: SettingView; v
   const placeholder = s.secret ? (s.set ? t('set: leave empty to keep it') : t('not set')) : f.placeholder;
   return (
     <div className={f.lines || f.wide ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5'}>
-      <Label htmlFor={`setting-${f.key}`} className="flex items-center gap-1.5">
+      <Label htmlFor={`setting-${f.key}`} className="flex items-center gap-1.5 leading-4">
         {t(f.label)}
         {s.locked && (
           <Badge variant="outline" className="gap-1">
@@ -134,7 +134,7 @@ function SettingField({ f, s, values, setValues }: { f: Field; s: SettingView; v
           spellCheck={false}
           autoComplete="off"
           placeholder={placeholder}
-          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         />
       ) : (
         <Input {...common} type={s.secret ? 'password' : 'text'} autoComplete="off" placeholder={placeholder} />

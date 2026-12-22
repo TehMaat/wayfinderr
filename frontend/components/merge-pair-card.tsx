@@ -74,7 +74,7 @@ function Files({ pair, summary }: { pair: MergePair; summary: MergeSummary | nul
         return (
           <div key={i} className="flex min-w-0 items-center gap-2 text-sm">
             {r && (
-              <SourceRole role={r} className="w-[5.5rem] shrink-0" />
+              <SourceRole role={r} className="w-22 shrink-0" />
             )}
             <span className="truncate group-hover:underline" title={file}>
               {fileName(file)}
@@ -392,7 +392,7 @@ export function MergePairCard({
       {pair.status === 'ELIGIBLE' && pair.mergeReasonMessage && (
         <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="break-words">
+          <span className="wrap-break-word">
             {t('Last merge not done:')}{' '}{pair.mergeReasonCode && <span className="font-mono">{pair.mergeReasonCode}</span>}{' '}
             {pair.mergeReasonMessage}{t('. Merge again when it is sorted out.')}</span>
         </div>
@@ -402,7 +402,7 @@ export function MergePairCard({
         <div className="space-y-2 rounded-md border border-success/40 bg-success/10 p-3 text-sm">
           <p className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-            <span className="min-w-0 break-words">
+            <span className="min-w-0 wrap-break-word">
               <span className="font-medium">{pair.outputPath ? fileName(pair.outputPath) : t('Merged file')}</span>
               {pair.mergeSummary?.sizeBytes ? ` · ${formatBytes(pair.mergeSummary.sizeBytes, 1)}` : ''} {' '}{t('— merged and verified.')}{' '}
               {pair.outputUploadId ? (
@@ -438,7 +438,7 @@ export function MergePairCard({
               className="min-w-0 flex-1"
             />
           ) : (
-            <span className="break-words">
+            <span className="wrap-break-word">
               {pair.reasonCode && <span className="font-mono">{pair.reasonCode}</span>} {withClock(pair.reasonMessage)}
             </span>
           )}
@@ -449,7 +449,7 @@ export function MergePairCard({
       {pair.status === 'CANCELLED' && pair.reasonCode === 'RIPPED_AGAIN' && pair.reasonMessage && (
         <div className="flex items-start gap-2 rounded-md border border-info/40 bg-info/10 p-3 text-sm text-info">
           <Repeat className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="break-words">{pair.reasonMessage}</span>
+          <span className="wrap-break-word">{pair.reasonMessage}</span>
         </div>
       )}
 

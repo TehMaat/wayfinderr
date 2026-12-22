@@ -108,7 +108,7 @@ export function RipJoinDialog({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('Join discs into one film')}</DialogTitle>
-          <DialogDescription className="break-words">
+          <DialogDescription className="wrap-break-word">
             {t('For a film split over several discs: each disc is ripped, then mkvmerge joins them in this order into one film. The discs must have the same audio and subtitle tracks.')}</DialogDescription>
         </DialogHeader>
 

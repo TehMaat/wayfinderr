@@ -336,7 +336,7 @@ function AccessForm() {
             value={value('sessionTtl')}
             onChange={(e) => setDraft((d) => ({ ...d, sessionTtl: e.target.value }))}
             disabled={settings.sessionTtl.source === 'env'}
-            className="max-w-[10rem] font-mono"
+            className="max-w-40 font-mono"
             spellCheck={false}
           />
         </SettingRow>

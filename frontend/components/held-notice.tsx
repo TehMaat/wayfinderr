@@ -28,7 +28,7 @@ export function RippingAgain({ upload, className }: { upload: Upload; className?
   const atWork = status !== null && RIP_AT_WORK.includes(status);
   const stopped = status === 'FAILED' || status === 'NEEDS_ATTENTION' || status === 'SKIPPED';
   return (
-    <p className={cn('flex items-start gap-1.5 break-words', stopped || status === null ? 'text-warning' : 'text-info', className)}>
+    <p className={cn('flex items-start gap-1.5 wrap-break-word', stopped || status === null ? 'text-warning' : 'text-info', className)}>
       <Repeat className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span>
         {status === null ? (
@@ -153,7 +153,7 @@ export function HeldNotice({
         ) : (
           <p className="font-medium">{t('Held for a merge')}</p>
         )}
-        <p className="break-words text-muted-foreground">
+        <p className="wrap-break-word text-muted-foreground">
           {/* The label, unless the message already starts with it ("Held by hand: its rip…") */}
           {upload.holdKind && !upload.holdMessage?.startsWith(HOLD_LABELS[upload.holdKind]) && (
             <span className="text-foreground">{HOLD_LABELS[upload.holdKind]} · </span>

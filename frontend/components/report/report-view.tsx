@@ -331,7 +331,7 @@ function Checks({ checks }: { checks: Check[] }) {
             <Td>{c.code ? <Code code={c.code} /> : undefined}</Td>
             <Td className="tabular">{c.measured !== undefined ? String(c.measured) : undefined}</Td>
             <Td className="tabular">{c.threshold !== undefined ? String(c.threshold) : undefined}</Td>
-            <Td className="min-w-[12rem] break-words">{c.detail}</Td>
+            <Td className="min-w-48 wrap-break-word">{c.detail}</Td>
           </tr>
         ))}
       </Table>
@@ -566,7 +566,7 @@ function PlanSection({ report }: { report: DyadrrReport }) {
                 <Td>
                   <Ms value={a.startMs} empty={PENDING} /> – <Ms value={a.endMs} empty={PENDING} />
                 </Td>
-                <Td className="min-w-[12rem]">{a.reason}</Td>
+                <Td className="min-w-48">{a.reason}</Td>
               </tr>
             ))}
           </Table>
@@ -584,7 +584,7 @@ function PlanSection({ report }: { report: DyadrrReport }) {
                 <Td>{s.pgs ? 'PGS' : s.text ? 'text' : 'other'}</Td>
                 <Td>{s.forced ? `yes${s.forcedBy ? ` (${s.forcedBy})` : ''}` : 'no'}</Td>
                 <Td>{yes(s.taken)}</Td>
-                <Td className="min-w-[12rem]">{s.reason}</Td>
+                <Td className="min-w-48">{s.reason}</Td>
               </tr>
             ))}
           </Table>
@@ -674,7 +674,7 @@ function Warnings({ report, files }: { report: DyadrrReport; files: SpotFiles | 
                   {w.explanation ? (
                     <ExplainedCode code={w.code} message={w.message} explanation={w.explanation} size="xs" />
                   ) : (
-                    <p className="break-words">
+                    <p className="wrap-break-word">
                       {w.message}
                       {w.value !== undefined && <span className="text-muted-foreground tabular"> · {formatNumber(w.value, 1)}</span>}
                     </p>
@@ -773,7 +773,7 @@ function MergeSection({ report }: { report: DyadrrReport }) {
                     </Td>
                     <Td>{c.blocking ? 'yes' : 'no'}</Td>
                     <Td>{c.code ? <Code code={c.code} /> : undefined}</Td>
-                    <Td className="min-w-[12rem]">{c.details.length ? c.details.join(' · ') : undefined}</Td>
+                    <Td className="min-w-48">{c.details.length ? c.details.join(' · ') : undefined}</Td>
                   </tr>
                 ))}
               </Table>

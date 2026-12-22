@@ -215,7 +215,7 @@ function UserRow({
           <Badge variant="success">{t('Enabled')}</Badge>
         )}
       </td>
-      <td className="max-w-[14rem]">
+      <td className="max-w-56">
         {user.oidc ? (
           <span
             className="flex min-w-0 items-center gap-1.5"

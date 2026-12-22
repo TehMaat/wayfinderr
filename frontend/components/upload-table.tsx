@@ -127,7 +127,7 @@ export function UploadTable({
             )}
           >
             {selection && <SelectAllCell selection={selection} />}
-            <ColumnHeader layout={layout} id="name" className={cn(!layout.fixed && 'w-full min-w-[10rem]')}>
+            <ColumnHeader layout={layout} id="name" className={cn(!layout.fixed && 'w-full min-w-40')}>
               {t('Name')}</ColumnHeader>
             {show('size') && <ColumnHeader layout={layout} id="size">{t('Size')}</ColumnHeader>}
             {show('progress') && <ColumnHeader layout={layout} id="progress">{t('Progress')}</ColumnHeader>}
@@ -157,7 +157,7 @@ export function UploadTable({
               className={cn(
                 'cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-accent/50 [&>td]:h-10 [&>td]:whitespace-nowrap [&>td]:px-3',
                 layout.fixed && '[&>td]:overflow-hidden [&>td]:text-ellipsis',
-                selection?.has(upload.id) && 'bg-primary/[0.06]'
+                selection?.has(upload.id) && 'bg-primary/6'
               )}
             >
               {selection && (
@@ -168,7 +168,7 @@ export function UploadTable({
                   disabledReason="Queued, uploading or uploading to the tracker: can't be removed now"
                 />
               )}
-              <td className={cn(!layout.fixed && 'w-full min-w-[10rem] max-w-0')}>
+              <td className={cn(!layout.fixed && 'w-full min-w-40 max-w-0')}>
                 <Tooltip
                   content={upload.releaseName ? t('{filepath} · renamed on the server', { filepath: upload.filepath }) : upload.filepath}
                   side="bottom"

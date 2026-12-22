@@ -410,7 +410,7 @@ export function RipChooseDialog({
             <div className="space-y-1.5 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm text-info">
               <p className="flex items-start gap-2.5">
                 <Repeat className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="break-words">
+                <span className="wrap-break-word">
                   {held
                     ? t('Its file is held for a merge: it is deleted now and stays held without a file until the rip is done, then the new file comes back to it. With the same film it keeps its name, and its pairs are stopped and analyzed again once it is here, without their analysis and the points marked by hand.')
                     : t('Its file in the watch folder is deleted now. With the same film the new file gets the same name, and its upload replaces the copy on the server.')}
@@ -419,7 +419,7 @@ export function RipChooseDialog({
               {filmChanged && (
                 <p className="flex items-start gap-2.5 text-warning">
                   <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span className="break-words">
+                  <span className="wrap-break-word">
                     {held
                       ? t('Another film: the new file is named after it, and the pairs of the held file are removed (they were of the film before).')
                       : t('Another film: the new file is named after it, so it does not replace the copy of the film before on the server.')}
@@ -431,19 +431,19 @@ export function RipChooseDialog({
           {again && rip.ripAgainBlocked && (
             <div className={cn('flex items-start gap-2.5 rounded-md border px-3 py-2 text-sm', 'border-warning/40 bg-warning/10 text-warning')}>
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="break-words">{rip.ripAgainBlocked}</span>
+              <span className="wrap-break-word">{rip.ripAgainBlocked}</span>
             </div>
           )}
           {!again && rip.reason && (
             <div className={cn('flex items-start gap-2.5 rounded-md border px-3 py-2 text-sm', reasonTone)}>
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="break-words">{rip.reason}</span>
+              <span className="wrap-break-word">{rip.reason}</span>
             </div>
           )}
           {!again && joinParts > 0 && (
             <div className="flex items-start gap-2.5 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm text-info">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span className="break-words">
+              <span className="wrap-break-word">
                 
                 {t('Disc {joinPart} of {joinParts} of a joined film: the title is this disc’s, the film and second language are set on every disc. The other discs then go on by themselves, and once all of them are ripped they are joined into one film.', { joinPart: rip.joinPart, joinParts })}
               </span>
