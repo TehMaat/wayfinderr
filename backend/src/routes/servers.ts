@@ -175,6 +175,7 @@ router.post('/:id/test', async (req: Request, res: Response) => {
 
   const space = await serverManager.getServerSpace(server, true);
   if (!space) {
+    logger.warn({ serverId: server.id, name: server.name, step: 'space' }, 'Server test failed');
     res.status(502).json({
       error: hasUltraApi(server)
         ? 'Ultra.cc API unreachable or token invalid, and the space could not be read over SSH'
@@ -186,10 +187,12 @@ router.post('/:id/test', async (req: Request, res: Response) => {
   try {
     await uploadManager.testConnection(server);
   } catch (error) {
+    logger.warn({ serverId: server.id, name: server.name, step: 'sftp', err: (error as Error).message }, 'Server test failed');
     res.status(502).json({ error: `SSH/SFTP failed: ${(error as Error).message}` });
     return;
   }
 
+  logger.info({ serverId: server.id, name: server.name, spaceSource: space.source }, 'Server test passed');
   res.json({
     ok: true,
     freeSpaceGB: (Number(space.freeSpaceBytes) / 1024 / 1024 / 1024).toFixed(2),

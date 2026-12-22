@@ -66,6 +66,8 @@ router.get(
       result = await finishOidc(cookie, new URL(req.originalUrl, 'http://localhost'));
     } catch (error) {
       if (!(error instanceof OidcError)) throw error;
+      // e.g. a sign-in that took too long, or started in another browser (issue #233)
+      logger.info({ ip: req.ip, code: error.code }, 'OIDC sign-in not completed');
       backTo(res, error.code);
       return;
     }

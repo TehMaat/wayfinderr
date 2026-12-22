@@ -332,12 +332,14 @@ const readList = async (req: Request, res: Response, url: unknown): Promise<{ pa
   }
 };
 
-/** Answers an error of MDBList. */
-const listFail = (res: Response, error: unknown) => {
+/** Answers an error of MDBList, and writes it to the log (issue #233). */
+const listFail = (res: Response, error: unknown, path: string) => {
   if (error instanceof ListNotFoundError) {
+    logger.warn({ path }, 'MDBList list not found');
     res.status(404).json({ error: 'list not found on MDBList: is it public?' });
     return;
   }
+  logger.warn({ path, err: (error as Error).message }, 'MDBList list could not be read');
   res.status(502).json({ error: (error as Error).message });
 };
 
@@ -351,7 +353,7 @@ router.get('/missing/lists/preview', async (req: Request, res: Response) => {
     const followed = (await store().gapLists()).filter((l) => l.source === 'mdblist' && l.path === r.path).map((l) => l.mediatype);
     res.json({ path: r.path, name: name.trim(), url: listPageUrl(r.path), movies, shows, followed });
   } catch (error) {
-    listFail(res, error);
+    listFail(res, error, r.path);
   }
 });
 
@@ -367,7 +369,7 @@ router.post('/missing/lists/sources', async (req: Request, res: Response) => {
   try {
     name = (await r.client.list(r.path)).name;
   } catch (error) {
-    listFail(res, error);
+    listFail(res, error, r.path);
     return;
   }
   try {

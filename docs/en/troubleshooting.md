@@ -514,6 +514,10 @@ The source .torrent was deleted (on the source .torrent list), or the import fro
 
 Some indexers give no .torrent file: Wayfinderr does not take magnet links. Load the .torrent by hand if you have it, or choose another disc.
 
+### **Try it** of the webhook fails with a 4xx
+
+The message, and the line `Plan webhook failed` in the Logs page (`event: test`), show the start of the service's answer: it usually names what it did not like. **Try it** sends a made-up film (TMDB `123456`): a service that looks the film up may refuse it though a real film would go through. Add a film to the plan to try with a real one.
+
 ## Database
 
 ### Database errors, or a corrupted file
