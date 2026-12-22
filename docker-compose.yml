@@ -78,6 +78,7 @@ services:
       - PLAN_WEBHOOK_METHOD=${PLAN_WEBHOOK_METHOD:-}
       - PLAN_WEBHOOK_HEADERS=${PLAN_WEBHOOK_HEADERS:-}
       - PLAN_WEBHOOK_BODY=${PLAN_WEBHOOK_BODY:-}
+      - LISTO_URL=${LISTO_URL:-}
     # Lets the backend reach qBittorrent on this machine as http://host.docker.internal:8080
     # (built into Docker Desktop, needed on Linux)
     extra_hosts:

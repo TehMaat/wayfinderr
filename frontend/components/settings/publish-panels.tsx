@@ -52,8 +52,10 @@ const WEBHOOK_FIELDS: Field[] = [
     lines: true,
   },
 ];
+/** ListO (issue #234): the address only, each user connects their own list from the account menu. */
+const LISTO_FIELDS: Field[] = [{ key: 'LISTO_URL', label: tk('ListO address'), hint: tk('Empty: off'), placeholder: 'https://list.example.org', wide: true }];
 const PLACEHOLDERS = ['event', 'tmdb_id', 'imdb_id', 'title', 'original_title', 'year', 'release_date', 'status', 'source', 'note'];
-const LABELS: Record<string, string> = Object.fromEntries([...FIELDS, ...WEBHOOK_FIELDS].map((f) => [f.key, f.label]));
+const LABELS: Record<string, string> = Object.fromEntries([...FIELDS, ...WEBHOOK_FIELDS, ...LISTO_FIELDS].map((f) => [f.key, f.label]));
 
 /** The name of a setting for the user. */
 export const settingLabel = (key: string) => (LABELS[key] ? t(LABELS[key]) : key);
@@ -340,6 +342,20 @@ export function WebhookPanel() {
       }
     >
       <Fields fields={WEBHOOK_FIELDS} st={st} />
+    </SettingsSection>
+  );
+}
+
+/** ListO's address (issue #234). */
+export function ListoPanel() {
+  const st = usePublishSettings();
+  return (
+    <SettingsSection
+      title={t('ListO')}
+      description={t('What a user adds to the plan goes to their list on ListO and follows its status up to the tracker. Here only the address: each user connects their own list with a token, from the account menu (their name in the sidebar) → ListO.')}
+      footer={<SaveButtons st={st} />}
+    >
+      <Fields fields={LISTO_FIELDS} st={st} />
     </SettingsSection>
   );
 }

@@ -174,6 +174,8 @@ export interface PublishStatus {
   /** Prowlarr is set: the best version of each film is searched. */
   prowlarr: boolean;
   search: SearchState | null;
+  /** ListO's address is set: each user can connect their list (issue #234). */
+  listo: boolean;
 }
 
 export interface ListSource {

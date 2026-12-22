@@ -64,6 +64,11 @@ test('settings: the environment wins and locks, else the GUI, else the default; 
   await assert.rejects(saveSettings(prisma, { PLAN_WEBHOOK_HEADERS: 'Bearer x' }, env), SettingsError);
   await assert.rejects(saveSettings(prisma, { PLAN_WEBHOOK_BODY: '{"tmdb_id":{{tmdb_id}}' }, env), /PLAN_WEBHOOK_BODY: the body starts like JSON/);
 
+  // ListO's address (issue #234): without the last slash
+  await saveSettings(prisma, { LISTO_URL: 'https://list.example.org/' }, env);
+  assert.equal(rows.get('publish_setting_LISTO_URL'), 'https://list.example.org');
+  await assert.rejects(saveSettings(prisma, { LISTO_URL: 'list.example.org' }, env), SettingsError);
+
   assert.deepEqual([minutesOf('04:00'), minutesOf('23:59'), minutesOf('24:00'), minutesOf('4'), minutesOf('')], [240, 1439, null, null, null]);
 });
 

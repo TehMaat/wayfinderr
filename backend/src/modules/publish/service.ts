@@ -32,6 +32,8 @@ export interface PublishStatus {
   prowlarr: boolean;
   /** The searches on Prowlarr, null until the worker tells them. */
   search: FinderState | null;
+  /** Whether ListO's address is set: each user can connect their list (issue #234). */
+  listo: boolean;
 }
 
 /** What the service runs and reads; the tests give their own (service.test.ts). */
@@ -65,6 +67,7 @@ export class PublishService extends EventEmitter {
   private check: CheckState | null = null;
   private prowlarr = false;
   private search: FinderState | null = null;
+  private listo = false;
   private stopping = false;
   private restarts = 0;
   private restartTimer: NodeJS.Timeout | null = null;
@@ -79,7 +82,7 @@ export class PublishService extends EventEmitter {
   }
 
   status(): PublishStatus {
-    return { enabled: this.enabled(), missing: this.missing, lists: this.lists, check: this.check, prowlarr: this.prowlarr, search: this.search };
+    return { enabled: this.enabled(), missing: this.missing, lists: this.lists, check: this.check, prowlarr: this.prowlarr, search: this.search, listo: this.listo };
   }
 
   /** Whether the checks can run. */
@@ -151,6 +154,7 @@ export class PublishService extends EventEmitter {
     const tmdb = this.opts.tmdb();
     this.missing = [...REQUIRED.filter((k) => !settings[k]), ...(tmdb.key ? [] : ['TMDB_API_KEY'])];
     this.lists = settings.MDBLIST_API_KEY !== '';
+    this.listo = Boolean(settings.LISTO_URL);
     const recheckMs = parseRecheck(settings.PROWLARR_RECHECK ?? '');
     if (recheckMs === null && settings.PROWLARR_URL) logger.warn({ value: settings.PROWLARR_RECHECK }, 'PROWLARR_RECHECK is not a duration: films are searched again every 7 days');
     for (const [key, fallback] of [['QUALITY_LADDER_MOVIES', DEFAULT_MOVIE_LADDER], ['QUALITY_LADDER_SERIES', DEFAULT_SERIES_LADDER]] as const) {

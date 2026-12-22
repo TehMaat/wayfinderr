@@ -56,7 +56,7 @@ Wayfinderr stays closed until its first user, the administrator, exists.
 
 Anyone with the setup code can create the administrator: treat that log line as a secret, and create it before exposing the app outside the LAN. Then add the other users on the **Users** page ([Users](#users)).
 
-A sign-in lasts 7 days, renewed while you use Wayfinderr (HttpOnly cookie; the **Access** page changes both). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out your other devices), **API key** (yours, for scripts and other services, sent as `X-Api-Key`), **Link to …** your OIDC account when an administrator set it up ([Sign-in with OIDC](#sign-in-with-oidc)), **Sign out** and **Sign out everywhere** (your devices only). After 5 failed attempts in 15 minutes, a client has to wait before trying again.
+A sign-in lasts 7 days, renewed while you use Wayfinderr (HttpOnly cookie; the **Access** page changes both). The account menu at the bottom of the sidebar (your username) has **Change password** (signs out your other devices), **API key** (yours, for scripts and other services, sent as `X-Api-Key`), **ListO** (your list there, when an administrator set its address: [ListO](#listo)), **Link to …** your OIDC account when an administrator set it up ([Sign-in with OIDC](#sign-in-with-oidc)), **Sign out** and **Sign out everywhere** (your devices only). After 5 failed attempts in 15 minutes, a client has to wait before trying again.
 
 ![Sign-in screen](../img/screenshot/en/login-dark.png)
 
@@ -664,9 +664,54 @@ Authorization: Bearer your-token
 
 One call per film, one after the other, after the film is saved: a webhook that is slow or down never holds up the plan. Without an answer in 10 seconds, or with a 5xx or 429, it is tried once more; the outcome goes to the backend log with the host, never the headers. **Try it** goes to the log too (`event: test`). When the service refuses a call, the log and the message of **Try it** show the start of its answer, which usually says why: with **Try it** a 4xx may only mean that the service does not know the made-up film.
 
+### ListO
+
+ListO is a list of films and series, one per user, each entry with its status and the details of its release. Wayfinderr can keep your list in step with the plan: what you add gets its entry, and the entry follows it up to the tracker.
+
+An administrator writes ListO's address in **Settings** → *ListO* (or `LISTO_URL` in compose). Then each user connects their own list: sign in on ListO, make a token under *Token API*, and paste it in the account menu (your username, at the bottom of the sidebar) → **ListO** → **Connect**. Wayfinderr asks ListO whose the token is before it saves it, and never shows it back.
+
+![ListO's address in the settings](../img/screenshot/en/settings-listo-dark.png)
+
+![ListO in the account menu: the list connected, with its entries](../img/screenshot/en/account-listo-dark.png)
+
+A film or a series goes to the list of **who added it** to the plan, by hand or from Missing, one or many at a time; the import from bookrr sends nothing. An entry already on your list is taken over, never doubled.
+
+| In Wayfinderr | Status on ListO |
+| --- | --- |
+| Film to do, with nothing on the server | `todo` |
+| Film in progress or downloaded, up to its upload | `wip` |
+| Film uploaded to a server, not yet on the tracker | `ready` |
+| Film done: your release is on the tracker | `done` |
+| Film dropped or removed from the plan | its entry stays as it is |
+| Series added, no episode here yet | `todo` (the series) |
+| Series with episodes | `wip` (the series); it never becomes `done` by itself |
+| Episode, or season pack: here, working or waiting for you | `wip`, in an entry of its own |
+| Episode, or season pack: uploaded, not yet released | `ready` |
+| Episode, or season pack: released | `done` |
+
+The details are filled as they are known, and only those: what Wayfinderr does not know never empties what you wrote.
+
+| Field on ListO | From | Values |
+| --- | --- | --- |
+| Resolution | The tracker, the file, the names | `480p`, `576p`, `720p`, `1080p`, `2160p` |
+| Dynamic range | The file, the names (a plain `HDR` is `hdr10`; an unnamed one stays empty until the file is read) | `sdr`, `hdr10`, `hdr10plus`, `hlg`, `dv`, `dv_hdr10`, `dv_hdr10plus` |
+| Source | The type on the tracker, how the film is made (the rip of a disc is a remux, a file that arrives ready a WEB-DL), the names; an encode or a WEBRip has no value there | `webdl`, `remux` |
+| Video codec | The names, else the file, written as the source does (`hevc` for a remux, `h265` for a WEB-DL) | `avc`, `h264`, `x264`, `hevc`, `h265`, `x265`, `av1`, `vp9`, `vc1`, `mpeg2` |
+
+For a merge, the details are those of the video, never of the file that gives the Italian audio.
+
+- Only what changed is sent, a few seconds after the change and never while you wait: a ListO that is slow or down holds nothing up. What did not go is tried again every 15 minutes, and the dialog says why.
+- What you change by hand on ListO stays, until that same field changes in Wayfinderr. An entry you delete there comes back only when its film moves on.
+- **Send the whole plan** sends everything again, also over what you changed by hand. The films and series nobody is known to have added (those in the plan before this version, or from bookrr) become yours: with more than one user, whoever should have them presses it.
+- **Disconnect** forgets the token; the entries stay on ListO.
+- If an administrator changes the address, each user connects again: a token never goes to an address its user did not see.
+- On ListO everyone signed in can read everyone's list.
+
+If the [Plan webhook](#plan-webhook) calls ListO already, empty its address: with both, the second one finds the entry already there.
+
 ## Settings
 
-**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)) and **Webhook** (the [Plan webhook](#plan-webhook)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
+**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
 
 ![The Settings page, on the Rips tab](../img/screenshot/en/settings-rips-dark.png)
 

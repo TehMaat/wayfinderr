@@ -28,6 +28,8 @@ export const PUBLISH_SETTINGS = [
   { key: 'PLAN_WEBHOOK_METHOD', secret: false, default: 'POST' },
   { key: 'PLAN_WEBHOOK_HEADERS', secret: true, default: '' },
   { key: 'PLAN_WEBHOOK_BODY', secret: false, default: '' },
+  // ListO (issue #234): its address; each user connects their own list with a token (listo.ts)
+  { key: 'LISTO_URL', secret: false, default: '' },
   // The episodes of the series (issue #236): how their files are named, their release name and what
   // happens when one is ready
   { key: 'SERIES_FILE_NAME', secret: false, default: DEFAULT_EPISODE_TEMPLATE },
@@ -47,7 +49,7 @@ export const PUBLISH_SETTINGS = [
  */
 export const LOGGED_SETTINGS = {
   secrets: [...PUBLISH_SETTINGS.filter((s) => s.secret).map((s) => s.key), 'PLAN_WEBHOOK_BODY'],
-  urls: ['PLAN_WEBHOOK_URL'],
+  urls: ['PLAN_WEBHOOK_URL', 'LISTO_URL'],
 };
 
 export type PublishSettingKey = (typeof PUBLISH_SETTINGS)[number]['key'];
@@ -131,6 +133,7 @@ const normalizeValue = (key: PublishSettingKey, raw: string): string => {
   switch (key) {
     case 'UNIT3D_URL':
     case 'PROWLARR_URL':
+    case 'LISTO_URL':
       if (!validUrl(v)) throw new SettingsError(`${key}: not an http(s) address`);
       return v.replace(/\/+$/, '');
     case 'PROWLARR_RECHECK':

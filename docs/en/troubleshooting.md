@@ -529,6 +529,10 @@ Some indexers give no .torrent file: Wayfinderr does not take magnet links. Load
 
 The message, and the line `Plan webhook failed` in the Logs page (`event: test`), show the start of the service's answer: it usually names what it did not like. **Try it** sends a made-up film (TMDB `123456`): a service that looks the film up may refuse it though a real film would go through. Add a film to the plan to try with a real one.
 
+### My list on ListO does not follow the plan
+
+Open the account menu → **ListO**: it says why the last sending stopped. *ListO refused the token*: it was revoked there, make a new one and connect again. *The address of ListO changed*: connect again. With no error, look at who added the film: it goes to that user's list, and one in the plan from before ListO was there goes to nobody until someone presses **Send the whole plan**. A single entry ListO does not take is in the Logs page as `ListO refused an entry`, with the reason.
+
 ## Database
 
 ### Database errors, or a corrupted file

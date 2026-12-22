@@ -113,7 +113,7 @@ Ci sono tutti nell'immagine Docker; in locale installali, oppure indica dove sta
 
 Il modulo della pubblicazione (le pagine **Mancanti** e **Piano**): le serie, le saghe e le collezioni che hai caricato su un tracker UNIT3D e le parti che lì mancano ancora, e il piano dei film da pubblicare. Vedi [Mancanti](usage.md#mancanti) e [Piano](usage.md#piano). Gira dentro il backend, in un suo thread, sullo stesso database.
 
-Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni sono anche nell'interfaccia (**Impostazioni** → *Pubblicazione* e *Webhook*, solo amministratori): una variabile impostata qui vince sempre e là il campo è bloccato; tolta (o vuota), vale il valore salvato nell'interfaccia, altrimenti il predefinito. Le chiavi non si rivedono mai.
+Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni sono anche nell'interfaccia (**Impostazioni** → *Pubblicazione*, *Webhook* e *ListO*, solo amministratori): una variabile impostata qui vince sempre e là il campo è bloccato; tolta (o vuota), vale il valore salvato nell'interfaccia, altrimenti il predefinito. Le chiavi non si rivedono mai.
 
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
@@ -139,6 +139,7 @@ Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni so
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` o `GET` (mandato senza corpo) |
 | `PLAN_WEBHOOK_HEADERS` | – | Intestazioni della chiamata, una `Nome: valore` per riga (nel `.env` separale con `\n`), es. `Authorization: Bearer …`; trattate come una chiave, mai rimostrate |
 | `PLAN_WEBHOOK_BODY` | – | Modello del corpo con i segnaposto, es. `{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}`; vuoto: tutti i valori in JSON |
+| `LISTO_URL` | – | Indirizzo di [ListO](usage.md#listo), es. `https://list.example.org`; vuoto: spento. Ogni utente collega la sua lista con un token, dal menu dell'account: per quello non c'è una variabile |
 
 Il controllo vuole anche `TMDB_API_KEY` (sopra): le stagioni di una serie, i film di una saga, e i film aggiunti al piano.
 
@@ -193,8 +194,8 @@ osservata.
 | **Impostazioni** → *Merge* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
 | **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |
-| **Impostazioni** → *Pubblicazione* e *Webhook* (amministratori) | Impostazioni di tracker, MDBList e Prowlarr (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
+| **Impostazioni** → *Pubblicazione*, *Webhook* e *ListO* (amministratori) | Impostazioni di tracker, MDBList e Prowlarr (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`, `LISTO_URL`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |
 | **Mancanti** | Qualità minima, gruppi di release bannati, liste di film o di serie seguite su MDBList, le scelte su ogni parte |
 | **Piano** | I film da pubblicare, la loro versione e i loro .torrent; in **Scarica**, il client, la categoria, i tag e la cartella dove vanno le sorgenti di solito ([Guida](usage.md#piano)) |
-| Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), collega o scollega il tuo account OIDC, uscita da tutti i dispositivi (i tuoi) |
+| Menu dell'account | Cambio password, la tua chiave API (`X-Api-Key`), la tua lista su [ListO](usage.md#listo), collega o scollega il tuo account OIDC, uscita da tutti i dispositivi (i tuoi) |
 | Barra laterale | Tema e colore d'accento (tenuti nel browser) |

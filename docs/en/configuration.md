@@ -113,7 +113,7 @@ All of them are in the Docker image; for a local run install them, or point thes
 
 The publishing module (the **Missing** and **Plan** pages): the series, sagas and collections you uploaded to a UNIT3D tracker and the parts of them still missing there, and the plan of the films to release. See [Missing](usage.md#missing) and [Plan](usage.md#plan). It runs inside the backend, in a thread of its own, on the same database.
 
-Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Settings** → *Publishing* and *Webhook*, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
+Only `PUBLISH_ENABLED` is read just from the environment. The other settings are also in the web UI (**Settings** → *Publishing*, *Webhook* and *ListO*, administrators only): a variable set here always wins and the field is locked there; left out (or empty), the value saved in the GUI applies, else the default. Keys are never shown back.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -139,6 +139,7 @@ Only `PUBLISH_ENABLED` is read just from the environment. The other settings are
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` or `GET` (sent without a body) |
 | `PLAN_WEBHOOK_HEADERS` | – | Headers of the call, one `Name: value` a line (in `.env`, split them with `\n`), e.g. `Authorization: Bearer …`; kept like a key, never shown back |
 | `PLAN_WEBHOOK_BODY` | – | Model of the body with placeholders, e.g. `{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}`; empty: every value as JSON |
+| `LISTO_URL` | – | Address of [ListO](usage.md#listo), e.g. `https://list.example.org`; empty: off. Each user connects their own list with a token, from the account menu: there is no variable for it |
 
 The check also needs `TMDB_API_KEY` (above): the seasons of a series, the films of a saga, and the films added to the plan.
 
@@ -192,8 +193,8 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Settings** → *Merge* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
-| **Settings** → *Publishing* and *Webhook* (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`: compose wins), and the import from bookrr ([User guide](usage.md#missing)) |
+| **Settings** → *Publishing*, *Webhook* and *ListO* (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`, `LISTO_URL`: compose wins), and the import from bookrr ([User guide](usage.md#missing)) |
 | **Missing** | Minimum quality, banned release groups, lists of films or of series followed on MDBList, the choices on each part |
 | **Plan** | The films to release, their version and .torrent files; in **Download**, the client, category, tags and folder the sources go to by default ([User guide](usage.md#plan)) |
-| Account menu | Change password, your API key (`X-Api-Key`), link or unlink your OIDC account, sign out everywhere (your devices) |
+| Account menu | Change password, your API key (`X-Api-Key`), your list on [ListO](usage.md#listo), link or unlink your OIDC account, sign out everywhere (your devices) |
 | Sidebar | Theme and accent color (kept in the browser) |

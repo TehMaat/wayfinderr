@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, KeySquare, Link2, Link2Off, Loader2, LogOut, MonitorX, RefreshCw, UserRound } from 'lucide-react';
+import { Check, Copy, KeyRound, KeySquare, Link2, Link2Off, ListChecks, Loader2, LogOut, MonitorX, RefreshCw, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ListoDialog } from '@/components/listo-dialog';
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,7 @@ import {
 import { Input, Label } from '@/components/ui/input';
 import { authApi, checkSession } from '@/lib/api';
 import { MIN_PASSWORD_LENGTH, useAuthStore } from '@/lib/auth';
+import { useAppStore } from '@/lib/store';
 import { errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
@@ -217,6 +219,8 @@ export function AccountMenu() {
   const oidc = useAuthStore((s) => s.oidc);
   const [changing, setChanging] = useState(false);
   const [showingKey, setShowingKey] = useState(false);
+  const listo = useAppStore((s) => Boolean(s.publishStatus?.enabled && s.publishStatus.listo));
+  const [showingListo, setShowingListo] = useState(false);
   const [confirmEverywhere, setConfirmEverywhere] = useState(false);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const providerName = oidc?.providerName ?? 'OIDC';
@@ -270,6 +274,11 @@ export function AccountMenu() {
           <DropdownMenuItem onSelect={() => setShowingKey(true)}>
             <KeySquare />
             {t('API key')}</DropdownMenuItem>
+          {listo && (
+            <DropdownMenuItem onSelect={() => setShowingListo(true)}>
+              <ListChecks />
+              {t('ListO')}</DropdownMenuItem>
+          )}
           {linked ? (
             <DropdownMenuItem onSelect={() => setConfirmUnlink(true)}>
               <Link2Off />
@@ -297,6 +306,7 @@ export function AccountMenu() {
 
       <ChangePasswordDialog open={changing} onOpenChange={setChanging} />
       <ApiKeyDialog open={showingKey} onOpenChange={setShowingKey} />
+      <ListoDialog open={showingListo} onOpenChange={setShowingListo} />
       <ConfirmDialog
         open={confirmEverywhere}
         onOpenChange={setConfirmEverywhere}

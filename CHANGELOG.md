@@ -4,6 +4,17 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.83.0] - 2026-12-22
+
+### New
+
+- **ListO**: each user can connect their own list on ListO, with a token, from the account menu. What they add to the plan, films and series, gets its entry there and the entry follows it: to do, in progress, ready once uploaded to a server, done once on the tracker, with the resolution, dynamic range, source and codec as they are known. *Send the whole plan* brings over what is already in the plan. Nothing is ever deleted on ListO, and a ListO that is slow or down never holds up the plan (#234).
+- **Settings**: a *ListO* tab with its address, also `LISTO_URL` (#234).
+
+### Upgrade notes
+
+- A migration adds two tables, and to the films and series of the plan who added them: for those already there it is not known, and they go to whoever presses *Send the whole plan*. To set `LISTO_URL` in `.env` take the new `docker-compose.yml`. If the plan's webhook called ListO, empty its address (#234).
+
 ## [0.82.0] - 2026-12-22
 
 ### Fixed

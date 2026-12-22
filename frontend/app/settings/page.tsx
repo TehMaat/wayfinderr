@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { MergeChoicesPanel } from '@/components/settings/merge-choices';
-import { PublishSettingsPanel, WebhookPanel } from '@/components/settings/publish-panels';
+import { ListoPanel, PublishSettingsPanel, WebhookPanel } from '@/components/settings/publish-panels';
 import { WebFilmsPanel } from '@/components/settings/web-films-panel';
 import { SeriesSettingsPanel } from '@/components/settings/series-panel';
 import { RipExclusionsPanel } from '@/components/settings/rip-exclusions';
@@ -95,6 +95,7 @@ export default function SettingsPage() {
             {tab === 'films' && <WebFilmsPanel />}
             {tab === 'series' && <SeriesSettingsPanel />}
             {tab === 'webhook' && <WebhookPanel />}
+            {tab === 'listo' && <ListoPanel />}
             {tab === 'merge' && <MergeChoicesPanel />}
             {tab === 'rips' && <RipExclusionsPanel />}
           </div>

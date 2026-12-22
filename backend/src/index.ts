@@ -32,6 +32,7 @@ import releaseRoutes from './routes/release.js';
 import mergeRoutes from './routes/merge.js';
 import publishRoutes, { IMPORT_PATHS } from './routes/publish.js';
 import { publish } from './modules/publish/service.js';
+import { listo } from './modules/publish/listo.js';
 import { planService } from './modules/publish/planService.js';
 import { seriesProblem, seriesService, seriesWatcher } from './modules/publish/series.js';
 import { webFilms } from './modules/publish/webFilms.js';
@@ -628,6 +629,7 @@ const shutdown = async (signal: string) => {
     spaceGuard.stop();
     // The check of the missing films stops; it catches up at the next start
     planService.stop();
+    listo.stop();
     await publish.stop();
     logs.stop();
     // Close the browsers' WebSockets, or the HTTP server would wait for them
@@ -706,7 +708,14 @@ const startServer = async () => {
     // The publishing module (PUBLISH_ENABLED): the check of the missing films, in its worker thread
     await publish.start().catch((error) => logger.error({ error }, 'Publishing module failed to start'));
     // and the release plan, whose downloads are read from the clients
-    if (publish.enabled()) planService.start();
+    if (publish.enabled()) {
+      planService.start();
+      // The lists on ListO follow the plan (issue #234)
+      for (const [from, event] of [[planService, 'changed'], [seriesService, 'changed'], [webFilms, 'plan'], [jobQueue, 'upload-completed'], [releaseManager, 'release-updated'], [mergePairs, 'pair-updated']] as const) {
+        from.on(event, () => listo.touch());
+      }
+      listo.start();
+    }
     // and the series: the folder their episodes arrive in
     if (seriesWatcher) {
       seriesWatcher.start();

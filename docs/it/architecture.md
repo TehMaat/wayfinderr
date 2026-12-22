@@ -146,6 +146,7 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `PublishSeriesName` / `PublishSeriesFile` | I titoli letti nei nomi dei file, ognuno legato alla sua serie TMDB o ignorato, e i file della cartella delle serie: episodio, servizio, il loro `Upload` una volta partiti; i file di un pack di stagione ne hanno uno solo, che li elenca in `packFiles` (JSON) |
 | `PublishWebFilm` | I film arrivati come WEB-DL, ognuno con il suo `Upload`: titolo, anno e id TMDB, il servizio nel nome del file, i segni di un disco trovati nel file |
 | `PublishBestResolution` / `PublishDiscSearch` | La versione migliore trovata su Prowlarr di ogni film, e l'ultima ricerca dei dischi completi di un film |
+| `ListoAccount` / `ListoEntry` | La lista su ListO di ogni utente: il suo indirizzo, il token, di chi è e l'ultimo errore; e ogni voce lì con l'ultima cosa mandata (JSON), così partono solo i cambi. `addedById` di un film o di una serie del Piano dice in quale lista va |
 | `Setting` | Chiave/valore: la chiave delle sessioni, le impostazioni di accesso salvate nella pagina Accesso, le esclusioni dei rip, le scelte del merge, le impostazioni e le opzioni della pubblicazione (`publish_*`) |
 
 Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).

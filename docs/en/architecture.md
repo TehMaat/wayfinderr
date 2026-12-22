@@ -143,6 +143,7 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `PublishSeriesName` / `PublishSeriesFile` | The titles read in the file names, each tied to its TMDB series or ignored, and the files of the series folder: episode, service, their `Upload` once started; the files of a season pack share one, which lists them in `packFiles` (JSON) |
 | `PublishWebFilm` | The films that arrived as a WEB-DL, each with its `Upload`: title, year and TMDB id, the service of the file name, the signs of a disc found in the file |
 | `PublishBestResolution` / `PublishDiscSearch` | The best version found on Prowlarr of each film, and the last search of the full discs of a film |
+| `ListoAccount` / `ListoEntry` | The list on ListO of each user: its address, the token, whose it is and the last error; and each entry there with what was sent last (JSON), so that only the changes go. `addedById` of a film or a series of the plan says whose list it goes to |
 | `Setting` | Key/value: the session key, the access settings saved on the Access page, rip exclusions, merge choices, the publishing settings and options (`publish_*`) |
 
 Full schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma).

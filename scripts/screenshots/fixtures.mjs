@@ -583,7 +583,11 @@ export const fixedResponse = (url, method) => {
   const web = /^\/api\/uploads\/(web-\d)(\/release)?$/.exec(url.pathname);
   if (web) return web[2] ? webProposal() : webFixture(web[1]);
   // The demo has no tracker, TMDB or Prowlarr to check with: the module looks set up
-  if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck(), prowlarr: true, search: publishSearch() };
+  if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck(), prowlarr: true, search: publishSearch(), listo: true };
+  // The user's list on ListO (issue #234)
+  if (url.pathname === '/api/publish/listo') {
+    return { url: 'https://list.example.org', connected: true, username: 'faro', error: '', syncedAt: hours(0.07), entries: 23, sending: false, unclaimed: 6 };
+  }
   // The plan (issue #206): downloads, rips and searches the demo cannot have
   if (url.pathname === '/api/publish/plan') return planFixture();
   if (url.pathname === '/api/publish/series') return seriesFixture();
@@ -630,6 +634,8 @@ export const fixedResponse = (url, method) => {
         setting('PLAN_WEBHOOK_METHOD', 'POST'),
         setting('PLAN_WEBHOOK_HEADERS', 'set', { secret: true }),
         setting('PLAN_WEBHOOK_BODY', '{"media_type":"movie","tmdb_id":{{tmdb_id}},"status":"todo"}'),
+        // ListO's address (issue #234)
+        setting('LISTO_URL', 'https://list.example.org'),
       ],
     };
   }
