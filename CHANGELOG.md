@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.86.1] - 2026-12-22
+
+### Fixed
+
+- The frontend container stops within about 3 seconds with a Wayfinderr page open too: it used to wait for the page, until Docker killed it after 10 seconds (#257).
+
 ## [0.86.0] - 2026-12-22
 
 ### New

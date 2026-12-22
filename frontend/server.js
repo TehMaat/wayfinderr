@@ -43,15 +43,23 @@ const next = spawn(process.execPath, [require.resolve('next/dist/bin/next'), ...
   env: config.https ? { ...process.env, PORT: String(config.https.nextPort) } : process.env,
 });
 
+// How long the connections still open get when the container stops: an open page keeps its
+// WebSocket, and Next.js would wait for it until docker stop kills everything (10 seconds)
+const STOP_GRACE_MS = 3000;
+
 let httpsLayer = null;
 let stopping = false;
+let closed = null; // the HTTPS layer closing, or its time running out
 let exitCode = null; // 1 when HTTPS failed: the container stops and restarts
 
-async function stop(signal) {
+function stop(signal) {
   if (stopping) return;
   stopping = true;
-  if (httpsLayer) await httpsLayer.close();
-  if (next.exitCode === null && next.signalCode === null) next.kill(signal);
+  const graceOver = new Promise((resolve) => setTimeout(resolve, STOP_GRACE_MS));
+  // Both at once: no new connections, and the requests under way end
+  if (httpsLayer) closed = Promise.race([httpsLayer.close(), graceOver]);
+  next.kill(signal);
+  graceOver.then(() => next.kill('SIGKILL'));
 }
 
 function fail(message) {
@@ -61,12 +69,14 @@ function fail(message) {
 }
 
 next.on('exit', async (code, signal) => {
+  // Asked to stop: a clean end, whatever Next.js says (16 exits with 143, or it was killed after the grace)
+  const asked = stopping;
   if (!stopping) {
     stopping = true;
-    if (httpsLayer) await httpsLayer.close();
+    if (httpsLayer) closed = httpsLayer.close();
   }
-  // Stopped by a signal, Next.js 16 exits with 128 + its number (143, 130): a clean stop all the same
-  const stopped = signal === 'SIGTERM' || signal === 'SIGINT' || code === 143 || code === 130;
+  await closed;
+  const stopped = asked || signal === 'SIGTERM' || signal === 'SIGINT' || code === 143 || code === 130;
   process.exit(exitCode ?? (stopped ? 0 : (code ?? 1)));
 });
 next.on('error', (err) => fail(`cannot start Next.js: ${err.message}`));
