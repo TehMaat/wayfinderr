@@ -56,6 +56,7 @@ export function MergeConfirmDialog({
   // The tracks of the two files (null: Dyadrr is too old to choose them), and those chosen by hand (#253)
   const [tracks, setTracks] = useState<Tracks | null>(null);
   const [picks, setPicks] = useState<TrackPicks>({});
+  const [tracksOpen, setTracksOpen] = useState(false);
   // The tracks chosen by hand answer the choices about them
   const answered = answeredChoices(picks);
   const choices = (pair.summary?.choices ?? []).filter((c) => !answered.includes(c.name));
@@ -72,6 +73,7 @@ export function MergeConfirmDialog({
     setValues({});
     setTracks(null);
     setPicks({});
+    setTracksOpen(false);
     setExisting(null);
     setLoading(true);
     mergeApi
@@ -119,7 +121,8 @@ export function MergeConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={tracks ? 'max-w-2xl' : 'max-w-lg'}>
+      {/* Wider with the tracks open: the two files side by side (#261) */}
+      <DialogContent className={cn(tracks ? 'max-w-2xl' : 'max-w-lg', tracksOpen && 'lg:max-w-5xl')}>
         <DialogHeader>
           <DialogTitle>{t('Merge')}</DialogTitle>
           <DialogDescription>
@@ -192,6 +195,8 @@ export function MergeConfirmDialog({
                 picks={picks}
                 choices={values}
                 onChange={setPicks}
+                open={tracksOpen}
+                onOpenChange={setTracksOpen}
               />
             )}
 
