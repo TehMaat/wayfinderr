@@ -476,6 +476,22 @@ Set `PROWLARR_URL` and `PROWLARR_API_KEY` (in `.env` or in **Settings** → *Pub
 
 Your uploads are read from the tracker every hour, and with the refresh button of the page: until it answers again the plan keeps the last ones read, and a film you uploaded in the meantime becomes *Finished* at the next reading. Check the tracker and its key, as for the [missing films](#access-denied-by-the-tracker-or-the-tracker-did-not-give-the-username).
 
+### An episode does not show in the plan
+
+Under **Plan** → *Series*:
+
+- "No episode arrives": the folder is not there, is not set or is inside the watch folder (or the other way round). Set `SERIES_DIR` in `.env` to a folder of its own and start the containers again (`docker compose up -d`).
+- Under **Names not understood**: the name does not follow the template. Try it in **Settings** → *Series*; the files are read again on **Save**.
+- Not even there: on Windows, macOS or a network share set `WATCH_USE_POLLING=true`. An ignored series is named at the bottom of the page.
+
+### An episode asks for its name
+
+"The release name lacks {servizio}": the service in the file name is not in the table of **Settings** → *Series*. Add it there and complete this name by hand: the next episodes no longer ask. The same for a track that the file does not name.
+
+### "… has no series folder: set it in its local release (Clients page)"
+
+A local release moves the file over SSH, on the client's machine: it must know where that machine sees the folder of the series. Set **Series folder on that machine** in the client, on the same disk as the release folder.
+
 ### A film stays in progress though its download is complete
 
 The downloads are read every minute from the enabled clients, by the info hash of the .torrent: a client that does not answer is named on the chip at the top. A film put back by hand is not made *Downloaded* again by itself until its .torrent files are sent again; **Mark downloaded** in its … does it.

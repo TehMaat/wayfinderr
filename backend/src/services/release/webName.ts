@@ -53,8 +53,8 @@ export const checkWebName = (template: string): void => {
   });
   if (/[{}]/.test(rest)) throw new WebNameError('a brace without its pair');
   if (/[<>:"/\\|?*]/.test(rest)) throw new WebNameError('a sign a file name cannot have');
-  if (!parts.includes('series')) throw new WebNameError('{serie} is missing');
-  if (!parts.includes('code')) throw new WebNameError('{SxxExx} is missing');
+  if (!parts.includes('series')) throw new WebNameError('the template needs {serie}');
+  if (!parts.includes('code')) throw new WebNameError('the template needs {SxxExx}');
 };
 
 /** What the name says of the episode; the rest comes from the media info. */

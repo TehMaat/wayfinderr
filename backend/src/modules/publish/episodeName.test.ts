@@ -85,8 +85,8 @@ describe('the name of an episode', () => {
 
   it('says what is wrong in a template', () => {
     for (const [template, why] of [
-      ['{SxxExx}_{episodio}', /\{serie\} is missing/],
-      ['{serie}_{episodio}', /\{SxxExx\} is missing/],
+      ['{SxxExx}_{episodio}', /needs \{serie\}/],
+      ['{serie}_{episodio}', /needs \{SxxExx\}/],
       ['{serie}_{SxxExx}_{regista}', /unknown part/],
       ['{serie}{SxxExx}', /something must split/],
       ['{serie}_{SxxExx}_{series}', /twice/],

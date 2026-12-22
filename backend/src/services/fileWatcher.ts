@@ -56,6 +56,8 @@ export class FileWatcher extends EventEmitter {
 
       this.watcher = chokidar.watch(this.watchDir, {
         persistent: true,
+        // Also with options.existing: chokidar does not wait for the files there at the start to be
+        // written whole, the rescan does
         ignoreInitial: true,
         // Polling is needed when the folder is a Windows/network mount seen from Docker
         usePolling: config.WATCH_USE_POLLING,

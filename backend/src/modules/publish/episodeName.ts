@@ -112,8 +112,8 @@ const tokensOf = (template: string): Token[] => {
     seen.add(part);
     tokens.push({ part });
   }
-  if (!seen.has('series')) throw new NameTemplateError('{serie} is missing');
-  if (!seen.has('code')) throw new NameTemplateError('{SxxExx} is missing');
+  if (!seen.has('series')) throw new NameTemplateError('the template needs {serie}');
+  if (!seen.has('code')) throw new NameTemplateError('the template needs {SxxExx}');
   return tokens;
 };
 

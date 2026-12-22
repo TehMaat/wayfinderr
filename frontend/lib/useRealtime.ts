@@ -156,6 +156,16 @@ export const useRealtime = () => {
             scheduleStats();
             break;
 
+          // An episode ready, of a series that waits for the user (issue #236)
+          case 'upload-paused':
+            await store.refreshUpload(uploadId);
+            toast.info(t('An episode waits for you'), {
+              description: nameOf(uploadId),
+              action: { label: t('Open'), onClick: () => routerRef.current.push(`/uploads/${uploadId}`) },
+            });
+            scheduleStats();
+            break;
+
           case 'upload-skipped':
             await store.refreshUpload(uploadId);
             toast.warning(t('Skipped: no Italian audio or subtitles'), { description: nameOf(uploadId) });
@@ -269,6 +279,10 @@ export const useRealtime = () => {
           // The release plan changed: the Plan page reads it again (issue #206)
           case 'publish-plan':
             store.bumpPlan();
+            break;
+          // The series of the plan changed (issue #236)
+          case 'publish-series':
+            store.bumpSeries();
             break;
 
           case 'merge-pair-removed':

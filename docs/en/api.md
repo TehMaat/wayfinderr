@@ -491,7 +491,7 @@ GET /api/uploads?limit=50&offset=0&status=COMPLETED
 **Query Parameters:**
 - `limit`: Max results (default 50)
 - `offset`: Pagination offset (default 0)
-- `status`: Filter by status (PENDING, QUEUED, UPLOADING, COMPLETED, FAILED, SKIPPED, CANCELLED, HELD, MERGED)
+- `status`: Filter by status (PENDING, QUEUED, UPLOADING, COMPLETED, FAILED, SKIPPED, CANCELLED, HELD, MERGED, PAUSED)
 - `serverId`: Filter by server
 
 **Response:**
@@ -952,6 +952,7 @@ DELETE /api/clients/:id
   "sshUsername": "root",
   "sshPassword": "secret",
   "hostWatchDir": "/mnt/data/extracted-mkv",
+  "hostSeriesDir": "/mnt/data/series",
   "releaseDir": "/mnt/data/downloads/releases",
   "releaseTag": "TAG",
   "trackerCommand": "uploader -u {path}"
@@ -962,7 +963,7 @@ DELETE /api/clients/:id
 
 `minFreeGB` (`null` = off): when a disk of this machine holding the watch folder, the downloads or the database has less free space, every running torrent of the client (any category) is paused and tagged `wayfinderr-low-space` in qBittorrent; checked every 30 seconds and right after a save. Once the disk has 10% more free space than that (at least 1 GB more), only the tagged torrents are resumed, so torrents paused by hand stay paused. They are resumed too when the value is cleared, the client is disabled or deleted. Responses also carry `spacePausedAt` (set while paused) and `spaceMessage` (the last pause/resume, or why it failed).
 
-**Local release** (see [Release API](#release-api)): `localRelease` adds the release on the machine this client runs on, reached over SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, blank = the key in `SSH_PRIVATE_KEY_PATH`; a blank password keeps the stored one, `"clearSshPassword": true` removes it, responses only carry `hasSshPassword`). `hostWatchDir` is the watch folder as that machine sees it; `releaseDir`, `releaseTag` and `trackerCommand` work as on a server. With `localRelease` on, `sshHost`, `sshUsername`, `hostWatchDir` and `releaseDir` are required (`400`).
+**Local release** (see [Release API](#release-api)): `localRelease` adds the release on the machine this client runs on, reached over SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, blank = the key in `SSH_PRIVATE_KEY_PATH`; a blank password keeps the stored one, `"clearSshPassword": true` removes it, responses only carry `hasSshPassword`). `hostWatchDir` is the watch folder as that machine sees it, `hostSeriesDir` the folder of the series (optional, only to release their episodes); `releaseDir`, `releaseTag` and `trackerCommand` work as on a server. With `localRelease` on, `sshHost`, `sshUsername`, `hostWatchDir` and `releaseDir` are required (`400`).
 
 **Search only** (issue #85): `"searchOnly": true` is a client of another machine, only searched for the twin of a held file (see [Files Held for a Merge](#files-held-for-a-merge)) and never changed: `autoRemove`, `deleteFiles` and `localRelease` are stored `false` and `minFreeGB` `null`, and the torrent cleanup, the low-space pause, the planned pairs and the local release leave it out. With `sshHost` and `sshUsername` (same fields as above) its twin can be fetched over SSH; `qbitDir` and `sshDir` (both or none, `400`) map its downloads folder as qBittorrent sees it, for a qBittorrent in a container, to the same folder over SSH: `"qbitDir": "/downloads", "sshDir": "/srv/torrents"`. **Test** then also logs in over SSH and checks `sshDir` (`"ssh": true` in the response).
 
@@ -1626,6 +1627,66 @@ POST /api/publish/plan/import
 
 Administrators only. **Body:** the same file of `POST /api/publish/missing/import`, up to 256 MB. The films of the plan are written again (found by their id in bookrr, else by TMDB id), their .torrent files kept as source .torrent files, the pairs bookrr planned in Merge linked again by the plan's id or the hashes of their two files; a film with two files and no pair has it planned now. It can be repeated. **Response:** 200 OK `{ "films": 10, "torrents": 7, "merges": 1, "best": 48, "missingFiles": 0, "toPair": 0 }`: `missingFiles` are .torrent files bookrr no longer had and Wayfinderr does not have either.
 
+### Plan: the series
+
+The WEB-DL episodes of the series ([Series in the Plan](usage.md#series-in-the-plan)).
+
+```
+GET /api/publish/series
+```
+
+**Response:** 200 OK
+
+```json
+{
+  "series": [
+    {
+      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null,
+      "seasons": [
+        {
+          "season": 2, "services": ["NF"],
+          "episodes": [
+            {
+              "episode": 3, "title": "Il molo", "airDate": "2026-12-08", "state": "paused", "message": "The episode is ready: it waits for you",
+              "fileId": "file1", "filename": "La Costa Lunga_S02E03_Il molo.Netflix.mkv", "service": "NF",
+              "upload": { "id": "upload123", "status": "PAUSED", "progress": 0, "releaseStatus": null, "releaseName": null }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "found": [{ "key": "ilfarospento", "title": "Il Faro Spento", "tmdb": { "tmdbId": 900912, "title": "Il Faro Spento", "year": "2021" }, "files": [{ "id": "file2", "code": "S01E01", "service": "AMZN", "filename": "…" }] }],
+  "ignored": [],
+  "unread": [{ "id": "file3", "filename": "…" }],
+  "template": "{serie}_{SxxExx}_{episodio}.{servizio}",
+  "after": "upload",
+  "folder": { "path": "/series", "error": "" },
+  "disabled": ""
+}
+```
+
+`state`: `missing` (out, not arrived), `upcoming`, `waiting` (in the folder), `working`, `paused`, `uploaded`, `released` (on the tracker), `skipped`, `failed`, `gone` (its upload was removed from the history). `after`: `upload`, `local` or `pause`; on a series `null` is the setting. `found[].tmdb` is `null` when no series, or more than one, has that title. `folder.error` says why no episode arrives, `disabled` why no series can be added.
+
+```
+GET    /api/publish/series/search?q=
+POST   /api/publish/series
+PUT    /api/publish/series/:id
+DELETE /api/publish/series/:id
+POST   /api/publish/series/ignore
+POST   /api/publish/series/files/:id/start
+POST   /api/publish/series/try
+```
+
+- `search`: the series on TMDB with that title.
+- `POST /series`: `{ "tmdbId": 900912, "after": null, "nameKey": "ilfarospento" }`; `nameKey` is the `key` of a found series, tied to this one from now on. Its files in the folder start. 409 when it is in the plan already.
+- `PUT`: `{ "after": "pause" }`, for the next episodes. `DELETE`: out of the plan, files and uploads stay.
+- `ignore`: `{ "key": "ilfarospento", "ignored": true }`.
+- `files/:id/start`: starts again an episode in state `gone`; 409 when it has an upload.
+- `try` (administrators): `{ "template": "…", "services": "Netflix = NF", "name": "…" }` reads a file name with settings not saved yet: `{ "episode": { … }, "error": "" }`.
+
+An episode ready that waits is an upload in status `PAUSED`, with the reason in `holdMessage`: `POST /api/uploads/:id/paused/upload` sends it to the queue, the [local release](#release-api) releases it on this machine. In the Release API an episode has `episode: { "name", "missing" }` in its proposal, and takes the whole name in the `name` field of the answers.
+
 ## Logs API
 
 ```
@@ -1757,6 +1818,12 @@ The state of the publishing module changed: its settings, or the check of the mi
 
 #### publish-plan
 The release plan changed (a film added or changed, a .torrent loaded, a download complete, an upload of yours on the tracker): `{ "type": "publish-plan" }`; read it again with `GET /api/publish/plan`.
+
+#### publish-series
+The series of the plan changed (one added, a file arrived, an episode moved on): `{ "type": "publish-series" }`; read them again with `GET /api/publish/series`.
+
+#### upload-paused
+An episode is ready and waits for the user: `{ "type": "upload-paused", "uploadId": "upload123" }`.
 
 #### upload-skipped
 Upload skipped (no Italian content).

@@ -93,6 +93,7 @@ export function ReleaseDialog({
   const [preview, setPreview] = useState<ReleasePreview | null>(null);
   const [pending, setPending] = useState(false); // the shown name is not the answers' yet
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(''); // the whole name of an episode
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   const previewSeq = useRef(0);
@@ -105,6 +106,7 @@ export function ReleaseDialog({
     version,
     remux,
     theatrical: askTheatrical ? theatrical : null,
+    ...(proposal?.episode && { name }),
   };
 
   // A version from the list, none, or Other with its text
@@ -136,6 +138,7 @@ export function ReleaseDialog({
         }
         setTheatrical(null);
         setRemux(data.defaults.remux);
+        setName(data.episode?.name ?? '');
       })
       .catch((err) => setLoadError(errorMessage(err)));
   }, [open, upload.id, local]);
@@ -157,7 +160,7 @@ export function ReleaseDialog({
     }, PREVIEW_DELAY_MS);
     setConflict(null);
     return () => clearTimeout(timer);
-  }, [proposal, title, year, versionChoice, customVersion, remux, theatrical, upload.id, local]);
+  }, [proposal, title, year, versionChoice, customVersion, remux, theatrical, name, upload.id, local]);
 
   // Asked again each time the version changes
   useEffect(() => setTheatrical(null), [versionChoice, customVersion]);
@@ -191,7 +194,8 @@ export function ReleaseDialog({
     : proposal?.hasTrackerCommand
       ? t('Rename & upload')
       : t('Rename');
-  const versionMissing = versionChoice === CHOOSE;
+  const episode = proposal?.episode ?? null;
+  const versionMissing = !episode && versionChoice === CHOOSE;
   const canConfirm = Boolean(preview && !preview.error) && !pending && !busy && !versionMissing;
   const chosen = proposal?.version;
   const suggestion =
@@ -244,6 +248,18 @@ export function ReleaseDialog({
 
             <div className="space-y-3">
               <SectionTitle>{t('Name')}</SectionTitle>
+              {episode ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="release-name">{t('Release name')}</Label>
+                  <Input id="release-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus className="font-mono text-xs" />
+                  {episode.missing.length > 0 ? (
+                    <p className="text-xs text-warning">{t('Not found for the template: {list}. Complete the name by hand.', { list: episode.missing.join(', ') })}</p>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">{t('From the template of the series (Settings)')}</p>
+                  )}
+                </div>
+              ) : (
+              <>
               <div className="grid gap-3 sm:grid-cols-[1fr_6rem]">
                 <div className="space-y-1.5">
                   <Label htmlFor="release-title">{t('Film name (Italian)')}</Label>
@@ -365,6 +381,8 @@ export function ReleaseDialog({
                   <span>
                     {t('HYBRID added: a REMUX with Dolby Vision profile 8, a layer not native to the disc (and no VU).')}</span>
                 </div>
+              )}
+              </>
               )}
             </div>
 

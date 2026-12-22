@@ -495,6 +495,22 @@ Imposta `PROWLARR_URL` e `PROWLARR_API_KEY` (in `.env` o in **Impostazioni** →
 
 I tuoi upload si leggono dal tracker ogni ora, e con il pulsante per rileggere della pagina: finché non risponde di nuovo il piano tiene gli ultimi letti, e un film che hai caricato nel frattempo diventa *Fatto* alla lettura successiva. Controlla il tracker e la sua chiave, come per i [mancanti](#accesso-negato-dal-tracker-o-il-tracker-non-ha-dato-il-nome-utente).
 
+### Un episodio non compare nel Piano
+
+In **Piano** → *Serie*:
+
+- «Non arriva nessun episodio»: la cartella non c'è, non è impostata o è dentro la cartella osservata (o il contrario). Imposta `SERIES_DIR` in `.env` su una cartella tutta sua e riavvia i container (`docker compose up -d`).
+- In **Nomi non capiti**: il nome non segue il modello. Provalo in **Impostazioni** → *Serie*; i file si rileggono quando premi **Salva**.
+- Nemmeno lì: su Windows, macOS o una condivisione di rete imposta `WATCH_USE_POLLING=true`. Una serie ignorata è nominata in fondo alla pagina.
+
+### Un episodio chiede il suo nome
+
+«Nel nome di release manca {servizio}»: il servizio nel nome del file non è nella tabella di **Impostazioni** → *Serie*. Aggiungilo lì e completa questo nome a mano: gli episodi successivi non lo chiedono più. Lo stesso per una traccia che il file non nomina.
+
+### «… non ha una cartella delle serie: impostala nella sua pubblicazione locale (pagina Client)»
+
+La pubblicazione locale sposta il file via SSH, sulla macchina del client: deve sapere dove quella macchina vede la cartella delle serie. Imposta **Cartella delle serie su quella macchina** nel client, sullo stesso disco della cartella di pubblicazione.
+
 ### Un film resta in lavorazione anche se il download è completo
 
 I download si leggono ogni minuto dai client attivi, dall'info hash del .torrent: un client che non risponde è nominato nel chip in alto. Un film rimesso indietro a mano non torna *Scaricato* da solo finché i suoi .torrent non vengono mandati di nuovo; **Segna come scaricato** nel suo … lo fa.

@@ -7,6 +7,7 @@ flowchart LR
     PW["Thread della pubblicazione<br/><i>facoltativo · nel backend</i><br/>i film mancanti, le ricerche del piano"]:::opt
     DB[("SQLite<br/><i>Prisma · volume dei dati</i><br/>caricamenti, rip, server, utenti")]
     W["Cartella osservata<br/><i>i file .mkv</i><br/>+ file dei lavori in .wayfinderr/"]
+    SF["Cartella delle serie<br/><i>facoltativa · episodi WEB-DL</i><br/>delle serie del Piano"]:::opt
     MK["Container MakeMKV<br/><i>facoltativo · fa il rip dei dischi</i><br/>interfaccia sulla porta 5800"]:::opt
     DY["Container Dyadrr<br/><i>facoltativo · merge</i><br/>due rip di un film"]:::opt
   end
@@ -30,6 +31,7 @@ flowchart LR
   PW -- "API HTTP" --> T
   PW -- "API HTTP" --> PR
   K -- "osserva" --> W
+  K -- "osserva" --> SF
   MK <-- "lavori" --> W
   DY <-- "lavori" --> W
   K -- "caricamento SFTP" --> S

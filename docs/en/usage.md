@@ -381,7 +381,7 @@ What the file name says (`…Extended.Cut…`, `…Directors.Cut…`) is only of
 With room on this machine, a file can be released from the qBittorrent client here instead of being uploaded to a server: the same rename and tracker command as on a server (the **Tracker** card), run over SSH on the machine qBittorrent runs on.
 
 1. On that machine: an SSH login, `tmux`, and the tracker upload command set up to seed in this qBittorrent. The command gives qBittorrent the folder of the file as it sees it, so qBittorrent must see the release folder at the same path: with qBittorrent in Docker, mount it there too (e.g. `- /mnt/data/downloads/releases:/mnt/data/downloads/releases`); if the uploader can put every release in one fixed folder (`SHARED_QBIT_PATH` in Unit3Dup-style uploaders), turn that off (`no_path`)
-2. **Clients** → edit the client → **Local release** on: SSH host (from Docker, the host's address on the Docker network) and login, the **watch folder** as that machine sees it (e.g. `/mnt/data/extracted-mkv` for a container's `/makemkv-output`), the **release folder** (e.g. `/mnt/data/downloads/releases`, a folder qBittorrent sees too), the release tag and the tracker command (e.g. `uploader -u {path}`). The watch folder and the release folder must be on the same disk: the file is moved, not copied
+2. **Clients** → edit the client → **Local release** on: SSH host (from Docker, the host's address on the Docker network) and login, the **watch folder** as that machine sees it (e.g. `/mnt/data/extracted-mkv` for a container's `/makemkv-output`), the **series folder** to release the episodes of the plan there too, the **release folder** (e.g. `/mnt/data/downloads/releases`, a folder qBittorrent sees too), the release tag and the tracker command (e.g. `uploader -u {path}`). The watch folder and the release folder must be on the same disk: the file is moved, not copied
 3. **Test connection** also checks the SSH login, both folders, tmux and the command
 
 Then **Release locally…** shows in the menu of an upload not on a server yet (queued, uploading, failed, skipped or stopped) and in its **Tracker** card: the upload stops, the file is moved into `<release folder>/<name>/<name>.mkv` on that machine and the tracker command uploads it and seeds it there. The upload then counts as completed (on the client, "qBittorrent (local)"), and its source torrent is cleaned up as after an upload (for a merged file, the source torrents of its two files). The torrent of a release, local or on a server, seeds for good: the torrent cleanup never takes it for a source torrent and never removes it, not even by hand. To merge a film released locally later (a better video arriving), mount the release folder with `SEEDING_DIR`.
@@ -584,6 +584,32 @@ The **Plan** page (under *Planning*) holds the films you want to release, from t
 
 ![The version of a film of the plan](../img/screenshot/en/publish-plan-version-dark.png)
 
+### Series in the Plan
+
+The **Series** half of the Plan (the switch at the top) follows the series you release episode by episode from WEB-DL. The files arrive on their own, from a program of yours, in a folder apart (`SERIES_DIR`, [Configuration](configuration.md#docker-compose)); Wayfinderr recognises them by name, renames them and sends them. Whole season packs are not handled yet.
+
+![The series of the plan: a series found in the folder, and the episodes of two seasons](../img/screenshot/en/publish-plan-series-dark.png)
+
+**The name of the files.** `{serie}_{SxxExx}_{episodio}.{servizio}`, for example `La Costa Lunga_S02E03_Il molo.Netflix.mkv`. Change it in **Settings** → *Series*, where **Try it with a file name** shows how a name is read before saving. The table there gives each service its tag (`Netflix = NF`). A title with the characters a file name cannot have written as `_` is found all the same (`Squadra F_A_R_O_`). A file whose name is not understood is listed under **Names not understood**, and read again when the template changes.
+
+**Add a series.** A file of a series that is not in the plan is left alone: the series shows under **Found in the series folder**, with **Add to the plan…** and **Ignore** (its files are no longer shown, whatever arrives, until **Stop ignoring** in the settings). **Add series…** adds one before its episodes arrive. The series is found on TMDB by its title; when more have the same one you choose it, and the choice is kept for the next files. The episodes already in the folder start as soon as it is added. A file is taken once it has not changed for 30 seconds (up to a minute and a half for those that arrived while Wayfinderr was off).
+
+![Add a series to the plan](../img/screenshot/en/publish-plan-series-add-dark.png)
+
+**When an episode is ready.** It is read as every file: without Italian audio or subtitles it is skipped, and the card says so. Then, as the settings say or as you choose for the series (the … of its card):
+
+- **Upload to the servers**: into the upload queue, to the server with more free space;
+- **Release locally**: into the release folder of the client on this machine ([Release locally](#release-locally)); the client needs its *Series folder* set, on the **Clients** page. If it does not work the episode waits, with the reason;
+- **Wait for me**: it stays paused (*Waits for you* in **Uploads** and in the plan) until **Upload it** or **Release locally…**.
+
+**The release name** comes from its template, for example `La.Costa.Lunga.S02E03.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: the service from the table, the rest read from the file. On a server with the release after each upload, and for a local release, the name is not asked: the tracker command starts at once. When something is missing (a service not in the table, a file without a readable track) it is asked, as for the films. To look at every name first, choose *Wait for me*, or leave that option of the server off.
+
+**The squares** are the episodes of the season on TMDB, coloured by how they stand; the legend has those shown. Click one for its title, its file, why it stopped and its upload. A second file of an episode already on its way is paused, never uploaded twice. An uploaded file is deleted with `DELETE_AFTER_UPLOAD`, as the films.
+
+**Settings** → *Series* (administrators) has the folder, the name of the files, the services, the release name, what an episode does once ready and the ignored series.
+
+![The settings of the series](../img/screenshot/en/settings-series-dark.png)
+
 ### Plan webhook
 
 Wayfinderr can call an address of yours each time a film is added to the plan, by hand or in bulk from *Missing*: to keep another list in step, or to be notified (ntfy, Gotify, Home Assistant…). The import from bookrr calls nothing. Set it in **Settings** → *Webhook* (administrators), or in compose ([Configuration](configuration.md#publishing)): the address, the method, the headers (one `Name: value` a line, kept like a key) and the body. **Try it** saves and calls it with a made-up film.
@@ -603,7 +629,7 @@ One call per film, one after the other, after the film is saved: a webhook that 
 
 ## Settings
 
-**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr) and **Webhook** (the [Plan webhook](#plan-webhook)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
+**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)) and **Webhook** (the [Plan webhook](#plan-webhook)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
 
 ![The Settings page, on the Rips tab](../img/screenshot/en/settings-rips-dark.png)
 

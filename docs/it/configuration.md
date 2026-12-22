@@ -22,6 +22,7 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Cartella dell'host con i `.mkv` (la cartella osservata), montata come `/makemkv-output` nel backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
+| `SERIES_DIR` | `./series` | Cartella dell'host dove arrivano gli episodi WEB-DL delle [serie del Piano](usage.md#le-serie-nel-piano), montata come `/series` nel backend. Separata dalla cartella osservata: nessuna delle due dentro l'altra |
 | `DOWNLOADS_DIR` | `./downloads` | Cartella dell'host con i download (dischi, archivi RAR): in sola lettura nel backend (`/downloads`, tranne la sua cartella `.wayfinderr` dove si estraggono gli archivi), in MakeMKV (`/storage`) e in Dyadrr (`/data/downloads`) |
 | `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Client**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
 | `WAYFINDERR_TAG` | `latest` | Versione delle immagini: `latest` (ultimo commit su `main`), una release come `0.32.1`, o `sha-<commit>` |
@@ -36,6 +37,7 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `WATCH_DIR` | `/makemkv-output` | Cartella osservata per i `.mkv` nuovi, sottocartelle comprese. *Fissa nel compose* |
+| `SERIES_WATCH_DIR` | `/series` | Cartella osservata per gli episodi delle serie del Piano, con `PUBLISH_ENABLED`; vuota: nessuna. *Fissa nel compose* |
 | `WATCH_USE_POLLING` | `false` | Controlla la cartella a intervalli invece di usare gli eventi sui file: serve su Docker Desktop (Windows/macOS) e sulle condivisioni di rete |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | File SQLite, relativo a `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fissa nel compose*: `/app/data`, il volume `wayfinderr-data` |
 | `PORT` | `3001` | Porta del backend. *Fissa nel compose* (non pubblicata) |
@@ -125,6 +127,10 @@ Solo `PUBLISH_ENABLED` si legge soltanto dall'ambiente. Le altre impostazioni so
 | `QUALITY_LADDER_MOVIES` | `2160p Remux, 1080p Remux, 2160p WEB-DL, 1080p WEB-DL` | La [scaletta delle qualità](usage.md#scaletta-delle-qualità) dei film: gradini «risoluzione tipo» (Remux o WEB-DL, gli unici tipi accettabili), dal migliore, separati da virgole; un gradino contiene quel tipo da quella risoluzione in su, un Full Disc vale come Remux; quello che non sta su nessun gradino non conta. Anche in *Impostazioni* → *Pubblicazione*, *Scalette delle qualità* |
 | `QUALITY_LADDER_SERIES` | `2160p WEB-DL, 1080p WEB-DL` | La scaletta delle serie, scritta allo stesso modo |
 | `PUBLISH_CHECK_AT` | `04:00` | Ora del controllo notturno, nel fuso orario del backend: UTC in Docker, se non aggiungi `TZ` (es. `TZ=Europe/Rome`) all'`environment` del backend |
+| `SERIES_FILE_NAME` | `{serie}_{SxxExx}_{episodio}.{servizio}` | Come si chiamano i file delle [serie](usage.md#le-serie-nel-piano), senza l'estensione: `{serie}` e `{SxxExx}` servono, `{episodio}`, `{servizio}` e `{anno}` no (in inglese `{series}`, `{episode}`, `{service}`, `{year}`) |
+| `SERIES_SERVICES` | Netflix, Amazon, Disney+… | I servizi di streaming, `Nome = TAG`, uno per riga (in `.env`, separati da virgole): il nome nel file, il tag nel nome di release. L'elenco sostituisce quello predefinito |
+| `SERIES_RELEASE_NAME` | `{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}` | Il nome di release di un episodio; una parte vuota sparisce con il suo punto |
+| `SERIES_AFTER` | `upload` | Cosa fa un episodio quando è pronto: `upload` sui server, `local` pubblicazione su questa macchina, `pause` finché non lo dici tu. Ogni serie del Piano può fare altro |
 | `PLAN_WEBHOOK_URL` | – | Indirizzo chiamato quando un film entra nel piano ([Webhook del Piano](usage.md#webhook-del-piano)); vuoto: nessuna chiamata |
 | `PLAN_WEBHOOK_METHOD` | `POST` | `POST`, `PUT`, `PATCH` o `GET` (mandato senza corpo) |
 | `PLAN_WEBHOOK_HEADERS` | – | Intestazioni della chiamata, una `Nome: valore` per riga (nel `.env` separale con `\n`), es. `Authorization: Bearer …`; trattate come una chiave, mai rimostrate |

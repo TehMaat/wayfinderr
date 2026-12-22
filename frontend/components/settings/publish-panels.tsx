@@ -17,7 +17,7 @@ import { errorMessage } from '@/lib/utils';
 import { t, tk, tn, tr } from '@/lib/i18n';
 
 /** The fields of the settings, in the order shown, with their label and hint. */
-type Field = {
+export type Field = {
   key: string;
   label: string;
   hint?: string;
@@ -25,6 +25,10 @@ type Field = {
   /** More lines: a text area across the section. */
   lines?: boolean;
   options?: readonly string[];
+  /** What the options are called, when not as they are written. */
+  optionLabels?: Record<string, string>;
+  /** One line across the section. */
+  wide?: boolean;
 };
 const FIELDS: Field[] = [
   { key: 'UNIT3D_URL', label: tk('Tracker address'), placeholder: 'https://tracker.example.invalid' },
@@ -55,7 +59,7 @@ const LABELS: Record<string, string> = Object.fromEntries([...FIELDS, ...WEBHOOK
 export const settingLabel = (key: string) => (LABELS[key] ? t(LABELS[key]) : key);
 
 /** The saved settings, the changes typed and their saving. */
-function usePublishSettings() {
+export function usePublishSettings() {
   const [settings, setSettings] = useState<SettingView[] | null>(null);
   const [tmdb, setTmdb] = useState(true);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -103,7 +107,7 @@ function SettingField({ f, s, values, setValues }: { f: Field; s: SettingView; v
   };
   const placeholder = s.secret ? (s.set ? t('set: leave empty to keep it') : t('not set')) : f.placeholder;
   return (
-    <div className={f.lines ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5'}>
+    <div className={f.lines || f.wide ? 'space-y-1.5 sm:col-span-2' : 'space-y-1.5'}>
       <Label htmlFor={`setting-${f.key}`} className="flex items-center gap-1.5">
         {t(f.label)}
         {s.locked && (
@@ -117,7 +121,7 @@ function SettingField({ f, s, values, setValues }: { f: Field; s: SettingView; v
         <Select {...common}>
           {f.options.map((o) => (
             <option key={o} value={o}>
-              {o}
+              {f.optionLabels ? t(f.optionLabels[o]) : o}
             </option>
           ))}
         </Select>
@@ -141,7 +145,7 @@ function SettingField({ f, s, values, setValues }: { f: Field; s: SettingView; v
   );
 }
 
-function Fields({ fields, st }: { fields: Field[]; st: Settings }) {
+export function Fields({ fields, st }: { fields: Field[]; st: Settings }) {
   if (!st.settings) {
     return (
       <div className="flex justify-center py-8">
@@ -160,7 +164,7 @@ function Fields({ fields, st }: { fields: Field[]; st: Settings }) {
   );
 }
 
-function SaveButtons({ st }: { st: Settings }) {
+export function SaveButtons({ st }: { st: Settings }) {
   return (
     <>
       <Button variant="ghost" onClick={() => st.setValues({})} disabled={st.busy || !st.changed}>

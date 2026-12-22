@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, RefreshCw, RotateCcw, Search, Square, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, RefreshCw, RotateCcw, Search, Square, Trash2, Upload as UploadIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn } from '@/components/upload-actions';
 import { uploadsApi } from '@/lib/api';
-import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, removeTorrent, retryUpload } from '@/lib/actions';
+import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
 import {
   aspectLabel,
   audioCodecLabel,
@@ -621,6 +621,16 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
       )}
 
       {upload.status === 'HELD' && <HeldNotice upload={upload} download={false} onDeleted={() => router.push('/uploads')} />}
+
+      {upload.status === 'PAUSED' && (
+        <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm sm:flex-row sm:items-center">
+          <p className="min-w-0 flex-1 break-words text-warning">{upload.holdMessage ?? t('Waits for you')}</p>
+          <Button size="sm" onClick={() => uploadPaused(upload.id)}>
+            <UploadIcon />
+            {t('Upload it')}
+          </Button>
+        </div>
+      )}
 
       {upload.error && (
         <div

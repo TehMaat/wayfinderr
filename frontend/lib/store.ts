@@ -6,7 +6,8 @@ import { publishApi, type PublishStatus } from './publish';
 
 // HELD: kept for a merge (MERGE_ENABLED), uploaded only when released by hand
 // MERGED: an input of a merge, done through the merged file
-export type UploadStatus = 'PENDING' | 'QUEUED' | 'UPLOADING' | 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'CANCELLED' | 'HELD' | 'MERGED';
+// PAUSED: an episode of a series of the plan, ready, that waits for the user (issue #236)
+export type UploadStatus = 'PENDING' | 'QUEUED' | 'UPLOADING' | 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'CANCELLED' | 'HELD' | 'MERGED' | 'PAUSED';
 
 // Why a file is held: no Italian audio, a twin of the same film around, or maybe one;
 // by hand (the upload, its rip, or "hold every new file"), or a side of a planned pair
@@ -78,6 +79,8 @@ export interface ReleaseFlags {
   remux: boolean;
   // A Theatrical version: whether it goes in the name, asked every time (null: not answered)
   theatrical?: 'write' | 'omit' | null;
+  // An episode (issue #236): the whole name, typed or as its template gives it
+  name?: string;
 }
 
 // Where a version chosen beforehand comes from (issue #108)
@@ -126,6 +129,8 @@ export interface ReleaseProposal {
   hasTrackerCommand: boolean;
   // Where it is released: the server, or the machine of a download client (local)
   target: { name: string; local: boolean };
+  // An episode (issue #236): the name of its template, and what the file does not give; null for a film
+  episode: { name: string; missing: string[] } | null;
 }
 
 export interface ReleasePreview {
@@ -136,7 +141,7 @@ export interface ReleasePreview {
   error: string | null;
 }
 
-export const UPLOAD_STATUSES: UploadStatus[] = ['UPLOADING', 'QUEUED', 'PENDING', 'HELD', 'COMPLETED', 'MERGED', 'FAILED', 'CANCELLED', 'SKIPPED'];
+export const UPLOAD_STATUSES: UploadStatus[] = ['UPLOADING', 'QUEUED', 'PENDING', 'PAUSED', 'HELD', 'COMPLETED', 'MERGED', 'FAILED', 'CANCELLED', 'SKIPPED'];
 
 export interface Upload {
   id: string;
@@ -225,6 +230,7 @@ export interface TorrentClient {
   // SHA256:… of the SSH host key, kept at the first connection (null: none yet)
   sshHostKey: string | null;
   hostWatchDir: string | null; // the watch folder as that machine sees it
+  hostSeriesDir: string | null; // the series folder, as that machine sees it
   releaseDir: string | null;
   releaseTag: string | null;
   trackerCommand: string | null;
@@ -277,7 +283,7 @@ export interface Server {
 }
 
 export interface LocalFolder {
-  key: 'watch' | 'downloads' | 'data' | 'logs';
+  key: 'watch' | 'series' | 'downloads' | 'data' | 'logs';
   label: string;
   path: string;
 }
@@ -687,6 +693,8 @@ interface AppState {
   /** Grows each time the release plan changes on the server: the Plan page reads it again (issue #206) */
   planTick: number;
   bumpPlan: () => void;
+  seriesTick: number;
+  bumpSeries: () => void;
 
   loadUploads: () => Promise<void>;
   loadServers: () => Promise<void>;
@@ -742,6 +750,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mergeStatus: null,
   publishStatus: null,
   planTick: 0,
+  seriesTick: 0,
 
   loadUploads: async () => {
     const { data } = await uploadsApi.listUploads({ limit: UPLOADS_LIMIT });
@@ -956,6 +965,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setPublishStatus: (status) => set({ publishStatus: status }),
   bumpPlan: () => set((s) => ({ planTick: s.planTick + 1 })),
+  bumpSeries: () => set((s) => ({ seriesTick: s.seriesTick + 1 })),
 
   // A late progress event must not bring back an analysis that has ended
   applyMergeProgress: (id, phase, progress) =>
