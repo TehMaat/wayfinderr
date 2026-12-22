@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.81.1] - 2026-12-22
+
+### Fixed
+
+- **Uploads**: the page of an old upload, opened from its address or reloaded, could say *Upload not found* although it was there: it no longer disappears when the list of the newest uploads arrives after it (#247).
+
 ## [0.81.0] - 2026-12-22
 
 ### New

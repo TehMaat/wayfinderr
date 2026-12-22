@@ -3,6 +3,7 @@ import type { ServerType } from './server-types';
 import type { Explanation } from './explain';
 import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi } from './api';
 import { publishApi, type PublishStatus } from './publish';
+import { mergeUploadList, putUpload } from './upload-list';
 
 // HELD: kept for a merge (MERGE_ENABLED), uploaded only when released by hand
 // MERGED: an input of a merge, done through the merged file
@@ -772,12 +773,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   loadUploads: async () => {
     const { data } = await uploadsApi.listUploads({ limit: UPLOADS_LIMIT });
-    // The list has no tracker output: keep what an upload page fetched
-    const logs = new Map(get().uploads.filter((u) => u.releaseLog !== undefined).map((u) => [u.id, u.releaseLog]));
-    set({
-      uploads: ((data.uploads ?? []) as Upload[]).map((u) => (logs.has(u.id) ? { ...u, releaseLog: logs.get(u.id) } : u)),
-      uploadsLoaded: true,
-    });
+    const read = (data.uploads ?? []) as Upload[];
+    set((state) => ({ uploads: mergeUploadList(state.uploads, read, data.total ?? read.length), uploadsLoaded: true }));
   },
 
   // Server config first (fast), then the space info (calls the Ultra.cc API)
@@ -865,11 +862,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const { data } = await uploadsApi.getUpload(id);
       set((state) => {
-        const exists = state.uploads.some((u) => u.id === id);
         const transfers = { ...state.transfers };
         if (data.status !== 'UPLOADING') delete transfers[id];
         return {
-          uploads: exists ? state.uploads.map((u) => (u.id === id ? data : u)) : [data, ...state.uploads],
+          uploads: putUpload(state.uploads, data),
           transfers,
         };
       });
