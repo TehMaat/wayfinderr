@@ -296,7 +296,14 @@ export function WebhookPanel() {
     try {
       const { data } = await publishApi.testWebhook();
       if (data.ok) toast.success(t('Webhook answered'), { description: `HTTP ${data.status}` });
-      else toast.error(t('Webhook failed'), { description: tr(data.error) });
+      else
+        toast.error(t('Webhook failed'), {
+          // the test sends a made-up film: a service that checks its ids may refuse it (issue #233)
+          description:
+            data.status >= 400 && data.status < 500
+              ? `${tr(data.error)} · ${t('The test sends a made-up film: a service that checks its TMDB or IMDb id may refuse it.')}`
+              : tr(data.error),
+        });
     } catch (err) {
       toast.error(t('Webhook failed'), { description: errorMessage(err) });
     } finally {

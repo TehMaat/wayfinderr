@@ -1,7 +1,8 @@
 // The plan's webhook (issue #218): the placeholders, the checks, the calls and their tries
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PlanWebhook, requestOf, WebhookConfig } from './webhook.js';
+import logger from '../../config/logger.js';
+import { answerOf, PlanWebhook, requestOf, WebhookConfig } from './webhook.js';
 import {
   checkBody,
   checkHeaders,
@@ -157,4 +158,37 @@ test('webhook: one call per film, in order, and none without an address', async 
   await none.idle();
   assert.equal(off.calls.length, 0);
   assert.deepEqual(await none.test(), { ok: false, status: 0, error: 'Set the webhook address first' });
+});
+
+test('webhook: a refused call says why, with the start of the answer on one line (issue #233)', async () => {
+  const answer = (body: string, status = 422) => (async () => new Response(body, { status })) as unknown as typeof fetch;
+  let r = await new PlanWebhook(async () => cfg, answer('{"detail":\n  "tmdb_id not found"}'), 1000, 0).call(cfg, SAMPLE_VARS);
+  assert.deepEqual(r, { ok: false, status: 422, error: 'HTTP 422: {"detail": "tmdb_id not found"}' });
+
+  r = await new PlanWebhook(async () => cfg, answer('', 404), 1000, 0).call(cfg, SAMPLE_VARS);
+  assert.equal(r.error, 'HTTP 404');
+
+  const long = await answerOf(new Response('x'.repeat(10_000)));
+  assert.equal(long.length, 301);
+  assert.ok(long.endsWith('…'));
+});
+
+test('webhook: the "Test" button goes to the log, with the host only (issue #233)', async (t) => {
+  const info = t.mock.method(logger, 'info', () => undefined);
+  const warn = t.mock.method(logger, 'warn', () => undefined);
+  const secret = { ...cfg, url: 'https://hooks.example.org/in?token=s3cret' };
+  const ok = await new PlanWebhook(async () => secret, fakeFetch([200]).f, 1000, 0).test();
+  assert.equal(ok.ok, true);
+  assert.equal(info.mock.callCount(), 1);
+  const [fields, message] = info.mock.calls[0].arguments as unknown as [Record<string, unknown>, string];
+  assert.equal(message, 'Plan webhook called');
+  assert.deepEqual(fields, { event: 'test', tmdbId: SAMPLE_VARS.tmdb_id, host: 'hooks.example.org', status: 200 });
+
+  const bad = (async () => new Response('missing field', { status: 422 })) as unknown as typeof fetch;
+  await new PlanWebhook(async () => secret, bad, 1000, 0).test();
+  assert.equal(warn.mock.callCount(), 1);
+  const [wf] = warn.mock.calls[0].arguments as unknown as [Record<string, unknown>];
+  assert.equal(wf.error, 'HTTP 422: missing field');
+  assert.ok(!JSON.stringify(warn.mock.calls[0].arguments).includes('s3cret'));
+  mock.restoreAll();
 });
