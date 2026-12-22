@@ -38,7 +38,8 @@ import { labelOf, MAX_TORRENT_FILE, planService } from '../modules/publish/planS
 import { ListNotFoundError, MdbListClient, listPageUrl, parseListUrl } from '../modules/publish/mdblist.js';
 import { publish } from '../modules/publish/service.js';
 import { GapList, ListExistsError, PrismaGapStore, isMediaType } from '../modules/publish/store.js';
-import { SettingsError, readSettings, saveSettings, settingsView } from '../modules/publish/settings.js';
+import { LOGGED_SETTINGS as LOGGED, SettingsError, readSettings, saveSettings, settingsView } from '../modules/publish/settings.js';
+import { changed, changesOf } from '../services/logs/changes.js';
 import { planWebhook } from '../modules/publish/webhook.js';
 
 const router = Router();
@@ -78,7 +79,10 @@ router.get('/settings', requireAdmin, async (req: Request, res: Response) => {
 
 router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
   try {
+    const before = await readSettings(db.client);
     await saveSettings(db.client, (req.body ?? {}) as Record<string, unknown>);
+    const changes = changesOf(before, await readSettings(db.client), LOGGED);
+    if (changed(changes)) logger.info({ changes }, 'Publishing settings changed');
     await publish.reload();
     res.json({ settings: await settingsView(db.client), status: publish.status() });
   } catch (error) {

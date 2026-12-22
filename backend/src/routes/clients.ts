@@ -6,6 +6,7 @@ import { spaceGuard } from '../services/spaceGuard.js';
 import { releaseManager } from '../services/release/index.js';
 import { testRemoteLogin } from '../services/merge/remoteTwin.js';
 import logger from '../config/logger.js';
+import { changed, changesOf, LOGGED_CLIENT as LOGGED } from '../services/logs/changes.js';
 
 const router = Router();
 
@@ -123,6 +124,7 @@ router.post('/', async (req: Request, res: Response) => {
       return;
     }
     const client = await db.createTorrentClient({ ...data, name: String(data.name), url: String(data.url) });
+    logger.info({ clientId: client.id, name: client.name, changes: changesOf(null, client, LOGGED) }, 'Client added');
     spaceGuard.check();
     res.status(201).json(toPublic(client));
   } catch (error) {
@@ -171,6 +173,8 @@ router.put('/:id', async (req: Request, res: Response) => {
       (data.sshHost !== undefined && data.sshHost !== current.sshHost) ||
       (data.sshPort !== undefined && data.sshPort !== current.sshPort);
     const client = await db.updateTorrentClient(req.params.id, moved ? { ...data, sshHostKey: null } : data);
+    const changes = changesOf(current, client, LOGGED);
+    if (changed(changes)) logger.info({ clientId: client.id, name: client.name, changes }, 'Client changed');
     // A new threshold applies right away
     spaceGuard.check();
     res.json(toPublic(client));
@@ -222,7 +226,9 @@ router.delete('/:id', async (req: Request, res: Response) => {
     const client = await db.getTorrentClientById(req.params.id);
     // Torrents paused for low disk space are resumed first
     if (client) await spaceGuard.release(client);
-    res.json(toPublic(await db.deleteTorrentClient(req.params.id)));
+    const deleted = await db.deleteTorrentClient(req.params.id);
+    logger.info({ clientId: deleted.id, name: deleted.name }, 'Client removed');
+    res.json(toPublic(deleted));
   } catch (error) {
     logger.error(error, 'Failed to delete torrent client');
     res.status(500).json({ error: 'Failed to delete torrent client' });

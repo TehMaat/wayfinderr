@@ -8,6 +8,7 @@ import { searchMovies } from '../services/ripper/tmdb.js';
 import { parseVersion } from '../services/release/version.js';
 import { mergeActive } from '../services/merge/index.js';
 import logger from '../config/logger.js';
+import { changed, changesOf } from '../services/logs/changes.js';
 
 const router = Router();
 
@@ -124,7 +125,12 @@ router.put('/exclusions', async (req: Request, res: Response) => {
     return;
   }
   try {
-    res.json(await ripper.setExclusions(changes));
+    const before = await ripper.exclusions();
+    const saved = await ripper.setExclusions(changes);
+    // What changed, for the log (issue #235)
+    const logged = changesOf({ ...before }, { ...(await ripper.exclusions()) });
+    if (changed(logged)) logger.info({ changes: logged }, 'Rip exclusions changed');
+    res.json(saved);
   } catch (error) {
     logger.error(error, 'Failed to save the rip exclusions');
     res.status(500).json({ error: 'Failed to save the rip exclusions' });

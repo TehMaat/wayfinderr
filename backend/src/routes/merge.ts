@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import logger from '../config/logger.js';
+import { changed, changesOf } from '../services/logs/changes.js';
 import { mergeStatus } from '../services/merge/index.js';
 import { MergeError, mergePairs, OutputExistsError } from '../services/merge/pairs.js';
 import { HoldError, manualHolds } from '../services/merge/manual.js';
@@ -65,12 +66,17 @@ router.put('/settings', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'choices must be an object' });
       return;
     }
+    const before = await settings();
     if (inputs !== undefined) await mergePairs.setInputsAfter(inputs);
     if (mergedUpload !== undefined) await mergePairs.setMergedUpload(mergedUpload);
     if (videoCheck !== undefined) await mergePairs.setVideoCheck(videoCheck);
     if (holdAll !== undefined) await manualHolds.setHoldAll(holdAll);
     if (choices !== undefined) await mergePairs.setChoiceSettings(choices);
-    res.json(await settings());
+    const after = await settings();
+    // What changed, for the log (issue #235)
+    const changes = changesOf(before, after);
+    if (changed(changes)) logger.info({ changes }, 'Merge settings changed');
+    res.json(after);
   } catch (error) {
     fail(res, error, 'save the merge settings');
   }

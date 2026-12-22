@@ -609,7 +609,11 @@ One call per film, one after the other, after the film is saved: a webhook that 
 
 ## Logs
 
-What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)). How long they are kept: `LOG_RETENTION_DAYS` and `LOG_MAX_SIZE_MB` ([Configuration](configuration.md#logs)).
+What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)).
+
+Every change to the settings leaves an `info` line with the user who made it and what changed (`changes`): adding, changing or removing a client or a server (`Client changed`, `Server added`…), and saving **Settings** → *Publishing*, *Webhook*, *Merge* and *Rips* (`Publishing settings changed`, `Merge settings changed`, `Rip exclusions changed`). Only the fields that changed, each with its new value; a list shows what was added and removed. A password, a key, a token, the tracker command, the headers and the body of the webhook show only `set`, `changed` or `removed`; the address of the webhook shows only its host. A save that changes nothing writes nothing.
+
+How long they are kept: `LOG_RETENTION_DAYS` and `LOG_MAX_SIZE_MB` ([Configuration](configuration.md#logs)).
 
 ## Look and feel
 

@@ -610,7 +610,11 @@ Una chiamata per film, una dopo l'altra, dopo che il film è salvato: un webhook
 
 ## Log
 
-Cosa hanno fatto Wayfinderr e Dyadrr, tenuto su disco nel volume dei dati (`/app/data/logs`, un file al giorno): il backend, il runner di Dyadrr, e ogni analisi e merge, fase per fase. Filtra per sorgente, livello, testo e giorno, e scarica quello che vedi. La pagina di una coppia mostra le sue righe. Con il merge acceso, il backend dice anche all'avvio se la cartella di pubblicazione delle pubblicazioni locali è montata e quanti film pubblicati in locale ci trova, e perché un film pubblicato in locale resta fuori da **In coppia…** (vedi [Problemi comuni](troubleshooting.md#pulizia-dei-torrent-e-pubblicazione)). Per quanto tempo si tengono: `LOG_RETENTION_DAYS` e `LOG_MAX_SIZE_MB` ([Configurazione](configuration.md#log)).
+Cosa hanno fatto Wayfinderr e Dyadrr, tenuto su disco nel volume dei dati (`/app/data/logs`, un file al giorno): il backend, il runner di Dyadrr, e ogni analisi e merge, fase per fase. Filtra per sorgente, livello, testo e giorno, e scarica quello che vedi. La pagina di una coppia mostra le sue righe. Con il merge acceso, il backend dice anche all'avvio se la cartella di pubblicazione delle pubblicazioni locali è montata e quanti film pubblicati in locale ci trova, e perché un film pubblicato in locale resta fuori da **In coppia…** (vedi [Problemi comuni](troubleshooting.md#pulizia-dei-torrent-e-pubblicazione)).
+
+Ogni modifica alle impostazioni lascia una riga `info` con l'utente che l'ha fatta e cosa è cambiato (`changes`): aggiungere, modificare o togliere un client o un server (`Client changed`, `Server added`…), e salvare **Impostazioni** → *Pubblicazione*, *Webhook*, *Merge* e *Rip* (`Publishing settings changed`, `Merge settings changed`, `Rip exclusions changed`). Solo i campi cambiati, ognuno con il valore nuovo; una lista mostra cosa è stato aggiunto e tolto. Una password, una chiave, un token, il comando del tracker, le intestazioni e il corpo del webhook mostrano solo `set`, `changed` o `removed`; l'indirizzo del webhook mostra solo l'host. Un salvataggio che non cambia niente non scrive niente.
+
+Per quanto tempo si tengono: `LOG_RETENTION_DAYS` e `LOG_MAX_SIZE_MB` ([Configurazione](configuration.md#log)).
 
 ## Aspetto
 
