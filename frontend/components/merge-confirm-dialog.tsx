@@ -12,10 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { MergeTracks } from '@/components/merge-tracks';
 import { InfoHint } from '@/components/ui/info-hint';
 import { Input } from '@/components/ui/input';
 import { mergeApi } from '@/lib/api';
 import { choiceValueHint, choiceValueLabel, fileName, formatMs, MERGE_CHOICES } from '@/lib/merge';
+import { answeredChoices, type MergeTracks as Tracks, type TrackPicks } from '@/lib/merge-tracks';
 import { useAppStore, type MergeInputsAfter, type MergePair } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { t, tn } from '@/lib/i18n';
@@ -38,7 +40,7 @@ const conflictOf = (err: unknown): Existing | null => {
 
 /**
  * The merge, once the analysis passed: the choices it left pending (with what each value
- * does), the merged file's name (the film's usual name), and, when a file with that name
+ * does), the tracks it gets (#253), the merged file's name (the film's usual name), and, when a file with that name
  * is already there, whether to replace it or stop to check.
  */
 export function MergeConfirmDialog({
@@ -50,9 +52,15 @@ export function MergeConfirmDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const pending = (pair.summary?.choices ?? []).filter((c) => c.status === 'pending');
-  const decided = (pair.summary?.choices ?? []).filter((c) => c.status === 'decided');
   const [values, setValues] = useState<Record<string, string>>({});
+  // The tracks of the two files (null: Dyadrr is too old to choose them), and those chosen by hand (#253)
+  const [tracks, setTracks] = useState<Tracks | null>(null);
+  const [picks, setPicks] = useState<TrackPicks>({});
+  // The tracks chosen by hand answer the choices about them
+  const answered = answeredChoices(picks);
+  const choices = (pair.summary?.choices ?? []).filter((c) => !answered.includes(c.name));
+  const pending = choices.filter((c) => c.status === 'pending');
+  const decided = choices.filter((c) => c.status === 'decided');
   const [name, setName] = useState('');
   const [inputsAfter, setInputsAfter] = useState<MergeInputsAfter>('keep');
   const [loading, setLoading] = useState(false);
@@ -62,6 +70,8 @@ export function MergeConfirmDialog({
   useEffect(() => {
     if (!open) return;
     setValues({});
+    setTracks(null);
+    setPicks({});
     setExisting(null);
     setLoading(true);
     mergeApi
@@ -69,6 +79,7 @@ export function MergeConfirmDialog({
       .then(({ data }) => {
         setName(data.outputName);
         setInputsAfter(data.inputsAfter);
+        setTracks(data.tracks ?? null);
         if (data.existsLocally || data.existsOnServer) {
           setExisting({
             fileName: `${data.outputName}.mkv`,
@@ -81,12 +92,19 @@ export function MergeConfirmDialog({
       .finally(() => setLoading(false));
   }, [open, pair.id]);
 
+  const inputs = [pair.fileA, pair.fileB];
+  const roles = pair.summary?.roles;
   const missing = pending.filter((c) => !values[c.name]);
 
   const merge = async (replaceExisting: boolean) => {
     setBusy(true);
     try {
-      await mergeApi.mergePair(pair.id, { choices: values, outputName: name, replaceExisting });
+      await mergeApi.mergePair(pair.id, {
+        choices: Object.fromEntries(Object.entries(values).filter(([choice]) => !answered.includes(choice))),
+        ...(answered.length > 0 ? { tracks: picks } : {}),
+        outputName: name,
+        replaceExisting,
+      });
       await useAppStore.getState().refreshMergePair(pair.id);
       toast.success(t('Merge started'), { description: `${name}.mkv` });
       onOpenChange(false);
@@ -101,7 +119,7 @@ export function MergeConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={tracks ? 'max-w-2xl' : 'max-w-lg'}>
         <DialogHeader>
           <DialogTitle>{t('Merge')}</DialogTitle>
           <DialogDescription>
@@ -165,6 +183,16 @@ export function MergeConfirmDialog({
                   .map((c) => `${MERGE_CHOICES[c.name]?.label ?? c.name}: ${choiceValueLabel(c.name, c.value)}`)
                   .join(' · ')}
               </p>
+            )}
+
+            {tracks && roles && (
+              <MergeTracks
+                tracks={tracks}
+                files={{ reference: inputs[roles.reference], donor: inputs[roles.donor] }}
+                picks={picks}
+                choices={values}
+                onChange={setPicks}
+              />
             )}
 
             <div className="space-y-1.5">

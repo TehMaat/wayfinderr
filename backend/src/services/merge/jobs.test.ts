@@ -109,6 +109,15 @@ test('the merge with marks not analyzed compares only the files with --expect-sc
   assert.deepEqual(lines.slice(3), ['output=watch/Film.mkv', 'expect=watch/p.json', 'expect-scope=inputs', 'common-end=6900000', 'inputs=keep']);
 });
 
+test('the tracks chosen by hand are passed as lists of ids, only when there are some (#253, TehMaat/dyadrr#101)', () => {
+  const job = { command: 'merge' as const, inputs: ['/makemkv-output/A.mkv', '/makemkv-output/B.mkv'] as [string, string], output: '/makemkv-output/Film.mkv' };
+  // Without them nothing new reaches Dyadrr: an image older than 0.41.0 still works
+  assert.ok(!fakeJobs().jobLines(job).some((l) => l.includes('-tracks=')));
+  assert.deepEqual(fakeJobs().jobLines({ ...job, donorTracks: [1, 4], referenceTracks: [1, 3] }).slice(4), ['donor-tracks=1,4', 'reference-tracks=1,3', 'inputs=keep']);
+  // Nothing kept of the better video but the picture
+  assert.deepEqual(fakeJobs().jobLines({ ...job, referenceTracks: [] }).slice(4), ['reference-tracks=none', 'inputs=keep']);
+});
+
 test('a merge job always keeps the inputs: Wayfinderr deletes them itself', () => {
   const lines = fakeJobs().jobLines({
     command: 'merge',

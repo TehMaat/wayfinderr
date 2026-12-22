@@ -174,7 +174,8 @@ router.put('/pairs/:id/marks', async (req: Request, res: Response) => {
   }
 });
 
-// GET the merged file's default name, and whether a file with that name is already there (?name= to check another)
+// GET the merged file's default name, whether a file with that name is already there (?name= to check another),
+// and the tracks of the two files to choose from (#253)
 router.get('/pairs/:id/merge-preview', async (req: Request, res: Response) => {
   try {
     res.json(await mergePairs.mergePreview(req.params.id, req.query.name));
@@ -183,7 +184,8 @@ router.get('/pairs/:id/merge-preview', async (req: Request, res: Response) => {
   }
 });
 
-// POST merge an eligible pair: { choices: { edgeMismatch: "drop" }, outputName?, replaceExisting? }
+// POST merge an eligible pair: { choices: { edgeMismatch: "drop" }, tracks?: { donor?: [1, 4], reference?: [1] },
+// outputName?, replaceExisting? }
 router.post('/pairs/:id/merge', async (req: Request, res: Response) => {
   try {
     res.json(await mergePairs.merge(req.params.id, req.body ?? {}));
