@@ -437,7 +437,7 @@ C'è anche un film **pubblicato in locale**, con l'etichetta *seeding*, quando l
 ![Unisci…: le tracce del file unito](../img/screenshot/it/merge-tracks-dark.png)
 
 - Il video resta sempre, e così almeno una traccia audio italiana. Dal file italiano si prendono solo i sottotitoli PGS e di testo: gli altri (VobSub…) non si possono spuntare.
-- Le tracce aggiunte si spostano come l'italiano, e finiscono dove finisce lui: Dyadrr non controlla la sincronia di ognuna. Non sono mai le predefinite.
+- Le tracce aggiunte si spostano come l'italiano e si tagliano dove si taglia lui. Una che dura più dell'italiano si tiene fino alla fine del film in comune, o del video; con *Tienilo* scelto per la chiusura o per quello che va oltre la fine del video, si tiene anche lì. Dyadrr non controlla la sincronia di ognuna. Non sono mai le predefinite.
 - Scegliere a mano le tracce di un file risponde anche alla sua domanda (*Tracce audio italiane*, *Sottotitoli PGS italiani già nel video migliore*), che non si fa più. Vale solo per quel merge.
 - Serve una coppia analizzata da Dyadrr 0.41.0 o successivo; altrimenti **Tracce** non c'è: aggiorna l'immagine di Dyadrr e analizza di nuovo.
 
