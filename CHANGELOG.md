@@ -14,7 +14,6 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 ### Upgrade notes
 
 - Compose mounts a new folder, `SERIES_DIR` (`./series` by default), as `/series`: take the new `docker-compose.yml`. It must not be inside the watch folder, nor the other way round. To release episodes locally set also the *Series folder* of the client. A migration adds the tables of the series (#243).
-
 ## [0.78.0] - 2026-12-22
 
 ### New
@@ -30,7 +29,6 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 ### New
 
 - **Logs**: every change to the settings leaves a line with the user and what changed: clients and servers added, changed or removed, and the *Publishing*, *Webhook*, *Merge* and *Rips* settings. Only the fields that changed; passwords, keys, tokens, the tracker command and the webhook's headers and body show only that they changed, the webhook's address only its host (#235).
-
 ## [0.76.1] - 2026-12-22
 
 ### Fixed
