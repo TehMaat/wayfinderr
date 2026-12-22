@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-22
+
+### New
+
+- **Merge**: *Merge…* has **Tracks**, where you can choose the audio and subtitle tracks of the merged file after the analysis: add others from the Italian file (a commentary, English subtitles…) or leave some of the better video out. Left closed, the choice is the automatic one as before (#253).
+
+### Upgrade notes
+
+- Choosing the tracks needs Dyadrr 0.41.0 or later: update its image too (`docker compose pull dyadrr`), then analyze again the pairs already analyzed (#253).
+
 ## [0.84.0] - 2026-12-22
 
 ### New

@@ -635,7 +635,7 @@ export interface MergePair {
   summary: MergeSummary | null;
   // The merge
   outputPath: string | null;
-  mergeChoices: Record<string, string> | null;
+  mergeChoices: (Record<string, unknown> & { donorTracks?: number[]; referenceTracks?: number[] }) | null;
   mergeReasonCode: string | null; // the last merge stopped or failed (the pair is eligible again)
   mergeReasonMessage: string | null;
   inputsAfter: MergeInputsAfter | null;

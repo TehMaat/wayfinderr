@@ -53,6 +53,8 @@ export interface DyadrrJob extends DyadrrChoices {
   creditsStartMs?: number; // --credits-start (Dyadrr 0.35.0 or later), on the better video's timeline (#164)
   commonStartMs?: number; // --common-start (Dyadrr 0.36.0 or later): the film in common starts here (#168)
   commonEndMs?: number; // --common-end (Dyadrr 0.36.0 or later): the film in common ends here (#168)
+  donorTracks?: number[]; // merge only: --donor-tracks (Dyadrr 0.41.0 or later), every audio and subtitle track taken (#253)
+  referenceTracks?: number[]; // merge only: --reference-tracks (0.41.0 or later), every one kept; none when empty (#253)
 }
 
 // A folder shared with the Dyadrr container, mounted there as /data/<name>
@@ -228,6 +230,8 @@ export class DyadrrJobs {
       ['credits-start', job.creditsStartMs === undefined ? undefined : String(Math.round(job.creditsStartMs))],
       ['common-start', job.commonStartMs === undefined ? undefined : String(Math.round(job.commonStartMs))],
       ['common-end', job.commonEndMs === undefined ? undefined : String(Math.round(job.commonEndMs))],
+      ['donor-tracks', job.donorTracks?.join(',')],
+      ['reference-tracks', job.referenceTracks && (job.referenceTracks.join(',') || 'none')],
     ];
     for (const [key, value] of values) {
       if (value !== undefined) lines.push(`${key}=${noLineBreak(key, value)}`);

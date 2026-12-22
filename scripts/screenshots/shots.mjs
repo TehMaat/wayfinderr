@@ -461,6 +461,23 @@ export const shots = [
     },
   },
   {
+    // The tracks of the merged file (issue #253): two added from the Italian file, one left out of the better video
+    name: 'merge-tracks',
+    path: '/merge',
+    viewport: { width: 1440, height: 1240 },
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Merge…') }).first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: tx('Tracks') }).click();
+      const [video, italian] = [dialog.getByRole('group').nth(0), dialog.getByRole('group').nth(1)];
+      await video.getByRole('checkbox').nth(1).click();
+      await italian.getByRole('checkbox').nth(1).click();
+      await italian.getByRole('checkbox').nth(5).click();
+      await dialog.getByRole('button', { name: tx('Tracks') }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.waitForTimeout(600);
+    },
+  },
+  {
     // Its report: where the offset comes from, and what the video check found
     name: 'merge-video-report',
     path: '/merge/pairs/demo-video-offset/report',
