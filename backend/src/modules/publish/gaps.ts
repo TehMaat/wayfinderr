@@ -5,7 +5,7 @@
  * groups keep the same JSON shape, so the results imported from bookrr are read as they are.
  */
 import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, LADDER_TYPES, type Ladder, parseLadder, stepOf, typeTier } from './ladder.js';
-import { Quality, releaseGroup, resolutionRank, typeRank } from './release.js';
+import { type EpisodePart, Quality, releaseGroup, resolutionRank, typeRank } from './release.js';
 
 // Kinds of collection
 export const KIND_SERIES = 'series';
@@ -27,7 +27,10 @@ export const STATE_ABSENT = 'absent'; // not on the tracker at all
 export const STATE_BANNED = 'banned';
 /** In the view by part: on the tracker, only below the minimum quality. */
 export const PART_BELOW = 'below';
-/** In the view by part, for a series of a list of series: on the tracker, only some of its seasons (issue #229). */
+/**
+ * On the tracker, only some of it: of the seasons of a series of a list of series (issue #229), or
+ * of the episodes of a season (issue #252; also in a cell of the grid, in this quality).
+ */
 export const PART_PARTIAL = 'partial';
 
 // Choices of the user on a cell or a part
@@ -35,8 +38,10 @@ export const MARK_ACCEPTED = 'accepted'; // a torrent of others is fine
 export const MARK_IGNORED = 'ignored'; // not to be counted
 export const MARK_COMPLETE = 'complete'; // the collection was marked complete
 
-/** The shape of the stored groups: older ones lack the versions of the parts. */
-export const FORMAT = 2;
+/** The shape of the stored groups: older ones lack the single episodes (3), and are checked again soon. */
+export const FORMAT = 3;
+/** The first shape with the versions of the parts: older ones have no view by part. */
+const PARTS_FORMAT = 2;
 
 // Statuses of a collection
 export const STATUS_OK = 'ok';
@@ -90,6 +95,8 @@ export interface Ref {
   url: string;
   quality: string; // label
   mine: boolean;
+  /** The episodes it holds, for a release of single episodes (issue #252); a pack has none. */
+  part?: EpisodePart;
   /** The release group, from the name, set when read. */
   group?: string;
   /** Banned by the user (never for the user's own), set when read. */
@@ -115,6 +122,11 @@ export interface Unit {
   tmdbId?: number;
   /** For a series of a list of series: its seasons out, which the torrents must hold together. */
   seasons?: number[];
+  /**
+   * The episodes out of its seasons, by season (issue #252): only of those the tracker has single
+   * episodes of, which together may hold the season.
+   */
+  aired?: Record<number, number[]>;
   /** Every torrent that holds it, the user's and others', best first. */
   versions: Version[];
   /** Stays the same across checks (see unitId), set when read. */
@@ -125,7 +137,7 @@ export interface Unit {
 export interface Cell {
   unit: number; // Unit.number
   state: string;
-  /** In this quality for mine and available, in the others for other_quality. */
+  /** In this quality for mine, available and partial, in the others for other_quality. */
   torrents: Ref[];
   /** Labels of the qualities it exists in, for other_quality. */
   qualities: string[];
@@ -155,6 +167,8 @@ export interface Part {
   state: string; // mine, available, banned, below, partial, absent
   /** For a series of a list of series: the seasons on the tracker, in any quality. */
   seasons?: number[];
+  /** For a season with single episodes: its episodes out, in any quality, by who has them. */
+  episodes?: { mine: number[]; others: number[]; missing: number[] };
   /** The user's best that reaches the minimum, else the best of others that does, else the best of all. */
   best: Version | null;
   mark: string;
@@ -251,12 +265,31 @@ export interface Item {
   seasons?: Set<number>;
 }
 
-/** Whether these torrents hold, together, every season of a series. */
-const coverAll = (need: number[], have: Iterable<number[] | Set<number> | undefined>) => {
+/** What a torrent holds of a part: the seasons of a series, some episodes, or all of it. */
+interface Held {
+  seasons?: number[] | Set<number>;
+  part?: EpisodePart;
+}
+
+const heldBy = (it: Item): Held => ({ seasons: it.seasons, part: it.ref.part });
+
+/** Whether these torrents hold a season: a pack of it, or together every episode out. */
+const holdSeason = (u: Unit, season: number, have: Held[]) => {
   const got = new Set<number>();
-  for (const h of have) for (const n of h ?? []) got.add(n);
-  return need.every((n) => got.has(n));
+  for (const h of have) {
+    if (h.part) {
+      if (h.part.season === season) for (const n of h.part.episodes) got.add(n);
+    } else if (!h.seasons || (h.seasons instanceof Set ? h.seasons.has(season) : h.seasons.includes(season))) return true;
+  }
+  const aired = u.aired?.[season] ?? [];
+  return aired.length > 0 && aired.every((n) => got.has(n));
 };
+
+/** Whether these torrents hold, together, a whole part: every season of a series, or the season. */
+const coverAll = (u: Unit, have: Held[]) => have.length > 0 && (u.seasons ?? [u.number]).every((n) => holdSeason(u, n, have));
+
+/** Whether a part can be held by several torrents together: a series, or a season with single episodes. */
+const inPieces = (u: Unit) => Boolean(u.seasons || u.aired);
 
 /** better orders qualities by resolution (higher first), then by label. */
 const betterQuality = (a: Quality, b: Quality): number => {
@@ -299,22 +332,25 @@ export const compareVersions = (a: Version, b: Version, ladder?: Ladder): number
 };
 
 /**
- * A cell of a series of a list of series: mine or available when the torrents of this quality hold
- * every season together, in other qualities when the tracker has only some of them or other qualities.
+ * A cell of a series of a list of series, or of a season with single episodes: mine or available when
+ * the torrents of this quality hold every season (or episode) together. When they hold only some, a
+ * season is partial; a series is in other qualities, as when the tracker has only those.
  */
-const seriesCellFor = (u: Unit, q: Quality, items: Item[]): Cell => {
+const piecesCellFor = (u: Unit, q: Quality, items: Item[]): Cell => {
   const c: Cell = { unit: u.number, state: STATE_ABSENT, torrents: [], qualities: [], mark: '', accepted: 0, markQuality: '' };
   const here = items.filter((it) => it.units.has(u.number));
   const mine = here.filter((it) => it.quality.key === q.key && it.ref.mine);
   const same = here.filter((it) => it.quality.key === q.key);
-  const need = u.seasons ?? [];
-  if (mine.length && coverAll(need, mine.map((it) => it.seasons))) {
+  if (coverAll(u, mine.map(heldBy))) {
     c.state = STATE_MINE;
     c.torrents = mine.map((it) => it.ref);
-  } else if (same.length && coverAll(need, same.map((it) => it.seasons))) {
+  } else if (coverAll(u, same.map(heldBy))) {
     c.state = STATE_AVAILABLE;
     c.torrents = same.filter((it) => !it.ref.mine).map((it) => it.ref);
     if (c.torrents.length === 0) c.torrents = same.map((it) => it.ref);
+  } else if (same.length && !u.seasons) {
+    c.state = PART_PARTIAL;
+    c.torrents = same.map((it) => it.ref);
   } else if (here.length) {
     c.state = STATE_OTHER_QUALITY;
     c.torrents = here.map((it) => it.ref);
@@ -371,9 +407,9 @@ export const buildRows = (g: Group, items: Item[]) => {
   for (const q of qualities.values()) {
     const row: Row = { quality: q, cells: [], missing: 0, available: 0, otherQuality: 0, absent: 0, banned: 0, hidden: false };
     for (const u of g.units) {
-      const c = u.seasons ? seriesCellFor(u, q, items) : cellFor(u.number, q, items);
+      const c = inPieces(u) ? piecesCellFor(u, q, items) : cellFor(u.number, q, items);
       if (c.state === STATE_AVAILABLE) row.available++;
-      else if (c.state === STATE_OTHER_QUALITY) row.otherQuality++;
+      else if (c.state === STATE_OTHER_QUALITY || c.state === PART_PARTIAL) row.otherQuality++;
       else if (c.state === STATE_ABSENT) row.absent++;
       if (c.state !== STATE_MINE) row.missing++;
       row.cells.push(c);
@@ -507,26 +543,45 @@ const partOf = (u: Unit, t: Threshold, ladder: Ladder): Part => {
   return p;
 };
 
+/** The episodes out of a season by who has them, in any quality. */
+const episodesOfPart = (u: Unit): Part['episodes'] => {
+  const aired = u.aired?.[u.number] ?? [];
+  const by = (vs: Version[]) => aired.filter((n) => vs.some((v) => !v.part || v.part.episodes.includes(n)));
+  const mine = by(u.versions.filter((v) => v.mine));
+  const all = by(u.versions);
+  return { mine, others: all.filter((n) => !mine.includes(n)), missing: aired.filter((n) => !all.includes(n)) };
+};
+
 /**
- * How a series of a list of series stands against the minimum quality: its torrents must hold every
- * season together. Mine when the user's do, available when others' fill the gaps, banned when only
+ * How a series of a list of series, or a season with single episodes, stands against the minimum
+ * quality: its torrents must hold every season, or episode, together. Mine when the user's do, available when others' fill the gaps, banned when only
  * banned groups do; below when the tracker has every season only below the minimum, partial when it
  * has only some of them.
  */
-const seriesPartOf = (u: Unit, t: Threshold, ladder: Ladder): Part => {
+const piecesPartOf = (u: Unit, t: Threshold, ladder: Ladder): Part => {
   const p: Part = { unit: u.number, state: STATE_ABSENT, best: null, mark: '', accepted: 0, threshold: null };
-  const need = u.seasons ?? [];
   const ok = u.versions.filter((v) => meets(v.q, t, ladder));
   const mine = ok.filter((v) => v.mine);
   const clean = ok.filter((v) => v.mine || !v.banned);
-  const first = (vs: Version[]) => (vs.length ? { ...[...vs].sort((a, b) => compareVersions(a, b, ladder))[0] } : null);
-  const got = new Set<number>();
-  for (const v of u.versions) for (const n of v.seasons ?? []) got.add(n);
-  p.seasons = [...got].sort((a, b) => a - b);
-  if (mine.length && coverAll(need, mine.map((v) => v.seasons))) [p.state, p.best] = [STATE_MINE, first(mine)];
-  else if (coverAll(need, clean.map((v) => v.seasons)) && clean.length) [p.state, p.best] = [STATE_AVAILABLE, first(clean.filter((v) => !v.mine)) ?? first(clean)];
-  else if (coverAll(need, ok.map((v) => v.seasons)) && ok.length) [p.state, p.best] = [STATE_BANNED, first(ok.filter((v) => v.banned)) ?? first(ok)];
-  else if (u.versions.length && coverAll(need, u.versions.map((v) => v.seasons))) [p.state, p.best] = [PART_BELOW, first(u.versions)];
+  // A pack says more of the part than one of its episodes
+  const first = (vs: Version[]) => {
+    const packs = vs.filter((v) => !v.part);
+    const [best] = [...(packs.length ? packs : vs)].sort((a, b) => compareVersions(a, b, ladder));
+    return best ? { ...best } : null;
+  };
+  if (u.seasons) {
+    const got = new Set(u.seasons.filter((n) => holdSeason(u, n, u.versions)));
+    for (const v of u.versions) for (const n of v.seasons ?? []) got.add(n);
+    p.seasons = [...got].sort((a, b) => a - b);
+  } else p.episodes = episodesOfPart(u);
+  if (coverAll(u, mine)) [p.state, p.best] = [STATE_MINE, first(mine)];
+  else if (coverAll(u, clean)) [p.state, p.best] = [STATE_AVAILABLE, first(clean.filter((v) => !v.mine)) ?? first(clean)];
+  else if (coverAll(u, ok)) [p.state, p.best] = [STATE_BANNED, first(ok.filter((v) => v.banned)) ?? first(ok)];
+  else if (coverAll(u, u.versions)) {
+    // Of a season the user's own is shown, as without episodes
+    const own = u.seasons ? [] : u.versions.filter((v) => v.mine);
+    [p.state, p.best] = [PART_BELOW, first(coverAll(u, own) ? own : u.versions)];
+  }
   else if (u.versions.length) [p.state, p.best] = [PART_PARTIAL, first(u.versions)];
   return p;
 };
@@ -603,6 +658,7 @@ export const apply = (
   g.units ??= [];
   for (const r of g.mine) tag(banned, r);
   const ids = new Map<number, number>();
+  const byNumber = new Map(g.units.map((u) => [u.number, u]));
   for (const u of g.units) {
     u.id = unitId(u);
     ids.set(u.number, u.id);
@@ -634,12 +690,17 @@ export const apply = (
       c.qualities ??= [];
       [c.mark, c.accepted, c.markQuality] = ['', 0, ''];
       for (const t of c.torrents) tag(banned, t);
-      if (c.state === STATE_AVAILABLE || c.state === STATE_BANNED) c.state = onlyBanned(c.torrents) ? STATE_BANNED : STATE_AVAILABLE;
+      if (c.state === STATE_AVAILABLE || c.state === STATE_BANNED) {
+        // Held by several torrents together: without the banned ones it must still be whole
+        const u = byNumber.get(c.unit);
+        const clean = u && inPieces(u) ? u.versions.filter((v) => v.q.key === r.quality.key && (v.mine || !v.banned)) : null;
+        c.state = (clean ? !coverAll(u!, clean) : onlyBanned(c.torrents)) ? STATE_BANNED : STATE_AVAILABLE;
+      }
       if (c.state === STATE_MINE) continue;
       [c.mark, c.accepted, c.markQuality] = markOf(r.quality.key, ids.get(c.unit) ?? 0, c.torrents);
       if (c.mark) continue;
       if (c.state === STATE_AVAILABLE) r.available++;
-      else if (c.state === STATE_OTHER_QUALITY) r.otherQuality++;
+      else if (c.state === STATE_OTHER_QUALITY || c.state === PART_PARTIAL) r.otherQuality++;
       else if (c.state === STATE_ABSENT) r.absent++;
       else if (c.state === STATE_BANNED) r.banned++;
       if (c.state !== STATE_AVAILABLE || !prefs.othersCount) r.missing++;
@@ -654,7 +715,7 @@ export const apply = (
   }
 
   g.partTotals = zeroTotals();
-  g.stale = g.status === STATUS_OK && (g.format ?? 0) < FORMAT;
+  g.stale = g.status === STATUS_OK && (g.format ?? 0) < PARTS_FORMAT;
   if (g.stale || g.status !== STATUS_OK) {
     g.parts = null;
     return;
@@ -665,7 +726,7 @@ export const apply = (
     const t = own ?? g.threshold;
     u.versions.sort((a, b) => compareVersions(a, b, ladder));
     for (const v of u.versions) v.meets = meets(v.q, t, ladder);
-    const p = u.seasons ? seriesPartOf(u, t, ladder) : partOf(u, t, ladder);
+    const p = inPieces(u) ? piecesPartOf(u, t, ladder) : partOf(u, t, ladder);
     if (own) p.threshold = own;
     if (p.state !== STATE_MINE) [p.mark, p.accepted] = markOf('', u.id, []);
     if (p.state !== STATE_MINE && !p.mark) {

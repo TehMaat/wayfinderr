@@ -14,7 +14,7 @@ import path from 'path';
 import { fromProbe, type ProbeData } from '../../backend/src/services/mediaInfo';
 import { stored } from '../../backend/src/modules/publish/checker';
 import { KIND_LIST, KIND_SAGA, KIND_SERIES, KIND_SERIES_LIST, STATUS_UNVERIFIABLE, buildRows, newGroup, type Group, type Item } from '../../backend/src/modules/publish/gaps';
-import { qualityOf } from '../../backend/src/modules/publish/release';
+import { parseEpisodes, qualityOf } from '../../backend/src/modules/publish/release';
 import { PrismaGapStore, type StoredGroup } from '../../backend/src/modules/publish/store';
 
 // @prisma/client lives in backend/node_modules
@@ -393,7 +393,8 @@ const endingReport = (fileA: string, fileB: string) => {
 const SITE = 'https://tracker.example.invalid';
 
 type DemoTorrent = { id: number; name: string; type: string; resolution: string; mine?: boolean; units: number[]; seasons?: number[] };
-type DemoUnit = { name: string; date: string; tmdbId?: number; seasons?: number[] };
+/** aired: how many episodes of the season are out, when the tracker has them one by one (issue #252). */
+type DemoUnit = { name: string; date: string; tmdbId?: number; seasons?: number[]; aired?: number };
 
 const demoGroup = (
   kind: string,
@@ -411,13 +412,15 @@ const demoGroup = (
     episodes: kind === KIND_SERIES ? 8 : 0,
     tmdbId: u.tmdbId,
     ...(u.seasons ? { seasons: u.seasons } : {}),
+    ...(u.aired ? { aired: { [i + 1]: Array.from({ length: u.aired }, (_, n) => n + 1) } } : {}),
     versions: [],
     id: 0,
   }));
   const items: Item[] = torrents.map((tr) => {
     const quality = qualityOf(tr.name, tr.type, tr.resolution);
+    const part = parseEpisodes(tr.name);
     return {
-      ref: { id: tr.id, name: tr.name, url: `${SITE}/torrents/${tr.id}`, quality: quality.label, mine: !!tr.mine },
+      ref: { id: tr.id, name: tr.name, url: `${SITE}/torrents/${tr.id}`, quality: quality.label, mine: !!tr.mine, ...(part ? { part } : {}) },
       quality,
       units: new Set(tr.units),
       ...(tr.seasons ? { seasons: new Set(tr.seasons) } : {}),
@@ -631,6 +634,21 @@ async function seedPublish() {
         [1, 2].map((n) => ({ name: `Season ${n}`, date: `${2020 + n}-03-1${n}` })),
         [tor('Northwind.Station.S01-S02.1080p.WEB-DL.ITA.ENG-NOVALUX', 'WEB-DL', '1080p', [1, 2], true)],
         { year: '2021', tmdbId: 900800, searchUrl: `${SITE}/torrents?tmdbId=900800` }
+      ),
+      // Uploaded one episode at a time (issue #252): a season whole, one in part, one others complete, one not there
+      demoGroup(
+        KIND_SERIES,
+        'tmdb:900900',
+        'The Tin Orchard',
+        [6, 8, 4, 0].map((aired, i) => ({ name: `Season ${i + 1}`, date: `${2021 + i}-01-1${i + 1}`, aired })),
+        [
+          ...[1, 2, 3, 4, 5, 6].map((n) => tor(`The.Tin.Orchard.S01E0${n}.1080p.WEB-DL.DDP5.1.ITA.ENG-NOVALUX`, 'WEB-DL', '1080p', [1], true)),
+          ...[1, 2, 3].map((n) => tor(`The.Tin.Orchard.S02E0${n}.1080p.WEB-DL.DDP5.1.ITA.ENG-NOVALUX`, 'WEB-DL', '1080p', [2], true)),
+          tor('The.Tin.Orchard.S02E05.1080p.WEB-DL.DDP5.1.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [2]),
+          ...[1, 2].map((n) => tor(`The.Tin.Orchard.S03E0${n}.1080p.WEB-DL.DDP5.1.ITA.ENG-NOVALUX`, 'WEB-DL', '1080p', [3], true)),
+          tor('The.Tin.Orchard.S03E03-E04.1080p.WEB-DL.DDP5.1.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [3]),
+        ],
+        { year: '2021', tmdbId: 900900, searchUrl: `${SITE}/torrents?tmdbId=900900` }
       ),
     ],
     at

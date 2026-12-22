@@ -27,6 +27,10 @@ const seasonWordRe = new RegExp(
   'd'
 );
 const episodeRe = new RegExp(`${PRE}s\\d{1,2}[ .]?e\\d{1,3}`);
+// "S01E02", "S01E01E02", "S01E01-E03", "S01E01-03", "S01E01-S01E03"; the rest is read by parseEpisodes
+const episodesRe = new RegExp(
+  `${PRE}s(\\d{1,2})[ .]?e(\\d{1,4})(?!\\d)((?:[ .]?[-–]?[ .]?(?:s\\d{1,2}[ .]?)?e\\d{1,4}(?!\\d)|[-–]\\d{1,3}(?![a-z0-9]))*)`
+);
 const completeRe = rx('complete|completa|completo|integrale');
 const yearInNameRe = new RegExp(`${PRE}((?:19|20)\\d\\d)(?:$|[^a-z0-9])`, 'd');
 const resolutionRe = new RegExp(`${PRE}(2160|1080|720|576|480)[pi](?:$|[^a-z0-9])`, 'd');
@@ -158,8 +162,10 @@ const MAX_PACK_SEASONS = 60;
  */
 const parsePack = (s: string, mark: (loc: Loc) => void): Pack => {
   const p: Pack = { seasons: [], complete: false, episode: false };
-  if (episodeRe.test(s)) {
+  const e = episodeRe.exec(s);
+  if (e) {
     p.episode = true;
+    mark([e.index, 0, -1, -1]); // also "S01E01E02", which the season of the name does not read
     return p;
   }
   const seen = new Set<number>();
@@ -186,6 +192,34 @@ const parsePack = (s: string, mark: (loc: Loc) => void): Pack => {
   return p;
 };
 
+/** The episodes of a season a release holds. */
+export interface EpisodePart {
+  season: number;
+  episodes: number[]; // in order, without repeats
+}
+
+/** Keeps a typo ("S01E01-E999") from becoming a whole season. */
+const MAX_EPISODES = 50;
+
+const episodesOf = (s: string): EpisodePart | null => {
+  const m = episodesRe.exec(s);
+  if (!m) return null;
+  const season = Number(m[1]);
+  let last = Number(m[2]);
+  const found = new Set([last]);
+  for (const [, dash, other, n] of m[3].matchAll(/([-–])?[ .]?(?:s(\d{1,2})[ .]?)?e?(\d{1,4})/g)) {
+    if (other !== undefined && Number(other) !== season) break;
+    const to = Number(n);
+    if (dash && to > last && to - last <= MAX_EPISODES) for (let i = last + 1; i < to; i++) found.add(i);
+    found.add(to);
+    last = to;
+  }
+  return { season, episodes: [...found].sort((a, b) => a - b) };
+};
+
+/** The episodes a release name holds (issue #252): "S01E02", "S01E01E02", "S01E01-E03"; null for packs and films. */
+export const parseEpisodes = (name: string): EpisodePart | null => episodesOf(name.toLowerCase());
+
 export const parseRelease = (name: string): ParsedRelease => {
   let s = name.trim().toLowerCase();
   if (s.endsWith('.torrent')) s = s.slice(0, -'.torrent'.length);
@@ -207,6 +241,8 @@ export const parseRelease = (name: string): ParsedRelease => {
     mark([loc[0] - 1, 0, -1, -1]); // the "s" before the number
   }
   r.pack = parsePack(s, mark);
+  const eps = r.pack.episode ? episodesOf(s) : null;
+  if (eps) r.season = `s${eps.season}${eps.episodes.map((n) => `e${n}`).join('')}`;
   if (!r.pack.episode && r.pack.seasons.length > 1) r.season = packString(r.pack);
   // A year at the very start is part of the title ("2012", "1917")
   for (const m of findAll(yearInNameRe, s)) {

@@ -470,9 +470,9 @@ Non sta su nessun gradino della [scaletta delle qualità](usage.md#scaletta-dell
 
 Il suo torrent sul tracker non ha un id TMDB (né un id TVDB o IMDb che porti a uno), o TMDB non lo conosce: il motivo è lì accanto. Correggi gli id sul tracker e aspetta il prossimo controllo.
 
-### Una serie di una collezione è *Solo alcune stagioni*, ma ogni stagione è sul tracker
+### Una serie è *Solo alcune stagioni*, o una stagione *Solo alcuni episodi*, ma sul tracker c'è tutto
 
-Una serie di una collezione di serie c'è quando i suoi pack di stagione, insieme, contengono ogni stagione uscita su TMDB. Un pack si legge dal nome: `S01`, `S01-S03`, `Season 2`; un pack `Complete` contiene le stagioni uscite quando è stato caricato, non quelle venute dopo. Un singolo episodio, o un nome senza la stagione, non conta. Apri la serie: accanto a ogni torrent ci sono le stagioni che contiene.
+Una serie di una collezione di serie c'è quando i suoi pack di stagione e i suoi episodi, insieme, contengono ogni stagione uscita su TMDB; una stagione senza pack, quando i suoi episodi sono tutti quelli usciti su TMDB. Un pack si legge dal nome: `S01`, `S01-S03`, `Season 2`; un pack `Complete` contiene le stagioni uscite quando è stato caricato, non quelle venute dopo. Gli episodi si leggono come `S01E02`, `S01E01E02` o `S01E01-E03`, con i numeri di TMDB: una stagione numerata in un altro modo sul tracker resta a metà. Un nome senza la stagione (solo la data, o `E12`) non conta, e nemmeno gli speciali (`S00`). Apri la parte per vedere i suoi torrent.
 
 ### Una lista che seguo non ha serie, o non ha film
 

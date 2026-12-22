@@ -1,0 +1,11 @@
+/** Episodes in few words: "E01–E03, E05". */
+export const episodeRanges = (episodes: number[]): string => {
+  const name = (n: number) => `E${String(n).padStart(2, '0')}`;
+  const runs: [number, number][] = [];
+  for (const n of episodes) {
+    const last = runs[runs.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs.map(([a, b]) => (a === b ? name(a) : `${name(a)}${b === a + 1 ? ', ' : '–'}${name(b)}`)).join(', ');
+};

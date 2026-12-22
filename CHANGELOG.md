@@ -4,6 +4,20 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-12-22
+
+### New
+
+- **Missing**: single episodes count too, not only season packs. A season is complete with a pack or with every episode out one by one, also in the collections of series; one of which the tracker has only some is *Some episodes only*, and says which are yours, which others uploaded and which are missing. A series you uploaded only episodes of now shows up (#252).
+
+### Fixed
+
+- **Missing**, by quality: a series of a collection that is whole only with the seasons of a banned group is *Banned groups only*, no longer *By others* (#252).
+
+### Upgrade notes
+
+- The missing films and series are checked again about ten minutes after the start, and the episodes show from then. The first check asks TMDB for the seasons with single episodes, so it may take a little longer. Series you uploaded only an episode or two of now show up among the missing: hide those you do not follow (#252).
+
 ## [0.83.0] - 2026-12-22
 
 ### New

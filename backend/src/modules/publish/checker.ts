@@ -22,7 +22,7 @@ import {
 } from './gaps.js';
 import { withRetry } from './http.js';
 import { ListNotFoundError, MdbListClient, imdbNumber, listPageUrl } from './mdblist.js';
-import { Quality, episodic, isMovie, movieCategory, parseSeasonPack, qualityOf, releaseTitle, SeasonPack } from './release.js';
+import { type EpisodePart, Quality, episodic, isMovie, movieCategory, parseEpisodes, parseSeasonPack, qualityOf, releaseTitle, SeasonPack } from './release.js';
 import { GapList, GapStore, StoredGroup, listKey, nowIso } from './store.js';
 import { Movie, Part, TmdbClient, TmdbNotFoundError, outOn, yearOf } from './tmdb.js';
 import { TrackerTorrent, Unit3dClient } from './unit3d.js';
@@ -104,26 +104,39 @@ const orNull = async <T>(f: () => Promise<T>): Promise<T | null> => {
 
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** An upload of the user that is a season pack or a pack of several seasons. */
-interface SeriesUpload extends TrackerUpload {
-  pack: SeasonPack;
+/** What a release of a series holds: whole seasons, or some episodes of one (issue #252). */
+interface SeriesHeld {
+  pack: SeasonPack | null;
+  part?: EpisodePart;
 }
+
+/** An upload of the user that is a pack of a series, or some of its episodes. */
+type SeriesUpload = TrackerUpload & SeriesHeld;
+
+/** What a name says it holds of a series; null when it names no season. Specials do not count. */
+const heldOf = (name: string): SeriesHeld | null => {
+  const pack = parseSeasonPack(name);
+  if (pack) return { pack };
+  const part = parseEpisodes(name);
+  return part && part.season > 0 ? { pack: null, part } : null;
+};
 
 /** An upload of the user that is a film, with the film on TMDB. */
 interface MovieUpload extends TrackerUpload {
   movie: Pick<Movie, 'id' | 'title' | 'release_date'>;
 }
 
-/** A pack of a series: it names its seasons, or says "Complete" in a category of series or with a TVDB id. */
-export const seriesPack = (u: TrackerUpload): SeriesUpload | null => {
-  const p = parseSeasonPack(u.name);
-  if (!p) return null;
-  if (p.seasons.length === 0 && u.tvdbId === 0 && !TV_CATEGORY.test(u.category)) return null;
-  return { ...u, pack: p };
+/** A release of a series: it names its seasons or its episodes, or says "Complete" in a category of series or with a TVDB id. */
+const seriesUpload = (u: TrackerUpload): SeriesUpload | null => {
+  const h = heldOf(u.name);
+  if (!h) return null;
+  if (h.pack?.seasons.length === 0 && u.tvdbId === 0 && !TV_CATEGORY.test(u.category)) return null;
+  return { ...u, ...h };
 };
 
-/** The seasons a pack holds among those of the series. A "Complete" pack holds those already out when it was uploaded. */
-const covered = (p: SeasonPack, createdAt: string, units: Unit[]): Set<number> => {
+/** The seasons a release holds some of, among those of the series: those of a pack, or the one of its episodes. A "Complete" pack holds those already out when it was uploaded. */
+const covered = ({ pack: p, part }: SeriesHeld, createdAt: string, units: Unit[]): Set<number> => {
+  if (!p) return new Set(part ? [part.season] : []);
   if (p.complete) {
     const day = createdAt.length >= 10 ? createdAt.slice(0, 10) : '';
     return new Set(units.filter((u) => day === '' || u.airDate <= day).map((u) => u.number));
@@ -181,6 +194,8 @@ export class Checker {
   /** During a check: the TMDB ids of the IMDb ids asked, and the user's uploads (read once). */
   private imdb = new Map<number, number>();
   private uploadsCache: Promise<TrackerUpload[]> | null = null;
+  /** During a check: the episodes out of the seasons asked, by "series/season". */
+  private airedCache = new Map<string, number[]>();
   private username = '';
   /** The kinds to check when woken. */
   private pending: Set<string> | null = null;
@@ -318,6 +333,7 @@ export class Checker {
   private async checkNow(signal: AbortSignal, kinds: Set<string> | null) {
     this.update((s) => Object.assign(s, { running: true, phase: '', done: 0, total: 0 }));
     this.imdb = new Map();
+    this.airedCache = new Map();
     this.uploadsCache = null;
     for (const ch of CHECKS) {
       if (kinds && !kinds.has(ch.kind)) continue;
@@ -394,8 +410,30 @@ export class Checker {
     return this.username;
   }
 
-  private ref(id: number, name: string, link: string, q: Quality, mine: boolean): Ref {
-    return { id, name, url: link || (this.site ? `${this.site}/torrents/${id}` : ''), quality: q.label, mine };
+  private ref(id: number, name: string, link: string, q: Quality, mine: boolean, part?: EpisodePart): Ref {
+    return { id, name, url: link || (this.site ? `${this.site}/torrents/${id}` : ''), quality: q.label, mine, ...(part ? { part } : {}) };
+  }
+
+  /** The episodes out of these seasons of a series, which single episodes must hold together; undefined for no season. */
+  private async aired(id: number, seasons: Iterable<number>, signal: AbortSignal): Promise<Record<number, number[]> | undefined> {
+    const today = ymd(this.now());
+    const out: Record<number, number[]> = {};
+    for (const season of new Set(seasons)) {
+      const key = `${id}/${season}`;
+      let eps = this.airedCache.get(key);
+      if (!eps) {
+        try {
+          const all = (await orNull(() => withRetry(() => this.tmdb.season(id, season, signal), signal))) ?? [];
+          // Without a date on any of them, those it lists
+          eps = (all.some((e) => e.air_date) ? all.filter((e) => outOn(e.air_date, today)) : all).map((e) => e.episode_number);
+        } catch (err) {
+          throw new Error(`season ${season} of series ${id} on TMDB: ${msg(err)}`);
+        }
+        this.airedCache.set(key, eps);
+      }
+      out[season] = eps;
+    }
+    return Object.keys(out).length ? out : undefined;
   }
 
   private mineRef(u: TrackerUpload) {
@@ -405,8 +443,9 @@ export class Checker {
   // Series
 
   /**
-   * For every series the user uploaded at least a season pack of: which seasons are missing in each
-   * quality they uploaded it in, and whether others uploaded them. Episodes are ignored.
+   * For every series the user uploaded a season pack or an episode of: which seasons are missing in
+   * each quality they uploaded it in, and whether others uploaded them. A season is there with a
+   * pack, or with every episode out one by one (issue #252).
    */
   async checkSeries(signal: AbortSignal): Promise<string> {
     const ups = await this.uploads(signal);
@@ -438,7 +477,7 @@ export class Checker {
     return res;
   }
 
-  /** Sorts the user's season packs by series on TMDB, found from the TVDB id when the tracker lacks it; the others go to unknown, with the reason. */
+  /** Sorts the user's season packs and episodes by series on TMDB, found from the TVDB id when the tracker lacks it; the others go to unknown, with the reason. */
   private async mySeries(
     ups: TrackerUpload[],
     signal: AbortSignal,
@@ -447,7 +486,7 @@ export class Checker {
     const byTmdb = new Map<number, SeriesUpload[]>();
     const tvdbCache = new Map<number, number>();
     for (const u of ups) {
-      const su = seriesPack(u);
+      const su = seriesUpload(u);
       if (!su) continue;
       let id = u.tmdbId;
       if (id === 0 && u.tvdbId !== 0) {
@@ -473,7 +512,7 @@ export class Checker {
     return byTmdb;
   }
 
-  /** One series: its seasons on TMDB, its packs on the tracker. */
+  /** One series: its seasons on TMDB, its packs and episodes on the tracker. */
   private async series(id: number, mine: SeriesUpload[], signal: AbortSignal): Promise<Group> {
     const g = newGroup({
       kind: KIND_SERIES,
@@ -538,16 +577,20 @@ export class Checker {
       seen.add(t.id);
       const isMine = myIds.has(t.id);
       if (!isMine && cats.size > 0 && !cats.has(t.category.trim().toLowerCase())) continue;
-      const p = parseSeasonPack(t.name);
-      if (!p) continue; // an episode, or no season in the name
+      const h = heldOf(t.name);
+      if (!h) continue; // no season in the name
       const q = qualityOf(t.name, t.type, t.resolution, t.mediaInfo);
-      items.push({ ref: this.ref(t.id, t.name, t.detailsLink, q, isMine), quality: q, units: covered(p, t.createdAt, g.units) });
+      items.push({ ref: this.ref(t.id, t.name, t.detailsLink, q, isMine, h.part), quality: q, units: covered(h, t.createdAt, g.units) });
     }
     // The user's uploads the search did not return (just uploaded, or a different TMDB id on the tracker)
     for (const u of mine) {
       if (seen.has(u.id)) continue;
       const q = qualityOf(u.name, u.type, u.resolution);
-      items.push({ ref: this.ref(u.id, u.name, u.detailsLink, q, true), quality: q, units: covered(u.pack, u.createdAt, g.units) });
+      items.push({ ref: this.ref(u.id, u.name, u.detailsLink, q, true, u.part), quality: q, units: covered(u, u.createdAt, g.units) });
+    }
+    for (const u of g.units) {
+      const aired = await this.aired(id, items.some((it) => it.ref.part?.season === u.number) ? [u.number] : [], signal);
+      if (aired) u.aired = aired;
     }
     fillMineQuality(g, items);
     buildRows(g, items);
@@ -887,7 +930,7 @@ export class Checker {
 
   /**
    * For every list of series the user follows: which series are missing, a series counting as there
-   * when the season packs of a quality hold every season out. A list is shown even if the user has
+   * when the season packs and the episodes of a quality hold every season out. A list is shown even if the user has
    * none of its series. Without an MDBList key the lists are not checked.
    */
   async checkSeriesLists(signal: AbortSignal): Promise<string> {
@@ -920,7 +963,7 @@ export class Checker {
     return res;
   }
 
-  /** One list of series: its series on MDBList and TMDB, their season packs on the tracker. */
+  /** One list of series: its series on MDBList and TMDB, their season packs and episodes on the tracker. */
   private async seriesList(
     l: GapList,
     mine: Map<number, SeriesUpload[]>,
@@ -999,17 +1042,20 @@ export class Checker {
         const isMine = myIds.has(t.id);
         // TMDB numbers films and series separately: only series count
         if (!isMine && movieCategory(t.category)) continue;
-        const p = parseSeasonPack(t.name);
-        if (!p) continue; // an episode, or no season in the name
+        const h = heldOf(t.name);
+        if (!h) continue; // no season in the name
         const q = qualityOf(t.name, t.type, t.resolution, t.mediaInfo);
-        items2.push({ ref: this.ref(t.id, t.name, t.detailsLink, q, isMine), quality: q, units: new Set([u.number]), seasons: seasonsOf(p, t.createdAt, seasonDates.get(u.number)!) });
+        items2.push({ ref: this.ref(t.id, t.name, t.detailsLink, q, isMine, h.part), quality: q, units: new Set([u.number]), seasons: h.pack ? seasonsOf(h.pack, t.createdAt, seasonDates.get(u.number)!) : undefined });
       }
       // The user's uploads the search did not return
       for (const x of ups) {
         if (seenT.has(x.id)) continue;
         const q = qualityOf(x.name, x.type, x.resolution);
-        items2.push({ ref: this.ref(x.id, x.name, x.detailsLink, q, true), quality: q, units: new Set([u.number]), seasons: seasonsOf(x.pack, x.createdAt, seasonDates.get(u.number)!) });
+        items2.push({ ref: this.ref(x.id, x.name, x.detailsLink, q, true, x.part), quality: q, units: new Set([u.number]), seasons: x.pack ? seasonsOf(x.pack, x.createdAt, seasonDates.get(u.number)!) : undefined });
       }
+      const inParts = items2.filter((it) => it.units.has(u.number) && it.ref.part).map((it) => it.ref.part!.season);
+      const aired = await this.aired(u.tmdbId!, inParts.filter((n) => u.seasons!.includes(n)), signal);
+      if (aired) u.aired = aired;
     }
     fillMineQuality(g, items2);
     buildRows(g, items2);

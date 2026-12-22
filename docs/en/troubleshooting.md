@@ -451,9 +451,9 @@ Its torrent on the tracker has no TMDB id (and no TVDB or IMDb id that leads to 
 
 It is on no step of the [ladder of the qualities](usage.md#ladder-of-the-qualities): by default the films count only 2160p and 1080p Remux and WEB-DL, the series only 2160p and 1080p WEB-DL, so a 720p does not count: add its step (for example `720p WEB-DL`) in **Settings** → **Publishing** or to `QUALITY_LADDER_MOVIES` or `QUALITY_LADDER_SERIES`. An Encode, a WEBRip or an HDTV never counts: only Remux and WEB-DL are acceptable. A ladder that cannot be read is said in the log at the start ("is not a ladder of qualities"), and the default one is used.
 
-### A series of a collection is *Some seasons only*, but every season is on the tracker
+### A series is *Some seasons only*, or a season *Some episodes only*, but it is all on the tracker
 
-A series of a collection of series counts as there when its season packs, together, hold every season out on TMDB. A pack is read by its name: `S01`, `S01-S03`, `Season 2`; a `Complete` pack holds the seasons out when it was uploaded, not those that came after. A single episode, or a name without the season, does not count. Open the series: next to each torrent are the seasons it holds.
+A series of a collection of series counts as there when its season packs and episodes, together, hold every season out on TMDB; a season without a pack, when its episodes hold every one out on TMDB. A pack is read by its name: `S01`, `S01-S03`, `Season 2`; a `Complete` pack holds the seasons out when it was uploaded, not those that came after. Episodes are read as `S01E02`, `S01E01E02` or `S01E01-E03`, with the numbers of TMDB: a season numbered another way on the tracker stays in part. A name without the season (only the date, or `E12`) does not count, nor do the specials (`S00`). Open the part to see its torrents.
 
 ### A list I follow has no series, or no films
 

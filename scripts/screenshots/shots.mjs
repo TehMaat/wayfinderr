@@ -157,6 +157,17 @@ export const shots = [
     },
   },
   {
+    // A series uploaded one episode at a time (issue #252): the season in part opened on its torrents
+    name: 'publish-missing-episodes',
+    path: '/publish/missing?tab=series',
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: /The Tin Orchard/ }).first().click();
+      await page.getByRole('button', { name: startsWith(tx('Some episodes only')) }).click();
+      await page.getByRole('list', { name: tx('On the tracker') }).waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
     // The series half of the page, on a list of series (issue #229)
     name: 'publish-missing-series-lists',
     path: '/publish/missing?tab=series-lists',

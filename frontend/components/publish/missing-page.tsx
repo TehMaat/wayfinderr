@@ -76,6 +76,7 @@ import {
   type Unit,
   type Version,
 } from '@/lib/publish';
+import { episodeRanges } from '@/lib/episodes';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, timeAgo } from '@/lib/utils';
 import { t, tk, tn, tr, tx } from '@/lib/i18n';
@@ -101,10 +102,14 @@ const PART_LOOK: Record<PartState, Look> = {
   absent: { label: tk('Absent'), hint: tk('No release on the tracker'), badge: 'outline', bar: 'border border-dashed border-muted-foreground/60' },
 };
 
+/** A season of which the tracker has only some episodes (issue #252). */
+const EPISODES_LOOK: Look = { label: tk('Some episodes only'), hint: tk('On the tracker, but only some of its episodes'), badge: 'warning', bar: 'bg-warning/45' };
+
 const CELL_LOOK: Record<CellState, Look> = {
   mine: { label: tk('Mine'), hint: tk('You uploaded it in this quality'), badge: 'success', bar: 'bg-success' },
   available: { label: tk('By others'), hint: tk('Others uploaded it in this quality'), badge: 'info', bar: 'bg-info' },
   other_quality: { label: tk('Other qualities'), hint: tk('On the tracker, only in other qualities'), badge: 'warning', bar: 'bg-warning' },
+  partial: { label: tk('Some episodes only'), hint: tk('In this quality, but only some of its episodes'), badge: 'warning', bar: 'bg-warning/45' },
   banned: { label: tk('Banned groups only'), hint: tk('In this quality only from banned groups'), badge: 'destructive', bar: 'bg-destructive' },
   absent: { label: tk('Absent'), hint: tk('No release on the tracker'), badge: 'outline', bar: 'border border-dashed border-muted-foreground/60' },
 };
@@ -115,7 +120,8 @@ const MARK_LOOK: Record<string, Look> = {
   complete: { label: tk('Complete'), hint: tk('You marked the collection complete'), badge: 'secondary', bar: 'bg-muted-foreground/40' },
 };
 
-const partLook = (p: Pick<Part, 'state' | 'mark'>) => (p.mark ? MARK_LOOK[p.mark] : PART_LOOK[p.state]) ?? PART_LOOK.absent;
+const partLook = (p: Pick<Part, 'state' | 'mark' | 'episodes'>) =>
+  (p.mark ? MARK_LOOK[p.mark] : p.state === 'partial' && p.episodes ? EPISODES_LOOK : PART_LOOK[p.state]) ?? PART_LOOK.absent;
 const cellLook = (c: { state: CellState; mark: string }) => (c.mark ? MARK_LOOK[c.mark] : CELL_LOOK[c.state]) ?? CELL_LOOK.absent;
 
 /** What changes between the series, the sagas and the collections. */
@@ -149,7 +155,7 @@ const KIND_TEXT: Record<Kind, { noun: string; one: string; byPart: string; searc
     one: tk('series'),
     byPart: tk('By season'),
     search: tk('Search a series…'),
-    empty: tk('No series among your uploads: season packs are needed (S01, S01-S05, Complete).'),
+    empty: tk('No series among your uploads: their names must say the season (S01, S01-S05, Complete) or the episode (S01E02).'),
     units: (n) => tn(n, '{n} season', '{n} seasons'),
   },
 };
@@ -205,7 +211,7 @@ function barPieces(g: Group, layout: Layout): { key: string; unit: number; look:
   }
   // By quality: a part counts as its best cell over the rows shown
   const rows = g.rows.filter((r) => !r.hidden);
-  const order: CellState[] = ['mine', 'available', 'other_quality', 'banned', 'absent'];
+  const order: CellState[] = ['mine', 'available', 'partial', 'other_quality', 'banned', 'absent'];
   return g.units.map((u) => {
     const cells = rows.map((r) => r.cells.find((c) => c.unit === u.number)).filter((c): c is Row['cells'][number] => !!c);
     const best = cells.find((c) => c.mark) ?? [...cells].sort((a, b) => order.indexOf(a.state as CellState) - order.indexOf(b.state as CellState))[0];
@@ -346,7 +352,9 @@ function TorrentTable({
               </Button>
             </Tooltip>
           )}
+          {/* A few episodes are not the season: only what holds it whole is accepted */}
           {!r.mine &&
+            (!r.part || r.id === accepted) &&
             onAccept &&
             (r.id === accepted ? (
               <Button variant="ghost" size="sm" className="h-7" onClick={onUnaccept}>
@@ -402,6 +410,16 @@ function TorrentsWait({ failed }: { failed: string }) {
   return failed ? <p className="text-sm text-destructive">{tr(failed)}</p> : <Skeleton className="h-16" />;
 }
 
+/** What the line says of a season on the tracker only in part: which episodes, by who has them, and which are missing. */
+const episodesLine = ({ mine, others, missing }: NonNullable<Part['episodes']>) =>
+  [
+    mine.length > 0 && t('yours {episodes}', { episodes: episodeRanges(mine) }),
+    others.length > 0 && t('others {episodes}', { episodes: episodeRanges(others) }),
+    missing.length > 0 && t('missing {episodes}', { episodes: episodeRanges(missing) }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 /** What the line under a part says: its best version, or why it is missing. */
 function partLine(p: Part, u: Unit) {
   const best = p.best;
@@ -414,10 +432,14 @@ function partLine(p: Part, u: Unit) {
     case 'mine':
       return t('yours: {quality}', { quality: q });
     case 'available':
-      return t('by others: {quality}', { quality: q });
+      // Others fill what is missing of the user's episodes
+      return [t('by others: {quality}', { quality: q }), p.episodes?.mine.length ? t('yours {episodes}', { episodes: episodeRanges(p.episodes.mine) }) : '']
+        .filter(Boolean)
+        .join(' · ');
     case 'below':
       return tn(u.torrents, 'at most {quality} · {n} torrent', 'at most {quality} · {n} torrents', { quality: q });
     case 'partial':
+      if (p.episodes) return episodesLine(p.episodes);
       return tn(u.seasons?.length ?? 0, 'only {have} of {n} season on the tracker', 'only {have} of {n} seasons on the tracker', { have: p.seasons?.length ?? 0 });
     case 'banned':
       return t('{quality} only from {group}', { quality: q, group: best?.group || t('unknown group') });
@@ -605,7 +627,10 @@ function Grid({ g, kind, onOpen, onHideRow }: { g: Group; kind: Kind; onOpen: (o
 
 /** The colours of the bar; with many parts (the grid of squares) how many parts have each. */
 function Legend({ g, kind, layout }: { g: Group; kind: Kind; layout: Layout }) {
-  const looks = layout === 'parts' ? Object.values(PART_LOOK).filter((l) => kind === 'series-lists' || l !== PART_LOOK.partial) : Object.values(CELL_LOOK);
+  const looks =
+    layout === 'parts'
+      ? Object.values(PART_LOOK).flatMap((l) => (l !== PART_LOOK.partial || kind === 'series-lists' ? [l] : kind === 'series' ? [EPISODES_LOOK] : []))
+      : Object.values(CELL_LOOK).filter((l) => l !== CELL_LOOK.partial || kind === 'series');
   const all = [...looks, MARK_LOOK.ignored];
   const pieces = barPieces(g, layout);
   const counts = new Map<string, number>();

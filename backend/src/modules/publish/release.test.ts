@@ -1,7 +1,7 @@
 // Ported from bookrr's internal/unit3d/release_test.go and quality_test.go (issue #205), with made-up names.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRelease, parseSeasonPack, qualityGroup, qualityOf, releaseGroup, releaseShownTitle, sameRelease } from './release.js';
+import { parseRelease, parseEpisodes, parseSeasonPack, qualityGroup, qualityOf, releaseGroup, releaseShownTitle, sameRelease } from './release.js';
 
 test('same release: a file name and the tracker title', () => {
   const lr = 'Lanterne Rosse S19 2160p UHD DSNP WEB-DL DD+ 5.1 ITA ENG SUBS DV HDR10+ H.265-MaRiNa';
@@ -120,6 +120,32 @@ test('season packs', () => {
   assert.equal(r.season, 's1-s5');
   assert.equal(r.resolution, '1080p');
   assert.equal(sameRelease('Serie.Test.S01-S05.1080p.WEB-DL-GRP', 'Serie Test S01 1080p WEB-DL-GRP'), false);
+});
+
+test('single episodes (issue #252)', () => {
+  const cases: [string, number, number[]][] = [
+    ['Serie.S01E01.2160p.WEB-DL', 1, [1]],
+    ['Serie S02 E05 1080p', 2, [5]],
+    ['Serie.S01E01E02.1080p.WEB-DL', 1, [1, 2]],
+    ['Serie.S01E01-E03.1080p.WEB-DL', 1, [1, 2, 3]],
+    ['Serie.S01E09-11.1080p.WEB-DL', 1, [9, 10, 11]],
+    ['Serie S01E01-S01E03 1080p', 1, [1, 2, 3]],
+    ['Serie.S01E01.E02.1080p', 1, [1, 2]],
+    ['Serie.S21E1071.1080p.WEB-DL', 21, [1071]],
+    // What follows is not an episode
+    ['Serie.S01E05-1080p.WEB-DL', 1, [5]],
+    ['Serie.S01E05-720p', 1, [5]],
+    ['Serie S01E05 - 24 ore dopo 1080p', 1, [5]],
+    ['Serie.S01E01-S05E10.1080p', 1, [1]],
+    ['Serie.S01E01-E999.1080p', 1, [1, 999]],
+  ];
+  for (const [name, season, episodes] of cases) assert.deepEqual(parseEpisodes(name), { season, episodes }, name);
+  for (const name of ['Serie.S01.1080p.WEB-DL', 'Film.2019.1080p.WEB-DL', 'Serie.COMPLETE.1080p']) assert.equal(parseEpisodes(name), null, name);
+  // A double episode ends the title, and is not another one
+  assert.equal(parseRelease('Serie.Test.S01E01E02.1080p.WEB-DL').title, 'serie test');
+  assert.ok(sameRelease('Serie.Test.S01E01E02.1080p.WEB-DL-GRP', 'Serie Test S01E01-E02 1080p WEB-DL-GRP'));
+  assert.equal(sameRelease('Serie.Test.S01E01E02.1080p.WEB-DL-GRP', 'Serie Test S01E03E04 1080p WEB-DL-GRP'), false);
+  assert.equal(sameRelease('Serie.Test.S01E01.1080p.WEB-DL-GRP', 'Serie Test S01E01E02 1080p WEB-DL-GRP'), false);
 });
 
 test('the title of a release, to show', () => {

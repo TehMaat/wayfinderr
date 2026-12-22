@@ -6,7 +6,7 @@ import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { TrackerUpload } from './unit3d.js';
 import { Checker } from './checker.js';
-import { ACTION_HIDE, Group, KIND_LIST, KIND_SAGA, KIND_SERIES, KIND_SERIES_LIST, NO_PREFS, STATE_ABSENT, STATE_AVAILABLE, STATE_MINE, PART_BELOW, PART_PARTIAL, STATE_OTHER_QUALITY, STATUS_OK, STATUS_UNVERIFIABLE, apply } from './gaps.js';
+import { ACTION_HIDE, Group, KIND_LIST, KIND_SAGA, KIND_SERIES, KIND_SERIES_LIST, NO_PREFS, STATE_ABSENT, STATE_AVAILABLE, STATE_BANNED, STATE_MINE, PART_BELOW, PART_PARTIAL, STATE_OTHER_QUALITY, STATUS_OK, STATUS_UNVERIFIABLE, apply } from './gaps.js';
 import { parseLadder } from './ladder.js';
 import { MdbListClient } from './mdblist.js';
 import { MemoryGapStore } from './store.js';
@@ -111,6 +111,9 @@ const seriesTmdb = (t: Ctx) =>
         {"season_number":5,"name":"","air_date":"2023-03-01","episode_count":8},
         {"season_number":6,"name":"Season 6","air_date":"2099-03-01","episode_count":8},
         {"season_number":7,"name":"Season 7","air_date":null,"episode_count":0}]}`,
+      '/3/tv/100/season/3': '{"episodes":[{"episode_number":1,"air_date":"2021-03-01"},{"episode_number":2,"air_date":"2021-03-08"}]}',
+      '/3/tv/100/season/5': `{"episodes":[{"episode_number":1,"air_date":"2023-03-01"},{"episode_number":2,"air_date":"2023-03-08"},
+        {"episode_number":3,"air_date":"2099-03-15"},{"episode_number":4,"air_date":null}]}`,
       '/3/tv/200': `{"id":200,"name":"Altra Serie","first_air_date":"2019-05-01","seasons":[
         {"season_number":1,"name":"Season 1","air_date":"2019-05-01","episode_count":6},
         {"season_number":2,"name":"Season 2","air_date":"2021-05-01","episode_count":6}]}`,
@@ -129,7 +132,7 @@ const seriesPages: Record<string, unknown[]> = {
     torrent(10, 'Serie Test S02 2160p WEB-DL DDP5.1 ITA ENG DV HDR10 H.265-OTHER', 'TV', 'WEB-DL', '2160p', '2023-02-01T10:00:00Z'),
     torrent(11, 'Serie.Test.S03.2160p.WEB-DL.DDP5.1.ITA.DV.HDR.H.265-OTHER', 'TV', 'WEB-DL', '2160p', '2023-02-01T10:00:00Z'),
     torrent(12, 'Serie Test S03 2160p WEB-DL HDR ITA ENG', 'TV', 'WEB-DL', '2160p', '2023-02-01T10:00:00Z'),
-    // Single episodes never count, not even for season 5
+    // An episode of season 5, which has two out
     torrent(13, 'Serie.Test.S05E01.2160p.WEB-DL.ITA.ENG.DV.HDR-OTHER', 'TV', 'WEB-DL', '2160p', '2023-04-01T10:00:00Z'),
   ],
   '100/2': [
@@ -163,7 +166,7 @@ test('series: missing seasons in each quality of the user', async (t) => {
   const { c, store } = newChecker(await seriesTmdb(t), await seriesTracker(t, queries), [
     upload({ id: 1, name: 'Serie.Test.S01.2160p.WEB-DL.DDP5.1.ITA.ENG.DV.HDR.H.265-ME', category: 'TV', type: 'WEB-DL', resolution: '2160p', tmdbId: 100 }),
     upload({ id: 2, name: 'Serie Test S01 1080p BluRay REMUX AVC DTS-HD MA ITA ENG-ME', category: 'TV', type: 'Remux', resolution: '1080p', tmdbId: 100 }),
-    // My episodes are ignored: no quality of their own
+    // An episode of mine has its quality too (issue #252)
     upload({ id: 3, name: 'Serie.Test.S03E01.720p.WEB-DL.ITA-ME', category: 'TV', type: 'WEB-DL', resolution: '720p', tmdbId: 100 }),
     upload({ id: 4, name: 'Film.2019.1080p.WEB-DL.ITA-ME', category: 'Movie', type: 'WEB-DL', resolution: '1080p', tmdbId: 300 }),
     // No TMDB id: found from the TVDB id
@@ -190,18 +193,26 @@ test('series: missing seasons in each quality of the user', async (t) => {
     '2160p WEB-DL DV HDR ITA ENG': [
       [STATE_MINE, [1], []],
       [STATE_AVAILABLE, [10], []],
-      [STATE_OTHER_QUALITY, [11, 12, 14], ['1080p Remux ITA ENG', '2160p WEB-DL DV HDR ITA', '2160p WEB-DL HDR ITA ENG']],
+      [STATE_OTHER_QUALITY, [11, 12, 14, 3], ['1080p Remux ITA ENG', '2160p WEB-DL DV HDR ITA', '2160p WEB-DL HDR ITA ENG', '720p WEB-DL ITA']],
       [STATE_OTHER_QUALITY, [15], ['1080p Remux ITA ENG']],
-      [STATE_ABSENT, [], []],
+      [PART_PARTIAL, [13], []],
     ],
     '1080p Remux ITA ENG': [
       [STATE_MINE, [2], []],
       [STATE_AVAILABLE, [14], []],
       [STATE_AVAILABLE, [14], []],
       [STATE_AVAILABLE, [15], []], // languages from the media info
-      [STATE_ABSENT, [], []],
+      [STATE_OTHER_QUALITY, [13], ['2160p WEB-DL DV HDR ITA ENG']],
     ],
   };
+  const eps = g.rows.pop()!;
+  assert.deepEqual([eps.quality.label, eps.missing, eps.cells.map((c) => c.state)], [
+    '720p WEB-DL ITA',
+    5,
+    [STATE_OTHER_QUALITY, STATE_OTHER_QUALITY, PART_PARTIAL, STATE_OTHER_QUALITY, STATE_OTHER_QUALITY],
+  ]);
+  // The episodes out, only of the seasons with single episodes
+  assert.deepEqual(g.units.map((u) => u.aired), [undefined, undefined, { 3: [1, 2] }, undefined, { 5: [1, 2] }]);
   assert.deepEqual(g.rows.map((r) => r.quality.label), ['2160p WEB-DL DV HDR ITA ENG', '1080p Remux ITA ENG']);
   for (const row of g.rows) {
     assert.deepEqual(
@@ -212,8 +223,8 @@ test('series: missing seasons in each quality of the user', async (t) => {
     for (const c of row.cells) for (const r of c.torrents) assert.ok(r.url, `no link for ${r.id}`);
     assert.equal(row.missing, 4);
   }
-  assert.deepEqual([g.missing, g.available, g.otherQuality, g.absent], [8, 4, 2, 2]);
-  assert.equal(g.mine.length, 2);
+  assert.deepEqual([g.missing, g.available, g.otherQuality, g.absent], [13, 4, 9, 0]);
+  assert.equal(g.mine.length, 3);
   assert.ok(g.searchUrl.endsWith('/torrents?tmdbId=100'));
 
   g = groups.get('tmdb:200')!;
@@ -232,6 +243,103 @@ test('series: missing seasons in each quality of the user', async (t) => {
     assert.equal(q.get('perPage'), '100');
     assert.ok(q.get('tmdbId'));
   }
+});
+
+test('seasons made of single episodes (issue #252)', async (t) => {
+  const asked: string[] = [];
+  const tmdb = await fakeTmdb(
+    t,
+    {
+      '/3/tv/400': `{"id":400,"name":"Il Faro Spento","first_air_date":"2024-01-01","seasons":[
+        {"season_number":0,"name":"Speciali","air_date":"2024-01-01"},
+        {"season_number":1,"name":"Stagione 1","air_date":"2024-01-01"},
+        {"season_number":2,"name":"Stagione 2","air_date":"2025-01-01"},
+        {"season_number":3,"name":"Stagione 3","air_date":"2026-01-01"},
+        {"season_number":4,"name":"Stagione 4","air_date":"2026-10-01"}]}`,
+      '/3/tv/400/season/1': '{"episodes":[{"episode_number":1,"air_date":"2024-01-01"},{"episode_number":2,"air_date":"2024-01-08"},{"episode_number":3,"air_date":"2024-01-15"}]}',
+      '/3/tv/400/season/2': '{"episodes":[{"episode_number":1,"air_date":"2025-01-01"},{"episode_number":2,"air_date":"2025-01-08"},{"episode_number":3,"air_date":"2025-01-15"},{"episode_number":4,"air_date":"2025-01-22"}]}',
+      '/3/tv/400/season/3': '{"episodes":[{"episode_number":1,"air_date":"2026-01-01"},{"episode_number":2,"air_date":"2026-01-08"}]}',
+      // On air: the second one is not out yet
+      '/3/tv/400/season/4': '{"episodes":[{"episode_number":1,"air_date":"2026-10-01"},{"episode_number":2,"air_date":"2026-10-20"}]}',
+    },
+    (url) => void asked.push(url.pathname)
+  );
+  const ep = (id: number, code: string, who: string, q = '1080p') =>
+    torrent(id, `Il.Faro.Spento.${code}.${q}.WEB-DL.ITA.ENG-${who}`, 'TV', 'WEB-DL', q, '2026-02-01T10:00:00Z', { tmdb_id: 400 });
+  const data = [
+    ep(1, 'S01E01E02', 'ME'),
+    ep(2, 'S01E03', 'ME'),
+    ep(3, 'S02E01', 'ME'),
+    ep(4, 'S02E03', 'ALTRI'),
+    ep(5, 'S03E01', 'ME'),
+    ep(6, 'S03E02', 'ALTRI'),
+    ep(7, 'S04E01', 'ME'),
+    ep(8, 'S00E01', 'ALTRI'),
+  ];
+  const mdblist = await serve(t, (_req, _url, res) => send(res, '{"movies":[],"shows":[{"id":400,"rank":1,"title":"Il Faro Spento","mediatype":"show"}]}'));
+  const tracker = await fakeTracker(t, () => ({ data }), []);
+  // Only episodes among my uploads: the series is checked all the same
+  const mine = [1, 2, 3, 5, 7].map((id) => {
+    const a = data.find((x) => x.id === id)!.attributes;
+    return upload({ id, name: a.name, category: a.category, type: a.type, resolution: a.resolution, tmdbId: 400 });
+  });
+  const { c, store } = newChecker(tmdb, tracker, [...mine, upload({ id: 9, name: 'Altro.S00E01.1080p.WEB-DL.ITA-ME', category: 'TV', tmdbId: 500 })], mdblist);
+  await store.addGapList({ source: 'mdblist', path: 'me/fari', mediatype: 'show', title: 'Fari' });
+  await c.check(signal);
+  assert.equal(c.getState().lastError, '');
+  // Each season is asked once, though a list has the series too
+  assert.deepEqual(asked.filter((p) => p.includes('/season/')).sort(), [1, 2, 3, 4].map((n) => `/3/tv/400/season/${n}`));
+
+  const groups = await groupsOf(store, KIND_SERIES);
+  assert.deepEqual([...groups.keys()], ['tmdb:400']); // specials alone are no series to follow
+  const g = groups.get('tmdb:400')!;
+  assert.deepEqual(g.rows.map((r) => r.cells.map((x) => x.state)), [[STATE_MINE, PART_PARTIAL, STATE_AVAILABLE, STATE_MINE]]);
+  apply(g, NO_PREFS, []);
+  assert.deepEqual(
+    g.parts!.map((p) => [p.state, p.episodes]),
+    [
+      [STATE_MINE, { mine: [1, 2, 3], others: [], missing: [] }],
+      [PART_PARTIAL, { mine: [1], others: [3], missing: [2, 4] }],
+      [STATE_AVAILABLE, { mine: [1], others: [2], missing: [] }],
+      [STATE_MINE, { mine: [1], others: [], missing: [] }],
+    ]
+  );
+  assert.deepEqual([g.parts![2].best?.id, g.partTotals.missing, g.partTotals.below], [6, 2, 1]);
+  // Below the minimum quality; the episodes of a banned group
+  apply(g, { ...NO_PREFS, resolution: '2160p' }, []);
+  assert.deepEqual(g.parts!.map((p) => p.state), [PART_BELOW, PART_PARTIAL, PART_BELOW, PART_BELOW]);
+  apply(g, NO_PREFS, [], new Set(['altri']));
+  assert.deepEqual([g.parts![2].state, g.rows[0].cells[2].state, g.rows[0].banned], [STATE_BANNED, STATE_BANNED, 1]);
+  // Whole only with one episode of the banned group, the other of someone else
+  const s3 = g.units[2];
+  for (const list of [s3.versions, g.rows[0].cells[2].torrents]) for (const v of list) if (v.id === 5) v.mine = false;
+  apply(g, NO_PREFS, [], new Set(['altri']));
+  assert.deepEqual([g.parts![2].state, g.rows[0].cells[2].state], [STATE_BANNED, STATE_BANNED]);
+  apply(g, NO_PREFS, []);
+  assert.deepEqual([g.parts![2].state, g.rows[0].cells[2].state], [STATE_AVAILABLE, STATE_AVAILABLE]);
+
+  // In a list the seasons made of episodes count like those with a pack
+  const l = (await groupsOf(store, KIND_SERIES_LIST)).get('mdblist:me/fari')!;
+  apply(l, NO_PREFS, []);
+  assert.deepEqual([l.parts![0].state, l.parts![0].seasons], [PART_PARTIAL, [1, 3, 4]]);
+});
+
+test('a season with a pack and single episodes: the pack is enough', async (t) => {
+  const { c, store } = newChecker(
+    await seriesTmdb(t),
+    await fakeTracker(t, () => ({
+      data: [
+        torrent(1, 'Serie.Test.S03.1080p.WEB-DL.ITA-ALTRI', 'TV', 'WEB-DL', '1080p', '2023-01-01T10:00:00Z'),
+        torrent(2, 'Serie.Test.S03E01.2160p.WEB-DL.ITA-ME', 'TV', 'WEB-DL', '2160p', '2023-01-01T10:00:00Z'),
+      ],
+    }), []),
+    [upload({ id: 2, name: 'Serie.Test.S03E01.2160p.WEB-DL.ITA-ME', category: 'TV', type: 'WEB-DL', resolution: '2160p', tmdbId: 100 })]
+  );
+  await c.checkSeries(signal);
+  const g = (await groupsOf(store, KIND_SERIES)).get('tmdb:100')!;
+  apply(g, NO_PREFS, []);
+  // The pack is shown, though the episode is in a better quality
+  assert.deepEqual([g.parts![2].state, g.parts![2].best?.id, g.parts![2].episodes], [STATE_AVAILABLE, 1, { mine: [1], others: [2], missing: [] }]);
 });
 
 test('a failed check keeps the last results', async (t) => {

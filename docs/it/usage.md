@@ -485,10 +485,10 @@ Si accende con `PUBLISH_ENABLED=true`, poi si completano le sue impostazioni (**
 - **Film** → **Saghe**: le saghe su TMDB dei film che hai caricato, in ordine di uscita; un film non ancora uscito non conta;
 - **Film** → **Collezioni**: le liste di film che segui su MDBList ([Liste](#collezioni-da-mdblist));
 - **Film** → **Da migliorare**, con Prowlarr ([Da migliorare](#da-migliorare));
-- **Serie** → **Serie**: le serie di cui hai caricato almeno un pack di stagione (`S01`, `S01-S05`, `Complete`); i singoli episodi non contano;
+- **Serie** → **Serie**: le serie di cui hai caricato un pack di stagione (`S01`, `S01-S05`, `Complete`) o un episodio (`S01E02`); una stagione c'è con un pack, o con tutti gli episodi usciti, uno per uno;
 - **Serie** → **Collezioni**: le liste di serie che segui su MDBList, una serie per parte.
 
-A sinistra una scheda ciascuna, prima quelle con più mancanti e le complete in fondo, con quante parti mancano e una barra delle sue parti colorata secondo lo stato di ognuna: **Mio** (l'hai caricato tu almeno nella qualità minima), **Di altri** (l'hanno caricato altri), **Sotto soglia** (sul tracker solo sotto la minima), **Solo bannati** (nella qualità minima solo da gruppi bannati), **Assente** (non è sul tracker), in grigio quello che hai accettato, ignorato o segnato completo. In una collezione di serie una serie c'è quando i suoi pack di stagione, insieme, contengono ogni stagione uscita: **Solo alcune stagioni** quando il tracker ne ha solo alcune. Quelle che non si possono controllare (senza id TMDB sul tracker, non su TMDB) sono a parte, col motivo.
+A sinistra una scheda ciascuna, prima quelle con più mancanti e le complete in fondo, con quante parti mancano e una barra delle sue parti colorata secondo lo stato di ognuna: **Mio** (l'hai caricato tu almeno nella qualità minima), **Di altri** (l'hanno caricato altri), **Sotto soglia** (sul tracker solo sotto la minima), **Solo bannati** (nella qualità minima solo da gruppi bannati), **Assente** (non è sul tracker), in grigio quello che hai accettato, ignorato o segnato completo. In una collezione di serie una serie c'è quando i suoi pack di stagione e i suoi episodi, insieme, contengono ogni stagione uscita: **Solo alcune stagioni** quando il tracker ne ha solo alcune. Allo stesso modo una stagione di cui il tracker ha solo alcuni episodi è **Solo alcuni episodi**, e la sua riga dice quali: tuoi, di altri, mancanti. Contano gli episodi usciti finora secondo TMDB, quindi una stagione in onda è completa fino al prossimo; gli speciali non contano mai, e una stagione con un pack non ha bisogno degli episodi. Quelle che non si possono controllare (senza id TMDB sul tracker, non su TMDB) sono a parte, col motivo.
 
 Con più di 40 parti (una filmografia di centinaia di film) la barra diventa una griglia di quadratini, uno per parte nello stesso ordine, che va a capo: piccoli nella scheda, più grandi a destra, con quanti ce ne sono di ogni colore nella legenda; un quadratino apre la sua parte nella lista sotto.
 
@@ -513,6 +513,8 @@ A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul 
 **Per qualità.** **Per qualità** mostra, al posto delle parti, una riga per ogni qualità in cui hai caricato la collezione, con una cella per parte: *Mio*, *Di altri*, *Altre qualità* (sul tracker solo in altre), *Solo bannati*, *Assente*. Una cella si apre sui suoi torrent, con *Accetta così* e *Ignora* solo per quella qualità; l'occhio nasconde una riga intera. La scelta la ricorda il browser, per ogni scheda. Le serie controllate prima di questa versione si vedono solo così fino al prossimo controllo.
 
 ![Una serie per qualità](../img/screenshot/it/publish-missing-series-dark.png)
+
+![Una serie caricata un episodio alla volta: una stagione ne ha solo alcuni](../img/screenshot/it/publish-missing-episodes-dark.png)
 
 ### Scaletta delle qualità
 
