@@ -65,7 +65,9 @@ next.on('exit', async (code, signal) => {
     stopping = true;
     if (httpsLayer) await httpsLayer.close();
   }
-  process.exit(exitCode ?? code ?? (signal === 'SIGTERM' || signal === 'SIGINT' ? 0 : 1));
+  // Stopped by a signal, Next.js 16 exits with 128 + its number (143, 130): a clean stop all the same
+  const stopped = signal === 'SIGTERM' || signal === 'SIGINT' || code === 143 || code === 130;
+  process.exit(exitCode ?? (stopped ? 0 : (code ?? 1)));
 });
 next.on('error', (err) => fail(`cannot start Next.js: ${err.message}`));
 

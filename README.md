@@ -50,7 +50,7 @@ film.
 - 🌗 **Dark and light theme**, five accent colors
 - 🌍 **English and Italian**: the browser's language, or the one chosen at the bottom of the sidebar
 
-**Stack**: Node.js 20.19 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (optional)
+**Stack**: Node.js 20.19 · Express · Prisma + SQLite · Next.js 16 · WebSocket · Docker Compose (optional)
 
 ## Screenshots
 

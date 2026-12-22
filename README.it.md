@@ -50,7 +50,7 @@ rip dello stesso film.
 - 🌗 **Tema scuro e chiaro**, cinque colori d'accento
 - 🌍 **Italiano e inglese**: la lingua del browser, o quella scelta in fondo alla barra laterale
 
-**Tecnologie**: Node.js 20.19 · Express · Prisma + SQLite · Next.js 14 · WebSocket · Docker Compose (facoltativo)
+**Tecnologie**: Node.js 20.19 · Express · Prisma + SQLite · Next.js 16 · WebSocket · Docker Compose (facoltativo)
 
 ## Screenshot
 

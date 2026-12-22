@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { use, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, AudioLines, Captions, Clapperboard, Disc3, Download, ExternalLink, FilePlus, FileVideo, FileX2, Film, Magnet, Merge, Package, RefreshCw, RotateCcw, Search, Square, Trash2, Upload as UploadIcon } from 'lucide-react';
@@ -456,10 +456,11 @@ function MergePairsCard({ upload }: { upload: Upload }) {
   );
 }
 
-export default function UploadDetailPage({ params }: { params: { id: string } }) {
+export default function UploadDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
   const router = useRouter();
-  const upload = useAppStore((s) => s.uploads.find((u) => u.id === params.id));
-  const transfer = useAppStore((s) => s.transfers[params.id]);
+  const upload = useAppStore((s) => s.uploads.find((u) => u.id === id));
+  const transfer = useAppStore((s) => s.transfers[id]);
   const rip = useAppStore((s) => (upload ? ripOfUpload(s.rips, upload) : undefined));
   // The merged file of a pair: its sources are the pair's two inputs
   const mergedFrom = useAppStore((s) => (upload ? s.mergePairs.find((p) => p.outputUploadId === upload.id) : undefined));
@@ -472,9 +473,9 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
   useEffect(() => {
     useAppStore
       .getState()
-      .refreshUpload(params.id)
+      .refreshUpload(id)
       .finally(() => setLoading(false));
-  }, [params.id]);
+  }, [id]);
 
   const mediaInfo = upload?.mediaInfo ?? null;
   const media = useMemo(() => uploadMedia({ mediaInfo }), [mediaInfo]);
@@ -491,18 +492,18 @@ export default function UploadDetailPage({ params }: { params: { id: string } })
     if (!needsProbe || probe.tried) return;
     setProbe({ running: true, error: null, tried: true });
     uploadsApi
-      .probeMedia(params.id)
-      .then(() => useAppStore.getState().refreshUpload(params.id))
+      .probeMedia(id)
+      .then(() => useAppStore.getState().refreshUpload(id))
       .then(() => setProbe((p) => ({ ...p, running: false })))
       .catch((err) => setProbe((p) => ({ ...p, running: false, error: errorMessage(err) })));
-  }, [needsProbe, probe.tried, params.id]);
+  }, [needsProbe, probe.tried, id]);
 
   // By hand: the file changed (track languages fixed with mkvpropedit, a new rip): read it again
   const readMediaAgain = async () => {
     setProbe({ running: true, error: null, tried: true });
     try {
-      await uploadsApi.probeMedia(params.id);
-      await useAppStore.getState().refreshUpload(params.id);
+      await uploadsApi.probeMedia(id);
+      await useAppStore.getState().refreshUpload(id);
       setProbe((p) => ({ ...p, running: false }));
       toast.success(t('Media info read again'));
     } catch (err) {
