@@ -36,6 +36,16 @@ What every page of Wayfinderr does, and how to set up each feature. To install i
 2. **Check**: every new `.mkv` in the watch folder is read with ffprobe. With merging on, a file without Italian audio, or with a twin of the same film around, is held until you decide.
 3. **Upload**: the server with the most free space that can hold the file gets it over SFTP, with retries. Then the source torrent can be removed from qBittorrent and the file released on the tracker.
 
+The sidebar follows the same path, in three groups after the **Dashboard**:
+
+| Group | Pages | What for |
+|---|---|---|
+| **Planning** | Missing, Plan | What is missing, what you are doing, what has arrived. Only with the publishing module on. |
+| **Production** | Rips, Merge, Uploads | The files, in the order they go through. |
+| **System** | Servers, Clients, Logs, Settings, Users and Access (administrators) | Where Wayfinderr sends the files, and how it is set up. |
+
+The plan acts until a file exists (sources, .torrent files, sending them to a client); from then on the work is in Rips, Merge and Uploads. The list of servers stays at the bottom.
+
 ## Create the account
 
 Wayfinderr stays closed until its first user, the administrator, exists.
@@ -463,7 +473,7 @@ The `dyadrr` service mounts the watch folder writable as `/data/watch` (the job 
 
 ## Missing
 
-The **Missing** page (under *Publishing* in the sidebar) is for those who upload to a UNIT3D tracker: for every series, saga and collection you uploaded something of, it tells which parts are still missing on the tracker and whether others uploaded them. It came from bookrr, which keeps only the archive ([Moving from bookrr](#moving-from-bookrr)).
+The **Missing** page (under *Planning* in the sidebar) is for those who upload to a UNIT3D tracker: for every series, saga and collection you uploaded something of, it tells which parts are still missing on the tracker and whether others uploaded them. It came from bookrr, which keeps only the archive ([Moving from bookrr](#moving-from-bookrr)).
 
 Turn it on with `PUBLISH_ENABLED=true`, then fill in its settings (**Settings** → *Publishing*, administrators only, or the variables in [Configuration](configuration.md#publishing)): the tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) and `TMDB_API_KEY`, the same of the rips. Your uploads and the torrents of each one are read from the tracker; the seasons of a series and the films of a saga from TMDB; the torrents of each one from the tracker. The chips at the top say what is set; while something is missing the page says what and links to the settings, **Settings** in the sidebar has a red dot, and the check does not run.
 
@@ -542,7 +552,7 @@ bookrr exports its missing films with **Settings → Plan → Export plan and mi
 
 ## Plan
 
-The **Plan** page (under *Publishing*) holds the films you want to release, from the choice of the source to your release on the tracker. It came from bookrr with the missing films ([Moving from bookrr](#moving-from-bookrr)) and needs the same settings, plus `TMDB_API_KEY` to add films and Prowlarr for the best version of each.
+The **Plan** page (under *Planning*) holds the films you want to release, from the choice of the source to your release on the tracker. It came from bookrr with the missing films ([Moving from bookrr](#moving-from-bookrr)) and needs the same settings, plus `TMDB_API_KEY` to add films and Prowlarr for the best version of each.
 
 ![The plan: two films in progress and three to do](../img/screenshot/en/publish-plan-dark.png)
 

@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-22
+
+### New
+
+- **Menu**: the sidebar is in three groups after the Dashboard: *Planning* (Missing and Plan, with the publishing module on), *Production* (Rips, Merge and Uploads, in the order the files go through) and *System* (Servers, Clients, Logs, Settings, and Users and Access for administrators) (#239).
+
+### Upgrade notes
+
+- **Menu**: Uploads moved below Rips and Merge, in *Production*; Missing and Plan are under *Planning*, no longer *Publishing* (#239).
+
 ## [0.77.0] - 2026-12-22
 
 ### New

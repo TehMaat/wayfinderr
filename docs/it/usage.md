@@ -36,6 +36,16 @@ Cosa fa ogni pagina di Wayfinderr, e come si imposta ogni funzione. Per installa
 2. **Controllo**: ogni `.mkv` nuovo nella cartella osservata viene letto con ffprobe. Con il merge acceso, un file senza audio italiano, o con un gemello dello stesso film in giro, viene tenuto finché non decidi.
 3. **Caricamento**: lo prende via SFTP, con nuovi tentativi, il server con più spazio libero in cui il file ci sta. Poi il torrent d'origine si può togliere da qBittorrent e il file si può pubblicare sul tracker.
 
+La barra laterale segue lo stesso percorso, in tre gruppi dopo la **Dashboard**:
+
+| Gruppo | Pagine | A cosa serve |
+|---|---|---|
+| **Progettazione** | Mancanti, Piano | Cosa manca, cosa stai facendo, cosa è arrivato. Solo con il modulo di pubblicazione acceso. |
+| **Lavorazione** | Rip, Merge, Caricamenti | I file, nell'ordine in cui passano. |
+| **Sistema** | Server, Client, Log, Impostazioni, Utenti e Accesso (amministratori) | Dove Wayfinderr manda i file, e come è impostato. |
+
+Il piano agisce finché il file non esiste (sorgenti, .torrent, invio a un client); da lì in poi si lavora in Rip, Merge e Caricamenti. L'elenco dei server resta in fondo.
+
 ## Creare l'account
 
 Wayfinderr resta chiuso finché non esiste il suo primo utente, l'amministratore.
@@ -464,7 +474,7 @@ Il servizio `dyadrr` monta la cartella osservata scrivibile come `/data/watch` (
 
 ## Mancanti
 
-La pagina **Mancanti** (sotto *Pubblicazione* nella barra laterale) è per chi carica su un tracker UNIT3D: per ogni serie, saga e collezione di cui hai caricato qualcosa, dice quali parti mancano ancora sul tracker e se le hanno caricate altri. Arriva da bookrr, che tiene solo l'archivio ([Spostamento da bookrr](#spostamento-da-bookrr)).
+La pagina **Mancanti** (sotto *Progettazione* nella barra laterale) è per chi carica su un tracker UNIT3D: per ogni serie, saga e collezione di cui hai caricato qualcosa, dice quali parti mancano ancora sul tracker e se le hanno caricate altri. Arriva da bookrr, che tiene solo l'archivio ([Spostamento da bookrr](#spostamento-da-bookrr)).
 
 Si accende con `PUBLISH_ENABLED=true`, poi si completano le sue impostazioni (**Impostazioni** → *Pubblicazione*, solo amministratori, o le variabili in [Configurazione](configuration.md#pubblicazione)): il tracker (`UNIT3D_URL`, `UNIT3D_API_KEY`) e `TMDB_API_KEY`, la stessa dei rip. I tuoi upload e i torrent di ognuno si leggono dal tracker; le stagioni di una serie e i film di una saga da TMDB; i torrent di ognuno dal tracker. I chip in alto dicono cosa è impostato; finché manca qualcosa la pagina dice cosa e porta alle impostazioni, **Impostazioni** nella barra laterale ha un pallino rosso, e il controllo non parte.
 
@@ -543,7 +553,7 @@ bookrr esporta i suoi mancanti con **Impostazioni → Piano → Esporta piano e 
 
 ## Piano
 
-La pagina **Piano** (sotto *Pubblicazione*) tiene i film che vuoi pubblicare, dalla scelta della sorgente alla tua release sul tracker. È arrivata da bookrr con i mancanti ([Spostamento da bookrr](#spostamento-da-bookrr)) e vuole le stesse impostazioni, più `TMDB_API_KEY` per aggiungere film e Prowlarr per la versione migliore di ognuno.
+La pagina **Piano** (sotto *Progettazione*) tiene i film che vuoi pubblicare, dalla scelta della sorgente alla tua release sul tracker. È arrivata da bookrr con i mancanti ([Spostamento da bookrr](#spostamento-da-bookrr)) e vuole le stesse impostazioni, più `TMDB_API_KEY` per aggiungere film e Prowlarr per la versione migliore di ognuno.
 
 ![Il piano: due film in lavorazione e tre da fare](../img/screenshot/it/publish-plan-dark.png)
 
