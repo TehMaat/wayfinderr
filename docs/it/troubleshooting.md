@@ -513,6 +513,12 @@ La scheda della stagione dice cosa aspetta: nella cartella devono esserci tutti 
 
 Il pack è sul server con il suo nome, ma nessuno l'ha caricato sul tracker: un pack è una cartella e ha un comando tutto suo. Compila **Comando del tracker per i pack di stagione** nel server (o nel client, per una pubblicazione locale), con Unit3Dup `-f {path}` al posto di `-u {path}`, poi premi **Carica di nuovo sul tracker** nella scheda **Tracker** del caricamento.
 
+### Un film WEB-DL viene trattato come un rip, o aspetta te
+
+- Va avanti come un rip: il suo nome non segue il modello di **Impostazioni** → *Film WEB-DL*, o il suo servizio non è nella tabella e il file ha i segni di un disco. Prova il nome lì; il log dice quando un file finisce con un servizio conosciuto ma è scritto in un altro modo.
+- «Il nome dice WEB-DL, ma il file ha i segni di un disco»: vedi [I film da un WEB-DL](usage.md#i-film-da-un-web-dl). **Carica** o **È un rip**.
+- «C'è già un altro WEB-DL di questo film»: elimina uno dei due, o **Carica** lo stesso.
+
 ### Un episodio chiede il suo nome
 
 «Nel nome di release manca {servizio}»: il servizio nel nome del file non è nella tabella di **Impostazioni** → *Serie*. Aggiungilo lì e completa questo nome a mano: gli episodi successivi non lo chiedono più. Lo stesso per una traccia che il file non nomina.

@@ -494,6 +494,12 @@ The card of the season says what it waits for: every episode TMDB gives the seas
 
 The pack is on the server with its name, but nothing uploaded it to the tracker: a pack is a folder and has its own command. Fill in **Tracker command for the season packs** in the server (or in the client, for a local release), with Unit3Dup `-f {path}` in place of `-u {path}`, then **Upload to the tracker again** in the **Tracker** card of the upload.
 
+### A WEB-DL film is treated as a rip, or waits for you
+
+- It goes on as a rip: its name does not follow the template of **Settings** → *WEB-DL films*, or its service is not in the table and the file has the signs of a disc. Try the name there; the log says when a file ends with a known service but is written otherwise.
+- "The name says WEB-DL, but the file has the signs of a disc": see [Films from a WEB-DL](usage.md#films-from-a-web-dl). **Upload it** or **It is a rip**.
+- "Another WEB-DL of this film is already here": delete one of the two, or **Upload it** all the same.
+
 ### An episode asks for its name
 
 "The release name lacks {servizio}": the service in the file name is not in the table of **Settings** → *Series*. Add it there and complete this name by hand: the next episodes no longer ask. The same for a track that the file does not name.

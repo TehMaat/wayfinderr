@@ -25,6 +25,9 @@ export const MAX_PLAN_TORRENTS = 2;
 export const MAX_PLAN_BULK = 200;
 export const MAX_NOTE = 1000;
 
+/** A film made from a WEB-DL (issue #237) takes no .torrent. */
+export const FROM_WEB_DL = 'The film is made from a WEB-DL: it needs no .torrent';
+
 export class PlanError extends Error {
   constructor(message: string, public status = 409) {
     super(message);
@@ -165,7 +168,7 @@ export class PlanStore {
    */
   async update(
     id: string,
-    change: { status?: string; note?: string; version?: string | null }
+    change: { status?: string; note?: string; version?: string | null; webDl?: boolean }
   ): Promise<{ entry: PlanEntryWithTorrents; versionChanged: boolean }> {
     const e = await this.find(id);
     const data: Prisma.PublishPlanEntryUpdateInput = {};
@@ -180,6 +183,10 @@ export class PlanStore {
     }
     const versionChanged = change.version !== undefined && change.version !== e.version;
     if (change.version !== undefined) data.version = change.version;
+    if (change.webDl !== undefined && change.webDl !== e.webDl) {
+      if (change.webDl && e.torrents.length > 0) throw new PlanError('Remove its .torrent files first: a WEB-DL arrives ready');
+      data.webDl = change.webDl;
+    }
     await this.prisma.publishPlanEntry.update({ where: { id }, data });
     return { entry: await this.find(id), versionChanged };
   }
@@ -213,6 +220,7 @@ export class PlanStore {
    */
   async setTorrent(planId: string, position: number, infoHash: string): Promise<number> {
     const e = await this.find(planId);
+    if (e.webDl) throw new PlanError(FROM_WEB_DL);
     if (!Number.isInteger(position) || position < 0 || position > MAX_PLAN_TORRENTS) throw new PlanError('Invalid position: 1 or 2', 400);
     const used = new Map(e.torrents.map((t) => [t.position, t.infoHash]));
     if (position === 0) {

@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute } from './fixtures.mjs';
+import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -246,6 +246,29 @@ export const shots = [
     prepare: async (page) => {
       await page.getByRole('button', { name: "Director's Cut?" }).click();
       await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  // The WEB-DL films (issue #237): one whose file looks like a disc, one whose service is asked, the settings
+  { name: 'upload-web-film', path: '/uploads/web-1', route: withWebFilm('web-1'), viewport: { width: 1440, height: 1000 } },
+  {
+    name: 'release-web-film',
+    path: '/uploads/web-2',
+    route: withWebFilm('web-2'),
+    prepare: async (page, tx) => {
+      // A name to confirm: the dialog opens on its own
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(tx('Service')).waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    name: 'settings-films',
+    path: '/settings?tab=films',
+    viewport: { width: 1440, height: 1200 },
+    prepare: async (page, tx) => {
+      await page.getByLabel(tx('Try it with a file name')).fill('Il Faro Spento_2021.Amazon.mkv');
+      await page.getByText('Amazon → AMZN').waitFor();
       await page.waitForTimeout(400);
     },
   },

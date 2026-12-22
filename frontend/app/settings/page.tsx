@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { MergeChoicesPanel } from '@/components/settings/merge-choices';
 import { PublishSettingsPanel, WebhookPanel } from '@/components/settings/publish-panels';
+import { WebFilmsPanel } from '@/components/settings/web-films-panel';
 import { SeriesSettingsPanel } from '@/components/settings/series-panel';
 import { RipExclusionsPanel } from '@/components/settings/rip-exclusions';
 import { useIsAdmin } from '@/lib/auth';
@@ -91,6 +92,7 @@ export default function SettingsPage() {
           </div>
           <div role="tabpanel">
             {tab === 'publish' && <PublishSettingsPanel />}
+            {tab === 'films' && <WebFilmsPanel />}
             {tab === 'series' && <SeriesSettingsPanel />}
             {tab === 'webhook' && <WebhookPanel />}
             {tab === 'merge' && <MergeChoicesPanel />}

@@ -69,6 +69,8 @@ export function versionOrigin(source: Pick<VersionSource, 'origin' | 'from'>): s
       return source.from === 'plan' ? t('from the Plan') : t('from the source .torrent');
     case 'plan':
       return source.from === 'plan' ? t('from the Plan (merge plan)') : t('from the merge plan');
+    case 'film':
+      return t('from the Plan');
     case 'merge':
       return source.from ? `from ${source.from}` : t('from a merged file');
   }

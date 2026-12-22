@@ -5,8 +5,9 @@
  * browser: only whether they are set.
  */
 import { PrismaClient } from '@prisma/client';
-import { DEFAULT_WEB_NAME, checkWebName, WebNameError } from '../../services/release/webName.js';
+import { DEFAULT_FILM_WEB_NAME, DEFAULT_WEB_NAME, checkWebName, WebNameError } from '../../services/release/webName.js';
 import { checkEpisodeTemplate, DEFAULT_EPISODE_TEMPLATE, DEFAULT_SERVICES, NameTemplateError, parseServices, servicesText } from './episodeName.js';
+import { checkFilmTemplate, DEFAULT_FILM_TEMPLATE } from './filmName.js';
 import { DEFAULT_MOVIE_LADDER, DEFAULT_SERIES_LADDER, LadderError, ladderText, parseLadder } from './ladder.js';
 import { checkBody, checkHeaders, checkPlaceholders, WEBHOOK_METHODS, WebhookTemplateError } from './webhookTemplate.js';
 
@@ -34,6 +35,10 @@ export const PUBLISH_SETTINGS = [
   { key: 'SERIES_RELEASE_NAME', secret: false, default: DEFAULT_WEB_NAME },
   { key: 'SERIES_AFTER', secret: false, default: 'upload' },
   { key: 'SERIES_METHOD', secret: false, default: 'single' },
+  // The films that arrive as a WEB-DL (issue #237): the same, with the services of the series
+  { key: 'FILM_WEB_FILE_NAME', secret: false, default: DEFAULT_FILM_TEMPLATE },
+  { key: 'FILM_WEB_RELEASE_NAME', secret: false, default: DEFAULT_FILM_WEB_NAME },
+  { key: 'FILM_WEB_AFTER', secret: false, default: 'upload' },
 ] as const;
 
 /**
@@ -86,7 +91,7 @@ export const settingsView = async (prisma: PrismaClient, env: NodeJS.ProcessEnv 
 
 export class SettingsError extends Error {}
 
-/** What happens to an episode that is ready: uploaded, released on this machine, or it waits. */
+/** What happens to an episode, or to a WEB-DL film, that is ready: uploaded, released on this machine, or it waits. */
 export const SERIES_AFTER = ['upload', 'local', 'pause'] as const;
 export type SeriesAfter = (typeof SERIES_AFTER)[number];
 
@@ -160,7 +165,14 @@ const normalizeValue = (key: PublishSettingKey, raw: string): string => {
     case 'SERIES_RELEASE_NAME':
       checkWebName(v);
       return v;
+    case 'FILM_WEB_FILE_NAME':
+      checkFilmTemplate(v);
+      return v;
+    case 'FILM_WEB_RELEASE_NAME':
+      checkWebName(v, 'film');
+      return v;
     case 'SERIES_AFTER':
+    case 'FILM_WEB_AFTER':
       if (!(SERIES_AFTER as readonly string[]).includes(v)) throw new SettingsError(`${key}: one of ${SERIES_AFTER.join(', ')}`);
       return v;
     case 'SERIES_METHOD':

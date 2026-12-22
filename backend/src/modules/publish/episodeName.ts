@@ -65,7 +65,7 @@ export const parseServices = (text: string): Service[] => {
 export const servicesText = (services: Service[]) => services.map((s) => `${s.name} = ${s.tag}`).join('\n');
 
 /** "Disney+" and "disney +" are the same, "Disney" is not. */
-const serviceKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu, '');
+export const serviceKey = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu, '');
 
 /** The tag of a service as a file writes it, by its name or by the tag itself; "" when it is not in the table. */
 export const serviceTag = (service: string, services: Service[]): string => {
@@ -87,15 +87,15 @@ export interface EpisodeName {
   suffix: string;
 }
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const SEPARATORS = /^[\s._]+$/;
 
-type Token = { part: Part } | { text: string };
+export type Token<P> = { part: P } | { text: string };
 
-/** The template in its pieces; throws NameTemplateError when it cannot be used. */
-const tokensOf = (template: string): Token[] => {
-  const tokens: Token[] = [];
-  const seen = new Set<Part>();
+/** A template in its pieces, with the parts it can have; throws NameTemplateError when it cannot be used. */
+export const tokensIn = <P extends string>(template: string, parts: Record<string, P>, needed: Partial<Record<P, string>>): Token<P>[] => {
+  const tokens: Token<P>[] = [];
+  const seen = new Set<P>();
   for (const piece of template.trim().replace(/\.mkv$/i, '').split(/(\{[^{}]*\})/).filter(Boolean)) {
     const m = /^\{([^{}]*)\}$/.exec(piece);
     if (!m) {
@@ -104,7 +104,7 @@ const tokensOf = (template: string): Token[] => {
       tokens.push({ text: piece });
       continue;
     }
-    const part = PARTS[m[1].trim().toLowerCase()];
+    const part = parts[m[1].trim().toLowerCase()];
     if (!part) throw new NameTemplateError(`unknown part: ${piece}`);
     if (seen.has(part)) throw new NameTemplateError(`${piece} is there twice`);
     const last = tokens[tokens.length - 1];
@@ -112,17 +112,25 @@ const tokensOf = (template: string): Token[] => {
     seen.add(part);
     tokens.push({ part });
   }
-  if (!seen.has('series')) throw new NameTemplateError('the template needs {serie}');
-  if (!seen.has('code')) throw new NameTemplateError('the template needs {SxxExx}');
+  for (const [part, shown] of Object.entries(needed)) if (!seen.has(part as P)) throw new NameTemplateError(`the template needs ${shown}`);
   return tokens;
 };
+
+const tokensOf = (template: string) => tokensIn(template, PARTS, { series: '{serie}', code: '{SxxExx}' });
+
+/** The services of the table by name or by tag, the longest first, to look for one in a name. */
+export const servicesPattern = (services: Service[]) =>
+  [...services.map((s) => s.name), ...services.map((s) => s.tag)]
+    .sort((a, b) => b.length - a.length)
+    .map(escape)
+    .join('|');
 
 export const checkEpisodeTemplate = (template: string): void => void tokensOf(template);
 
 const CODE = 'S(?<season>\\d{1,3})[ ._]?E(?<episode>\\d{1,4})(?:-?E(?<end>\\d{1,4}))?(?!\\d)';
 
 /** The expression of a template; with `services`, only a service of the table is taken. */
-const patternOf = (tokens: Token[], services: Service[] | null): RegExp => {
+const patternOf = (tokens: Token<Part>[], services: Service[] | null): RegExp => {
   const nextToCode = (i: number) => [tokens[i - 1], tokens[i + 1]].some((t) => t && 'part' in t && t.part === 'code');
   const literal = (i: number, text: string) => (SEPARATORS.test(text) && nextToCode(i) ? '[\\s._]+' : escape(text));
   let source = '';
@@ -152,10 +160,7 @@ const patternOf = (tokens: Token[], services: Service[] | null): RegExp => {
         break;
       case 'service':
         source += services
-          ? `(?<service>${[...services.map((s) => s.name), ...services.map((s) => s.tag)]
-              .sort((a, b) => b.length - a.length)
-              .map(escape)
-              .join('|')})`
+          ? `(?<service>${servicesPattern(services)})`
           : '(?<service>[^._]+)';
     }
   }

@@ -19,6 +19,9 @@ export const versionSources = async (upload: Upload, depth = 0): Promise<Version
   for (const plan of await db.getMergePlansOfUpload(upload.id)) {
     if (plan.version !== null) sources.push({ origin: 'plan', version: plan.version, from: plan.origin });
   }
+  // A WEB-DL film: what the release plan says of it
+  const planned = await db.getWebFilmVersion(upload.id);
+  if (planned !== null) sources.push({ origin: 'film', version: planned, from: 'plan' });
   // A merged file: its plan, and what its two files were going to be
   if (depth === 0) {
     for (const pair of await db.getMergePairsByOutputUpload(upload.id)) {

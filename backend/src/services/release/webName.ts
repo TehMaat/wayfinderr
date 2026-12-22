@@ -1,17 +1,21 @@
 /**
- * The release name of a WEB-DL (issue #236), from a template the user can change:
+ * The release name of a WEB-DL, an episode (issue #236) or a film (issue #237), from a template the
+ * user can change:
  * "{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}" ->
  * "Il.Faro.Spento.S01E02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG".
  * What a file does not have (Dolby Vision, a tag) leaves its place with its separator. The names of
  * the remuxes and of the discs stay those of name.ts.
  */
-import { dotted, ReleaseAnalysis } from './name.js';
+import { dotted, isTheatrical, ReleaseAnalysis, versionTag } from './name.js';
 
 export class WebNameError extends Error {}
 
 export const DEFAULT_WEB_NAME = '{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}';
 
-type Part = 'series' | 'code' | 'episode' | 'year' | 'resolution' | 'service' | 'dv' | 'hdr' | 'audio' | 'languages' | 'subtitles' | 'video' | 'tag';
+/** The one of a film: "Il.Faro.Spento.2021.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG". */
+export const DEFAULT_FILM_WEB_NAME = '{titolo}.{anno}.{versione}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}';
+
+type Part = 'series' | 'code' | 'episode' | 'title' | 'version' | 'year' | 'resolution' | 'service' | 'dv' | 'hdr' | 'audio' | 'languages' | 'subtitles' | 'video' | 'tag';
 
 /** The parts of the template, with their name in English and in Italian. */
 const PARTS: Record<string, Part> = {
@@ -20,6 +24,10 @@ const PARTS: Record<string, Part> = {
   sxxexx: 'code',
   episodio: 'episode',
   episode: 'episode',
+  titolo: 'title',
+  title: 'title',
+  versione: 'version',
+  version: 'version',
   anno: 'year',
   year: 'year',
   risoluzione: 'resolution',
@@ -37,22 +45,31 @@ const PARTS: Record<string, Part> = {
   tag: 'tag',
 };
 
+type Kind = 'episode' | 'film';
+/** The parts only one of the two has. */
+const ONLY: Record<Kind, Part[]> = { episode: ['series', 'code', 'episode'], film: ['title', 'version'] };
+
 /** Without these a name says something wrong: it is not confirmed on its own. */
-const NEEDED: Part[] = ['resolution', 'service', 'audio', 'languages', 'video'];
+const NEEDED: Part[] = ['title', 'year', 'resolution', 'service', 'audio', 'languages', 'video'];
 
 const PLACEHOLDER = /\{([^{}]*)\}/g;
 
 /** Refuses a template that cannot give a name. */
-export const checkWebName = (template: string): void => {
+export const checkWebName = (template: string, kind: Kind = 'episode'): void => {
   const parts: Part[] = [];
   const rest = template.replace(PLACEHOLDER, (all, name: string) => {
     const part = PARTS[name.trim().toLowerCase()];
-    if (!part) throw new WebNameError(`unknown part: ${all}`);
+    if (!part || ONLY[kind === 'film' ? 'episode' : 'film'].includes(part)) throw new WebNameError(`unknown part: ${all}`);
     parts.push(part);
     return '';
   });
   if (/[{}]/.test(rest)) throw new WebNameError('a brace without its pair');
   if (/[<>:"/\\|?*]/.test(rest)) throw new WebNameError('a sign a file name cannot have');
+  if (kind === 'film') {
+    if (!parts.includes('title')) throw new WebNameError('the template needs {titolo}');
+    if (!parts.includes('year')) throw new WebNameError('the template needs {anno}');
+    return;
+  }
   if (!parts.includes('series')) throw new WebNameError('the template needs {serie}');
   if (!parts.includes('code')) throw new WebNameError('the template needs {SxxExx}');
 };
@@ -63,6 +80,15 @@ export interface WebNameOf {
   code: string; // S01E02; S01 for a pack
   episode: string;
   year: string;
+  service: string; // its tag, "" when not known
+  tag: string;
+}
+
+/** What is known of a film besides its media info. */
+export interface FilmNameOf {
+  title: string;
+  year: string;
+  version: string; // "" none
   service: string; // its tag, "" when not known
   tag: string;
 }
@@ -86,14 +112,17 @@ const audioOf = (analysis: ReleaseAnalysis): string => {
 
 const firstTwo = (languages: string[]) => (languages.length > 2 ? [...languages.slice(0, 2), 'MULTI'] : languages).join('.');
 
-const valuesOf = (of: WebNameOf, analysis: ReleaseAnalysis): Record<Part, string> => {
+const valuesOf = (of: WebNameOf | FilmNameOf, analysis: ReleaseAnalysis): Record<Part, string> => {
   const { video } = analysis;
   const languages = analysis.audio.map((a) => a.language).filter((l) => l !== 'UND');
   const subtitles = analysis.subtitles.filter((l) => l !== 'UND');
   return {
-    series: dotted(of.series),
-    code: of.code,
-    episode: dotted(of.episode),
+    series: 'series' in of ? dotted(of.series) : '',
+    code: 'code' in of ? of.code : '',
+    episode: 'episode' in of ? dotted(of.episode) : '',
+    title: 'title' in of ? dotted(of.title) : '',
+    // Theatrical is the standard version: written only by hand
+    version: 'version' in of && !isTheatrical(of.version) ? versionTag(of.version) : '',
     year: of.year,
     resolution: (video.resolution ?? '').toLowerCase(),
     service: of.service,
@@ -116,15 +145,18 @@ export interface WebName {
   files?: string[];
   /** The episodes that would give the pack another name: "S01E05: …". */
   others?: string[];
+  /** A film (issue #237): the tag of its service, "" when not known, among those that can be chosen. */
+  film?: { service: string; services: { name: string; tag: string }[] };
 }
 
-export const buildWebName = (template: string, of: WebNameOf, analysis: ReleaseAnalysis): WebName => {
+export const buildWebName = (template: string, of: WebNameOf | FilmNameOf, analysis: ReleaseAnalysis): WebName => {
   const values = valuesOf(of, analysis);
   const missing: string[] = [];
   const name = template.trim().replace(PLACEHOLDER, (all, raw: string) => {
     const part = PARTS[raw.trim().toLowerCase()];
     if (!part) return '';
-    if (!values[part] && NEEDED.includes(part)) missing.push(all);
+    // The year of a series is not always known, and its template seldom asks for it
+    if (!values[part] && NEEDED.includes(part) && (part !== 'year' || 'title' in of)) missing.push(all);
     return values[part];
   });
   return { name: cleanName(name), missing: [...new Set(missing)] };
@@ -167,11 +199,12 @@ export const buildPackName = (
 /** The name of a file of a pack whose own name was typed by hand: the same one, with its episode. */
 export const packFileName = (pack: string, code: string): string => cleanName(pack).replace(SEASON, code);
 
-/** Why a name typed by hand for an episode (or a pack) cannot be used, null when it can. */
-export const webNameProblem = (name: string, pack = false): string | null => {
+/** Why a name typed by hand for an episode, a pack or a film cannot be used, null when it can. */
+export const webNameProblem = (name: string, kind: Kind | 'pack' = 'episode'): string | null => {
   const clean = cleanName(name);
   if (!clean) return 'The release name is missing';
-  if (pack && !SEASON.test(clean)) return 'The release name of a pack must say the season alone (S01)';
-  if (!pack && !/S\d{2,}E\d{2,}/i.test(clean)) return 'The release name must say the season and the episode (S01E01)';
+  if (kind === 'film' && !/(?:^|[.(])(?:18|19|20)\d{2}(?=[.)-]|$)/.test(clean)) return 'The release name must say the year';
+  if (kind === 'pack' && !SEASON.test(clean)) return 'The release name of a pack must say the season alone (S01)';
+  if (kind === 'episode' && !/S\d{2,}E\d{2,}/i.test(clean)) return 'The release name must say the season and the episode (S01E01)';
   return Buffer.byteLength(clean) > 240 ? 'The release name is too long' : null;
 };

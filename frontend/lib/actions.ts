@@ -67,6 +67,18 @@ export async function uploadPaused(id: string, quiet = false) {
   }
 }
 
+/** A paused film that is not a WEB-DL (issue #237) goes on as the file of a rip */
+export async function notWebDl(id: string) {
+  try {
+    await uploadsApi.notWebDl(id);
+    await useAppStore.getState().refreshUpload(id);
+    useAppStore.getState().loadStats().catch(() => undefined);
+    toast.success(t('It goes on as a rip'));
+  } catch (err) {
+    toast.error(t('Not done'), { description: errorMessage(err) });
+  }
+}
+
 /** A file not on a server yet is held for a merge, by hand */
 export async function holdUpload(id: string) {
   try {

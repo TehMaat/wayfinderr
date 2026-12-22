@@ -85,7 +85,11 @@ test('container: format, title, duration, bitrate and chapters', () => {
     duration: 7845.123,
     bitrate: 64000000,
     chapters: 3,
+    encoder: null,
   });
+  // MakeMKV signs what it writes: a WEB-DL film with its name is in doubt (issue #237)
+  const made = fromProbe({ ...probe, format: { ...probe.format, tags: { encoder: 'libmakemkv v1.17.8 (1.3.10/1.5.2) x86_64-linux-gnu' } } });
+  assert.match(made.container?.encoder ?? '', /makemkv/);
 });
 
 test('video: resolution, frame rate, bit depth and HDR; cover art is skipped', () => {

@@ -91,6 +91,7 @@ const publishSearch = () => ({
   searching: [],
 });
 
+const WEB_DOUBT = 'The name says WEB-DL, but the file has the signs of a disc: MakeMKV, DTS-HD MA, PGS';
 const TRACKER = 'https://tracker.example.invalid';
 const hours = (h) => new Date(Date.now() - h * 3600_000).toISOString();
 const best = (resolution, type, better, extra = {}) => ({
@@ -139,6 +140,7 @@ const film = (id, title, year, status, extra = {}) => ({
   releaseId: null,
   version: null,
   mergePlanId: null,
+  webDl: false,
   createdAt: hours(240),
   doneAt: null,
   downloadedAt: null,
@@ -150,6 +152,7 @@ const film = (id, title, year, status, extra = {}) => ({
   others: [],
   trackerUrl: `${TRACKER}/torrents?tmdbId=900900`,
   merge: null,
+  web: null,
   suggestedVersion: '',
   ...extra,
 });
@@ -209,7 +212,15 @@ const planFixture = () => ({
       best: best('2160p', 'WEB-DL', true, { name: "Iron.Tide.Low.Water.2019.Directors.Cut.2160p.WEB-DL.DV-EXAMPLE" }),
       createdAt: hours(30),
     }),
+    // Made from a WEB-DL (issue #237): one arrived and waits for the user, one still to arrive
+    film('p9', 'Il Faro Spento', 2021, 'doing', {
+      webDl: true,
+      best: best('1080p', 'WEB-DL', true),
+      web: { id: 'web-1', filename: 'Il Faro Spento_2021.Amazon.mkv', status: 'PAUSED', progress: 0, server: null, service: 'Amazon', message: WEB_DOUBT },
+      createdAt: hours(18),
+    }),
     film('p5', 'The Long Thaw', 2027, 'todo', {
+      webDl: true,
       releaseDate: '2027-02-12',
       released: false,
       source: 'list',
@@ -485,8 +496,92 @@ const packFixture = () => {
   };
 };
 
+/** The uploads of two WEB-DL films (issue #237): one in doubt, and one on its server whose service is asked. */
+const webFixture = (id) => {
+  const doubt = id === 'web-1';
+  const filename = doubt ? 'Il Faro Spento_2021.Amazon.mkv' : 'La Baia Sommersa_2020.Faro Play.mkv';
+  const track = (index, language, title, isDefault) => ({ index, codec: doubt ? 'dts' : 'eac3', profile: doubt ? 'DTS-HD MA' : null, language, channels: 6, channelLayout: '5.1(side)', sampleRate: 48000, bitrate: doubt ? 3900000 : 640000, title, isDefault });
+  return {
+    ...packFixture(),
+    id,
+    filename,
+    filepath: `/makemkv-output/${filename}`,
+    size: bytes((doubt ? 27.4 : 5.2) * GB),
+    status: doubt ? 'PAUSED' : 'COMPLETED',
+    holdMessage: doubt ? WEB_DOUBT : null,
+    progress: doubt ? 0 : 100,
+    mediaInfo: JSON.stringify({
+      container: { format: 'Matroska / WebM', title: null, duration: 6540, bitrate: doubt ? 35900000 : 6800000, chapters: doubt ? 16 : 0 },
+      videoTracks: [{ index: 0, codec: 'h264', profile: 'High', width: 1920, height: 1080, frameRate: 24, bitrate: doubt ? 24100000 : 6000000 }],
+      audioTracks: [track(1, 'ita', 'Italiano', true), track(2, 'eng', 'Original', false)],
+      subtitles: [{ index: 3, codec: doubt ? 'hdmv_pgs_subtitle' : 'subrip', language: 'ita', title: 'Forced', isDefault: false, isForced: true }],
+      hasItalianAudio: true,
+      hasItalianSubtitles: true,
+    }),
+    ...(doubt ? { serverId: null, server: null, startedAt: null, completedAt: null, remotePath: null, remoteFound: null } : { remotePath: `/home/demo/downloads/qbittorrent/${filename}` }),
+    releaseStatus: doubt ? null : 'CONFIRM',
+    releaseName: null,
+    releaseMessage: doubt ? null : 'The release name lacks {servizio}: check it',
+    releaseStartedAt: null,
+    releaseCompletedAt: null,
+    releaseTracker: null,
+    releaseTorrentName: null,
+    releaseTorrentHash: null,
+    tmdbId: null,
+    series: false,
+    pack: null,
+    web: doubt
+      ? { title: 'Il Faro Spento', year: 2021, tmdbId: 900909, service: 'Amazon', tag: 'AMZN', signs: 'MakeMKV, DTS-HD MA, PGS' }
+      : { title: 'La Baia Sommersa', year: 2020, tmdbId: 900910, service: 'Faro Play', tag: '', signs: '' },
+    localFile: doubt,
+  };
+};
+
+/** For their shots only: the list of the uploads with one of them, so its page finds it. */
+export const withWebFilm = (id) => async (route, url) => {
+  if (url.pathname !== '/api/uploads' || route.request().method() !== 'GET') return false;
+  const response = await route.fetch();
+  const json = patchResponse(url, await response.json());
+  await route.fulfill({ response, json: { ...json, uploads: [webFixture(id), ...json.uploads] } });
+  return true;
+};
+
+const WEB_NAME = 'La.Baia.Sommersa.2020.1080p.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG';
+
+/** The rename dialog of the WEB-DL film whose service is not in the table. */
+const webProposal = () => ({
+  analysis: {
+    video: { resolution: '1080P', width: 1920, height: 1080, codec: 'H264', dv: false, dvProfile: null, hdr: null },
+    audio: [{ codec: 'EAC3', language: 'ITA' }, { codec: 'EAC3', language: 'ENG' }],
+    audioStreams: [],
+    subtitles: ['ITA'],
+    extraLanguages: { audio: [], subtitles: [] },
+  },
+  defaults: { title: 'La Baia Sommersa', year: '2020', version: '', remux: false },
+  versions: [],
+  version: { version: null, origin: null, from: null, toChoose: false, sources: [] },
+  suggestedVersion: null,
+  rip: null,
+  remotePath: '/home/demo/downloads/qbittorrent/La Baia Sommersa_2020.Faro Play.mkv',
+  releaseDir: 'downloads/qbittorrent',
+  releaseTag: 'TAG',
+  hasTrackerCommand: true,
+  target: { name: 'Seedbox Alpha', local: false },
+  episode: {
+    name: WEB_NAME,
+    missing: ['{servizio}'],
+    film: { service: '', services: [['Amazon', 'AMZN'], ['Netflix', 'NF'], ['Disney+', 'DSNP']].map(([name, tag]) => ({ name, tag })) },
+  },
+});
+
 export const fixedResponse = (url, method) => {
+  if (url.pathname === '/api/uploads/web-2/release/preview') {
+    return { filename: `${WEB_NAME}.mkv`, folder: WEB_NAME, path: `downloads/qbittorrent/${WEB_NAME}/${WEB_NAME}.mkv`, autoHybrid: false, error: null };
+  }
+  if (url.pathname === '/api/publish/web-films/try') return { film: { title: 'Il Faro Spento', year: 2021, service: 'Amazon', tag: 'AMZN', suffix: '' }, error: '' };
   if (method !== 'GET') return undefined;
+  const web = /^\/api\/uploads\/(web-\d)(\/release)?$/.exec(url.pathname);
+  if (web) return web[2] ? webProposal() : webFixture(web[1]);
   // The demo has no tracker, TMDB or Prowlarr to check with: the module looks set up
   if (url.pathname === '/api/publish') return { enabled: true, missing: [], lists: true, check: publishCheck(), prowlarr: true, search: publishSearch() };
   // The plan (issue #206): downloads, rips and searches the demo cannot have
@@ -526,6 +621,10 @@ export const fixedResponse = (url, method) => {
         setting('SERIES_RELEASE_NAME', '{serie}.{SxxExx}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}'),
         setting('SERIES_METHOD', 'single'),
         setting('SERIES_AFTER', 'upload'),
+        // The WEB-DL films (issue #237)
+        setting('FILM_WEB_FILE_NAME', '{titolo}_{anno}.{servizio}'),
+        setting('FILM_WEB_RELEASE_NAME', '{titolo}.{anno}.{versione}.{risoluzione}.{servizio}.WEB-DL.{DV}.{HDR}.{audio}.{lingue}.{video}-{tag}'),
+        setting('FILM_WEB_AFTER', 'upload'),
         // The plan's webhook (issue #218)
         setting('PLAN_WEBHOOK_URL', 'https://list.example.invalid/api/entries'),
         setting('PLAN_WEBHOOK_METHOD', 'POST'),

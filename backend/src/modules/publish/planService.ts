@@ -6,7 +6,7 @@
  * uploads as the worker thread last read them from the tracker. The searches on Prowlarr run in the worker.
  */
 import { EventEmitter } from 'events';
-import { MergePlan, PublishPlanTorrent, SourceTorrent, TorrentClient } from '@prisma/client';
+import { MergePlan, PublishPlanTorrent, SourceTorrent, TorrentClient, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../../services/database.js';
@@ -19,6 +19,7 @@ import { SourceTorrentError, sourceTorrents, torrentFileName } from '../../servi
 import { annotatePlan, AnnotatedBest, annotateUploads, Disc, filmKey } from './best.js';
 import type { Group, Ref } from './gaps.js';
 import {
+  FROM_WEB_DL,
   MAX_PLAN_BULK,
   mergeHashes,
   parseFilmQuery,
@@ -88,6 +89,14 @@ const movieOf = (m: Awaited<ReturnType<TmdbClient['movie']>>): PlanMovie => ({
   originalTitle: m.original_title ?? '',
   releaseDate: m.release_date ?? '',
   posterPath: m.poster_path ?? '',
+});
+
+const uploadView = (u: Upload, server: string | undefined) => ({
+  id: u.id,
+  filename: u.releaseName ?? u.filename,
+  status: u.status,
+  progress: u.progress,
+  server: server ?? null,
 });
 
 class PlanService extends EventEmitter {
@@ -244,13 +253,17 @@ class PlanService extends EventEmitter {
     return '';
   }
 
-  async update(id: string, input: { status?: unknown; note?: unknown; version?: unknown }) {
-    const change: { status?: string; note?: string; version?: string | null } = {};
+  async update(id: string, input: { status?: unknown; note?: unknown; version?: unknown; webDl?: unknown }) {
+    const change: { status?: string; note?: string; version?: string | null; webDl?: boolean } = {};
     if (input.status !== undefined) change.status = String(input.status);
     if (input.note !== undefined) change.note = typeof input.note === 'string' ? input.note : '';
     if (input.version !== undefined) {
       if (input.version !== null && typeof input.version !== 'string') throw new PlanError('version must be a string or null', 400);
       change.version = input.version === null ? null : input.version.trim().replace(/\s+/g, ' ').slice(0, 60);
+    }
+    if (input.webDl !== undefined) {
+      if (typeof input.webDl !== 'boolean') throw new PlanError('webDl must be true or false', 400);
+      change.webDl = input.webDl;
     }
     const { entry, versionChanged } = await this.store.update(id, change);
     if (versionChanged) await this.followVersion(entry);
@@ -265,6 +278,8 @@ class PlanService extends EventEmitter {
   private async followVersion(entry: PlanEntryWithTorrents) {
     if (entry.version === null) return;
     const version = entry.version;
+    const web = await db.client.publishWebFilm.findMany({ where: { tmdbId: entry.tmdbId }, select: { uploadId: true } });
+    await followSource(web.map((w) => w.uploadId), version, `plan film ${entry.id}`);
     for (const t of entry.torrents) {
       const st = await db.getSourceTorrent(t.infoHash);
       if (!st || st.version === version) continue;
@@ -294,6 +309,7 @@ class PlanService extends EventEmitter {
   /** Loads a .torrent file on a film (position 0: the first free one); it is kept as a SourceTorrent. */
   async loadTorrent(planId: string, position: number, data: Buffer, fileName?: string, label?: unknown) {
     const entry = await this.store.find(planId);
+    if (entry.webDl) throw new PlanError(FROM_WEB_DL);
     if (data.length === 0) throw new PlanError('No .torrent file sent', 400);
     if (data.length > MAX_TORRENT_FILE) throw new PlanError('The .torrent file is over 10 MB', 400);
     // The role it takes when none is given: the video first, the Italian second
@@ -696,7 +712,7 @@ class PlanService extends EventEmitter {
     const upload = (await db.getUploadsByTorrentHash(t.infoHash)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
     if (upload) {
       const server = upload.serverId ? await db.getServerById(upload.serverId) : null;
-      base.upload = { id: upload.id, filename: upload.releaseName ?? upload.filename, status: upload.status, progress: upload.progress, server: server?.name ?? null };
+      base.upload = uploadView(upload, server?.name);
     }
     return base;
   }
@@ -718,15 +734,26 @@ class PlanService extends EventEmitter {
     };
   }
 
+  /** The last upload of each film that arrived as a WEB-DL (issue #237), by TMDB id. */
+  private async webUploads() {
+    const rows = await db.client.publishWebFilm.findMany({
+      where: { tmdbId: { not: null } },
+      include: { upload: { include: { server: { select: { name: true } }, localClient: { select: { name: true } } } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return new Map(rows.map((r) => [r.tmdbId!, { ...uploadView(r.upload, (r.upload.server ?? r.upload.localClient)?.name), service: r.service, message: r.upload.status === 'PAUSED' ? r.upload.holdMessage : null }]));
+  }
+
   /** The films of the plan with everything the page shows. */
   async list() {
     const settings = await readSettings(db.client);
-    const [entries, tracker, found, others, clients] = await Promise.all([
+    const [entries, tracker, found, others, clients, web] = await Promise.all([
       this.store.list(),
       readTracker(db.client),
       bestResolutions(db.client),
       this.others(),
       db.getTorrentClients(),
+      this.webUploads(),
     ]);
     const clientNames = new Map(clients.map((c) => [c.id, c.name]));
     const best = annotatePlan(entries, tracker.uploads, found, laddersOf(settings).movies);
@@ -747,6 +774,7 @@ class PlanService extends EventEmitter {
         uploads: this.mine(tracker, e.tmdbId),
         others: others.get(e.tmdbId) ?? [],
         trackerUrl: site ? `${site}/torrents?${new URLSearchParams({ tmdbId: String(e.tmdbId) })}` : '',
+        web: web.get(e.tmdbId) ?? null,
         merge: e.torrents.length === 2 || e.mergePlanId ? await this.mergeView(e) : null,
         suggestedVersion: suggestedVersion(e, [...sources.map((s) => s?.name ?? ''), ...(b?.name ? [b.name] : [])].filter(Boolean)),
       });

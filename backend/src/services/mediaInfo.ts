@@ -150,6 +150,7 @@ export function fromProbe(probeData: ProbeData): MediaInfo {
     duration: positive(format.duration),
     bitrate: positive(format.bit_rate),
     chapters: probeData.chapters?.length ?? 0,
+    encoder: tag(format.tags, 'encoder') || null,
   };
 
   return {

@@ -584,6 +584,28 @@ The **Plan** page (under *Planning*) holds the films you want to release, from t
 
 ![The version of a film of the plan](../img/screenshot/en/publish-plan-version-dark.png)
 
+### Films from a WEB-DL
+
+A film can also arrive ready, as a WEB-DL, instead of being ripped. With the publishing module on, put its file in the watch folder, the same as the ripped films: Wayfinderr tells it by its name, `Title_year.Service.mkv` (`Il Faro Spento_2021.Amazon.mkv`), renames it with a WEB-DL release name and sends it. The ripped films do not change.
+
+**In the plan.** A film with no .torrent has **Make it from a WEB-DL** in its … menu: the .torrent files, the rip and the merge go away, and the film waits for its file (**Make it from a disc** goes back). It is not needed: when a WEB-DL of a film of the plan arrives, the film is marked by itself, unless it already has a .torrent. From there three steps: **Arrived**, **Upload** and **On the tracker**; it is *Finished* once your upload is on the tracker, as the others. A film that is not in the plan goes on all the same.
+
+**Name and file must agree.** Nothing in a file says it is a WEB-DL, but a disc leaves its signs: written by MakeMKV, TrueHD, DTS, PCM, PGS or VobSub subtitles, MPEG-2 or VC-1 video, a video above 25 Mb/s (60 in 2160p). A file with the name of a WEB-DL and one of these signs waits for you, and says which: **Upload it** if it is a WEB-DL after all, **It is a rip** to let it go on as the others.
+
+![A film with the name of a WEB-DL and the signs of a disc](../img/screenshot/en/upload-web-film-dark.png)
+
+A service that is not in the table is taken for a WEB-DL only when the file has no sign of a disc; then the service is asked in the rename dialog. A second WEB-DL of a film already here is paused.
+
+**When a film is ready**, as the settings say: **Upload to the servers** (to the one with more free space), **Release locally** ([Release locally](#release-locally); if it does not work the film waits, with the reason) or **Wait for me** (*Waits for you* in **Uploads** and in the plan, until **Upload it** or **Release locally…**). A server that skips the files without Italian audio or subtitles skips it as any other. It is not held for a merge on its own; *Hold every new file* and a planned pair still hold it.
+
+**The release name** comes from its template, for example `Il.Faro.Spento.2021.1080p.AMZN.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: title and year from TMDB, the version of the film of the plan, the service from the table, the rest read from the file. As for the series it is not asked when nothing is missing, on a server with the release after each upload and for a local release.
+
+![The service of a WEB-DL film, asked with its release name](../img/screenshot/en/release-web-film-dark.png)
+
+**Settings** → *WEB-DL films* (administrators) has the name of the files, with a box to try one, the services (the same table as the series), the release name and what a film does once ready.
+
+![The settings of the WEB-DL films](../img/screenshot/en/settings-films-dark.png)
+
 ### Series in the Plan
 
 The **Series** half of the Plan (the switch at the top) follows the series you release from WEB-DL, one episode at a time or a season at a time. The files arrive on their own, from a program of yours, in a folder apart (`SERIES_DIR`, [Configuration](configuration.md#docker-compose)); Wayfinderr recognises them by name, renames them and sends them.

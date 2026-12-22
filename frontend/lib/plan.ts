@@ -72,6 +72,8 @@ export interface PlanEntry {
   releaseId: number | null;
   version: string | null;
   mergePlanId: string | null;
+  /** Made from a WEB-DL (issue #237): no .torrent, rip nor merge. */
+  webDl: boolean;
   createdAt: string;
   doneAt: string | null;
   downloadedAt: string | null;
@@ -85,6 +87,8 @@ export interface PlanEntry {
   others: Ref[];
   trackerUrl: string;
   merge: PlanMerge | null;
+  /** The upload of its WEB-DL, once arrived; message: why it waits. */
+  web: (NonNullable<PlanTorrent['upload']> & { service: string; message: string | null }) | null;
   suggestedVersion: string;
 }
 
@@ -179,6 +183,11 @@ export interface PlanImportCounts {
   toPair: number;
 }
 
+export interface TriedFilm {
+  film: { title: string; year: number | null; service: string; tag: string; suffix: string } | null;
+  error: string;
+}
+
 const enc = encodeURIComponent;
 
 export const planApi = {
@@ -190,7 +199,7 @@ export const planApi = {
   films: () => apiClient.get<{ tmdbIds: number[] }>('/api/publish/plan/films'),
   addBulk: (body: { tmdbIds: number[]; source?: string; sourceTitle?: string }) =>
     apiClient.post<{ added: number; skipped: number; errors: string[] }>('/api/publish/plan/bulk', body, { timeout: 120000 }),
-  update: (id: string, body: { status?: PlanStatus; note?: string; version?: string | null }) => apiClient.put<PlanEntry>(`/api/publish/plan/${enc(id)}`, body),
+  update: (id: string, body: { status?: PlanStatus; note?: string; version?: string | null; webDl?: boolean }) => apiClient.put<PlanEntry>(`/api/publish/plan/${enc(id)}`, body),
   remove: (id: string) => apiClient.delete(`/api/publish/plan/${enc(id)}`),
   search: (id: string) => apiClient.post(`/api/publish/plan/${enc(id)}/search`),
   loadTorrent: (id: string, file: Blob, opts: { position?: number; name?: string; label?: string } = {}) =>
@@ -212,6 +221,8 @@ export const planApi = {
   loadDisc: (id: string, disc: string, label?: string) =>
     apiClient.post<{ position: number; infoHash: string }>(`/api/publish/plan/${enc(id)}/discs/${enc(disc)}`, { label }, { timeout: 60000 }),
   refresh: () => apiClient.post('/api/publish/plan/refresh', {}, { timeout: 30000 }),
+  /** A file name read as the one of a WEB-DL film, with a template not saved yet. */
+  tryWebName: (body: { template: string; services: string; name: string }) => apiClient.post<TriedFilm>('/api/publish/web-films/try', body),
   improve: () => apiClient.get<ImproveResult>('/api/publish/improve'),
   importBookrr: (data: unknown) => apiClient.post<PlanImportCounts>('/api/publish/plan/import', data, { timeout: 300000 }),
 };
