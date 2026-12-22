@@ -14,6 +14,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 - **Menu**: Uploads moved below Rips and Merge, in *Production*; Missing and Plan are under *Planning*, no longer *Publishing* (#239).
 
+## [0.77.0] - 2026-12-22
+
+### New
+
+- **Logs**: every change to the settings leaves a line with the user and what changed: clients and servers added, changed or removed, and the *Publishing*, *Webhook*, *Merge* and *Rips* settings. Only the fields that changed; passwords, keys, tokens, the tracker command and the webhook's headers and body show only that they changed, the webhook's address only its host (#235).
+
 ## [0.76.1] - 2026-12-22
 
 ### Fixed

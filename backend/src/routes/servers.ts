@@ -5,6 +5,7 @@ import { ApiRestartBusyError, serverManager } from '../services/serverManager.js
 import { hasUltraApi, isServerType, serverFieldsError, unusedFields } from '../services/serverTypes.js';
 import { uploadManager } from '../services/uploadManager.js';
 import logger from '../config/logger.js';
+import { changed, changesOf, LOGGED_SERVER as LOGGED } from '../services/logs/changes.js';
 
 const router = Router();
 
@@ -107,6 +108,7 @@ router.post('/', async (req: Request, res: Response) => {
       sshHost: String(data.sshHost),
       sshUsername: String(data.sshUsername),
     });
+    logger.info({ serverId: server.id, name: server.name, changes: changesOf(null, server, LOGGED) }, 'Server added');
 
     res.status(201).json(toPublic(server));
   } catch (error) {
@@ -141,6 +143,8 @@ router.put('/:id', async (req: Request, res: Response) => {
       ...unusedFields(type),
       ...(moved ? { sshHostKey: null } : {}),
     });
+    const changes = changesOf(current, server, LOGGED);
+    if (changed(changes)) logger.info({ serverId: server.id, name: server.name, changes }, 'Server changed');
     res.json(toPublic(server));
   } catch (error) {
     logger.error(error, 'Failed to update server');
@@ -230,6 +234,7 @@ router.post('/:id/restart-api', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
   try {
     const server = await db.deleteServer(req.params.id);
+    logger.info({ serverId: server.id, name: server.name }, 'Server removed');
     res.json(toPublic(server));
   } catch (error) {
     logger.error(error, 'Failed to delete server');
