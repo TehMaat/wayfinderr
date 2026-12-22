@@ -27,6 +27,15 @@ export const PUBLISH_SETTINGS = [
   { key: 'PLAN_WEBHOOK_BODY', secret: false, default: '' },
 ] as const;
 
+/**
+ * What a save of the settings shows in the log (issue #235): the keys, the webhook's headers and its
+ * body (a template that may hold one) only as changed, its address by the host.
+ */
+export const LOGGED_SETTINGS = {
+  secrets: [...PUBLISH_SETTINGS.filter((s) => s.secret).map((s) => s.key), 'PLAN_WEBHOOK_BODY'],
+  urls: ['PLAN_WEBHOOK_URL'],
+};
+
 export type PublishSettingKey = (typeof PUBLISH_SETTINGS)[number]['key'];
 export type PublishSettings = Record<PublishSettingKey, string>;
 
