@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.88.2] - 2026-12-23
+
+### Fixed
+
+- **Missing**: *Undo* on a torrent accepted as is works again; it always failed with "give the part and the torrent to accept" (#265).
+
 ## [0.88.1] - 2026-12-23
 
 ### Fixed

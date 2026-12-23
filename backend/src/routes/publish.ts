@@ -8,10 +8,7 @@ import logger from '../config/logger.js';
 import { authOf, requireAdmin } from '../middleware/security.js';
 import { db } from '../services/database.js';
 import {
-  ACTION_ACCEPT,
   ACTION_COMPLETE,
-  ACTION_HIDE,
-  ACTION_IGNORE,
   ACTION_THRESHOLD,
   GapMark,
   GapPrefs,
@@ -30,6 +27,7 @@ import {
   validThreshold,
   cleanThreshold,
 } from '../modules/publish/gaps.js';
+import { MarkError, MarkRequest, readMark } from '../modules/publish/marks.js';
 import { groupView, GroupView, partTorrents } from '../modules/publish/missingView.js';
 import { ImportError, importMissing, parseMissingExport } from '../modules/publish/import.js';
 import { laddersOf } from '../modules/publish/ladder.js';
@@ -278,43 +276,20 @@ router.put('/missing/:kind/prefs', async (req: Request, res: Response) => {
 });
 
 /** A choice as the browser sends it, checked; null after answering 400. */
-const readMark = (req: Request, res: Response, kind: string): (Omit<GapMark, 'createdAt'> & { threshold?: unknown }) | null => {
-  const b = (req.body ?? {}) as Record<string, unknown>;
-  const num = (v: unknown) => (typeof v === 'number' && Number.isSafeInteger(v) ? v : 0);
-  const m = { kind, group: String(b.group ?? ''), action: String(b.action ?? ''), quality: String(b.quality ?? ''), unit: num(b.unit), torrent: num(b.torrent), value: '', threshold: b.threshold };
-  let bad = '';
-  switch (m.action) {
-    case ACTION_HIDE:
-      [m.unit, m.torrent] = [0, 0];
-      break;
-    case ACTION_COMPLETE:
-      [m.quality, m.unit, m.torrent] = ['', 0, 0];
-      break;
-    case ACTION_THRESHOLD:
-      [m.quality, m.torrent] = ['', 0];
-      break;
-    case ACTION_ACCEPT:
-      if (m.unit === 0 || m.torrent === 0) bad = 'give the part and the torrent to accept';
-      break;
-    case ACTION_IGNORE:
-      m.torrent = 0;
-      if (m.unit === 0) bad = 'give the part to ignore';
-      break;
-    default:
-      bad = `unknown action: ${m.action}`;
-  }
-  if (!m.group) bad = 'no series, saga or collection given';
-  if (bad) {
-    res.status(400).json({ error: bad });
+const markOf = (req: Request, res: Response, kind: string, removing = false): MarkRequest | null => {
+  try {
+    return readMark(req.body, kind, { removing });
+  } catch (error) {
+    if (!(error instanceof MarkError)) throw error;
+    res.status(400).json({ error: error.message });
     return null;
   }
-  return m;
 };
 
 router.post('/missing/:kind/marks', async (req: Request, res: Response) => {
   const kind = kindOf(req, res);
   if (!kind) return;
-  const m = readMark(req, res, kind);
+  const m = markOf(req, res, kind);
   if (!m) return;
   try {
     const st = store();
@@ -348,7 +323,7 @@ router.post('/missing/:kind/marks', async (req: Request, res: Response) => {
 router.delete('/missing/:kind/marks', async (req: Request, res: Response) => {
   const kind = kindOf(req, res);
   if (!kind) return;
-  const m = readMark(req, res, kind);
+  const m = markOf(req, res, kind, true);
   if (!m) return;
   try {
     const st = store();

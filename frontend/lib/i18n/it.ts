@@ -2580,6 +2580,12 @@ const it: Record<string, string> = {
   'a list without source or path': 'una lista senza fonte o percorso',
   'a result without kind or key': 'un risultato senza tipo o chiave',
   'export format {a}: this Wayfinderr reads format {b}': 'formato dell\'export {a}: questo Wayfinderr legge il formato {b}',
+  // A choice on a part of the missing ones (issue #265)
+  'no series, saga or collection given': 'manca la serie, la saga o la collezione',
+  'give the part of the torrent accepted': 'indica la parte del torrent accettato',
+  'give the part and the torrent to accept': 'indica la parte e il torrent da accettare',
+  'give the part to ignore': 'indica la parte da ignorare',
+  'unknown action: {a}': 'azione sconosciuta: {a}',
   'not an export of bookrr': 'non è un export di bookrr',
   'table {a} is not a list': 'la tabella {a} non è una lista',
   'the export has no tables': 'l\'export non ha tabelle',
