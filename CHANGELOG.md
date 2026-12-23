@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.89.0] - 2026-12-23
+
+### New
+
+- **Missing**, collections of series: a torrent is accepted for the seasons it holds, one for each season or a pack for several, instead of a single one for the whole series. The series stays missing until every season is yours or accepted, and its line says which ones are left; *Undo* takes away one torrent and leaves the others (#266).
+
+### Upgrade notes
+
+- A torrent accepted before still counts for the whole series, until you undo it or accept another one in that series: from then on it counts only for the seasons it holds (#266).
+
 ## [0.88.2] - 2026-12-23
 
 ### Fixed

@@ -420,18 +420,20 @@ model PublishGapGroup {
 // hidden ("hide"), marked complete ("complete", value: the parts out then), a torrent of others
 // accepted for a part ("accept"), a part ignored ("ignore"), a minimum quality of its own
 // ("threshold", value: JSON). quality is the key of the quality row, "" for the whole collection
-// or every row; unit is the part (TMDB id of a film, number of a season), 0 for none
+// or every row; unit is the part (TMDB id of a film or of a series of a list, number of a season),
+// 0 for none; season is the one a torrent is accepted for in a series of a list, 0 for the whole part
 model PublishGapMark {
   kind      String
   groupKey  String
   action    String
   quality   String @default("")
   unit      Int    @default(0)
+  season    Int    @default(0)
   torrent   Int    @default(0)
   value     String @default("")
   createdAt String // RFC 3339
 
-  @@id([kind, groupKey, action, quality, unit])
+  @@id([kind, groupKey, action, quality, unit, season])
 }
 
 // The collections the user follows beyond the sagas: lists on MDBList, of films or of series (issue #229)

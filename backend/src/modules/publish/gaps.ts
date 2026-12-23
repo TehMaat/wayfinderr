@@ -75,7 +75,8 @@ export const NO_PREFS: GapPrefs = { ...NO_THRESHOLD, othersCount: false };
  * A choice of the user on a result: a collection or one of its qualities hidden, marked complete
  * (value: the parts out then), a torrent of others accepted for a part, a part ignored, a minimum
  * quality of its own (value: JSON). quality is the key of the quality row, "" for the whole
- * collection or every row; unit is the part (UnitID), 0 for none.
+ * collection or every row; unit is the part (UnitID), 0 for none. season is the one a torrent is
+ * accepted for, in a series of a list of series (issue #266), 0 for the whole part.
  */
 export interface GapMark {
   kind: string;
@@ -83,6 +84,7 @@ export interface GapMark {
   action: string;
   quality: string;
   unit: number;
+  season: number;
   torrent: number;
   value: string;
   createdAt: string;
@@ -133,6 +135,18 @@ export interface Unit {
   id: number;
 }
 
+/**
+ * How the seasons of a series of a list of series stand (issue #266), each in one place: the user's,
+ * those with a torrent accepted (and the row it was accepted for, "" for every row), those others
+ * have, the rest. In the minimum quality, or in that of the row for a cell.
+ */
+export interface SeasonsBy {
+  mine: number[];
+  accepted: { season: number; torrent: number; quality: string }[];
+  others: number[];
+  missing: number[];
+}
+
 /** How a part stands in a quality. */
 export interface Cell {
   unit: number; // Unit.number
@@ -146,6 +160,8 @@ export interface Cell {
   accepted: number;
   /** The row the choice was made for, "" if for every row. */
   markQuality: string;
+  /** For a series of a list of series, set when read. */
+  seasonsBy?: SeasonsBy;
 }
 
 /** The grid of one quality the user uploaded the collection in. */
@@ -169,6 +185,8 @@ export interface Part {
   seasons?: number[];
   /** For a season with single episodes: its episodes out, in any quality, by who has them. */
   episodes?: { mine: number[]; others: number[]; missing: number[] };
+  /** For a series of a list of series: its seasons by who has them in the minimum quality. */
+  seasonsBy?: SeasonsBy;
   /** The user's best that reaches the minimum, else the best of others that does, else the best of all. */
   best: Version | null;
   mark: string;
@@ -586,6 +604,25 @@ const piecesPartOf = (u: Unit, t: Threshold, ladder: Ladder): Part => {
   return p;
 };
 
+/** The seasons out of a series that a torrent holds whole, those a choice on it is for; single episodes hold none. */
+export const seasonsHeld = (u: Unit, v: Pick<Version, 'part' | 'seasons'>): number[] =>
+  v.part ? [] : (u.seasons ?? []).filter((n) => !v.seasons || v.seasons.includes(n));
+
+/** Splits the seasons of a series between who has them; have are the torrents in the quality wanted. */
+const splitSeasons = (u: Unit, have: Version[], accepted: Map<number, { torrent: number; quality: string }>): SeasonsBy => {
+  const by: SeasonsBy = { mine: [], accepted: [], others: [], missing: [] };
+  const mine = have.filter((v) => v.mine);
+  const clean = have.filter((v) => v.mine || !v.banned);
+  for (const n of u.seasons ?? []) {
+    const a = accepted.get(n);
+    if (holdSeason(u, n, mine)) by.mine.push(n);
+    else if (a) by.accepted.push({ season: n, ...a });
+    else if (holdSeason(u, n, clean)) by.others.push(n);
+    else by.missing.push(n);
+  }
+  return by;
+};
+
 const markKey = (quality: string, unit: number) => `${unit}\u0000${quality}`;
 
 /** Whether a kind of group is of series (their seasons, or a list of series). */
@@ -603,7 +640,7 @@ export const defaultLadder = (kind: string): Ladder => parseLadder(isSeriesKind(
 export const apply = (
   g: Group,
   prefs: GapPrefs,
-  marks: Pick<GapMark, 'action' | 'quality' | 'unit' | 'torrent' | 'value'>[],
+  marks: (Pick<GapMark, 'action' | 'quality' | 'unit' | 'torrent' | 'value'> & { season?: number })[],
   banned: Banned = new Set(),
   ladder: Ladder = defaultLadder(g.kind)
 ) => {
@@ -614,6 +651,7 @@ export const apply = (
   let completed: Set<number> | null = null;
   const hiddenRows = new Set<string>();
   const accepted = new Map<string, number>();
+  const acceptedSeasons = new Map<string, Map<number, number>>(); // season: torrent
   const ignored = new Set<string>();
   const ownThreshold = new Map<number, Threshold>();
   for (const m of marks) {
@@ -632,7 +670,8 @@ export const apply = (
         );
         break;
       case ACTION_ACCEPT:
-        accepted.set(k, m.torrent);
+        if (!m.season) accepted.set(k, m.torrent);
+        else acceptedSeasons.set(k, (acceptedSeasons.get(k) ?? new Map<number, number>()).set(m.season, m.torrent));
         break;
       case ACTION_IGNORE:
         ignored.add(k);
@@ -669,8 +708,18 @@ export const apply = (
     g.completed = g.units.every((u) => completed!.has(u.id)); // false when a part came out after
   }
   const units = new Map(g.units.map((u) => [u.id, u]));
-  /** The choice on a part in a row ("" for every row and the view by part): the row's own first. An accepted torrent no longer on the tracker does not count. */
-  const markOf = (quality: string, unit: number, cell: Ref[]): [string, number, string] => {
+  /**
+   * The choice on a part in a row ("" for every row and the view by part): the row's own first. An
+   * accepted torrent no longer on the tracker does not count. A series of a list of series is
+   * accepted when its seasons are, one by one (issue #266): see bySeason.
+   */
+  const markOf = (quality: string, unit: number, cell: Ref[], by?: SeasonsBy): [string, number, string] => {
+    if (by?.accepted.length && !by.missing.length && (prefs.othersCount || !by.others.length)) {
+      const torrents = new Set(by.accepted.map((a) => a.torrent));
+      // The torrent, when it is the only one the series is made of
+      const only = torrents.size === 1 && !by.mine.length && !by.others.length ? by.accepted[0].torrent : 0;
+      return [MARK_ACCEPTED, only, by.accepted.every((a) => a.quality === quality) ? quality : ''];
+    }
     for (const q of quality === '' ? [''] : [quality, '']) {
       const k = markKey(q, unit);
       if (ignored.has(k)) return [MARK_IGNORED, 0, q];
@@ -679,6 +728,17 @@ export const apply = (
     }
     if (completed?.has(unit)) return [MARK_COMPLETE, 0, ''];
     return ['', 0, ''];
+  };
+  /** The seasons of a series with the torrents accepted for them, the row's own first; undefined for the other parts. */
+  const bySeason = (u: Unit | undefined, quality: string, have: Version[]): SeasonsBy | undefined => {
+    if (!u?.seasons) return undefined;
+    const chosen = new Map<number, { torrent: number; quality: string }>();
+    for (const q of quality === '' ? [''] : ['', quality]) {
+      for (const [season, torrent] of acceptedSeasons.get(markKey(q, u.id)) ?? []) {
+        if (holds(u, [], torrent)) chosen.set(season, { torrent, quality: q });
+      }
+    }
+    return splitSeasons(u, have, chosen);
   };
 
   g.missing = g.available = g.otherQuality = g.absent = g.banned = 0;
@@ -697,7 +757,9 @@ export const apply = (
         c.state = (clean ? !coverAll(u!, clean) : onlyBanned(c.torrents)) ? STATE_BANNED : STATE_AVAILABLE;
       }
       if (c.state === STATE_MINE) continue;
-      [c.mark, c.accepted, c.markQuality] = markOf(r.quality.key, ids.get(c.unit) ?? 0, c.torrents);
+      const unit = byNumber.get(c.unit);
+      c.seasonsBy = bySeason(unit, r.quality.key, unit?.versions.filter((v) => v.q.key === r.quality.key) ?? []);
+      [c.mark, c.accepted, c.markQuality] = markOf(r.quality.key, ids.get(c.unit) ?? 0, c.torrents, c.seasonsBy);
       if (c.mark) continue;
       if (c.state === STATE_AVAILABLE) r.available++;
       else if (c.state === STATE_OTHER_QUALITY || c.state === PART_PARTIAL) r.otherQuality++;
@@ -728,7 +790,8 @@ export const apply = (
     for (const v of u.versions) v.meets = meets(v.q, t, ladder);
     const p = inPieces(u) ? piecesPartOf(u, t, ladder) : partOf(u, t, ladder);
     if (own) p.threshold = own;
-    if (p.state !== STATE_MINE) [p.mark, p.accepted] = markOf('', u.id, []);
+    p.seasonsBy = bySeason(u, '', u.versions.filter((v) => v.meets));
+    if (p.state !== STATE_MINE) [p.mark, p.accepted] = markOf('', u.id, [], p.seasonsBy);
     if (p.state !== STATE_MINE && !p.mark) {
       if (p.state === STATE_AVAILABLE) g.partTotals.available++;
       else if (p.state === PART_BELOW || p.state === PART_PARTIAL) g.partTotals.below++;

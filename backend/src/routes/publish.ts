@@ -27,7 +27,7 @@ import {
   validThreshold,
   cleanThreshold,
 } from '../modules/publish/gaps.js';
-import { MarkError, MarkRequest, readMark } from '../modules/publish/marks.js';
+import { MarkError, MarkRequest, SeasonTorrent, readMark, seasonMarks } from '../modules/publish/marks.js';
 import { groupView, GroupView, partTorrents } from '../modules/publish/missingView.js';
 import { ImportError, importMissing, parseMissingExport } from '../modules/publish/import.js';
 import { laddersOf } from '../modules/publish/ladder.js';
@@ -151,6 +151,7 @@ const choicesOf = async (st: PrismaGapStore, kind: string) => {
     if (list) list.push(m);
     else byGroup.set(m.group, [m]);
   }
+  const marksOf = (group: string) => byGroup.get(group) ?? [];
   const bySet = bannedSet(banned);
   const ladders = laddersOf(settings);
   /** A stored group with the choices applied, null when it cannot be read. */
@@ -162,10 +163,10 @@ const choicesOf = async (st: PrismaGapStore, kind: string) => {
       logger.warn({ kind, key: row.key }, 'A stored result of the missing films is not JSON');
       return null;
     }
-    apply(g, prefs, byGroup.get(g.key) ?? [], bySet, isSeriesKind(g.kind) ? ladders.series : ladders.movies);
+    apply(g, prefs, marksOf(g.key), bySet, isSeriesKind(g.kind) ? ladders.series : ladders.movies);
     return g;
   };
-  return { prefs, banned, settings, read };
+  return { prefs, banned, settings, read, marksOf };
 };
 
 /** One group as the page lists it, after a choice on it: the page changes that one only (issue #213). */
@@ -312,9 +313,19 @@ router.post('/missing/:kind/marks', async (req: Request, res: Response) => {
         return;
       }
     }
+    let seasons: SeasonTorrent[] | undefined;
+    const { read, marksOf } = await choicesOf(st, kind);
+    const g = read(row);
+    try {
+      seasons = g ? seasonMarks(g, m, marksOf(m.group)) : undefined;
+    } catch (error) {
+      if (!(error instanceof MarkError)) throw error;
+      res.status(400).json({ error: error.message });
+      return;
+    }
     const { threshold: _, ...mark } = m;
-    await st.setGapMark(mark);
-    res.json({ mark, group: await groupNow(st, kind, m.group) });
+    await st.setGapMark(mark, seasons);
+    res.json({ mark: seasons ? { ...mark, seasons } : mark, group: await groupNow(st, kind, m.group) });
   } catch (error) {
     fail(res, error, 'save the choice');
   }

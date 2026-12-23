@@ -624,6 +624,7 @@ async function seedPublish() {
           tor('The.Quiet.Ledger.S01-S02.720p.WEBRip.ITA-EXAMPLE', 'WEBRip', '720p', [3], false, [1, 2]),
           tor('Saltmarsh.S01.1080p.WEB-DL.ITA.ENG-NOVALUX', 'WEB-DL', '1080p', [4], true, [1]),
           tor('Saltmarsh.S02.1080p.WEB-DL.ITA.ENG-EXAMPLE', 'WEB-DL', '1080p', [4], false, [2]),
+          tor('Saltmarsh.S03.720p.WEB-DL.ITA.ENG-OTHERLUX', 'WEB-DL', '720p', [4], false, [3]),
         ],
         { year: '2017', sourceUrl: 'https://mdblist.com/lists/demo/slow-burn' }
       ),
@@ -678,6 +679,13 @@ async function seedPublish() {
 
   // The user's choices: a group banned, a torrent of others accepted, a minimum of its own
   await store.saveBannedGroups(['EXAMPLEBAN']);
+  // One torrent per season in a list of series (issue #266)
+  const saltmarsh = (JSON.parse((await store.gapGroups(KIND_SERIES_LIST))[0].data) as Group).units[3];
+  const second = saltmarsh.versions.find((v) => v.name.includes('.S02.'))!;
+  await store.setGapMark(
+    { kind: KIND_SERIES_LIST, group: `mdblist:${drama.path}`, action: 'accept', quality: '', unit: saltmarsh.tmdbId!, torrent: second.id, value: '' },
+    [{ season: 2, torrent: second.id }]
+  );
   const lighthouse = JSON.parse(sagas[3].data) as Group;
   const returns = lighthouse.units[1];
   await store.setGapMark({ kind: KIND_SAGA, group: lighthouse.key, action: 'accept', quality: '', unit: 900402, torrent: returns.versions[0].id, value: '' });

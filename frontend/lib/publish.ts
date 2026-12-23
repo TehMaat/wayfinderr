@@ -45,6 +45,8 @@ export interface Ref {
   mine: boolean;
   /** The episodes it holds, for a release of single episodes (issue #252). */
   part?: { season: number; episodes: number[] };
+  /** For a series of a list of series: the seasons accepting it is for (issue #266). */
+  toAccept?: number[];
   group?: string;
   banned?: boolean;
 }
@@ -69,6 +71,15 @@ export interface Unit {
   id: number;
 }
 
+/** The seasons of a series of a list of series by who has them, once a torrent is accepted for some (issue #266). */
+export interface SeasonsBy {
+  mine: number[];
+  /** quality: the row the choice was made for, "" for every row. */
+  accepted: { season: number; torrent: number; quality: string }[];
+  others: number[];
+  missing: number[];
+}
+
 export interface Cell {
   unit: number;
   state: CellState;
@@ -76,6 +87,7 @@ export interface Cell {
   mark: string;
   accepted: number;
   markQuality: string;
+  seasonsBy?: SeasonsBy;
 }
 
 export interface Row {
@@ -104,6 +116,7 @@ export interface Part {
   seasons?: number[];
   /** For a season with single episodes: its episodes out, in any quality, by who has them (issue #252). */
   episodes?: { mine: number[]; others: number[]; missing: number[] };
+  seasonsBy?: SeasonsBy;
   best: TorrentLine | null;
   mark: '' | 'accepted' | 'ignored' | 'complete';
   accepted: number;

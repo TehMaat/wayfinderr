@@ -7,6 +7,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { GapMark, GapPrefs, NO_PREFS } from './gaps.js';
+import type { SeasonTorrent } from './marks.js';
 
 /** The result of a check of one collection, as JSON. */
 export interface StoredGroup {
@@ -48,6 +49,9 @@ export class ListExistsError extends Error {
 /** Now, as RFC 3339 without milliseconds (as bookrr writes it). */
 export const nowIso = (d = new Date()) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
+/** What a choice is on. */
+export type MarkId = Pick<GapMark, 'kind' | 'group' | 'action' | 'quality' | 'unit'>;
+
 export interface GapStore {
   /** Replaces every result of this kind with those of a complete check, and records when it ended. */
   saveGapGroups(kind: string, groups: StoredGroup[], at: string): Promise<void>;
@@ -59,10 +63,14 @@ export interface GapStore {
   gapPrefs(kind: string): Promise<GapPrefs>;
   saveGapPrefs(kind: string, p: GapPrefs): Promise<void>;
   gapMarks(kind: string): Promise<GapMark[]>;
-  /** Stores a choice, replacing the same one. Accepting a torrent for a part and ignoring it exclude each other. */
-  setGapMark(m: Omit<GapMark, 'createdAt'>): Promise<void>;
-  /** Removes a choice; removing one that is not there is fine. */
-  deleteGapMark(m: Pick<GapMark, 'kind' | 'group' | 'action' | 'quality' | 'unit'>): Promise<void>;
+  /**
+   * Stores a choice, replacing the same one. Accepting a torrent for a part and ignoring it exclude
+   * each other. With seasons, each takes the torrent accepted for it (issue #266), in place of one
+   * accepted for the whole part; those accepted for the other seasons stay.
+   */
+  setGapMark(m: MarkId & Pick<GapMark, 'torrent' | 'value'>, seasons?: SeasonTorrent[]): Promise<void>;
+  /** Removes a choice, for every season; with a torrent only where that one was accepted. Removing one that is not there is fine. */
+  deleteGapMark(m: MarkId & { torrent?: number }): Promise<void>;
   /** The release groups the user does not want, for every kind of check. */
   bannedGroups(): Promise<string[]>;
   saveBannedGroups(groups: string[]): Promise<void>;
@@ -157,28 +165,26 @@ export class PrismaGapStore implements GapStore {
   async gapMarks(kind: string): Promise<GapMark[]> {
     const rows = await this.prisma.publishGapMark.findMany({
       where: { kind },
-      orderBy: [{ groupKey: 'asc' }, { action: 'asc' }, { quality: 'asc' }, { unit: 'asc' }],
+      orderBy: [{ groupKey: 'asc' }, { action: 'asc' }, { quality: 'asc' }, { unit: 'asc' }, { season: 'asc' }],
     });
     return rows.map(({ groupKey, ...m }) => ({ ...m, group: groupKey }));
   }
 
-  async setGapMark(m: Omit<GapMark, 'createdAt'>) {
+  async setGapMark(m: MarkId & Pick<GapMark, 'torrent' | 'value'>, seasons?: SeasonTorrent[]) {
     const id = { kind: m.kind, groupKey: m.group, action: m.action, quality: m.quality, unit: m.unit };
     const other = OTHER_ACTION[m.action];
     const createdAt = nowIso();
+    const marks = seasons ?? [{ season: 0, torrent: m.torrent }];
     await this.prisma.$transaction([
       ...(other ? [this.prisma.publishGapMark.deleteMany({ where: { ...id, action: other } })] : []),
-      this.prisma.publishGapMark.upsert({
-        where: { kind_groupKey_action_quality_unit: id },
-        create: { ...id, torrent: m.torrent, value: m.value, createdAt },
-        update: { torrent: m.torrent, value: m.value, createdAt },
-      }),
+      this.prisma.publishGapMark.deleteMany({ where: { ...id, season: { in: [0, ...marks.map((x) => x.season)] } } }),
+      this.prisma.publishGapMark.createMany({ data: marks.map((x) => ({ ...id, ...x, value: m.value, createdAt })) }),
     ]);
   }
 
-  async deleteGapMark(m: Pick<GapMark, 'kind' | 'group' | 'action' | 'quality' | 'unit'>) {
+  async deleteGapMark(m: MarkId & { torrent?: number }) {
     await this.prisma.publishGapMark.deleteMany({
-      where: { kind: m.kind, groupKey: m.group, action: m.action, quality: m.quality, unit: m.unit },
+      where: { kind: m.kind, groupKey: m.group, action: m.action, quality: m.quality, unit: m.unit, ...(m.torrent ? { torrent: m.torrent } : {}) },
     });
   }
 
@@ -257,17 +263,20 @@ export class MemoryGapStore implements GapStore {
     return this.marks.filter((m) => m.kind === kind).map((m) => ({ ...m }));
   }
 
-  private same = (a: Pick<GapMark, 'kind' | 'group' | 'action' | 'quality' | 'unit'>, b: typeof a) =>
+  private same = (a: MarkId, b: MarkId) =>
     a.kind === b.kind && a.group === b.group && a.action === b.action && a.quality === b.quality && a.unit === b.unit;
 
-  async setGapMark(m: Omit<GapMark, 'createdAt'>) {
+  async setGapMark(m: MarkId & Pick<GapMark, 'torrent' | 'value'>, seasons?: SeasonTorrent[]) {
     const other = OTHER_ACTION[m.action];
-    this.marks = this.marks.filter((x) => !this.same(x, m) && !(other && this.same(x, { ...m, action: other })));
-    this.marks.push({ ...m, createdAt: nowIso() });
+    const marks = seasons ?? [{ season: 0, torrent: m.torrent }];
+    const replaced = new Set([0, ...marks.map((x) => x.season)]);
+    this.marks = this.marks.filter((x) => !(this.same(x, m) && replaced.has(x.season)) && !(other && this.same(x, { ...m, action: other })));
+    const { kind, group, action, quality, unit, value } = m;
+    for (const x of marks) this.marks.push({ kind, group, action, quality, unit, value, ...x, createdAt: nowIso() });
   }
 
-  async deleteGapMark(m: Pick<GapMark, 'kind' | 'group' | 'action' | 'quality' | 'unit'>) {
-    this.marks = this.marks.filter((x) => !this.same(x, m));
+  async deleteGapMark(m: MarkId & { torrent?: number }) {
+    this.marks = this.marks.filter((x) => !(this.same(x, m) && (!m.torrent || x.torrent === m.torrent)));
   }
 
   async bannedGroups() {
