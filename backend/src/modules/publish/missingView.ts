@@ -3,7 +3,8 @@
  * without the torrents of every part, which are most of its size. Those of a part are asked for
  * when it is opened (see partTorrents).
  */
-import { Cell, Group, Part, Ref, Row, STATUS_OK, Unit, Version } from './gaps.js';
+import { Cell, Group, Part, Ref, Row, STATUS_OK, SeasonsBy, Unit, Version } from './gaps.js';
+import { seasonsToAccept } from './marks.js';
 
 /** What the line of a part says of a torrent. */
 export type TorrentLine = Pick<Ref, 'id' | 'quality' | 'group' | 'mine'>;
@@ -18,9 +19,17 @@ export interface GroupView extends Omit<Group, 'units' | 'rows' | 'parts'> {
 
 /** The torrents of a part: every one that holds it, best first, and those of its cell in each quality row (by the row's key). */
 export interface PartTorrents {
-  versions: Version[];
-  cells: Record<string, Ref[]>;
+  versions: (Version & ToAccept)[];
+  cells: Record<string, (Ref & ToAccept)[]>;
 }
+
+interface ToAccept {
+  /** In a series of a list of series: the seasons accepting it is for, those it holds and the user does not have (issue #266). */
+  toAccept?: number[];
+}
+
+/** The seasons of a series, only once a torrent is accepted for some: the lines say nothing of them before. */
+const withAccepted = (by: SeasonsBy | undefined) => (by?.accepted.length ? by : undefined);
 
 const lineOf = (v: Version | null | undefined): TorrentLine | null =>
   v ? { id: v.id, quality: v.quality || v.q.label, group: v.group, mine: v.mine } : null;
@@ -31,10 +40,11 @@ export const groupView = (g: Group): GroupView => {
   return {
     ...g,
     units: g.units.map(({ versions, ...u }) => ({ ...u, torrents: versions.length })),
-    rows: g.rows.map((r) => ({ ...r, cells: r.cells.map(({ torrents: _, ...c }) => c) })),
+    rows: g.rows.map((r) => ({ ...r, cells: r.cells.map(({ torrents: _, ...c }) => ({ ...c, seasonsBy: withAccepted(c.seasonsBy) })) })),
     parts:
       g.parts?.map((p) => ({
         ...p,
+        seasonsBy: withAccepted(p.seasonsBy),
         best: lineOf(p.best),
         acceptedTorrent: p.accepted ? lineOf(units.get(p.unit)?.versions.find((v) => v.id === p.accepted)) : null,
       })) ?? null,
@@ -47,8 +57,10 @@ export const groupView = (g: Group): GroupView => {
 export const partTorrents = (g: Group, unit: number): PartTorrents | null => {
   const u = g.units.find((x) => x.number === unit);
   if (!u) return null;
+  const out = <T extends Ref>(refs: T[], quality: string): (T & ToAccept)[] =>
+    u.seasons ? refs.map((r) => ({ ...r, toAccept: r.mine ? [] : seasonsToAccept(g, u.id, quality, r.id) })) : refs;
   return {
-    versions: u.versions,
-    cells: Object.fromEntries(g.rows.map((r) => [r.quality.key, r.cells.find((c) => c.unit === unit)?.torrents ?? []])),
+    versions: out(u.versions, ''),
+    cells: Object.fromEntries(g.rows.map((r) => [r.quality.key, out(r.cells.find((c) => c.unit === unit)?.torrents ?? [], r.quality.key)])),
   };
 };

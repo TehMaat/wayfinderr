@@ -512,6 +512,8 @@ On the right the one chosen, part by part: its state, its best version on the tr
 
 **Choices.** On a part: **Accept as is** on a torrent of others (that one is fine: the part is not missing), **Ignore** (it does not count), each with its undo. On the whole: **Mark complete** (nothing is missing as it is now; a part out later counts again) and **Hide** (out of the list; **Show the hidden ones** at the bottom brings it back).
 
+In a collection of series a torrent is accepted **for the seasons it holds**: one for each season, or a pack for several at once. Accepting another one for a season takes the place of the first for that season only, and *Undo* takes away that torrent and leaves the others. The series stops being missing when every season out is yours or accepted (or by others, with *What others uploaded counts as present*); until then its line says how the seasons stand, *yours S01 · accepted S02 · missing S03, S04*, and a season out later counts again. Only a torrent that holds a whole season can be accepted, not single episodes. One accepted before version 0.89.0 stays good for the whole series, until you undo it or accept another in that series: then it counts for the seasons it holds.
+
 **To the plan.** In sagas and collections, **To the plan (N)** at the top adds to the [Plan](#plan) every missing film not there yet; the list icon on the row of a missing film adds that one only. Either way the film keeps the saga or the collection it came from. A film already in the plan has a grey tick instead.
 
 **Banned groups.** A release of a banned group does not count: a part found only from them stays missing as *Banned groups only*. **Banned groups** at the top lists them; the shield next to a torrent bans its group, or lets it back. The group is the part after the last dash of the name, whatever the case, for series, sagas and collections alike.
@@ -553,7 +555,7 @@ A new list is checked at once, the others every night, a request or two to MDBLi
 
 ![The lists followed on MDBList, and a list read before following it](../img/screenshot/en/publish-lists-dark.png)
 
-![A collection of series: one has only some seasons on the tracker](../img/screenshot/en/publish-missing-series-lists-dark.png)
+![A collection of series: one has only some seasons on the tracker, with a torrent accepted for the second](../img/screenshot/en/publish-missing-series-lists-dark.png)
 
 ### Moving from bookrr
 

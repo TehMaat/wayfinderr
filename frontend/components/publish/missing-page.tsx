@@ -70,13 +70,14 @@ import {
   type PartState,
   type PartTorrents,
   type Ref,
+  type SeasonsBy,
   type Row,
   type Side,
   type Threshold,
   type Unit,
   type Version,
 } from '@/lib/publish';
-import { episodeRanges } from '@/lib/episodes';
+import { episodeRanges, seasonRanges } from '@/lib/episodes';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, timeAgo } from '@/lib/utils';
 import { t, tk, tn, tr, tx } from '@/lib/i18n';
@@ -291,93 +292,107 @@ function GroupCard({ g, kind, layout, active, onClick }: { g: Group; kind: Kind;
   );
 }
 
-/** The torrents of a part on the tracker, with the choices on them. */
+/** The torrents of a part on the tracker, with the choices on them. A series of a list has one accepted per season (bySeason, issue #266). */
 function TorrentTable({
   refs,
   accepted,
+  bySeason = [],
   onAccept,
   onUnaccept,
   onBan,
 }: {
   refs: (Ref | Version)[];
   accepted: number;
+  bySeason?: SeasonsBy['accepted'];
   onAccept?: (id: number) => void;
-  onUnaccept?: () => void;
+  /** quality: the row the torrent was accepted for, when bySeason says it. */
+  onUnaccept?: (id: number, quality?: string) => void;
   onBan?: (group: string, ban: boolean) => void;
 }) {
   if (refs.length === 0) return <p className="text-sm text-muted-foreground">{t('No torrents on the tracker.')}</p>;
   return (
     <ul aria-label={t('On the tracker')} className="divide-y rounded-md border bg-background/40">
-      {refs.map((r) => (
-        <li key={r.id} className="flex items-center gap-2 py-1.5 pl-3 pr-1.5">
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm" title={r.name}>
-              {r.name}
+      {refs.map((r) => {
+        const seasons = bySeason.filter((a) => a.torrent === r.id);
+        const isAccepted = r.id === accepted || seasons.length > 0;
+        // A few episodes are not the season: only what holds it whole is accepted
+        const acceptable = r.toAccept ? r.toAccept.length > 0 : !r.part;
+        return (
+          <li key={r.id} className="flex items-center gap-2 py-1.5 pl-3 pr-1.5">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm" title={r.name}>
+                {r.name}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                {versionQuality(r)}
+                {r.mine ? <Badge variant="success">{t('yours')}</Badge> : <span>· {t('others')}</span>}
+                {r.group && <Badge variant="outline">{r.group}</Badge>}
+                {'meets' in r && r.meets === false && <Badge variant="warning">{t('below the minimum')}</Badge>}
+                {r.banned && (
+                  <Badge variant="destructive">
+                    <Ban />
+                    {t('banned')}
+                  </Badge>
+                )}
+                {isAccepted && (
+                  <Badge variant="info">
+                    <ThumbsUp />
+                    {seasons.length > 0 ? t('accepted for {seasons}', { seasons: seasonRanges(seasons.map((a) => a.season)) }) : t('accepted')}
+                  </Badge>
+                )}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              {versionQuality(r)}
-              {r.mine ? <Badge variant="success">{t('yours')}</Badge> : <span>· {t('others')}</span>}
-              {r.group && <Badge variant="outline">{r.group}</Badge>}
-              {'meets' in r && r.meets === false && <Badge variant="warning">{t('below the minimum')}</Badge>}
-              {r.banned && (
-                <Badge variant="destructive">
-                  <Ban />
-                  {t('banned')}
-                </Badge>
-              )}
-              {r.id === accepted && (
-                <Badge variant="info">
-                  <ThumbsUp />
-                  {t('accepted')}
-                </Badge>
-              )}
-            </div>
-          </div>
-          {!r.mine && r.group && onBan && (
-            <Tooltip
-              content={
-                r.banned
-                  ? t('Unban {group}: its releases count like the others again', { group: r.group })
-                  : t('Ban {group}: its releases do not count', { group: r.group })
-              }
-            >
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn('h-7 w-7', r.banned && 'text-destructive')}
-                aria-label={r.banned ? t('Unban {group}', { group: r.group }) : t('Ban {group}', { group: r.group })}
-                onClick={() => onBan(r.group!, !r.banned)}
+            {!r.mine && r.group && onBan && (
+              <Tooltip
+                content={
+                  r.banned
+                    ? t('Unban {group}: its releases count like the others again', { group: r.group })
+                    : t('Ban {group}: its releases do not count', { group: r.group })
+                }
               >
-                <ShieldBan />
-              </Button>
-            </Tooltip>
-          )}
-          {/* A few episodes are not the season: only what holds it whole is accepted */}
-          {!r.mine &&
-            (!r.part || r.id === accepted) &&
-            onAccept &&
-            (r.id === accepted ? (
-              <Button variant="ghost" size="sm" className="h-7" onClick={onUnaccept}>
-                <Undo2 />
-                {t('Undo')}
-              </Button>
-            ) : (
-              <Tooltip content={t('This torrent of others is fine: the part is not missing')}>
-                <Button variant="outline" size="sm" className="h-7" onClick={() => onAccept(r.id)}>
-                  <ThumbsUp />
-                  {t('Accept as is')}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn('h-7 w-7', r.banned && 'text-destructive')}
+                  aria-label={r.banned ? t('Unban {group}', { group: r.group }) : t('Ban {group}', { group: r.group })}
+                  onClick={() => onBan(r.group!, !r.banned)}
+                >
+                  <ShieldBan />
                 </Button>
               </Tooltip>
-            ))}
-          {r.url && (
-            <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-              <a href={r.url} target="_blank" rel="noreferrer" aria-label={t('Open on the tracker')}>
-                <ExternalLink />
-              </a>
-            </Button>
-          )}
-        </li>
-      ))}
+            )}
+            {!r.mine &&
+              (acceptable || isAccepted) &&
+              onAccept &&
+              (isAccepted ? (
+                <Button variant="ghost" size="sm" className="h-7" onClick={() => onUnaccept?.(r.id, seasons[0]?.quality)}>
+                  <Undo2 />
+                  {t('Undo')}
+                </Button>
+              ) : (
+                <Tooltip
+                  content={
+                    r.toAccept
+                      ? t('This torrent of others is fine for {seasons}', { seasons: seasonRanges(r.toAccept) })
+                      : t('This torrent of others is fine: the part is not missing')
+                  }
+                >
+                  <Button variant="outline" size="sm" className="h-7" onClick={() => onAccept(r.id)}>
+                    <ThumbsUp />
+                    {t('Accept as is')}
+                  </Button>
+                </Tooltip>
+              ))}
+            {r.url && (
+              <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
+                <a href={r.url} target="_blank" rel="noreferrer" aria-label={t('Open on the tracker')}>
+                  <ExternalLink />
+                </a>
+              </Button>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -420,10 +435,22 @@ const episodesLine = ({ mine, others, missing }: NonNullable<Part['episodes']>) 
     .filter(Boolean)
     .join(' · ');
 
+/** What the line says of a series with a torrent accepted for some of its seasons (issue #266). */
+const seasonsLine = ({ mine, accepted, others, missing }: SeasonsBy) =>
+  [
+    mine.length > 0 && t('yours {seasons}', { seasons: seasonRanges(mine) }),
+    accepted.length > 0 && t('accepted {seasons}', { seasons: seasonRanges(accepted.map((a) => a.season)) }),
+    others.length > 0 && t('others {seasons}', { seasons: seasonRanges(others) }),
+    missing.length > 0 && t('missing {seasons}', { seasons: seasonRanges(missing) }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 /** What the line under a part says: its best version, or why it is missing. */
 function partLine(p: Part, u: Unit) {
   const best = p.best;
   const q = best?.quality ?? '';
+  if (p.seasonsBy && p.state !== 'mine' && (p.mark === 'accepted' ? !p.acceptedTorrent : !p.mark)) return seasonsLine(p.seasonsBy);
   if (p.mark === 'accepted') {
     const v = p.acceptedTorrent;
     return v ? t('accepted: {quality} from {group}', { quality: v.quality, group: v.group || t('unknown group') }) : t('a torrent of others accepted');
@@ -522,7 +549,8 @@ function PartItem({
               refs={torrents.versions}
               accepted={p.mark === 'accepted' ? p.accepted : 0}
               onAccept={mine ? undefined : (id) => onMark({ group: g.key, action: 'accept', quality: '', unit: u.id, torrent: id })}
-              onUnaccept={() => onMark({ group: g.key, action: 'accept', quality: '', unit: u.id }, true)}
+              bySeason={mine ? undefined : p.seasonsBy?.accepted}
+              onUnaccept={(id) => onMark({ group: g.key, action: 'accept', quality: '', unit: u.id, torrent: id }, true)}
               onBan={onBan}
             />
           ) : (
@@ -699,6 +727,7 @@ function CellDialog({
             {cell.mark && cell.mark !== 'complete' && cell.markQuality === '' && (
               <p className="text-xs text-muted-foreground">{t('Choice made for every quality, from the view by part.')}</p>
             )}
+            {cell.seasonsBy && cell.state !== 'mine' && <p className="text-xs text-muted-foreground">{seasonsLine(cell.seasonsBy)}</p>}
             {torrents ? (
               <TorrentTable
                 refs={torrents.cells[row.quality.key] ?? []}
@@ -706,7 +735,8 @@ function CellDialog({
                 onAccept={
                   cell.state === 'mine' ? undefined : (id) => onMark({ group: g.key, action: 'accept', quality: row.quality.key, unit: unit.id, torrent: id })
                 }
-                onUnaccept={() => onMark({ group: g.key, action: 'accept', quality: cell.markQuality, unit: unit.id }, true)}
+                bySeason={cell.state === 'mine' ? undefined : cell.seasonsBy?.accepted}
+                onUnaccept={(id, quality) => onMark({ group: g.key, action: 'accept', quality: quality ?? cell.markQuality, unit: unit.id, torrent: id }, true)}
                 onBan={onBan}
               />
             ) : (

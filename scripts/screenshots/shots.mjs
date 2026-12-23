@@ -168,11 +168,13 @@ export const shots = [
     },
   },
   {
-    // The series half of the page, on a list of series (issue #229)
+    // The series half of the page, on a list of series (issue #229), a series opened on its torrents: one accepted per season (issue #266)
     name: 'publish-missing-series-lists',
     path: '/publish/missing?tab=series-lists',
-    prepare: async (page) => {
+    prepare: async (page, tx) => {
       await page.getByRole('button', { name: /Slow-burn thrillers/ }).first().click();
+      await page.locator('li[id^=part-]', { hasText: 'Saltmarsh' }).getByRole('button').first().click();
+      await page.getByRole('list', { name: tx('On the tracker') }).waitFor();
       await page.waitForTimeout(400);
     },
   },

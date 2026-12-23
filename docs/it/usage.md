@@ -513,6 +513,8 @@ A destra quella scelta, parte per parte: lo stato, la sua versione migliore sul 
 
 **Scelte.** Su una parte: **Accetta così** su un torrent di altri (quello va bene: la parte non manca), **Ignora** (non conta), ognuna con il suo annulla. Sull'insieme: **Segna completa** (così com'è non manca niente; una parte uscita dopo torna a contare) e **Nascondi** (fuori dalla lista; **Mostra le nascoste** in fondo la riporta).
 
+In una collezione di serie un torrent si accetta **per le stagioni che contiene**: uno per ogni stagione, o un pack per più stagioni insieme. Accettarne un altro per una stagione sostituisce il primo solo per quella stagione, e *Annulla* toglie quel torrent e lascia gli altri. La serie non manca più quando ogni stagione uscita è tua o accettata (o di altri, con *Quello che hanno caricato altri conta come presente*); fino ad allora la sua riga dice a che punto sono le stagioni, *tue S01 · accettate S02 · mancano S03, S04*, e una stagione uscita dopo torna a contare. Si accetta solo un torrent con una stagione intera, non gli episodi singoli. Uno accettato prima della versione 0.89.0 vale ancora per tutta la serie, finché non lo annulli o ne accetti un altro in quella serie: da lì conta per le stagioni che contiene.
+
 **Al piano.** Nelle saghe e nelle collezioni, **Al piano (N)** in alto aggiunge al [Piano](#piano) ogni film mancante che non c'è ancora; l'icona della lista sulla riga di un film mancante aggiunge solo quello. In tutti e due i casi il film tiene la saga o la collezione da cui arriva. Un film già nel piano ha al suo posto una spunta grigia.
 
 **Gruppi bannati.** Una release di un gruppo bannato non conta: una parte trovata solo da loro resta mancante come *Solo bannati*. **Gruppi bannati** in alto li elenca; lo scudo accanto a un torrent banna il suo gruppo, o gli toglie il ban. Il gruppo è la parte dopo l'ultimo trattino del nome, maiuscole o minuscole, per serie, saghe e collezioni.
@@ -554,7 +556,7 @@ Una lista nuova si controlla subito, le altre ogni notte, una o due richieste a 
 
 ![Le liste seguite su MDBList, e una lista letta prima di seguirla](../img/screenshot/it/publish-lists-dark.png)
 
-![Una collezione di serie: una ha solo alcune stagioni sul tracker](../img/screenshot/it/publish-missing-series-lists-dark.png)
+![Una collezione di serie: una ha solo alcune stagioni sul tracker, con un torrent accettato per la seconda](../img/screenshot/it/publish-missing-series-lists-dark.png)
 
 ### Spostamento da bookrr
 
