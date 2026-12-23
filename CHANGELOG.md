@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.90.0] - 2026-12-23
+
+### New
+
+- **Settings**: a *Compose* tab, for administrators, with the variables set only in `.env` or in the compose (folders, modules, uploads, rips, TMDB, logs): the value in use, and whether it comes from the compose or is the default. A value that is not understood (`RIP_ENABLED=True`) is pointed out. Read only; keys only say whether they are set (#224).
+
 ## [0.89.0] - 2026-12-23
 
 ### New

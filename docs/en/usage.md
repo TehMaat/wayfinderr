@@ -724,9 +724,17 @@ If the [Plan webhook](#plan-webhook) calls ListO already, empty its address: wit
 
 ## Settings
 
-**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
+**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on; **Compose** ([below](#variables-of-the-compose)) for administrators. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
 
 ![The Settings page, on the Rips tab](../img/screenshot/en/settings-rips-dark.png)
+
+### Variables of the compose
+
+**Settings** → *Compose* (administrators) lists the variables that are set only in `.env` or in the compose ([Configuration](configuration.md#backend)), with the value in use. Next to each one, *From the compose* or *Default*: a variable to which the compose gives the default value counts as *Default*. If a value is not understood (`RIP_ENABLED=True`: only `true` turns it on), the row says so and shows the one in use instead.
+
+It is read only: change the variables in `.env`, then recreate the backend (`docker compose up -d`). Folders are the ones inside the container. Keys and codes are never shown, only whether they are set. The variables that can also be set in the web UI are in their own tab, or in **Access**.
+
+![The variables of the compose, with their value and where it comes from](../img/screenshot/en/settings-compose-dark.png)
 
 ## Logs
 

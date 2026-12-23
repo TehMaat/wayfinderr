@@ -1,4 +1,6 @@
 import { Router, Request, Response } from 'express';
+import { requireAdmin } from '../middleware/security.js';
+import { composeSettings } from '../services/composeSettings.js';
 import { getLocalDisks } from '../services/diskUsage.js';
 import logger from '../config/logger.js';
 
@@ -12,6 +14,11 @@ router.get('/disks', async (req: Request, res: Response) => {
     logger.error(error, 'Failed to read local disk space');
     res.status(500).json({ error: 'Failed to read local disk space' });
   }
+});
+
+// The variables set only in the compose, read only (issue #224): administrators
+router.get('/compose', requireAdmin, (req: Request, res: Response) => {
+  res.json(composeSettings());
 });
 
 export default router;

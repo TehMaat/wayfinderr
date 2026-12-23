@@ -390,8 +390,19 @@ export const spaceApi = {
 };
 
 // System API (the machine the backend runs on)
+/** A variable set only in the compose (issue #224): the value in use and where it comes from. */
+export interface ComposeSetting {
+  key: string;
+  group: 'modules' | 'folders' | 'uploads' | 'rips' | 'tmdb' | 'logs' | 'other';
+  value: string;
+  isSet?: boolean; // only for a key or a code, whose value never comes
+  source: 'compose' | 'default';
+  ignored?: string; // what the compose says, when it was not understood
+}
+
 export const systemApi = {
   getDisks: () => apiClient.get('/api/system/disks'),
+  getCompose: () => apiClient.get<ComposeSetting[]>('/api/system/compose'),
 };
 
 export default apiClient;
