@@ -481,6 +481,23 @@ Free/used space of the machine running the backend, for the filesystems that hol
 
 A folder that does not exist (or cannot be read) is listed in `missing` with an `error` instead.
 
+### Variables of the Compose
+
+```
+GET /api/system/compose
+```
+
+Administrators only (403 otherwise). The variables set only in the environment, with the value in use, for **Settings** → *Compose*. `source` is `compose` when the environment gives a value other than the default, else `default`. `ignored` is what the environment says when it was not understood: `value` is then the one in use. A key or a code has `isSet` and an empty `value`; an address comes without user, password and query.
+
+**Response:** 200 OK
+```json
+[
+  { "key": "RIP_ENABLED", "group": "modules", "value": "false", "source": "default", "ignored": "True" },
+  { "key": "MAX_CONCURRENT_UPLOADS", "group": "uploads", "value": "3", "source": "compose" },
+  { "key": "TMDB_API_KEY", "group": "tmdb", "value": "", "isSet": true, "source": "compose" }
+]
+```
+
 ## Uploads API
 
 ### List Uploads

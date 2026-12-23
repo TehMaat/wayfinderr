@@ -192,6 +192,7 @@ osservata.
 | **Client** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale; un client di un'altra macchina ha il ruolo *solo ricerca*: solo cercato per i gemelli, con un accesso SSH e la sua cartella dei download per recuperarli ([Guida](usage.md#merge-con-dyadrr)) |
 | **Impostazioni** → *Rip* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
 | **Impostazioni** → *Merge* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
+| **Impostazioni** → *Compose* (amministratori) | Niente da cambiare: le variabili che si impostano solo qui, con il valore in uso ([Guida all'uso](usage.md#variabili-del-compose)) |
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
 | **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |
 | **Impostazioni** → *Pubblicazione*, *Webhook* e *ListO* (amministratori) | Impostazioni di tracker, MDBList e Prowlarr (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`, `LISTO_URL`: vince il compose) e l'import da bookrr ([Guida](usage.md#mancanti)) |

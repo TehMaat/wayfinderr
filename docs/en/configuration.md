@@ -191,6 +191,7 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Clients** | qBittorrent clients: WebUI login, category, removal rules, low-space pause, local release; a client of another machine has the role *search only*: only searched for twins, with an SSH login and its downloads folder to fetch them ([User guide](usage.md#merge-with-dyadrr)) |
 | **Settings** → *Rips* | Paths never ripped, folders never searched, "downloads arrive complete" |
 | **Settings** → *Merge* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
+| **Settings** → *Compose* (administrators) | Nothing to change: the variables set only here, with the value in use ([User guide](usage.md#variables-of-the-compose)) |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
 | **Settings** → *Publishing*, *Webhook* and *ListO* (administrators) | Tracker, MDBList and Prowlarr settings (`UNIT3D_*`, `MDBLIST_API_KEY`, `PROWLARR_*`, `PUBLISH_CHECK_AT`, `PLAN_WEBHOOK_*`, `LISTO_URL`: compose wins), and the import from bookrr ([User guide](usage.md#missing)) |

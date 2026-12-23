@@ -725,9 +725,17 @@ Se il [Webhook del Piano](#webhook-del-piano) chiama già ListO, svuota il suo i
 
 ## Impostazioni
 
-**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
+**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi; **Compose** ([qui sotto](#variabili-del-compose)) per gli amministratori. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
 
 ![La pagina Impostazioni, sulla scheda Rip](../img/screenshot/it/settings-rips-dark.png)
+
+### Variabili del compose
+
+**Impostazioni** → *Compose* (amministratori) elenca le variabili che si impostano solo nel `.env` o nel compose ([Configurazione](configuration.md#backend)), con il valore in uso. Accanto a ognuna c'è *Dal compose* o *Predefinita*: una variabile a cui il compose dà il valore predefinito conta come *Predefinita*. Se un valore non si capisce (`RIP_ENABLED=True`: solo `true` accende), la riga lo dice e mostra quello in uso.
+
+È in sola lettura: le variabili si cambiano nel `.env`, poi si ricrea il backend (`docker compose up -d`). Le cartelle sono quelle dentro il container. Chiavi e codici non si vedono mai, solo se sono impostati. Le variabili che si possono impostare anche dall'interfaccia sono nella loro scheda, o in **Accesso**.
+
+![Le variabili del compose, con il valore e da dove viene](../img/screenshot/it/settings-compose-dark.png)
 
 ## Log
 

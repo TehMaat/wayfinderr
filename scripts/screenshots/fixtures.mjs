@@ -1034,3 +1034,31 @@ export const rippingAgainRoute = async (route, url) => {
   await route.fulfill({ response, json: p === '/api/uploads' ? json : withRippingAgain(json) });
   return true;
 };
+
+/** The variables of the compose (issue #224) as in Docker: the demo runs on folders and ports of its own. */
+export const composeRoute = async (route, url) => {
+  if (url.pathname !== '/api/system/compose') return false;
+  const docker = {
+    WATCH_DIR: '/makemkv-output',
+    SERIES_WATCH_DIR: '/series',
+    RIP_SOURCE_DIR: '/downloads',
+    RIP_WORK_DIR: '/makemkv-output/.wayfinderr',
+    LOCAL_RELEASE_DIR: '/seeding',
+    DATABASE_URL: 'file:/app/data/wayfinderr.db',
+    MAX_CONCURRENT_UPLOADS: '3',
+    TMDB_API_URL: 'https://api.themoviedb.org/3',
+    LOG_LEVEL: 'info',
+    LOG_DIR: '/app/data/logs',
+    PORT: '3001',
+  };
+  const given = ['SERIES_WATCH_DIR', 'LOCAL_RELEASE_DIR', 'DATABASE_URL', 'MAX_CONCURRENT_UPLOADS'];
+  const response = await route.fetch();
+  const json = (await response.json()).map((s) => {
+    if (s.key in docker) return { ...s, value: docker[s.key], source: given.includes(s.key) ? 'compose' : 'default' };
+    if (s.key === 'TMDB_API_KEY') return { ...s, isSet: true, source: 'compose' };
+    if (s.key === 'WAYFINDERR_SETUP_CODE') return { ...s, isSet: false, source: 'default' };
+    return s;
+  });
+  await route.fulfill({ response, json });
+  return true;
+};

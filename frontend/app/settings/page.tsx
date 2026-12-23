@@ -13,6 +13,7 @@ import { MergeChoicesPanel } from '@/components/settings/merge-choices';
 import { ListoPanel, PublishSettingsPanel, WebhookPanel } from '@/components/settings/publish-panels';
 import { WebFilmsPanel } from '@/components/settings/web-films-panel';
 import { SeriesSettingsPanel } from '@/components/settings/series-panel';
+import { ComposePanel } from '@/components/settings/compose-panel';
 import { RipExclusionsPanel } from '@/components/settings/rip-exclusions';
 import { useIsAdmin } from '@/lib/auth';
 import { SETTINGS_TABS, useSettingsTabs, type SettingsTab } from '@/lib/settings';
@@ -98,6 +99,7 @@ export default function SettingsPage() {
             {tab === 'listo' && <ListoPanel />}
             {tab === 'merge' && <MergeChoicesPanel />}
             {tab === 'rips' && <RipExclusionsPanel />}
+            {tab === 'compose' && <ComposePanel />}
           </div>
         </>
       )}

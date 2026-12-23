@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withWebFilm } from './fixtures.mjs';
+import { commonBoundsRoute, composeRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -449,6 +449,17 @@ export const shots = [
     prepare: async (page, tx) => {
       await page.getByRole('heading', { name: tx('Rip exclusions') }).waitFor();
       await page.waitForTimeout(600);
+    },
+  },
+  {
+    // The variables set only in the compose, read only (issue #224)
+    name: 'settings-compose',
+    path: '/settings?tab=compose',
+    route: composeRoute,
+    viewport: { width: 1440, height: 1100 },
+    prepare: async (page, tx) => {
+      await page.getByRole('heading', { name: tx('Variables of the compose') }).waitFor();
+      await page.waitForTimeout(400);
     },
   },
   {

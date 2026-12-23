@@ -482,6 +482,23 @@ Spazio libero/usato della macchina dove gira il backend, per i filesystem della 
 
 Una cartella che non esiste (o non si può leggere) compare in `missing` con un `error`.
 
+### Variabili del compose
+
+```
+GET /api/system/compose
+```
+
+Solo per gli amministratori (altrimenti 403). Le variabili che si impostano solo nell'ambiente, con il valore in uso, per **Impostazioni** → *Compose*. `source` è `compose` quando l'ambiente dà un valore diverso dal predefinito, altrimenti `default`. `ignored` è quello che dice l'ambiente quando non si capisce: in `value` c'è allora quello in uso. Una chiave o un codice ha `isSet` e `value` vuoto; un indirizzo arriva senza utente, password e query.
+
+**Risposta:** 200 OK
+```json
+[
+  { "key": "RIP_ENABLED", "group": "modules", "value": "false", "source": "default", "ignored": "True" },
+  { "key": "MAX_CONCURRENT_UPLOADS", "group": "uploads", "value": "3", "source": "compose" },
+  { "key": "TMDB_API_KEY", "group": "tmdb", "value": "", "isSet": true, "source": "compose" }
+]
+```
+
 ## Uploads API
 
 ### Elenco dei caricamenti
