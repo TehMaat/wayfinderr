@@ -1521,7 +1521,7 @@ POST   /api/publish/missing/:kind/marks
 DELETE /api/publish/missing/:kind/marks
 ```
 
-**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (the group, or with `quality` one of its rows), `complete` (the group as it is now), `accept` (a torrent of others for a unit: `unit` and `torrent`), `ignore` (a unit), `threshold` (a minimum quality of its own, `{ "threshold": { "type": "WEB-DL", "resolution": "2160p", "lang": "ITA" } }`, for the group with `unit: 0` or for a unit). `quality` is the key of a row, `""` for every row. `accept` and `ignore` exclude each other. **Response:** 200 OK `{ "mark": { ... }, "group": { ... } }`, the choice saved (POST only) and the group as it is after it, `null` when it is not among the results; 400 for an invalid one, 404 for an unknown group.
+**Body:** `{ "group": "collection:900100", "action": "accept", "quality": "", "unit": 900103, "torrent": 7004 }`. `action`: `hide` (the group, or with `quality` one of its rows), `complete` (the group as it is now), `accept` (a torrent of others for a unit: `unit` and `torrent`; DELETE needs only `unit`), `ignore` (a unit), `threshold` (a minimum quality of its own, `{ "threshold": { "type": "WEB-DL", "resolution": "2160p", "lang": "ITA" } }`, for the group with `unit: 0` or for a unit). `quality` is the key of a row, `""` for every row. `accept` and `ignore` exclude each other. **Response:** 200 OK `{ "mark": { ... }, "group": { ... } }`, the choice saved (POST only) and the group as it is after it, `null` when it is not among the results; 400 for an invalid one, 404 for an unknown group.
 
 ### Lists from MDBList
 
