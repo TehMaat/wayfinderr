@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.88.1] - 2026-12-23
+
+### Fixed
+
+- The sidebar scrolls as a whole when the window is not tall enough: on a laptop the list of the servers was cut off and could not be reached (#263).
+
 ## [0.88.0] - 2026-12-22
 
 ### New

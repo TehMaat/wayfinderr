@@ -126,63 +126,66 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex h-14 items-center gap-2.5 px-5">
+      <div className="flex h-14 shrink-0 items-center gap-2.5 px-5">
         <Logo className="h-7 w-7" />
         <span className="text-[15px] font-semibold tracking-tight text-foreground">{t('wayfinderr')}</span>
       </div>
 
-      <nav className="space-y-0.5 px-3 pt-2">{navLink(HOME)}</nav>
+      {/* One scrolling area, pages and servers together: on a low window the list of the servers alone had no room left (issue #263) */}
+      <div className="min-h-0 flex-1 overflow-y-auto pb-2 scrollbar-thin">
+        <nav className="space-y-0.5 px-3 pt-2">{navLink(HOME)}</nav>
 
-      {publish?.enabled && <NavGroup title={tx('menu', 'Planning')}>{PLANNING_NAV.map(navLink)}</NavGroup>}
-      <NavGroup title={tx('menu', 'Production')}>{PRODUCTION_NAV.map(navLink)}</NavGroup>
-      <NavGroup title={tx('menu', 'System')}>{(admin ? [...SYSTEM_NAV, ...ADMIN_NAV] : SYSTEM_NAV).map(navLink)}</NavGroup>
+        {publish?.enabled && <NavGroup title={tx('menu', 'Planning')}>{PLANNING_NAV.map(navLink)}</NavGroup>}
+        <NavGroup title={tx('menu', 'Production')}>{PRODUCTION_NAV.map(navLink)}</NavGroup>
+        <NavGroup title={tx('menu', 'System')}>{(admin ? [...SYSTEM_NAV, ...ADMIN_NAV] : SYSTEM_NAV).map(navLink)}</NavGroup>
 
-      <div className="mx-5 my-4 h-px bg-border" />
+        <div className="mx-5 my-4 h-px bg-border" />
 
-      <div className="flex items-center justify-between px-5 pb-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Servers')}</span>
-        <Tooltip content="Add server" side="right">
-          <Link
-            href="/servers?add=1"
-            onClick={onNavigate}
-            className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </Link>
-        </Tooltip>
-      </div>
-
-      <div className="flex-1 space-y-0.5 overflow-y-auto px-3 scrollbar-thin">
-        {servers.length === 0 && <p className="px-3 py-1 text-xs text-muted-foreground">{t('No servers yet')}</p>}
-        {servers.map((server) => {
-          const selected = pathname.startsWith('/uploads') && filters.serverId === server.id;
-          const uploading = activeServerIds.has(server.id);
-          return (
-            <button
-              key={server.id}
-              onClick={() => openServer(server.id)}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
-                selected
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
-              )}
+        <div className="flex items-center justify-between px-5 pb-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Servers')}</span>
+          <Tooltip content="Add server" side="right">
+            <Link
+              href="/servers?add=1"
+              onClick={onNavigate}
+              className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
             >
-              <ServerIcon className="h-4 w-4 shrink-0" />
-              <span className="flex-1 truncate">{server.name}</span>
-              {uploading && (
-                <ArrowUpFromLine className={cn('h-3.5 w-3.5 animate-pulse', !selected && 'text-primary')} />
-              )}
-              <span
-                className={cn('h-2 w-2 shrink-0 rounded-full', SERVER_STATES[serverState(server)].dot)}
-                title={SERVER_STATES[serverState(server)].label}
-              />
-            </button>
-          );
-        })}
+              <Plus className="h-3.5 w-3.5" />
+            </Link>
+          </Tooltip>
+        </div>
+
+        <div className="space-y-0.5 px-3">
+          {servers.length === 0 && <p className="px-3 py-1 text-xs text-muted-foreground">{t('No servers yet')}</p>}
+          {servers.map((server) => {
+            const selected = pathname.startsWith('/uploads') && filters.serverId === server.id;
+            const uploading = activeServerIds.has(server.id);
+            return (
+              <button
+                key={server.id}
+                onClick={() => openServer(server.id)}
+                className={cn(
+                  'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
+                  selected
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                )}
+              >
+                <ServerIcon className="h-4 w-4 shrink-0" />
+                <span className="flex-1 truncate">{server.name}</span>
+                {uploading && (
+                  <ArrowUpFromLine className={cn('h-3.5 w-3.5 animate-pulse', !selected && 'text-primary')} />
+                )}
+                <span
+                  className={cn('h-2 w-2 shrink-0 rounded-full', SERVER_STATES[serverState(server)].dot)}
+                  title={SERVER_STATES[serverState(server)].label}
+                />
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t px-3 py-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <AccountMenu />
           {APP_VERSION && (
