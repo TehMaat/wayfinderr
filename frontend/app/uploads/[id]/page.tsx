@@ -20,7 +20,8 @@ import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn } from '@/components/upload-actions';
 import { uploadsApi } from '@/lib/api';
-import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, notWebDl, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
+import { joinStep, joinWarnings } from '@/lib/series';
+import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, joinAgain, notWebDl, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
 import {
   aspectLabel,
   audioCodecLabel,
@@ -631,19 +632,34 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
 
       {upload.status === 'PAUSED' && (
         <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm sm:flex-row sm:items-center">
-          <p className="min-w-0 flex-1 wrap-break-word text-warning">{upload.holdMessage ? tr(upload.holdMessage) : t('Waits for you')}</p>
+          <p className="min-w-0 flex-1 wrap-break-word text-warning">{upload.holdMessage ? tr(upload.holdMessage) : t('Waits for you')}
+            {upload.web?.join?.status === 'JOINING' && <span className="block text-xs">{t('Being joined: {step}', { step: joinStep(upload.web.join) })}</span>}
+          </p>
           {upload.web?.signs && (
             <Button size="sm" variant="outline" onClick={() => notWebDl(upload.id)}>
               <Disc3 />
               {t('It is a rip')}
             </Button>
           )}
-          <Button size="sm" onClick={() => uploadPaused(upload.id)}>
+          {upload.web?.toJoin && ['REFUSED', 'FAILED'].includes(upload.web.join?.status ?? '') && (
+            <Button size="sm" variant="outline" onClick={() => joinAgain(upload.id)}>
+              <RotateCcw />
+              {t('Try joining again')}
+            </Button>
+          )}
+          <Button size="sm" variant={upload.web?.toJoin ? 'outline' : 'default'} onClick={() => uploadPaused(upload.id)}>
             <UploadIcon />
-            {upload.pack ? t('Upload the pack') : t('Upload it')}
+            {upload.web?.toJoin ? t('Upload it without DV 8.1') : upload.pack ? t('Upload the pack') : t('Upload it')}
           </Button>
         </div>
       )}
+
+      {joinWarnings(upload.web?.join ?? null).map((w) => (
+        <div key={w} className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="wrap-break-word">{t('Joined for DV 8.1: {warning}', { warning: w })}</span>
+        </div>
+      ))}
 
       {upload.error && (
         <div

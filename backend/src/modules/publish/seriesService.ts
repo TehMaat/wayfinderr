@@ -9,13 +9,18 @@
  * A pack waits until every episode TMDB lists for the season is in the folder, then it is a single
  * Upload with all of them (services/pack.ts). While it waits its files have no upload.
  *
+ * A series, or a season, can be joined for Dolby Vision 8.1 (issue #238): each episode then waits for
+ * two files, one with Dolby Vision and one HDR10 or HDR10+, that Dyadrr makes into one (doviJoins.ts).
+ * The two are then only the sources (joinId), and the joined file (joinedId) is the episode.
+ *
  * An episode has its own road: it is an Upload like the films, but it never goes through the merges,
  * the search of a twin or the clean-up of the torrents (index.ts asks isEpisode()).
  */
 import { EventEmitter } from 'events';
 import { existsSync } from 'fs';
 import { stat } from 'fs/promises';
-import { PrismaClient, PublishSeries, PublishSeriesFile, PublishSeriesName, Upload } from '@prisma/client';
+import path from 'path';
+import { PrismaClient, PublishDoviJoin, PublishSeries, PublishSeriesFile, PublishSeriesName, Upload } from '@prisma/client';
 import logger from '../../config/logger.js';
 import type { FileDetectedEvent } from '../../services/fileWatcher.js';
 import { changed, changesOf } from '../../services/logs/changes.js';
@@ -23,6 +28,7 @@ import type { ReleaseAnalysis } from '../../services/release/name.js';
 import { buildPackName, buildWebName, WebName } from '../../services/release/webName.js';
 import { missingFileOf, newPackFile, packOf, packText } from '../../services/pack.js';
 import { normalizeTitle } from '../../services/ripper/tmdb.js';
+import { DoviJoins, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
 import { episodeCode, parseEpisodeName, parseServices, readable, seriesQueries, serviceTag } from './episodeName.js';
 import { PlanError } from './plan.js';
 import { PublishSettings, readSettings, SERIES_AFTER, SERIES_METHOD, SeriesAfter, SeriesMethod } from './settings.js';
@@ -55,6 +61,8 @@ export interface SeriesUploads {
   enqueue(uploadId: string, filepath: string): Promise<void>;
   /** Moves it into the release folder of the client on this machine, with the name of the template. */
   releaseLocally(uploadId: string): Promise<void>;
+  /** The HDR of the video of a file: "Dolby Vision P5", "HDR10+", "" none. */
+  hdrOf(filepath: string): Promise<string>;
 }
 
 /** A series as the dialogs show it. */
@@ -66,7 +74,8 @@ export interface ShowView {
   posterPath: string;
 }
 
-export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
+/** half: one of its two versions is here; joining: Dyadrr is at work on them; unjoined: it could not join them (issue #238). */
+export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'half' | 'joining' | 'unjoined' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
 
 export interface UploadView {
   id: string;
@@ -95,6 +104,8 @@ export interface EpisodeView {
   filename: string;
   service: string;
   upload: UploadView | null;
+  /** Its join for Dolby Vision 8.1: under way, not gone, or the one its file comes from. */
+  join: JoinView | null;
 }
 
 const showOf = (s: FoundShow): ShowView => ({
@@ -151,6 +162,12 @@ const covers = (f: Pick<PublishSeriesFile, 'episode' | 'episodeEnd'>, episode: n
 const overlap = (a: Pick<PublishSeriesFile, 'episode' | 'episodeEnd'>, b: Pick<PublishSeriesFile, 'episode' | 'episodeEnd'>) =>
   a.episode <= (b.episodeEnd ?? b.episode) && b.episode <= (a.episodeEnd ?? a.episode);
 
+/** A file that is not one of the two versions of a join, waiting for or already in another file. */
+const isSource = (f: Pick<PublishSeriesFile, 'joinId'>) => Boolean(f.joinId);
+
+/** With the join for Dolby Vision 8.1, whether a file is the episode as it is: joined, 8.1 on its own, or sent on without by hand. */
+const isWhole = (f: Pick<PublishSeriesFile, 'joinedId' | 'dvAlone' | 'hdr'>) => Boolean(f.joinedId) || f.dvAlone || (f.hdr !== null && videoKind(f.hdr) === 'both');
+
 /** What a series logs when it changes (issue #235). */
 const LOGGED = { ignore: ['id', 'createdAt', 'updatedAt'] };
 
@@ -170,6 +187,17 @@ const methodOf = (value: unknown): SeriesMethod | null => {
 const chosenMethod = (season: number, own: string | null | undefined, series: string | null, setting: string): SeriesMethod =>
   methodOf(own) ?? (season === 0 ? 'single' : (methodOf(series) ?? (setting as SeriesMethod)));
 
+const dvOf = (value: unknown): boolean => {
+  if (typeof value === 'boolean') return value;
+  throw new PlanError('dv must be true or false', 400);
+};
+
+/** The name of a joined file: the one of its HDR10 version, without the suffix that kept the two apart. */
+const joinedName = (f: Pick<PublishSeriesFile, 'filename' | 'suffix'>): string => {
+  const stem = f.filename.replace(/\.[^.]+$/, '');
+  return (f.suffix && stem.endsWith(f.suffix) ? stem.slice(0, -f.suffix.length) : stem).replace(/[\s._-]+$/, '') || stem;
+};
+
 const seasonCode = (season: number) => `S${String(season).padStart(2, '0')}`;
 
 /** The folder of a pack on the server until its release: "Il Faro Spento S01". */
@@ -177,7 +205,7 @@ const packTitle = (title: string, season: number) => `${title.replace(/[<>:"/\\|
 
 const codesOf = (files: PublishSeriesFile[]) => files.map((f) => episodeCode(f)).join(', ');
 
-export class SeriesService extends EventEmitter {
+export class SeriesService extends EventEmitter implements JoinOwner {
   private timer: NodeJS.Timeout | null = null;
   /** One file at a time: two that arrive together never start the same episode twice. */
   private chain: Promise<unknown> = Promise.resolve();
@@ -188,9 +216,13 @@ export class SeriesService extends EventEmitter {
     /** Throws a PlanError without a key of TMDB. */
     private tmdb: () => SeriesTmdb,
     private uploads: SeriesUploads,
+    private joins: DoviJoins,
     private env: NodeJS.ProcessEnv = process.env
   ) {
     super();
+    joins.addOwner(this);
+    // Only the pages: a join of the films moves on too
+    joins.on('progress', () => this.changed());
   }
 
   start() {
@@ -231,6 +263,8 @@ export class SeriesService extends EventEmitter {
   private async arrive(event: FileDetectedEvent) {
     const size = BigInt((await stat(event.filepath)).size);
     const known = await this.prisma.publishSeriesFile.findUnique({ where: { path: event.filepath } });
+    // Made by Dyadrr here, not arrived: it is taken once its join ended (take)
+    if (!known && (await this.joins.isOutput(event.filepath))) return;
     if (known && known.size === size) {
       // Read before: only one that still waits goes on (its series was added with Wayfinderr stopped)
       if (!known.uploadId) await this.advance(known);
@@ -298,11 +332,16 @@ export class SeriesService extends EventEmitter {
 
   /** Lets a file that waits go on: when its series is in the plan. Otherwise nothing is done to it. */
   private async advance(file: PublishSeriesFile): Promise<void> {
-    if (file.uploadId || !file.nameKey) return;
+    if (file.uploadId || isSource(file) || !file.nameKey) return;
     const name = await this.prisma.publishSeriesName.findUnique({ where: { key: file.nameKey } });
     const series = name?.tmdbId && !name.ignored ? await this.prisma.publishSeries.findUnique({ where: { tmdbId: name.tmdbId } }) : null;
     if (!name || !series) {
       if (name && !name.ignored) logger.info({ filename: file.filename, series: name.tmdbTitle || name.title }, 'Series not in the plan: its file is left alone');
+      this.changed();
+      return;
+    }
+    if ((await this.wantsDv(series, file.season)) && !(await this.isReady(file, series))) {
+      await this.season(series, file.season);
       this.changed();
       return;
     }
@@ -315,6 +354,167 @@ export class SeriesService extends EventEmitter {
       return;
     }
     await this.begin(file, series);
+  }
+
+  // Joined for Dolby Vision 8.1 (issue #238)
+
+  private async wantsDv(series: PublishSeries, season: number): Promise<boolean> {
+    const own = await this.prisma.publishSeriesSeason.findUnique({ where: { seriesId_season: { seriesId: series.id, season } }, select: { dv: true } });
+    return own?.dv ?? series.dv;
+  }
+
+  /** The HDR of its video, read once; null when the file cannot be read: then it waits. */
+  private async hdrOf(file: PublishSeriesFile): Promise<string | null> {
+    if (file.hdr !== null) return file.hdr;
+    try {
+      const hdr = await this.uploads.hdrOf(file.path);
+      await this.prisma.publishSeriesFile.update({ where: { id: file.id }, data: { hdr }, select: { id: true } });
+      file.hdr = hdr;
+      return hdr;
+    } catch (error) {
+      logger.error({ filename: file.filename, error: (error as Error).message }, 'The video of an episode could not be read: it is not known which version it is');
+      return null;
+    }
+  }
+
+  /**
+   * Whether an episode to be joined can go on with this file. With one of its two versions it waits
+   * for the other, whatever happens; with both they are sent to Dyadrr.
+   */
+  private async isReady(file: PublishSeriesFile, series: PublishSeries): Promise<boolean> {
+    if (isWhole(file)) return true;
+    const hdr = await this.hdrOf(file);
+    if (hdr === null) return false;
+    if (isWhole(file)) return true;
+    // One of the episode went or goes already: this one is told as its twin
+    if (await this.sameEpisode(file, series)) return true;
+
+    const what = { filename: file.filename, series: series.title, episode: episodeCode(file) };
+    const { files } = await this.ofSeason(series.tmdbId, file.season);
+    const others = files.filter((o) => o.id !== file.id && overlap(o, file) && existsSync(o.path));
+    const joins = new Map((await this.joins.byIds(others.map((o) => o.joinId))).map((j) => [j.id, j]));
+    const busy = (o: PublishSeriesFile) => Boolean(o.joinId) && !joinFell(joins.get(o.joinId!));
+    if (others.some((o) => (!o.uploadId && !isSource(o) && isWhole(o)) || busy(o))) {
+      logger.info(what, 'Another file of an episode that is already joined, or being joined: it is left alone');
+      return false;
+    }
+    const kind = videoKind(hdr);
+    const wanted = kind === 'dv' ? 'hdr' : kind === 'hdr' ? 'dv' : null;
+    // One never tried before one Dyadrr could not join, then the last that arrived
+    const candidates = others
+      .filter((o) => !o.uploadId && o.episode === file.episode && (o.episodeEnd ?? o.episode) === (file.episodeEnd ?? file.episode))
+      .sort((a, b) => Number(isSource(a)) - Number(isSource(b)) || Number(b.createdAt) - Number(a.createdAt));
+    let other: PublishSeriesFile | undefined;
+    for (const o of candidates) {
+      const its = wanted && (await this.hdrOf(o));
+      if (its && videoKind(its) === wanted) {
+        other = o;
+        break;
+      }
+    }
+    const problem = this.joins.problem();
+    if (!other || problem) {
+      logger.info({ ...what, hdr: hdr || 'none', reason: problem || waitMessage(hdr) }, 'Episode in the folder: it waits to be joined for Dolby Vision 8.1');
+      return false;
+    }
+    const [base, dv] = kind === 'hdr' ? [file, other] : [other, file];
+    // One of a join that did not go leaves it: its companion there stays out
+    const join = await this.joins.begin(base.path, dv.path, joinedName(base));
+    await this.prisma.publishSeriesFile.updateMany({ where: { id: { in: [base.id, dv.id] } }, data: { joinId: join.id } });
+    return false;
+  }
+
+  /** JoinOwner: the joined file is the episode from now on, and its two versions only its sources. */
+  take(join: PublishDoviJoin): Promise<void> {
+    return this.inTurn(async () => {
+      const base = await this.prisma.publishSeriesFile.findFirst({ where: { joinId: join.id, path: join.basePath } });
+      if (!base) return;
+      const { nameKey, season, episode, episodeEnd, title, service } = base;
+      const data = { filename: path.basename(join.outputPath), size: BigInt((await stat(join.outputPath)).size), nameKey, season, episode, episodeEnd, title, service, joinedId: join.id };
+      await this.prisma.publishSeriesFile.upsert({ where: { path: join.outputPath }, create: { path: join.outputPath, ...data }, update: data });
+    });
+  }
+
+  /** JoinOwner: the joined file goes on, or a file that arrived meanwhile is looked at again. */
+  async ended(join: PublishDoviJoin): Promise<void> {
+    const file = await this.prisma.publishSeriesFile.findFirst({ where: { joinId: join.id }, include: { name: true } });
+    if (!file) return;
+    this.changed();
+    if (file.name?.tmdbId) void this.goOn(file.name.tmdbId);
+  }
+
+  /** The file of an episode to be joined, with its join; only while nothing of it went. */
+  private async toJoin(fileId: string) {
+    const file = await this.prisma.publishSeriesFile.findUnique({ where: { id: fileId } });
+    if (!file) throw new PlanError('Episode not found', 404);
+    const join = await this.joins.get(file.joinId);
+    const name = file.nameKey ? await this.prisma.publishSeriesName.findUnique({ where: { key: file.nameKey } }) : null;
+    const others = name?.tmdbId ? (await this.ofSeason(name.tmdbId, file.season)).files.filter((o) => o.id !== file.id && overlap(o, file)) : [];
+    if (file.uploadId || isWhole(file) || others.some((o) => o.uploadId || (!isSource(o) && isWhole(o)))) throw new PlanError('The episode does not wait to be joined any more');
+    return { file, join };
+  }
+
+  /**
+   * «Go on without DV 8.1»: the file that is here goes on as it is. Of two that could not be joined,
+   * the HDR10 one, that every player shows right; the other stays in the folder.
+   */
+  async goAlone(fileId: string): Promise<void> {
+    await this.inTurn(async () => {
+      const { file, join } = await this.toJoin(fileId);
+      if (join?.status === 'JOINING') await this.joins.stopJoin(join.id);
+      const base = join ? await this.prisma.publishSeriesFile.findFirst({ where: { joinId: join.id, path: join.basePath } }) : null;
+      const chosen = [base, file].find((f) => f && existsSync(f.path));
+      if (!chosen) throw new PlanError(`The file is no longer here: ${file.path}`);
+      const alone = await this.prisma.publishSeriesFile.update({ where: { id: chosen.id }, data: { dvAlone: true, joinId: null } });
+      logger.info({ filename: alone.filename, episode: episodeCode(alone), hdr: alone.hdr || 'none' }, 'Episode sent on without Dolby Vision 8.1 by hand');
+      await this.advance(alone);
+      this.changed();
+    });
+  }
+
+  /** The two versions are sent to Dyadrr again. */
+  async retryJoin(fileId: string): Promise<void> {
+    await this.inTurn(async () => {
+      const { join } = await this.toJoin(fileId);
+      if (!join) throw new PlanError('There is nothing to try again');
+      await this.joins.retry(join.id);
+      this.changed();
+    });
+  }
+
+  /**
+   * The join turned on or off by hand for some seasons: what only waits for the user follows it. On,
+   * the paused episodes go back to wait for their other version; off, the files not joined are free.
+   */
+  private async followDv(series: PublishSeries, seasons: number[]): Promise<void> {
+    await this.inTurn(async () => {
+      for (const season of seasons) {
+        const on = await this.wantsDv(series, season);
+        const { files, uploads } = await this.ofSeason(series.tmdbId, season);
+        if (on) {
+          const paused = files.filter((f) => f.uploadId && uploads.get(f.uploadId)?.status === 'PAUSED');
+          // A paused pack is undone whole, when some of its files are to be joined
+          const ids = [...new Set(paused.filter((f) => !isWhole(f)).map((f) => f.uploadId!))];
+          if (await this.undo(ids)) logger.info({ series: series.title, season: seasonCode(season), episodes: codesOf(paused.filter((f) => ids.includes(f.uploadId!))) }, 'Paused episodes back to wait, to be joined for Dolby Vision 8.1');
+        } else {
+          const fell = (await this.joins.byIds(files.map((f) => f.joinId))).filter(joinFell).map((j) => j.id);
+          await this.prisma.publishSeriesFile.updateMany({ where: { joinId: { in: fell }, uploadId: null }, data: { joinId: null } });
+        }
+      }
+    }).catch((error) => logger.error({ series: series.title, error: (error as Error).message }, 'Failed to change how the episodes are joined'));
+    await this.goOn(series.tmdbId);
+    this.changed();
+  }
+
+  /** Paused uploads undone: their files wait again. Only while still paused, one sent meanwhile is left alone. */
+  private async undo(uploadIds: string[]): Promise<number> {
+    let undone = 0;
+    for (const id of uploadIds) {
+      const { count } = await this.prisma.upload.deleteMany({ where: { id, status: 'PAUSED' } });
+      if (count) await this.prisma.publishSeriesFile.updateMany({ where: { uploadId: id }, data: { uploadId: null, startedAt: null } });
+      undone += count;
+    }
+    return undone;
   }
 
   // The packs (issue #244)
@@ -351,7 +551,8 @@ export class SeriesService extends EventEmitter {
     const { files, uploads } = await this.ofSeason(series.tmdbId, season);
     const uploadOf = (f: PublishSeriesFile) => (f.uploadId ? uploads.get(f.uploadId) : undefined);
     if (files.some((f) => isLive(f, uploadOf(f)))) return false;
-    const waiting = files.filter((f) => !f.uploadId && existsSync(f.path));
+    const dv = await this.wantsDv(series, season);
+    const waiting = files.filter((f) => !f.uploadId && !isSource(f) && (!dv || isWhole(f)) && existsSync(f.path));
     const fallen = again ? files.filter((f) => f.uploadId && isFallen(f, uploadOf(f)) && existsSync(f.path)) : [];
     if (!waiting.length) return false;
 
@@ -398,12 +599,7 @@ export class SeriesService extends EventEmitter {
     const paused = files.filter((f) => f.uploadId && uploads.get(f.uploadId)?.status === 'PAUSED' && Boolean(uploads.get(f.uploadId)!.packFiles) === (method === 'single'));
     if (method === 'pack' && this.wentAlone(files, uploads).length > paused.length) return;
     if (!paused.length) return;
-    const ids = [...new Set(paused.map((f) => f.uploadId!))];
-    // Only while they are still paused: one sent meanwhile is left alone
-    for (const id of ids) {
-      const { count } = await this.prisma.upload.deleteMany({ where: { id, status: 'PAUSED' } });
-      if (count) await this.prisma.publishSeriesFile.updateMany({ where: { uploadId: id }, data: { uploadId: null, startedAt: null } });
-    }
+    await this.undo([...new Set(paused.map((f) => f.uploadId!))]);
     logger.info({ series: series.title, season: seasonCode(season), episodes: codesOf(paused) }, method === 'pack' ? 'Paused episodes back to wait for their pack' : 'Paused pack undone: its episodes go one by one');
   }
 
@@ -484,6 +680,12 @@ export class SeriesService extends EventEmitter {
 
   async isEpisode(uploadId: string): Promise<boolean> {
     return (await this.prisma.publishSeriesFile.count({ where: { uploadId } })) > 0;
+  }
+
+  /** The joins its files come from (issue #238). */
+  async joinsOf(uploadId: string): Promise<string[]> {
+    const rows = await this.prisma.publishSeriesFile.findMany({ where: { uploadId, joinedId: { not: null } }, select: { joinedId: true } });
+    return rows.map((r) => r.joinedId as string);
   }
 
   /** Which of these uploads are episodes, or packs, of the series. */
@@ -586,10 +788,11 @@ export class SeriesService extends EventEmitter {
    * Adds a series to the plan; nameKey: the found title it is added from, tied to it from now on.
    * Its episodes already in the folder start now.
    */
-  async add(tmdbId: unknown, after: unknown, nameKey: unknown, method?: unknown, userId?: string): Promise<PublishSeries> {
+  async add(tmdbId: unknown, after: unknown, nameKey: unknown, method?: unknown, dv?: unknown, userId?: string): Promise<PublishSeries> {
     if (!Number.isInteger(tmdbId) || (tmdbId as number) <= 0) throw new PlanError('tmdbId must be the TMDB id of the series', 400);
     const chosen = afterOf(after);
     const way = methodOf(method);
+    const joined = dv === undefined ? false : this.checkDv(dv);
     let show: ShowView;
     try {
       show = showOf(await this.tmdb().tv(tmdbId as number));
@@ -602,15 +805,22 @@ export class SeriesService extends EventEmitter {
 
     const before = await this.prisma.publishSeries.findUnique({ where: { tmdbId: show.tmdbId } });
     if (before && !name) throw new PlanError(`${show.title} is already in the plan`);
-    const series = before ?? (await this.prisma.publishSeries.create({ data: { ...show, after: chosen, method: way, addedById: userId ?? null } }));
+    const series = before ?? (await this.prisma.publishSeries.create({ data: { ...show, after: chosen, method: way, dv: joined, addedById: userId ?? null } }));
     const tied = { tmdbId: show.tmdbId, tmdbTitle: show.title, tmdbYear: show.year, posterPath: show.posterPath, ignored: false };
     if (name) await this.prisma.publishSeriesName.update({ where: { key: name.key }, data: tied });
     await this.prisma.publishSeriesName.updateMany({ where: { tmdbId: show.tmdbId }, data: { ignored: false } });
     if (before) logger.info({ series: show.title, tmdbId: show.tmdbId, name: name!.title }, 'Title tied to a series of the plan');
-    else logger.info({ series: show.title, tmdbId: show.tmdbId, after: chosen ?? 'default', method: way ?? 'default' }, 'Series added to the plan');
+    else logger.info({ series: show.title, tmdbId: show.tmdbId, after: chosen ?? 'default', method: way ?? 'default', dv: joined }, 'Series added to the plan');
     this.changed();
     void this.goOn(show.tmdbId);
     return series;
+  }
+
+  /** The join asked for by hand: not without Dyadrr. */
+  private checkDv(value: unknown): boolean {
+    const dv = dvOf(value);
+    if (dv && this.joins.problem()) throw new PlanError(this.joins.problem());
+    return dv;
   }
 
   /** Starts the episodes of a series that wait in the folder, in order. */
@@ -628,13 +838,14 @@ export class SeriesService extends EventEmitter {
     }).catch((error) => logger.error({ tmdbId, error: (error as Error).message }, 'Failed to start the episodes of a series'));
   }
 
-  /** What happens to its episodes once ready, and how they go (null: as the settings say). */
-  async update(id: string, body: { after?: unknown; method?: unknown }): Promise<PublishSeries> {
+  /** What happens to its episodes once ready, how they go (null: as the settings say) and whether they are joined for Dolby Vision 8.1. */
+  async update(id: string, body: { after?: unknown; method?: unknown; dv?: unknown }): Promise<PublishSeries> {
     const before = await this.prisma.publishSeries.findUnique({ where: { id } });
     if (!before) throw new PlanError('Series not found', 404);
     const data = {
       ...(body.after === undefined ? {} : { after: afterOf(body.after) }),
       ...(body.method === undefined ? {} : { method: methodOf(body.method) }),
+      ...(body.dv === undefined ? {} : { dv: this.checkDv(body.dv) }),
     };
     if (!Object.keys(data).length) return before;
     const series = await this.prisma.publishSeries.update({ where: { id }, data });
@@ -646,28 +857,37 @@ export class SeriesService extends EventEmitter {
       const follow = (await this.seasonsOf(series.tmdbId)).filter((n) => !own.some((o) => o.season === n));
       void this.follow(series, follow);
     }
+    if (before.dv !== series.dv) {
+      const own = await this.prisma.publishSeriesSeason.findMany({ where: { seriesId: id, dv: { not: null } }, select: { season: true } });
+      void this.followDv(series, (await this.seasonsOf(series.tmdbId)).filter((n) => !own.some((o) => o.season === n)));
+    }
     return series;
   }
 
-  /** The method of one season, null for the one of its series. */
-  async updateSeason(id: string, season: number, body: { method?: unknown }): Promise<void> {
+  /** The method of one season and whether it is joined for Dolby Vision 8.1, null for those of its series. */
+  async updateSeason(id: string, season: number, body: { method?: unknown; dv?: unknown }): Promise<void> {
     const series = await this.prisma.publishSeries.findUnique({ where: { id } });
     if (!series) throw new PlanError('Series not found', 404);
     if (!Number.isInteger(season) || season < 0) throw new PlanError('season must be its number', 400);
-    if (body.method === undefined) throw new PlanError('method is needed', 400);
-    const method = methodOf(body.method);
-    const { files, uploads } = await this.ofSeason(series.tmdbId, season);
-    const gone = this.wentAlone(files, uploads).filter((f) => uploads.get(f.uploadId!)!.status !== 'PAUSED');
-    if (method === 'pack' && gone.length) throw new PlanError(`Already on their own, no pack can be made: ${codesOf(gone)}`);
+    if (body.method === undefined && body.dv === undefined) throw new PlanError('method or dv is needed', 400);
+    const change: { method?: SeriesMethod | null; dv?: boolean | null } = {};
+    if (body.method !== undefined) change.method = methodOf(body.method);
+    if (body.dv !== undefined) change.dv = body.dv === null ? null : this.checkDv(body.dv);
+    if (change.method === 'pack') {
+      const { files, uploads } = await this.ofSeason(series.tmdbId, season);
+      const gone = this.wentAlone(files, uploads).filter((f) => uploads.get(f.uploadId!)!.status !== 'PAUSED');
+      if (gone.length) throw new PlanError(`Already on their own, no pack can be made: ${codesOf(gone)}`);
+    }
     const where = { seriesId_season: { seriesId: id, season } };
     const before = await this.prisma.publishSeriesSeason.findUnique({ where });
     // Its episodes are still to be read from TMDB when there was nothing of it
-    await this.prisma.publishSeriesSeason.upsert({ where, create: { seriesId: id, season, method, checkedAt: new Date(0) }, update: { method } });
-    if ((before?.method ?? null) !== method) {
-      logger.info({ series: series.title, season: seasonCode(season), method: { from: before?.method ?? null, to: method } }, 'Season of the plan changed');
-    }
+    const after = await this.prisma.publishSeriesSeason.upsert({ where, create: { seriesId: id, season, ...change, checkedAt: new Date(0) }, update: change });
+    const was = { method: before?.method ?? null, dv: before?.dv ?? null };
+    const changes = changesOf(was, { method: after.method, dv: after.dv }, LOGGED);
+    if (changed(changes)) logger.info({ series: series.title, season: seasonCode(season), changes }, 'Season of the plan changed');
     this.changed();
-    void this.follow(series, [season]);
+    if (change.method !== undefined) void this.follow(series, [season]);
+    if (change.dv !== undefined && was.dv !== after.dv) void this.followDv(series, [season]);
   }
 
   /** After a change of the method: what waits goes the new way. */
@@ -727,6 +947,8 @@ export class SeriesService extends EventEmitter {
           await this.season(series, season);
           // TMDB can drop an episode the pack was waiting for
           if ((await this.goesAs(series, season)) === 'pack') await this.inTurn(() => this.tryPack(series, season, false));
+          // A video that could not be read, or Dyadrr that was off
+          if (await this.wantsDv(series, season)) await this.inTurn(() => this.lookAgain(series, season));
         }
       }
       this.changed();
@@ -736,6 +958,18 @@ export class SeriesService extends EventEmitter {
         this.refreshing = null;
       });
     return this.refreshing;
+  }
+
+  /** The episodes of a season that wait to be joined, looked at again. */
+  private async lookAgain(series: PublishSeries, season: number): Promise<void> {
+    if (this.joins.problem()) return;
+    const { files } = await this.ofSeason(series.tmdbId, season);
+    const waiting = files.filter((f) => !f.uploadId && !isSource(f) && !isWhole(f) && existsSync(f.path));
+    for (const f of waiting) {
+      const other = waiting.some((o) => o.id !== f.id && overlap(o, f));
+      const now = f.hdr === null || other ? await this.prisma.publishSeriesFile.findUnique({ where: { id: f.id } }) : null;
+      if (now) await this.advance(now);
+    }
   }
 
   private async seasonsOf(tmdbId: number): Promise<number[]> {
@@ -762,11 +996,14 @@ export class SeriesService extends EventEmitter {
       this.settings(),
     ]);
     const uploads = await this.uploadsOf(files);
+    const joins = new Map((await this.joins.byIds(files.flatMap((f) => [f.joinId, f.joinedId]))).map((j) => [j.id, j]));
+    const problem = this.joins.problem();
     const services = parseServices(settings.SERIES_SERVICES);
     const planned = new Set(series.map((s) => s.tmdbId));
     const byKey = new Map(names.map((n) => [n.key, n]));
     // A file that waits and is no longer there is not shown
-    const here = files.filter((f) => f.uploadId || existsSync(f.path));
+    // nor are the two versions of a joined one, that took their place
+    const here = files.filter((f) => (f.uploadId || existsSync(f.path)) && !(f.joinId && joins.get(f.joinId)?.status === 'JOINED'));
 
     const group = (n: PublishSeriesName) => {
       const waiting = here.filter((f) => f.nameKey === n.key && !f.uploadId);
@@ -790,6 +1027,7 @@ export class SeriesService extends EventEmitter {
           posterPath: s.posterPath,
           after: s.after,
           method: s.method,
+          dv: s.dv,
           createdAt: s.createdAt,
           seasons: [...new Set(own.map((f) => f.season))].map((season) => {
             const inSeason = own.filter((f) => f.season === season);
@@ -797,10 +1035,11 @@ export class SeriesService extends EventEmitter {
             const onTmdb = episodesOf(row?.episodes ?? '[]');
             const chosen = chosenMethod(season, row?.method, s.method, settings.SERIES_METHOD);
             const method = chosen === 'pack' && this.wentAlone(inSeason, uploads).length ? 'single' : chosen;
+            const dv = row?.dv ?? s.dv;
             const numbers = new Set([...onTmdb.map((e) => e.episode), ...inSeason.flatMap((f) => Array.from({ length: (f.episodeEnd ?? f.episode) - f.episode + 1 }, (_, i) => f.episode + i))]);
             const episodes = [...numbers]
               .sort((a, b) => a - b)
-              .map((episode) => this.episode(episode, onTmdb.find((e) => e.episode === episode), inSeason, uploads, services, today, method));
+              .map((episode) => this.episode(episode, onTmdb.find((e) => e.episode === episode), inSeason, { uploads, joins, services, today, method, dv, problem }));
             return {
               season,
               /** Its own choice, null when it follows its series. */
@@ -808,6 +1047,9 @@ export class SeriesService extends EventEmitter {
               /** The choice, and how it goes: one that already went one by one goes on that way. */
               chosen,
               method,
+              /** Joined for Dolby Vision 8.1: its own choice, null when it follows its series, and what it is. */
+              ownDv: row?.dv ?? null,
+              dv,
               /** Whether TMDB said its episodes: no pack is made without. */
               listed: onTmdb.length > 0,
               ...this.pack(method, inSeason, episodes, uploads),
@@ -826,6 +1068,8 @@ export class SeriesService extends EventEmitter {
       template: settings.SERIES_FILE_NAME,
       after: settings.SERIES_AFTER as SeriesAfter,
       method: settings.SERIES_METHOD as SeriesMethod,
+      /** Why nothing can be joined for Dolby Vision 8.1, "" when it can. */
+      joinDisabled: problem,
     };
   }
 
@@ -836,27 +1080,39 @@ export class SeriesService extends EventEmitter {
     const upload = file && uploads.get(file.uploadId!);
     if (upload) return { pack: { ...episodeState(file, upload), files: packOf(upload)?.length ?? 0, upload: uploadView(upload) }, waitsFor: [] };
     if (method !== 'pack') return { pack: null, waitsFor: [] };
-    return { pack: null, waitsFor: episodes.filter((e) => ['missing', 'upcoming', 'gone'].includes(e.state)).map((e) => e.episode) };
+    return { pack: null, waitsFor: episodes.filter((e) => ['missing', 'upcoming', 'gone', 'half', 'joining', 'unjoined'].includes(e.state)).map((e) => e.episode) };
   }
 
   private episode(
     episode: number,
     onTmdb: SeasonEpisode | undefined,
     files: PublishSeriesFile[],
-    uploads: Map<string, UploadRow>,
-    services: ReturnType<typeof parseServices>,
-    today: string,
-    method: SeriesMethod
+    around: {
+      uploads: Map<string, UploadRow>;
+      joins: Map<string, PublishDoviJoin>;
+      services: ReturnType<typeof parseServices>;
+      today: string;
+      method: SeriesMethod;
+      dv: boolean;
+      problem: string;
+    }
   ): EpisodeView {
+    const { uploads, joins, services, today, method, dv, problem } = around;
     const own = files
       .filter((f) => covers(f, episode))
-      .map((file) => ({ file, upload: file.uploadId ? uploads.get(file.uploadId) : undefined }))
-      .map((x) => ({ ...x, ...episodeState(x.file, x.upload) }));
+      .map((file) => ({ file, upload: file.uploadId ? uploads.get(file.uploadId) : undefined, join: joins.get(file.joinId ?? file.joinedId ?? '') }))
+      .map((x) => ({ ...x, ...(this.joinState(x.file, x.join, dv, problem) ?? episodeState(x.file, x.upload)) }));
     // More files of an episode: the one that went on counts, not the one that failed
-    const best = own.find((x) => !FALLEN.includes(x.state) && x.state !== 'paused') ?? own.find((x) => !FALLEN.includes(x.state)) ?? own[own.length - 1];
+    const ranks: ((state: EpisodeState) => boolean)[] = [
+      (x) => ![...FALLEN, 'paused', 'half', 'unjoined'].includes(x),
+      (x) => x === 'paused',
+      (x) => x === 'unjoined',
+      (x) => x === 'half',
+    ];
+    const best = ranks.map((rank) => own.find((x) => rank(x.state))).find(Boolean) ?? own[own.length - 1];
     const base = { episode, title: onTmdb?.title || best?.file.title || '', airDate: onTmdb?.airDate ?? '' };
     if (!best) {
-      return { ...base, state: outOn(base.airDate, today) ? 'missing' : 'upcoming', message: '', fileId: null, filename: '', service: '', upload: null };
+      return { ...base, state: outOn(base.airDate, today) ? 'missing' : 'upcoming', message: '', fileId: null, filename: '', service: '', upload: null, join: null };
     }
     const { file, upload, state } = best;
     // While a pack is waited for, a second file of an episode is only told: the first one goes in it
@@ -870,6 +1126,15 @@ export class SeriesService extends EventEmitter {
       filename: file.filename,
       service: serviceTag(file.service, services) || file.service,
       upload: upload ? uploadView(upload) : null,
+      join: best.join ? joinView(best.join) : null,
     };
+  }
+
+  /** Where a file to be joined for Dolby Vision 8.1 stands; null when it goes on as the others. */
+  private joinState(file: PublishSeriesFile, join: PublishDoviJoin | undefined, dv: boolean, problem: string): { state: EpisodeState; message: string } | null {
+    if (file.uploadId) return null;
+    if (isSource(file)) return joinFell(join) ? { state: 'unjoined', message: join!.message } : { state: 'joining', message: '' };
+    if (!dv || isWhole(file)) return null;
+    return { state: 'half', message: problem || (file.hdr === null ? 'Its video could not be read: it is tried again within the hour' : waitMessage(file.hdr)) };
   }
 }

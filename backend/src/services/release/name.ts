@@ -254,7 +254,8 @@ export const buildReleaseName = (
     parts.push('DV');
     if (video.dvProfile !== null) parts.push(`P${video.dvProfile}`);
   }
-  if (video.hdr) parts.push(video.hdr);
+  // The names of the discs say HDR10 also for HDR10+, as before it was told apart (issue #238)
+  if (video.hdr) parts.push(video.hdr.replace('+', ''));
 
   const audio = analysis.audio.length > 2 ? analysis.audio.slice(0, 2) : analysis.audio;
   for (const a of audio) parts.push(a.codec, a.language);

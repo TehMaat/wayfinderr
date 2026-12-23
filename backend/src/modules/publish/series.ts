@@ -11,6 +11,7 @@ import { mediaInfoParser } from '../../services/mediaInfo.js';
 import { packOf, packText, readPackFile } from '../../services/pack.js';
 import { releaseManager } from '../../services/release/index.js';
 import type { MediaInfo } from '../../types/index.js';
+import { doviJoins } from './dovi.js';
 import { PlanError } from './plan.js';
 import { SeriesService } from './seriesService.js';
 import { TmdbClient } from './tmdb.js';
@@ -66,7 +67,9 @@ export const seriesService: SeriesService = new SeriesService(
     },
     enqueue: (uploadId, filepath) => jobQueue.enqueueUpload({ uploadId, filepath }),
     releaseLocally: async (uploadId) => void (await releaseManager.confirmEpisode(uploadId, true)),
-  }
+    hdrOf: async (filepath) => (await mediaInfoParser.parseFile(filepath)).videoTracks?.[0]?.hdr ?? '',
+  },
+  doviJoins
 );
 
 /** The files already in the folder are read too: an episode still found after a restart. Null when off. */

@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, composeRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withWebFilm } from './fixtures.mjs';
+import { commonBoundsRoute, composeRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -308,6 +308,9 @@ export const shots = [
   },
   // The series of the plan (issues #243 and #244): found, followed season by season or in packs, added
   { name: 'publish-plan-series', path: '/publish/plan?tab=series', viewport: { width: 1440, height: 1240 } },
+  // Two versions joined for Dolby Vision 8.1, of the episodes and of a film (issue #238)
+  { name: 'publish-plan-series-dv', path: '/publish/plan?tab=series', viewport: { width: 1440, height: 760 }, route: withJoins },
+  { name: 'publish-plan-dv', path: '/publish/plan', viewport: { width: 1440, height: 620 }, route: withJoins },
   // The upload of a season pack: its files together (issue #244)
   {
     name: 'upload-pack',
@@ -323,7 +326,7 @@ export const shots = [
     // How a series goes, and one season of it that does otherwise (issue #244)
     name: 'publish-plan-series-change',
     path: '/publish/plan?tab=series',
-    viewport: { width: 1440, height: 1100 },
+    viewport: { width: 1440, height: 1260 },
     prepare: async (page, tx) => {
       const card = page.locator('div', { hasText: tx('The pack waits') }).filter({ has: page.getByRole('button', { name: tx('Actions') }) }).last();
       await card.getByRole('button', { name: tx('Actions') }).click();

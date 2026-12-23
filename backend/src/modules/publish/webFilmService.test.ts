@@ -8,6 +8,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import { analyze } from '../../services/release/name.js';
 import { MediaInfo } from '../../types/index.js';
+import { FakeRunner } from './doviRunner.fixture.js';
 import { PlanStore } from './plan.js';
 import { KnownFilm, WEB_PAUSED_MESSAGE, WebFilmService } from './webFilmService.js';
 
@@ -22,6 +23,7 @@ const media = (over: object = {}) =>
     subtitles: [{ index: 3, codec: 'subrip', language: 'ita' }],
     ...over,
   }) as unknown as MediaInfo;
+const hevc = (hdr: string | null) => media({ videoTracks: [{ index: 0, codec: 'hevc', width: 3840, height: 2160, hdr, bitrate: 15_000_000 }] });
 const DISC = media({ container: { encoder: 'libmakemkv v1.17.8' } });
 
 const FARO: KnownFilm = { id: 201, title: 'Il Faro Spento', year: 2021 };
@@ -36,6 +38,8 @@ describe('the WEB-DL films', () => {
   let env: NodeJS.ProcessEnv;
   let found: KnownFilm | null;
   let localError: string;
+  let folder: string;
+  let runner: FakeRunner;
 
   before(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wayfinderr-web-'));
@@ -53,6 +57,9 @@ describe('the WEB-DL films', () => {
     env = {};
     found = FARO;
     localError = '';
+    folder = fs.mkdtempSync(path.join(dir, 'films-'));
+    runner = new FakeRunner(prisma, dir, folder);
+    await prisma.publishDoviJoin.deleteMany();
     await prisma.upload.deleteMany();
     await prisma.publishPlanEntry.deleteMany();
     await prisma.setting.deleteMany();
@@ -72,7 +79,11 @@ describe('the WEB-DL films', () => {
           if (localError) throw new Error(localError);
           await prisma.upload.update({ where: { id: uploadId }, data: { status: 'COMPLETED' } });
         },
+        async read() {
+          return hevc('Dolby Vision P8 + HDR10+');
+        },
       },
+      runner.joins,
       env
     );
   });
@@ -177,6 +188,90 @@ describe('the WEB-DL films', () => {
     await arrive('Il Faro Spento_2021.Amazon.mkv');
     const { status, webDl } = await store.find(entry.id);
     assert.deepEqual([status, webDl], ['todo', false]);
+  });
+
+  describe('joined for Dolby Vision 8.1 (issue #238)', () => {
+    const DV = 'Il Faro Spento_2021.Netflix_1.mkv';
+    const HDR = 'Il Faro Spento_2021.Netflix_2.mkv';
+    const JOINED = 'Il Faro Spento (2021) - DV 8.1.mkv';
+    const lands = async (filename: string, hdr: string) => {
+      const filepath = path.join(folder, filename);
+      fs.writeFileSync(filepath, 'x');
+      const { id } = await prisma.upload.create({ data: { filename, filepath, size: 1n, mediaInfo: JSON.stringify(hevc(hdr)) } });
+      assert.equal(await service.recognize(id, filename, hevc(hdr)), true);
+      await service.decide(id);
+      return id;
+    };
+    const all = async () => (await prisma.upload.findMany({ orderBy: { filename: 'asc' } })).map((u) => [u.filename, u.status, u.holdMessage]);
+    const planned = async () => store.update((await store.add(movie)).id, { dv: true });
+
+    it('waits for the two versions, and the joined one goes on', async () => {
+      const { entry } = await planned();
+      assert.deepEqual([entry.webDl, entry.dv], [true, true]);
+      const dv = await lands(DV, 'Dolby Vision P5');
+      assert.deepEqual(await all(), [[DV, 'PAUSED', 'Only its Dolby Vision version is here: it waits for the HDR10 one']]);
+      assert.equal((await service.viewsOf([dv])).get(dv)!.toJoin, true);
+      await lands(HDR, 'HDR10+');
+      assert.deepEqual(runner.jobs()[0].slice(1), [`input=series/${HDR}`, `input=series/${DV}`, `output=series/${JOINED}`]);
+      assert.deepEqual((await all()).map((u) => u[2]), [`Being joined for Dolby Vision 8.1 with ${HDR}`, `Being joined for Dolby Vision 8.1 with ${DV}`]);
+      await runner.end({ decision: 'eligible', warnings: [{ code: 'DOVI_POOR_RPU', message: 'only L1' }] });
+      assert.deepEqual(await all(), [[JOINED, 'QUEUED', null], [DV, 'MERGED', null], [HDR, 'MERGED', null]]);
+      const joined = await prisma.upload.findFirstOrThrow({ where: { filename: JOINED } });
+      assert.equal((await service.viewsOf([joined.id])).get(joined.id)!.join!.warnings[0].code, 'DOVI_POOR_RPU');
+      assert.equal(await service.recognize(joined.id, JOINED, hevc(null)), true);
+      const media = { ...hevc('Dolby Vision P8 + HDR10'), subtitles: [] };
+      assert.equal((await service.releaseName(joined.id, analyze(media), 'TAG', ''))!.name, 'Il.Faro.Spento.2021.2160p.NF.WEB-DL.DV.HDR10.DDP5.1.ITA.ENG.H.265-TAG');
+      const [join] = await service.joinsOf(joined.id);
+      await runner.joins.deleteSources(join);
+      assert.deepEqual(fs.readdirSync(folder), [JOINED]);
+    });
+
+    it('waits with the reason when they cannot be joined; tried again, or sent on without', async () => {
+      await planned();
+      const dv = await lands(DV, 'Dolby Vision P5');
+      const hdr = await lands(HDR, 'HDR10');
+      const refused = { decision: 'refused', reasons: [{ code: 'DOVI_FRAMING_DIFFERS', message: 'other bars' }] };
+      await runner.end(refused);
+      assert.deepEqual((await all()).map((u) => [u[1], u[2]]), Array(2).fill(['PAUSED', 'Not joined for Dolby Vision 8.1: other bars']));
+      await service.retryJoin(dv);
+      assert.equal(runner.jobs().length, 1);
+      await runner.end(refused);
+      await service.upload(hdr);
+      assert.deepEqual((await all()).map((u) => u[1]), ['SKIPPED', 'QUEUED']);
+      assert.equal((await prisma.upload.findUniqueOrThrow({ where: { id: dv } })).error, `Left out: the film goes on with ${HDR}`);
+    });
+
+    it('sends on as it is a film that is 8.1 already, without waiting', async () => {
+      env.FILM_WEB_AFTER = 'pause';
+      await planned();
+      const id = await lands(DV, 'Dolby Vision P8 + HDR10');
+      assert.deepEqual((await all())[0].slice(1), ['PAUSED', WEB_PAUSED_MESSAGE]);
+      assert.equal((await service.viewsOf([id])).get(id)!.toJoin, false);
+    });
+
+    it('takes its job back when a version is sent on by hand meanwhile', async () => {
+      await planned();
+      await lands(DV, 'Dolby Vision P5');
+      const hdr = await lands(HDR, 'HDR10');
+      await service.upload(hdr);
+      assert.deepEqual([runner.jobs(), (await all()).map((u) => u[1])], [[], ['SKIPPED', 'QUEUED']]);
+    });
+
+    it('follows a change of the plan: on it looks for the other version, off it goes on', async () => {
+      env.FILM_WEB_AFTER = 'pause';
+      const entry = await store.add(movie);
+      await lands(DV, 'Dolby Vision P5');
+      await lands(HDR, 'HDR10');
+      assert.equal(runner.jobs().length, 0);
+      assert.equal((await store.update(entry.id, { dv: true })).dvChanged, true);
+      await service.dvChanged(201);
+      assert.equal(runner.jobs().length, 1);
+      await runner.end({ decision: 'refused', reasons: [{ code: 'DOVI_NOT_ALIGNED', message: 'another edit' }] });
+      const { entry: after } = await store.update(entry.id, { webDl: false });
+      assert.deepEqual([after.webDl, after.dv], [false, false]);
+      await service.dvChanged(201);
+      assert.deepEqual((await all()).map((u) => u[2]), [`Another WEB-DL of this film is already here: ${HDR}`, WEB_PAUSED_MESSAGE]);
+    });
   });
 
   it('go with their upload', async () => {

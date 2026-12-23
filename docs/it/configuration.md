@@ -22,7 +22,7 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Cartella dell'host con i `.mkv` (la cartella osservata), montata come `/makemkv-output` nel backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
-| `SERIES_DIR` | `./series` | Cartella dell'host dove arrivano gli episodi WEB-DL delle [serie del Piano](usage.md#le-serie-nel-piano), montata come `/series` nel backend. Separata dalla cartella osservata: nessuna delle due dentro l'altra |
+| `SERIES_DIR` | `./series` | Cartella dell'host dove arrivano gli episodi WEB-DL delle [serie del Piano](usage.md#le-serie-nel-piano), montata come `/series` nel backend, `/data/series` in Dyadrr. Separata dalla cartella osservata: nessuna delle due dentro l'altra |
 | `DOWNLOADS_DIR` | `./downloads` | Cartella dell'host con i download (dischi, archivi RAR): in sola lettura nel backend (`/downloads`, tranne la sua cartella `.wayfinderr` dove si estraggono gli archivi), in MakeMKV (`/storage`) e in Dyadrr (`/data/downloads`) |
 | `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Client**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
 | `WAYFINDERR_TAG` | `latest` | Versione delle immagini: `latest` (ultimo commit su `main`), una release come `0.32.1`, o `sha-<commit>` |

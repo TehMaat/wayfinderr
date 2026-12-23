@@ -141,6 +141,7 @@ const film = (id, title, year, status, extra = {}) => ({
   version: null,
   mergePlanId: null,
   webDl: false,
+  dv: false,
   createdAt: hours(240),
   doneAt: null,
   downloadedAt: null,
@@ -216,7 +217,7 @@ const planFixture = () => ({
     film('p9', 'Il Faro Spento', 2021, 'doing', {
       webDl: true,
       best: best('1080p', 'WEB-DL', true),
-      web: { id: 'web-1', filename: 'Il Faro Spento_2021.Amazon.mkv', status: 'PAUSED', progress: 0, server: null, service: 'Amazon', message: WEB_DOUBT },
+      web: { id: 'web-1', filename: 'Il Faro Spento_2021.Amazon.mkv', status: 'PAUSED', progress: 0, server: null, service: 'Amazon', message: WEB_DOUBT, toJoin: false, join: null },
       createdAt: hours(18),
     }),
     film('p5', 'The Long Thaw', 2027, 'todo', {
@@ -340,10 +341,11 @@ const seriesFixture = () => {
         filename: arrived ? `Episode ${i + 1}.mkv` : '',
         service: arrived ? service : '',
         upload: arrived ? { id: `episode-${service}-${i}`, status: 'COMPLETED', progress: 100, releaseStatus: null, releaseName: null } : null,
+        join: null,
       };
     });
   // A season one by one, but for what is said otherwise
-  const season = (n, service, list, over = {}) => ({ season: n, ownMethod: null, chosen: 'single', method: 'single', listed: true, pack: null, waitsFor: [], services: [service], episodes: list, ...over });
+  const season = (n, service, list, over = {}) => ({ season: n, ownMethod: null, chosen: 'single', method: 'single', ownDv: null, dv: false, listed: true, pack: null, waitsFor: [], services: [service], episodes: list, ...over });
   const packed = (titles, id) => episodes('NF', titles, titles.map(() => 'released')).map((e) => ({ ...e, upload: { ...e.upload, id } }));
   const file = (filename, code, service) => ({ id: filename, filename, code, service, createdAt: hours(1) });
   return {
@@ -353,6 +355,7 @@ const seriesFixture = () => {
         ...show(900911, 'La Costa Lunga', '2029'),
         after: null,
         method: null,
+        dv: false,
         createdAt: hours(960),
         seasons: [
           season(
@@ -372,6 +375,7 @@ const seriesFixture = () => {
         ...show(900912, 'Squadra F.A.R.O.', '2030'),
         after: 'pause',
         method: null,
+        dv: false,
         createdAt: hours(144),
         seasons: [
           season(
@@ -389,6 +393,7 @@ const seriesFixture = () => {
         ...show(900915, 'Vento di Cava', '2029'),
         after: null,
         method: 'pack',
+        dv: false,
         createdAt: hours(90),
         seasons: [
           season(1, 'NF', packed(['La cava', 'Polvere', 'Il turno di notte', 'Marmo'], 'pack-1'), {
@@ -425,6 +430,67 @@ const seriesFixture = () => {
     method: 'single',
     folder: { path: '/series', error: '' },
     disabled: '',
+    joinDisabled: '',
+  };
+};
+
+/** A series whose two versions of each episode are joined for Dolby Vision 8.1 (issue #238), alone on the page. */
+const doviFixture = () => {
+  const join = (status, over = {}) => ({ status, phase: null, progress: null, code: '', message: '', warnings: [], ...over });
+  const poor = [{ code: 'DOVI_POOR_RPU', message: 'the Dolby Vision has only L1 metadata' }];
+  const upload = (n, status, releaseStatus, progress = 100) => ({ id: `dovi-${n}`, status, progress, releaseStatus, releaseName: null });
+  const episode = (n, title, state, over = {}) => ({
+    episode: n,
+    title,
+    airDate: `2031-0${1 + Math.floor((n - 1) / 4)}-${String(3 + ((n - 1) % 4) * 7).padStart(2, '0')}`,
+    state,
+    message: '',
+    fileId: state === 'upcoming' ? null : `dovi-file-${n}`,
+    filename: state === 'upcoming' ? '' : `Nove Maree_S01E0${n}_${title}.Netflix${over.join?.status === 'JOINED' ? ' - DV 8.1' : '_1'}.mkv`,
+    service: state === 'upcoming' ? '' : 'NF',
+    upload: null,
+    join: null,
+    ...over,
+  });
+  return {
+    ...seriesFixture(),
+    series: [
+      {
+        id: 'series-4',
+        tmdbId: 900916,
+        title: 'Nove Maree',
+        originalTitle: 'Nove Maree',
+        year: '2031',
+        after: null,
+        method: null,
+        dv: true,
+        createdAt: hours(70),
+        seasons: [
+          {
+            season: 1,
+            ownMethod: null,
+            chosen: 'single',
+            method: 'single',
+            ownDv: null,
+            dv: true,
+            listed: true,
+            pack: null,
+            waitsFor: [],
+            services: ['NF'],
+            episodes: [
+              episode(1, 'Bassa marea', 'released', { upload: upload(1, 'COMPLETED', 'DONE'), join: join('JOINED') }),
+              episode(2, 'La boa', 'uploaded', { upload: upload(2, 'COMPLETED', null), join: join('JOINED', { warnings: poor }) }),
+              episode(3, 'Corrente', 'joining', { join: join('JOINING', { phase: 'inject', progress: 42 }) }),
+              episode(4, 'Il fondale', 'unjoined', { message: 'the offset changes along the video', join: join('REFUSED', { code: 'DOVI_FRAMES_DIFFER', message: 'the offset changes along the video' }) }),
+              episode(5, 'Alta marea', 'half', { message: 'Only its Dolby Vision version is here: it waits for the HDR10 one' }),
+              episode(6, 'La risacca', 'upcoming'),
+            ],
+          },
+        ],
+      },
+    ],
+    found: [],
+    ignored: [],
   };
 };
 
@@ -531,10 +597,24 @@ const webFixture = (id) => {
     series: false,
     pack: null,
     web: doubt
-      ? { title: 'Il Faro Spento', year: 2021, tmdbId: 900909, service: 'Amazon', tag: 'AMZN', signs: 'MakeMKV, DTS-HD MA, PGS' }
-      : { title: 'La Baia Sommersa', year: 2020, tmdbId: 900910, service: 'Faro Play', tag: '', signs: '' },
+      ? { title: 'Il Faro Spento', year: 2021, tmdbId: 900909, service: 'Amazon', tag: 'AMZN', signs: 'MakeMKV, DTS-HD MA, PGS', toJoin: false, join: null }
+      : { title: 'La Baia Sommersa', year: 2020, tmdbId: 900910, service: 'Faro Play', tag: '', signs: '', toJoin: false, join: null },
     localFile: doubt,
   };
+};
+
+/** For their shots only: a series and a film joined for Dolby Vision 8.1 (issue #238). */
+export const withJoins = async (route, url) => {
+  if (route.request().method() !== 'GET') return false;
+  if (url.pathname === '/api/publish/series') {
+    await route.fulfill({ json: doviFixture() });
+    return true;
+  }
+  if (url.pathname !== '/api/publish/plan') return false;
+  const join = { status: 'JOINING', phase: 'inject', progress: 42, code: '', message: '', warnings: [] };
+  const web = { id: 'web-3', filename: 'Vetro Marino_2031.Netflix_2.mkv', status: 'PAUSED', progress: 0, server: null, service: 'Netflix', message: 'Being joined for Dolby Vision 8.1 with Vetro Marino_2031.Netflix_1.mkv', toJoin: true, join };
+  await route.fulfill({ json: { ...planFixture(), entries: [film('p10', 'Vetro Marino', 2031, 'doing', { webDl: true, dv: true, best: best('2160p', 'WEB-DL', true), web, createdAt: hours(3) })] } });
+  return true;
 };
 
 /** For their shots only: the list of the uploads with one of them, so its page finds it. */

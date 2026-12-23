@@ -10,6 +10,7 @@ import { MediaInfo } from '../../types/index.js';
 import { packOf, packText, readPackFile } from '../../services/pack.js';
 import { analyze } from '../../services/release/name.js';
 import { PlanError } from './plan.js';
+import { FakeRunner } from './doviRunner.fixture.js';
 import { folderProblem } from './series.js';
 import { SeriesService } from './seriesService.js';
 import type { Episode, FoundShow } from './tmdb.js';
@@ -38,6 +39,8 @@ describe('the series of the plan', () => {
   let tmdbDown: boolean;
   let localError: string;
   let season: Episode[];
+  let hdr: Record<string, string | Error>;
+  let runner: FakeRunner;
 
   before(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wayfinderr-series-'));
@@ -80,7 +83,13 @@ describe('the series of the plan', () => {
           if (localError) throw new Error(localError);
           await prisma.upload.update({ where: { id: uploadId }, data: { status: 'COMPLETED' } });
         },
+        async hdrOf(filepath) {
+          const of = hdr[path.basename(filepath)] ?? '';
+          if (of instanceof Error) throw of;
+          return of;
+        },
       },
+      runner.joins,
       env
     );
 
@@ -91,6 +100,9 @@ describe('the series of the plan', () => {
     tmdbDown = false;
     localError = '';
     season = SEASON;
+    hdr = {};
+    runner = new FakeRunner(prisma, dir, folder);
+    await prisma.publishDoviJoin.deleteMany();
     await prisma.publishSeriesFile.deleteMany();
     await prisma.publishSeriesName.deleteMany();
     await prisma.publishSeries.deleteMany();
@@ -450,6 +462,225 @@ describe('the series of the plan', () => {
     await read(['eac3', 'ac3', 'eac3']);
     const mixed = (await service.releaseName(upload.id, analyze(media('eac3')), 'TAG'))!;
     assert.deepEqual([mixed.name, mixed.others], ['Il.Faro.Spento.S01.1080p.NF.WEB-DL.DDP5.1.ITA.H.264-TAG', ['S01E02: Il.Faro.Spento.S01.1080p.NF.WEB-DL.DD5.1.ITA.H.264-TAG']]);
+  });
+
+  describe('joined for Dolby Vision 8.1 (issue #238)', () => {
+    const DV = 'Il Faro Spento_S01E01_Nebbia.Netflix_1.mkv';
+    const HDR = 'Il Faro Spento_S01E01_Nebbia.Netflix_2.mkv';
+    const JOINED = 'Il Faro Spento_S01E01_Nebbia.Netflix - DV 8.1.mkv';
+    beforeEach(() => {
+      hdr = { [DV]: 'Dolby Vision P5', [HDR]: 'HDR10+', [JOINED]: 'Dolby Vision P8 + HDR10+' };
+    });
+    const add = (after = 'upload', method?: string, dv = true) => service.add(101, after, undefined, method, dv);
+    const e1 = async () => (await service.view(TODAY)).series[0].seasons[0].episodes[0];
+    const ended = async (...args: Parameters<FakeRunner['end']>) => {
+      const output = await runner.end(...args);
+      await settled();
+      return output;
+    };
+
+    it('waits for the two versions, joins them and uploads the joined file', async () => {
+      const series = await add();
+      await arrive(DV);
+      let e = await e1();
+      assert.deepEqual([e.state, e.message], ['half', 'Only its Dolby Vision version is here: it waits for the HDR10 one']);
+      assert.deepEqual([await uploads(), runner.jobs()], [[], []]);
+
+      await arrive(HDR);
+      // The HDR10 one first, whatever the order they arrived in
+      assert.deepEqual(runner.jobs(), [['command=dovi', `input=series/${HDR}`, `input=series/${DV}`, `output=series/${JOINED}`]]);
+      assert.equal((await e1()).state, 'joining');
+      await runner.start([{ event: 'phase', phase: 'inject' }, { event: 'progress', phase: 'inject', done: 1, total: 4 }]);
+      e = await e1();
+      assert.deepEqual([e.join!.phase, e.join!.progress], ['inject', 25]);
+      // Dyadrr writes it in the folder: it is not an episode that arrived
+      await arrive(JOINED);
+      assert.deepEqual(await uploads(), []);
+
+      await ended({ decision: 'eligible', warnings: [{ code: 'DOVI_POOR_RPU', message: 'only L1' }] });
+      assert.deepEqual(await uploads(), [`${JOINED}: QUEUED`]);
+      e = await e1();
+      assert.deepEqual([e.state, e.filename, e.service, e.join!.status, e.join!.warnings], ['working', JOINED, 'NF', 'JOINED', [{ code: 'DOVI_POOR_RPU', message: 'only L1' }]]);
+      assert.deepEqual([runner.left(), runner.kept.map((k) => k.command)], [[], ['dovi']]);
+      assert.equal(series.dv, true);
+
+      // The two stay until the joined one is on the server
+      const [upload] = await prisma.upload.findMany();
+      const [join] = await service.joinsOf(upload.id);
+      assert.ok(fs.existsSync(path.join(folder, DV)) && fs.existsSync(path.join(folder, HDR)));
+      await runner.joins.deleteSources(join);
+      assert.deepEqual(fs.readdirSync(folder), [JOINED]);
+      const media = { videoTracks: [{ index: 0, codec: 'hevc', width: 3840, height: 2160, hdr: hdr[JOINED] }], audioTracks: [{ index: 1, codec: 'eac3', language: 'ita', channels: 6 }], subtitles: [] } as unknown as MediaInfo;
+      assert.equal((await service.releaseName(upload.id, analyze(media), 'TAG'))!.name, 'Il.Faro.Spento.S01E01.2160p.NF.WEB-DL.DV.HDR10P.DDP5.1.ITA.H.265-TAG');
+    });
+
+    it('waits for the pack with the joined files', async () => {
+      season = SEASON.slice(0, 1);
+      await add('pause', 'pack');
+      await arrive(HDR);
+      assert.deepEqual((await service.view(TODAY)).series[0].seasons[0].waitsFor, [1]);
+      await arrive(DV);
+      assert.deepEqual(await uploads(), []);
+      await ended({ decision: 'eligible' });
+      const [upload] = await prisma.upload.findMany();
+      assert.deepEqual([upload.status, packOf(upload)!.map((f) => path.basename(f.path))], ['PAUSED', [JOINED]]);
+    });
+
+    it('does not go on with two that cannot be joined, and says why; by hand the HDR10 one goes', async () => {
+      await add();
+      await arrive(DV);
+      await arrive(HDR);
+      await ended({ decision: 'refused', reasons: [{ code: 'DOVI_FRAMES_DIFFER', message: 'the offset changes' }] });
+      const e = await e1();
+      assert.deepEqual([e.state, e.message, e.join!.code], ['unjoined', 'the offset changes', 'DOVI_FRAMES_DIFFER']);
+      assert.deepEqual(await uploads(), []);
+      await service.refresh();
+      assert.deepEqual([await uploads(), runner.jobs()], [[], []]);
+
+      await service.goAlone((await prisma.publishSeriesFile.findFirstOrThrow({ where: { filename: DV } })).id);
+      assert.deepEqual(await uploads(), [`${HDR}: QUEUED`]);
+      assert.equal((await e1()).state, 'working');
+      await assert.rejects(service.goAlone(e.fileId!), PlanError);
+    });
+
+    it('tries again two that were not joined, and says when Dyadrr is too old', async () => {
+      await add();
+      await arrive(HDR);
+      await arrive(DV);
+      await ended({ decision: 'error', reasons: [{ code: 'BAD_ARGUMENTS', message: 'job: unknown command' }], dyadrr: '0.41.0' }, 30);
+      let e = await e1();
+      assert.deepEqual([e.state, e.message], ['unjoined', 'Dyadrr 0.42.0 or later is needed, this one is 0.41.0: update its image']);
+      await service.retryJoin(e.fileId!);
+      assert.equal((await e1()).state, 'joining');
+      await ended({ decision: 'eligible' });
+      e = await e1();
+      assert.deepEqual([e.state, e.filename], ['working', JOINED]);
+    });
+
+    it('takes a version that comes again in the place of the one refused', async () => {
+      await add();
+      await arrive(HDR);
+      await arrive(DV);
+      await ended({ decision: 'refused', reasons: [{ code: 'DOVI_NOT_ALIGNED', message: 'another edit' }] });
+      const other = 'Il Faro Spento_S01E01_Nebbia.Netflix_3.mkv';
+      hdr[other] = 'Dolby Vision P5';
+      await arrive(other);
+      assert.deepEqual(runner.jobs()[0].slice(1, 3), [`input=series/${HDR}`, `input=series/${other}`]);
+      await ended({ decision: 'eligible' });
+      assert.deepEqual(await uploads(), [`${JOINED}: QUEUED`]);
+    });
+
+    it('goes on without by hand: with one version only, or taking the job back', async () => {
+      await add('upload', 'pack');
+      season = SEASON.slice(0, 1);
+      await arrive(DV);
+      await service.goAlone((await e1()).fileId!);
+      assert.deepEqual(await uploads(), ['Il Faro Spento S01: QUEUED']);
+
+      const two = ['Il Faro Spento_S02E01_Nebbia.Netflix_1.mkv', 'Il Faro Spento_S02E01_Nebbia.Netflix_2.mkv'];
+      [hdr[two[0]], hdr[two[1]]] = ['Dolby Vision P5', 'HDR10'];
+      for (const f of two) await arrive(f);
+      assert.equal(runner.jobs().length, 1);
+      const waiting = await prisma.publishSeriesFile.findFirstOrThrow({ where: { filename: two[0] } });
+      await runner.start();
+      await service.goAlone(waiting.id);
+      assert.equal(runner.cancelled(), true);
+      await ended({ decision: 'cancelled', reasons: [{ code: 'CANCELLED', message: 'stopped' }] }, 50);
+      assert.deepEqual(runner.left(), []);
+      assert.deepEqual(packOf((await prisma.upload.findMany({ orderBy: { createdAt: 'asc' } }))[1])!.map((f) => path.basename(f.path)), [two[1]]);
+    });
+
+    it('sends on as it is a file that is 8.1 already', async () => {
+      await add();
+      hdr[DV] = 'Dolby Vision P8 + HDR10';
+      await arrive(DV);
+      assert.deepEqual(await uploads(), [`${DV}: QUEUED`]);
+    });
+
+    it('says what cannot be joined, and tells a third file apart', async () => {
+      await add();
+      hdr[DV] = '';
+      await arrive(DV);
+      assert.equal((await e1()).message, 'Its video is neither Dolby Vision nor HDR10: there is nothing to join');
+      hdr[DV] = new Error('broken');
+      await prisma.publishSeriesFile.updateMany({ data: { hdr: null } });
+      assert.equal((await e1()).message, 'Its video could not be read: it is tried again within the hour');
+      hdr[DV] = 'Dolby Vision P5';
+      await arrive(HDR);
+      assert.equal(runner.jobs().length, 1);
+      const third = 'Il Faro Spento_S01E01_Nebbia.Netflix_3.mkv';
+      hdr[third] = 'HDR10';
+      await arrive(third);
+      assert.equal(runner.jobs().length, 1);
+      await ended({ decision: 'eligible' });
+      assert.deepEqual(await uploads(), [`${JOINED}: QUEUED`, `${third}: PAUSED`]);
+    });
+
+    it('follows the choice of the season and its change by hand', async () => {
+      const series = await add('pause', undefined, false);
+      await arrive(DV);
+      await arrive(HDR);
+      assert.deepEqual(await uploads(), [`${DV}: PAUSED`, `${HDR}: PAUSED`]);
+      await service.updateSeason(series.id, 1, { dv: true });
+      await settled();
+      await settled();
+      assert.deepEqual([await uploads(), runner.jobs().length], [[], 1]);
+      const s = (await service.view(TODAY)).series[0];
+      assert.deepEqual([s.dv, s.seasons[0].ownDv, s.seasons[0].dv], [false, true, true]);
+      await ended({ decision: 'refused', reasons: [{ code: 'DOVI_NOT_ALIGNED', message: 'another edit' }] });
+      await service.updateSeason(series.id, 1, { dv: null });
+      await settled();
+      await settled();
+      assert.equal((await prisma.upload.findMany()).length, 2);
+    });
+
+    it('does not start without Dyadrr', async () => {
+      runner.problem = 'Dyadrr is off: turn it on with MERGE_ENABLED';
+      await assert.rejects(add(), /Dyadrr is off/);
+      runner.problem = '';
+      await add();
+      runner.problem = 'Dyadrr is off: turn it on with MERGE_ENABLED';
+      await arrive(DV);
+      await arrive(HDR);
+      assert.deepEqual([(await e1()).message, runner.jobs()], [runner.problem, []]);
+      runner.problem = '';
+      await service.refresh();
+      assert.equal(runner.jobs().length, 1);
+    });
+
+    it('sends again a file Dyadrr finds still being written, and a join never sent', async (t) => {
+      await add();
+      await arrive(DV);
+      await arrive(HDR);
+      await ended({ decision: 'error', reasons: [{ code: 'INPUT_BUSY', message: 'modified 1 s ago' }] }, 30);
+      assert.deepEqual([(await e1()).state, runner.jobs()], ['joining', []]);
+      await runner.joins.poll();
+      assert.deepEqual(runner.jobs(), []);
+      t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 31_000 });
+      await runner.joins.poll();
+      t.mock.timers.reset();
+      assert.equal(runner.jobs().length, 1);
+      // A stop between the two: it has no job, and is not being sent
+      await prisma.publishDoviJoin.updateMany({ data: { jobId: null } });
+      const [before] = runner.left();
+      fs.rmSync(path.join(runner.dir, before));
+      await runner.joins.poll();
+      assert.equal(runner.jobs().length, 1);
+      await ended({ decision: 'eligible' });
+      assert.deepEqual(await uploads(), [`${JOINED}: QUEUED`]);
+    });
+
+    it('takes the joined file once, also after a stop in the middle', async () => {
+      await add();
+      await arrive(DV);
+      await arrive(HDR);
+      const join = await prisma.publishDoviJoin.findFirstOrThrow();
+      fs.writeFileSync(join.outputPath, 'joined');
+      await service.take(join);
+      await service.take(join);
+      await ended({ decision: 'eligible' });
+      assert.deepEqual(await uploads(), [`${JOINED}: QUEUED`]);
+    });
   });
 
   it('refuses a series twice, one that is not there and a wrong choice', async () => {

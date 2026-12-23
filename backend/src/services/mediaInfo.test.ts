@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromProbe } from './mediaInfo.js';
+import { framesOf, fromProbe, mayBeHdr10plus } from './mediaInfo.js';
 
 // Trimmed ffprobe output of an mkvmerge file (-show_format -show_streams -show_chapters)
 const probe = {
@@ -149,4 +149,17 @@ test('8-bit video without bits_per_raw_sample, no HDR', () => {
   assert.equal(video.bitDepth, 8);
   assert.equal(video.frameRate, 25);
   assert.equal(video.hdr, null);
+});
+
+test('HDR10+ is told by the first frame, also next to a Dolby Vision (#238)', () => {
+  const plus = [{ side_data_list: [{ side_data_type: 'Mastering display metadata' }, { side_data_type: 'HDR Dynamic Metadata SMPTE2094-40 (HDR10+)' }] }];
+  const stream = { index: 0, codec_type: 'video', codec_name: 'hevc', color_transfer: 'smpte2084' };
+  const dovi = { ...stream, side_data_list: [{ side_data_type: 'DOVI configuration record', dv_profile: 8 }] };
+  const hdrOf = (data: Parameters<typeof fromProbe>[0]) => fromProbe(data).videoTracks?.[0].hdr;
+  assert.equal(hdrOf({ streams: [stream] }), 'HDR10');
+  assert.equal(hdrOf({ streams: [stream], frames: plus }), 'HDR10+');
+  assert.equal(hdrOf({ streams: [dovi], frames: plus }), 'Dolby Vision P8 + HDR10+');
+  assert.equal(mayBeHdr10plus({ streams: [stream] }), true);
+  assert.equal(mayBeHdr10plus({ streams: [{ ...stream, color_transfer: 'bt709' }] }), false);
+  assert.deepEqual(framesOf('{}'), []);
 });

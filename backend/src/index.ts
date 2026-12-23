@@ -34,6 +34,7 @@ import publishRoutes, { IMPORT_PATHS } from './routes/publish.js';
 import { publish } from './modules/publish/service.js';
 import { listo } from './modules/publish/listo.js';
 import { planService } from './modules/publish/planService.js';
+import { doviJoins } from './modules/publish/dovi.js';
 import { seriesProblem, seriesService, seriesWatcher } from './modules/publish/series.js';
 import { webFilms } from './modules/publish/webFilms.js';
 import sourceTorrentRoutes from './routes/sourceTorrents.js';
@@ -249,10 +250,18 @@ const uploadCompleted = async (uploadId: string) => {
       .handleUploadCompleted(uploadId)
       .catch((error) => logger.error({ uploadId, error }, 'Torrent cleanup failed'));
   }
+  // A joined file (issue #238): the two it was made of follow it
+  else if (config.DELETE_AFTER_UPLOAD) {
+    await deleteJoinedSources(uploadId).catch((error) => logger.error({ uploadId, error: (error as Error).message }, 'Failed to delete the joined versions'));
+  }
   // On the server: the name to confirm (releaseAuto), then the tracker
   releaseManager
     .handleUploadCompleted(uploadId, episode)
     .catch((error) => logger.error({ uploadId, error }, 'Release setup failed'));
+};
+
+const deleteJoinedSources = async (uploadId: string) => {
+  for (const id of [...(await seriesService.joinsOf(uploadId)), ...(await webFilms.joinsOf(uploadId))]) await doviJoins.deleteSources(id);
 };
 
 const isWebDl = async (uploadId: string) => {
@@ -273,6 +282,11 @@ releaseManager.setEpisodeName(
 releaseManager.setWebFilmId((uploadId) => webFilms.tmdbIdOf(uploadId));
 webFilms.on('plan', () => broadcast({ type: 'publish-plan' }));
 webFilms.on('paused', ({ uploadId }) => broadcast({ type: 'upload-paused', uploadId }));
+webFilms.on('detected', (event) => broadcast({ type: 'upload-detected', ...event }));
+webFilms.on('skipped', ({ uploadId }) => broadcast({ type: 'upload-skipped', uploadId }));
+planService.on('dv', ({ tmdbId }) =>
+  webFilms.dvChanged(tmdbId).catch((error) => logger.error({ tmdbId, error: (error as Error).message }, 'Failed to change how a film is joined'))
+);
 webFilms.on('rip', ({ uploadId, filepath }) => void goOn(uploadId, filepath));
 seriesService.on('changed', () => broadcast({ type: 'publish-series' }));
 seriesService.on('detected', (event) => broadcast({ type: 'upload-detected', ...event }));
@@ -473,6 +487,9 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
   try {
     logger.info(event, 'Processing detected file');
 
+    // Joined by Dyadrr here (issue #238): it is taken once its join ended
+    if (existingUploadId === undefined && (await doviJoins.isOutput(event.filepath))) return;
+
     // The new file of a held file ripped again (issue #184): back in the same upload, still held
     if (existingUploadId === undefined) {
       const held = await db.getUploadRippedAgain(event.filepath);
@@ -615,6 +632,7 @@ const shutdown = async (signal: string) => {
     await fileWatcher.stop();
     await seriesWatcher?.stop();
     seriesService.stop();
+    doviJoins.stop();
     ripper.stop();
     // A running analysis goes on in the Dyadrr container, followed again at the next start
     mergePairs.stop();
@@ -702,6 +720,7 @@ const startServer = async () => {
 
     // Follow the Dyadrr jobs of the merge pairs (also when merging was turned off since)
     mergePairs.start();
+    doviJoins.start();
     // Merging on: whether the films released locally are found where they seed
     if (mergeActive()) await logSeedingState().catch((error) => logger.error({ error }, 'Release folder check failed'));
 

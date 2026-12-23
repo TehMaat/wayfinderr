@@ -620,6 +620,33 @@ Un servizio che non è nella tabella vale come WEB-DL solo quando il file non ha
 
 ![Le impostazioni dei film WEB-DL](../img/screenshot/it/settings-films-dark.png)
 
+### Due versioni unite per il Dolby Vision 8.1
+
+Alcuni servizi danno un episodio o un film due volte: un file con Dolby Vision, che su uno schermo che non lo ha si vede male (profilo 5), e uno in HDR10 o HDR10+. Wayfinderr può aspettarli tutti e due e farne fare uno solo a [Dyadrr](#merge-con-dyadrr), senza ricodificare: il video, l'audio e i sottotitoli del file HDR10 con il Dolby Vision dell'altro, come profilo 8.1. Si vede in Dolby Vision dove c'è, in HDR10 o HDR10+ altrove.
+
+Serve Dyadrr acceso (`MERGE_ENABLED` e il suo servizio), dalla versione 0.42.0. È spento finché non lo scegli:
+
+- **una serie**: **Unisci per il Dolby Vision 8.1** quando la aggiungi, o … → **Cambia come parte…**; lì ogni stagione può fare diversamente;
+- **un film del Piano** senza .torrent: … → **Unisci due WEB-DL per il DV 8.1**. Vale anche come fatto da un WEB-DL.
+
+**I nomi.** I due file hanno il nome del modello, con qualcosa dopo il servizio che li distingue: `La Costa Lunga_S02E03_Il molo.Netflix_1.mkv` e `…Netflix_2.mkv`. Quale dei due è quale si legge dal video, e possono arrivare in qualunque ordine. Il file unito sta accanto a quello HDR10, `… - DV 8.1.mkv`, e va avanti come farebbe un file solo: da solo o nel pack di stagione, con un nome di release che ha tutti e due (`…2160p.NF.WEB-DL.DV.HDR10.DDP5.1…`).
+
+**Finché non sono uniti non parte niente.** Un episodio con uno solo dei due *Aspetta l'altra versione*; con tutti e due è *In unione*, uno alla volta, con a che punto è. Un film lo mostra nel Piano, come un passo a sé, e nel suo caricamento. Un file che ha già tutti e due (profilo 8 con HDR10) va avanti senza aspettare.
+
+![Una stagione con le versioni unite per il Dolby Vision 8.1: alcune unite, una in lavorazione, una che aspetta, una che non si è potuta unire](../img/screenshot/it/publish-plan-series-dv-dark.png)
+
+![Un film con le due versioni in unione](../img/screenshot/it/publish-plan-dv-dark.png)
+
+**Quando non si possono unire** (un altro montaggio, altre bande nere, fotogrammi che non corrispondono) l'episodio è *Non unito* e dice perché. Allora:
+
+- **Vai avanti senza DV 8.1** manda il file HDR10 da solo, o l'unico che c'è. Per un film è **Caricalo senza DV 8.1**, sul file che scegli; l'altro resta fuori;
+- **Riprova a unire**, per esempio dopo un aggiornamento di Dyadrr;
+- oppure metti nella cartella un altro file, al posto di quello che non andava.
+
+Alcuni file uniti hanno un avviso da guardare: un Dolby Vision che ha solo la luminosità delle scene aggiunge poco all'HDR10; uno con una luminosità lontana da quella del video va confrontato sul televisore con l'originale.
+
+**I due file restano** accanto a quello unito. Con `DELETE_AFTER_UPLOAD` si cancellano insieme a lui, quando è sul server; dopo una pubblicazione locale restano.
+
 ### Le serie nel Piano
 
 La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi da WEB-DL, un episodio alla volta o una stagione alla volta. I file arrivano da soli, da un tuo programma, in una cartella separata (`SERIES_DIR`, [Configurazione](configuration.md#docker-compose)); Wayfinderr li riconosce dal nome, li rinomina e li manda.

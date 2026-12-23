@@ -1618,7 +1618,7 @@ GET /api/publish/plan
 }
 ```
 
-`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the qualities others have on the tracker, each once (`["2160p Remux DV HDR ITA ENG"]`, `""` when unknown), from the last check of sagas and lists. `webDl`: the film is made from a WEB-DL (#237); `web`: its upload once arrived, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` why it waits.
+`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the qualities others have on the tracker, each once (`["2160p Remux DV HDR ITA ENG"]`, `""` when unknown), from the last check of sagas and lists. `webDl`: the film is made from a WEB-DL (#237); `web`: its upload once arrived, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` why it waits. `dv`: its two WEB-DL versions are joined for Dolby Vision 8.1 (#238), `toJoin` in `web` whether it waits for that, `join` how it goes ([as for the episodes](#plan-the-series)); `PUT` with `{ "dv": true }` sets `webDl` too, 409 when Dyadrr is off.
 
 ```
 GET    /api/publish/plan/films
@@ -1673,16 +1673,17 @@ Administrators only. **Body:** the same file of `POST /api/publish/missing/impor
 
 ### WEB-DL films
 
-The films that arrive ready ([Films from a WEB-DL](usage.md#films-from-a-web-dl)). Their upload has `web`: `{ "title": "Il Faro Spento", "year": 2021, "tmdbId": 900909, "service": "Amazon", "tag": "AMZN", "signs": "" }`, `null` for the others; `tag` is `""` when the service is not in the table, `signs` lists the signs of a disc (`MakeMKV, PGS`). One that waits is `PAUSED`, with the reason in `holdMessage`.
+The films that arrive ready ([Films from a WEB-DL](usage.md#films-from-a-web-dl)). Their upload has `web`: `{ "title": "Il Faro Spento", "year": 2021, "tmdbId": 900909, "service": "Amazon", "tag": "AMZN", "signs": "" }`, `null` for the others; `tag` is `""` when the service is not in the table, `signs` lists the signs of a disc (`MakeMKV, PGS`), `toJoin` whether it waits to be joined with its other version for Dolby Vision 8.1, `join` how that goes ([as for the episodes](#plan-the-series)). One that waits is `PAUSED`, with the reason in `holdMessage`.
 
 ```
 POST   /api/uploads/:id/paused/upload
 PUT    /api/uploads/:id/web
 DELETE /api/uploads/:id/web
+POST   /api/uploads/:id/web/join
 POST   /api/publish/web-films/try
 ```
 
-`paused/upload` sends a paused one to the queue. **Body (PUT):** `{ "service": "Amazon" }`, a name or a tag of the table: 400 otherwise, 404 for an upload that is not a WEB-DL film. `DELETE`: a paused one is not a WEB-DL, it goes on as a rip; 409 when it is not paused. The three answer with the upload. `try` (administrators): `{ "template": "…", "services": "Amazon = AMZN", "name": "…" }` reads a file name with settings not saved yet: `{ "film": { "title", "year", "service", "tag", "suffix" }, "error": "" }`.
+`paused/upload` sends a paused one to the queue. **Body (PUT):** `{ "service": "Amazon" }`, a name or a tag of the table: 400 otherwise, 404 for an upload that is not a WEB-DL film. `DELETE`: a paused one is not a WEB-DL, it goes on as a rip; 409 when it is not paused. The three answer with the upload. `web/join` tries again two versions that were not joined: 409 when there is nothing to try; `paused/upload` on one of the two sends it alone, and the other is `SKIPPED`. `try` (administrators): `{ "template": "…", "services": "Amazon = AMZN", "name": "…" }` reads a file name with settings not saved yet: `{ "film": { "title", "year", "service", "tag", "suffix" }, "error": "" }`.
 
 In the Release API a WEB-DL film has `episode: { "name", "missing", "film": { "service", "services" } }` in its proposal, and takes the whole name in the `name` field of the answers, as the episodes.
 
@@ -1700,15 +1701,15 @@ GET /api/publish/series
 {
   "series": [
     {
-      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null, "method": null,
+      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null, "method": null, "dv": false,
       "seasons": [
         {
-          "season": 2, "services": ["NF"], "ownMethod": null, "chosen": "single", "method": "single", "listed": true, "pack": null, "waitsFor": [],
+          "season": 2, "services": ["NF"], "ownMethod": null, "chosen": "single", "method": "single", "listed": true, "pack": null, "waitsFor": [], "ownDv": null, "dv": false,
           "episodes": [
             {
               "episode": 3, "title": "Il molo", "airDate": "2026-12-08", "state": "paused", "message": "The episode is ready: it waits for you",
               "fileId": "file1", "filename": "La Costa Lunga_S02E03_Il molo.Netflix.mkv", "service": "NF",
-              "upload": { "id": "upload123", "status": "PAUSED", "progress": 0, "releaseStatus": null, "releaseName": null }
+              "upload": { "id": "upload123", "status": "PAUSED", "progress": 0, "releaseStatus": null, "releaseName": null }, "join": null
             }
           ]
         }
@@ -1722,11 +1723,14 @@ GET /api/publish/series
   "after": "upload",
   "method": "single",
   "folder": { "path": "/series", "error": "" },
-  "disabled": ""
+  "disabled": "",
+  "joinDisabled": ""
 }
 ```
 
-`state`: `missing` (out, not arrived), `upcoming`, `waiting` (in the folder), `working`, `paused`, `uploaded`, `released` (on the tracker), `skipped`, `failed`, `gone` (its upload was removed from the history). `after`: `upload`, `local` or `pause`; on a series `null` is the setting. `method`: `single` or `pack`, the same way; on a season `ownMethod` is its own choice, `chosen` what applies to it and `method` how it goes (`single` also with `pack` chosen, when some of its episodes already went on their own). With `pack`, `waitsFor` has the numbers of the episodes the pack waits for, `listed` whether TMDB said the episodes, `pack` the pack once made: `{ "state", "message", "files", "upload" }`. `found[].tmdb` is `null` when no series, or more than one, has that title. `folder.error` says why no episode arrives, `disabled` why no series can be added.
+`state`: `missing` (out, not arrived), `upcoming`, `waiting` (in the folder), `working`, `paused`, `uploaded`, `released` (on the tracker), `skipped`, `failed`, `gone` (its upload was removed from the history); of an episode to be joined for Dolby Vision 8.1 (#238) `half` (one of its two versions is here), `joining` and `unjoined`. `after`: `upload`, `local` or `pause`; on a series `null` is the setting. `method`: `single` or `pack`, the same way; on a season `ownMethod` is its own choice, `chosen` what applies to it and `method` how it goes (`single` also with `pack` chosen, when some of its episodes already went on their own). With `pack`, `waitsFor` has the numbers of the episodes the pack waits for, `listed` whether TMDB said the episodes, `pack` the pack once made: `{ "state", "message", "files", "upload" }`. `found[].tmdb` is `null` when no series, or more than one, has that title. `folder.error` says why no episode arrives, `disabled` why no series can be added.
+
+`dv`: whether the two versions of each episode are joined; on a season `ownDv` is its own choice (`null` as its series). `joinDisabled` says why nothing can be joined, `""` when it can. `join` of an episode is `null` or `{ "status", "phase", "progress", "code", "message", "warnings": [{ "code", "message" }] }`: `status` `JOINING`, `JOINED`, `REFUSED`, `FAILED` or `STOPPED`, `phase` `null` while it waits for its turn, `code` Dyadrr's own.
 
 ```
 GET    /api/publish/series/search?q=
@@ -1736,12 +1740,16 @@ PUT    /api/publish/series/:id/seasons/:season
 DELETE /api/publish/series/:id
 POST   /api/publish/series/ignore
 POST   /api/publish/series/files/:id/start
+POST   /api/publish/series/files/:id/alone
+POST   /api/publish/series/files/:id/join
 POST   /api/publish/series/try
 ```
 
 - `search`: the series on TMDB with that title.
 - `POST /series`: `{ "tmdbId": 900912, "after": null, "method": null, "nameKey": "ilfarospento" }`; `nameKey` is the `key` of a found series, tied to this one from now on. Its files in the folder start. 409 when it is in the plan already.
 - `PUT`: `{ "after": "pause", "method": "pack" }`, one or both, for the next episodes; the paused ones follow the new `method`. On a season `{ "method": "single" }`, `null` as its series: 409 for `pack` when some of its episodes already went on their own. `DELETE`: out of the plan, files and uploads stay.
+- `dv` (`true`, `false`; on a season `null` too) goes in the same bodies of `POST` and `PUT`: 409 when Dyadrr is off.
+- `files/:id/alone`: an episode that waits to be joined goes on without, with its HDR10 file or the only one there is. `files/:id/join`: tries again two that were not joined. Both 409 when there is nothing to do.
 - `ignore`: `{ "key": "ilfarospento", "ignored": true }`.
 - `files/:id/start`: starts again an episode in state `gone`; 409 when it has an upload.
 - `try` (administrators): `{ "template": "…", "services": "Netflix = NF", "name": "…" }` reads a file name with settings not saved yet: `{ "episode": { … }, "error": "" }`.

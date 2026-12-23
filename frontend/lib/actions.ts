@@ -67,6 +67,16 @@ export async function uploadPaused(id: string, quiet = false) {
   }
 }
 
+/** The two versions of a WEB-DL film are sent to Dyadrr again (issue #238) */
+export async function joinAgain(id: string) {
+  try {
+    await uploadsApi.joinAgain(id);
+    await useAppStore.getState().refreshUpload(id);
+  } catch (err) {
+    toast.error(t('Not joined'), { description: errorMessage(err) });
+  }
+}
+
 /** A paused film that is not a WEB-DL (issue #237) goes on as the file of a rip */
 export async function notWebDl(id: string) {
   try {

@@ -29,6 +29,8 @@ interface ProbeStream {
 }
 
 export interface ProbeData {
+  /** The first frame of the video, read apart (parseFile): HDR10+ is only told there. */
+  frames?: { side_data_list?: { side_data_type?: string }[] }[];
   streams?: ProbeStream[];
   chapters?: unknown[];
   format?: {
@@ -66,17 +68,27 @@ const frameRate = (value: string | undefined): number | null => {
   return Math.round((num / den) * 1000) / 1000;
 };
 
-/** HDR format from the transfer function and the Dolby Vision configuration */
-const hdrFormat = (stream: ProbeStream): string | null => {
+/** HDR format from the transfer function, the metadata of the first frame and the Dolby Vision configuration */
+const hdrFormat = (stream: ProbeStream, hdr10plus: boolean): string | null => {
   const dovi = stream.side_data_list?.find((d) => d.side_data_type === 'DOVI configuration record');
   const base =
-    stream.color_transfer === 'smpte2084' ? 'HDR10' : stream.color_transfer === 'arib-std-b67' ? 'HLG' : null;
+    stream.color_transfer === 'smpte2084' ? (hdr10plus ? 'HDR10+' : 'HDR10') : stream.color_transfer === 'arib-std-b67' ? 'HLG' : null;
   if (dovi) {
     const dv = dovi.dv_profile !== undefined ? `Dolby Vision P${dovi.dv_profile}` : 'Dolby Vision';
     return base ? `${dv} + ${base}` : dv;
   }
   return base;
 };
+
+/** HDR10+: the dynamic metadata (SMPTE 2094-40) of the first frame */
+const isHdr10plus = (probe: ProbeData): boolean =>
+  (probe.frames ?? []).some((f) => f.side_data_list?.some((d) => /SMPTE ?2094-40/i.test(d.side_data_type ?? '')));
+
+/** The options of ffprobe for the first frame (frame_side_data: with frame=side_data_list the entries of the list are empty). */
+export const FRAME_ARGS = ['-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#1', '-show_entries', 'frame_side_data', '-of', 'json'];
+export const framesOf = (stdout: string): ProbeData['frames'] => (JSON.parse(stdout) as ProbeData).frames ?? [];
+/** Whether the first frame has something to say: only an HDR10 video can be HDR10+. */
+export const mayBeHdr10plus = (probe: ProbeData): boolean => (probe.streams ?? []).some((s) => s.codec_type === 'video' && s.color_transfer === 'smpte2084');
 
 const flags = (stream: ProbeStream) => ({
   title: tag(stream.tags, 'title') || null,
@@ -111,7 +123,7 @@ export function fromProbe(probeData: ProbeData): MediaInfo {
         bitDepth: depth,
         pixelFormat: stream.pix_fmt || null,
         colorSpace: stream.color_space || null,
-        hdr: hdrFormat(stream),
+        hdr: hdrFormat(stream, isHdr10plus(probeData)),
         language,
         ...flags(stream),
       });
@@ -175,7 +187,9 @@ export class MediaInfoParser {
         ['-v', 'error', '-show_format', '-show_streams', '-show_chapters', '-of', 'json', filepath],
         { maxBuffer: 10 * 1024 * 1024 }
       );
-      const mediaInfo = fromProbe(JSON.parse(stdout) as ProbeData);
+      const probe = JSON.parse(stdout) as ProbeData;
+      if (mayBeHdr10plus(probe)) probe.frames = await this.firstFrame(filepath);
+      const mediaInfo = fromProbe(probe);
 
       logger.info(
         { filepath, mediaInfo },
@@ -186,6 +200,21 @@ export class MediaInfoParser {
     } catch (error) {
       logger.error({ filepath, error }, 'Failed to parse media file');
       throw error;
+    }
+  }
+
+  /** The first frame of an HDR10 video, for its HDR10+; none when it cannot be read: the file stays HDR10. */
+  private async firstFrame(filepath: string): Promise<ProbeData['frames']> {
+    try {
+      const { stdout } = await execFileAsync(
+        'ffprobe',
+        [...FRAME_ARGS, filepath],
+        { maxBuffer: 10 * 1024 * 1024 }
+      );
+      return framesOf(stdout);
+    } catch (error) {
+      logger.warn({ filepath, error: (error as Error).message }, 'The first frame could not be read: HDR10+ is not told');
+      return [];
     }
   }
 

@@ -20,10 +20,11 @@ import path from 'path';
  *
  * Paths in a job are relative to the container's /data, starting with the name of
  * the mounted folder: the watch folder is `watch`, the downloads `downloads`
- * (`watch/Film (2).mkv`). Each side swaps that name for its own path of the folder.
+ * (`watch/Film (2).mkv`), the folder of the series `series`. Each side swaps that name for its own path of the folder.
  */
 
-export type DyadrrCommand = 'analyze' | 'merge';
+// dovi (0.42.0 or later, #238): the Dolby Vision of the second file into the video of the first, in this order
+export type DyadrrCommand = 'analyze' | 'merge' | 'dovi';
 
 // The user's choices (Dyadrr's docs/en/cli.md, "Choices"): always passed, so the report
 // records the value used
@@ -44,7 +45,7 @@ export const VIDEO_CHECKS: readonly VideoCheck[] = ['off', 'diagnose', 'merge'];
 export interface DyadrrJob extends DyadrrChoices {
   command: DyadrrCommand;
   inputs: [string, string]; // paths as this container sees them
-  output?: string; // merge only: the final file
+  output?: string; // merge and dovi: the final file
   expect?: string; // merge only: the confirmed analyze report
   expectScope?: 'inputs'; // --expect-scope (Dyadrr 0.38.0 or later): with --expect, only the files are compared (#175)
   tempDir?: string;
@@ -59,7 +60,7 @@ export interface DyadrrJob extends DyadrrChoices {
 
 // A folder shared with the Dyadrr container, mounted there as /data/<name>
 export interface SharedFolder {
-  name: string; // watch | downloads
+  name: string; // watch | downloads | seeding | series
   dir: string; // this container's path of the folder
 }
 
@@ -171,6 +172,28 @@ export const currentProgress = (events: DyadrrEvent[]) => {
     }
   }
   return { phase, progress, end };
+};
+
+/** 0-100 within the phase, when the event says how far it is. */
+export const progressPercent = (event: DyadrrEvent | null): number | null => {
+  if (!event) return null;
+  if (typeof event.percent === 'number') return Math.round(event.percent);
+  if (typeof event.done === 'number' && typeof event.total === 'number' && event.total > 0) {
+    return Math.round((event.done / event.total) * 100);
+  }
+  if (typeof event.step === 'number' && typeof event.steps === 'number' && event.steps > 0) {
+    return Math.round(((event.step - 1) / event.steps) * 100);
+  }
+  return null;
+};
+
+/** True when a version (1.2.3, maybe with a suffix) is the same as or later than another */
+export const versionAtLeast = (version: string, least: string): boolean => {
+  const parts = (v: string) => (/^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim()) ?? []).slice(1, 4).map(Number);
+  const [a, b] = [parts(version), parts(least)];
+  if (a.length < 3) return true; // a version that cannot be read: let Dyadrr say
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
+  return true;
 };
 
 export class DyadrrJobs {

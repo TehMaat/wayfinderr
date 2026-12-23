@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Circle,
   CircleCheck,
+  Combine,
   Disc3,
   Download,
   ExternalLink,
@@ -54,6 +55,7 @@ import { type Side } from '@/lib/publish';
 import { versionLabel } from '@/lib/release';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, formatBytes, formatDate, formatSpeed, timeAgo } from '@/lib/utils';
+import { joinStep, joinWarnings } from '@/lib/series';
 import { t, tk, tn, tr } from '@/lib/i18n';
 
 type Tab = 'open' | 'better' | 'done' | 'dropped' | 'all';
@@ -155,10 +157,25 @@ const trackerPhase = (e: PlanEntry): Phase =>
     ? { label: t('On the tracker'), state: 'done', progress: 100, detail: t('done') }
     : { label: t('On the tracker'), state: 'waiting', progress: 0, detail: t('then it becomes done by itself') };
 
+/** Waits for its other version or is being joined: nothing to do. */
+const joinWaits = ({ join: j, toJoin }: NonNullable<PlanEntry['web']>): boolean => toJoin && (!j || j.status === 'JOINING');
+
+function joinPhase({ join: j, toJoin }: NonNullable<PlanEntry['web']>): Phase {
+  const label = t('DV 8.1');
+  // 8.1 already, or sent on without: there is nothing to wait for
+  if (!j && !toJoin) return { label, state: 'skipped', progress: 0, detail: t('not needed') };
+  if (!j) return { label, state: 'waiting', progress: 0, detail: t('once both versions are here') };
+  if (j.status === 'JOINED') return { label, state: 'done', progress: 100, detail: t('joined') };
+  if (j.status === 'JOINING') return { label, state: 'active', progress: j.progress ?? 0, detail: joinStep(j) };
+  return { label, state: 'error', progress: 0, detail: t('not joined') };
+}
+
 /** The three steps of a film made from a WEB-DL (issue #237): arrived, uploaded, on the tracker. */
 const webPhases = (e: PlanEntry, web: NonNullable<PlanEntry['web']>): Phase[] => [
   { label: t('Arrived'), state: 'done', progress: 100, detail: ['WEB-DL', web.service].filter(Boolean).join(' · ') },
-  uploadPhase(web),
+  // Its two versions joined for Dolby Vision 8.1 (issue #238)
+  ...(e.dv ? [joinPhase(web)] : []),
+  web.toJoin ? { ...uploadPhase(null), href: uploadHref(web.id) } : uploadPhase(web),
   trackerPhase(e),
 ];
 
@@ -451,9 +468,9 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
             </Tooltip>
           )}
           {e.webDl && (
-            <Tooltip content={t('Made from a WEB-DL: no .torrent, no rip and no merge')}>
+            <Tooltip content={e.dv ? t('Made from two WEB-DL versions, joined for Dolby Vision 8.1') : t('Made from a WEB-DL: no .torrent, no rip and no merge')}>
               <span className="inline-flex">
-                <Badge variant="outline">WEB-DL</Badge>
+                <Badge variant="outline">{e.dv ? 'WEB-DL · DV 8.1' : 'WEB-DL'}</Badge>
               </span>
             </Tooltip>
           )}
@@ -526,6 +543,18 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
                 <DropdownMenuItem onSelect={() => run(() => planApi.update(e.id, { webDl: false }))}>
                   <Disc3 />
                   {t('Make it from a disc')}
+                </DropdownMenuItem>
+              )}
+              {open && !e.dv && e.torrents.length === 0 && (
+                <DropdownMenuItem onSelect={() => run(() => planApi.update(e.id, { dv: true }))}>
+                  <Combine />
+                  {t('Join two WEB-DL for DV 8.1')}
+                </DropdownMenuItem>
+              )}
+              {open && e.dv && (
+                <DropdownMenuItem onSelect={() => run(() => planApi.update(e.id, { dv: false }))}>
+                  <Combine />
+                  {t('Do not join for DV 8.1')}
                 </DropdownMenuItem>
               )}
               {inWork && !e.webDl && e.torrents.length < 2 && (
@@ -607,14 +636,20 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
         <>
           <Pipeline phases={webPhases(e, e.web)} />
           {e.web.message && (
-            <p className="flex items-start gap-1.5 text-sm text-warning">
-              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <p className={cn('flex items-start gap-1.5 text-sm', joinWaits(e.web) ? 'text-muted-foreground' : 'text-warning')}>
+              {!joinWaits(e.web) && <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
               {tr(e.web.message)}
             </p>
           )}
+          {joinWarnings(e.web.join).map((w) => (
+            <p key={w} className="flex items-start gap-1.5 text-sm text-warning">
+              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              {t('Joined for DV 8.1: {warning}', { warning: w })}
+            </p>
+          ))}
         </>
       )}
-      {!inWork && open && e.webDl && <p className="text-sm text-muted-foreground">{t('It starts on its own when its WEB-DL arrives in the watch folder.')}</p>}
+      {!inWork && open && e.webDl && <p className="text-sm text-muted-foreground">{e.dv ? t('It starts on its own when its two versions, one with Dolby Vision and one HDR10, arrive in the watch folder.') : t('It starts on its own when its WEB-DL arrives in the watch folder.')}</p>}
 
       {!inWork && open && e.torrents.length > 0 && (
         <div className="space-y-1.5">

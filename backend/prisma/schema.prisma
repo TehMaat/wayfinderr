@@ -469,6 +469,8 @@ model PublishPlanEntry {
   mergePlanId   String?   // the pair of its two .torrent files
   // Made from a WEB-DL (issue #237): no .torrent, rip nor merge. By hand, or once its file arrives
   webDl         Boolean   @default(false)
+  // Its two WEB-DL versions are joined for Dolby Vision 8.1 (issue #238)
+  dv            Boolean   @default(false)
   bookrrId      Int?      @unique // its id in bookrr, for an import done again
   doneAt        DateTime?
   downloadedAt  DateTime? // when its .torrent files were complete on a client
@@ -533,6 +535,7 @@ model PublishSeries {
   posterPath    String   @default("")
   after         String?  // when an episode or a pack is ready: upload | local | pause; null: the setting (SERIES_AFTER)
   method        String?  // single | pack; null: the setting (SERIES_METHOD)
+  dv            Boolean  @default(false) // two versions of each episode, joined for Dolby Vision 8.1 (issue #238)
   addedById     String?  // who added it, as for the films (issue #234)
   addedBy       User?    @relation(fields: [addedById], references: [id], onDelete: SetNull)
   createdAt     DateTime @default(now())
@@ -548,6 +551,7 @@ model PublishSeriesSeason {
   episodes  String   @default("[]") // JSON [{episode, title, airDate}]
   checkedAt DateTime
   method    String?  // single | pack; null: as its series (issue #244)
+  dv        Boolean? // joined for Dolby Vision 8.1 or not; null: as its series (issue #238)
 
   series    PublishSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
 
@@ -585,12 +589,38 @@ model PublishSeriesFile {
   suffix     String    @default("")
   uploadId   String?   // its Upload once started, the same for all the files of a pack (that record can be deleted from the history)
   startedAt  DateTime?
+  // Joined for Dolby Vision 8.1 (issue #238)
+  hdr        String?   // of its video, read from the file: "Dolby Vision P5", "HDR10+", "" none; null: not read
+  joinId     String?   // the PublishDoviJoin it is one of the two versions of
+  joinedId   String?   // the one it is the result of
+  dvAlone    Boolean   @default(false) // it goes on without its other version, by hand
   createdAt  DateTime  @default(now())
 
   name       PublishSeriesName? @relation(fields: [nameKey], references: [key], onDelete: SetNull)
 
   @@index([nameKey])
   @@index([uploadId])
+}
+
+// The two versions of an episode, or of a WEB-DL film, joined by Dyadrr into one with Dolby Vision 8.1
+// (issue #238): the video, HDR10 or HDR10+, of the first with the Dolby Vision of the second
+model PublishDoviJoin {
+  id         String    @id @default(cuid())
+  status     String    @default("JOINING") // JOINING | JOINED | REFUSED | FAILED | STOPPED (it goes on without)
+  basePath   String    // the HDR10 or HDR10+ file: its video and all its tracks
+  dvPath     String    // the one that gives the Dolby Vision
+  outputPath String
+  jobId      String?   // its Dyadrr job, until its files are removed
+  phase      String?   // Dyadrr's progress phase (read, align, inject...)
+  progress   Int?      // 0-100 within the phase, when known
+  code       String    @default("") // refused or failed: Dyadrr's code
+  message    String    @default("")
+  warnings   String    @default("[]") // JSON [{code, message}], once joined
+  startedAt  DateTime  @default(now())
+  endedAt    DateTime?
+
+  @@index([outputPath])
+  @@index([status])
 }
 
 // A film that arrived ready as a WEB-DL (issue #237), told by its name: what the name says, and the
@@ -604,6 +634,9 @@ model PublishWebFilm {
   tmdbId    Int?     // null: not found, or more than one with that title
   service   String   @default("") // as the file writes it: "Disney+"
   suffix    String   @default("")
+  joinId    String?  // the PublishDoviJoin it is one of the two versions of (issue #238)
+  joinedId  String?  // the one it is the result of
+  dvAlone   Boolean  @default(false) // it goes on without its other version, by hand
   signs     String   @default("") // of a disc, found in the file: "MakeMKV, TrueHD"; "" when it agrees with the name
   createdAt DateTime @default(now())
 

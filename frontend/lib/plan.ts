@@ -3,6 +3,7 @@
 // are those of backend/src/modules/publish/planService.ts.
 import apiClient from './api';
 import type { SearchState } from './publish';
+import type { Join } from './series';
 
 export type PlanStatus = 'todo' | 'doing' | 'downloaded' | 'done' | 'dropped';
 
@@ -74,6 +75,8 @@ export interface PlanEntry {
   mergePlanId: string | null;
   /** Made from a WEB-DL (issue #237): no .torrent, rip nor merge. */
   webDl: boolean;
+  /** Its two WEB-DL versions are joined for Dolby Vision 8.1 (issue #238). */
+  dv: boolean;
   createdAt: string;
   doneAt: string | null;
   downloadedAt: string | null;
@@ -88,7 +91,7 @@ export interface PlanEntry {
   trackerUrl: string;
   merge: PlanMerge | null;
   /** The upload of its WEB-DL, once arrived; message: why it waits. */
-  web: (NonNullable<PlanTorrent['upload']> & { service: string; message: string | null }) | null;
+  web: (NonNullable<PlanTorrent['upload']> & { service: string; message: string | null; toJoin: boolean; join: Join | null }) | null;
   suggestedVersion: string;
 }
 
@@ -199,7 +202,7 @@ export const planApi = {
   films: () => apiClient.get<{ tmdbIds: number[] }>('/api/publish/plan/films'),
   addBulk: (body: { tmdbIds: number[]; source?: string; sourceTitle?: string }) =>
     apiClient.post<{ added: number; skipped: number; errors: string[] }>('/api/publish/plan/bulk', body, { timeout: 120000 }),
-  update: (id: string, body: { status?: PlanStatus; note?: string; version?: string | null; webDl?: boolean }) => apiClient.put<PlanEntry>(`/api/publish/plan/${enc(id)}`, body),
+  update: (id: string, body: { status?: PlanStatus; note?: string; version?: string | null; webDl?: boolean; dv?: boolean }) => apiClient.put<PlanEntry>(`/api/publish/plan/${enc(id)}`, body),
   remove: (id: string) => apiClient.delete(`/api/publish/plan/${enc(id)}`),
   search: (id: string) => apiClient.post(`/api/publish/plan/${enc(id)}/search`),
   loadTorrent: (id: string, file: Blob, opts: { position?: number; name?: string; label?: string } = {}) =>

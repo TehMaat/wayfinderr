@@ -1619,7 +1619,7 @@ GET /api/publish/plan
 ```
 
 
-`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: le qualità che altri hanno sul tracker, ognuna una volta (`["2160p Remux DV HDR ITA ENG"]`, `""` quando non si sa), dall'ultimo controllo di saghe e liste. `webDl`: il film si fa da un WEB-DL (#237); `web`: il suo caricamento quando è arrivato, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` perché aspetta.
+`status`: `todo`, `doing` (mandato a un client), `downloaded` (i suoi .torrent completi su un client), `done` (il tuo caricamento è sul tracker, o a mano), `dropped`. Ogni .torrent è un .torrent sorgente (`GET /api/source-torrents/:hash`); `missing` quando è stato cancellato. Per i film ancora aperti, `downloads` (letti dai client attivi ogni minuto), `rip` (dal nome del download) e `upload` (dall'info hash); `merge` è la sua coppia pianificata (`GET /api/merge/plans`), con `error` quando non si è potuta pianificare. `best`: la versione migliore trovata su Prowlarr, `better` quando batte la tua migliore sul tracker; `uploads`: i tuoi (letti dal tracker ogni ora, restano gli ultimi quando il tracker non risponde: `tracker.error`); `others`: le qualità che altri hanno sul tracker, ognuna una volta (`["2160p Remux DV HDR ITA ENG"]`, `""` quando non si sa), dall'ultimo controllo di saghe e liste. `webDl`: il film si fa da un WEB-DL (#237); `web`: il suo caricamento quando è arrivato, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` perché aspetta. `dv`: le sue due versioni WEB-DL si uniscono per il Dolby Vision 8.1 (#238), `toJoin` in `web` se lo sta aspettando, `join` come va ([come per gli episodi](#piano-le-serie)); `PUT` con `{ "dv": true }` mette anche `webDl`, 409 quando Dyadrr è spento.
 
 ```
 GET    /api/publish/plan/films
@@ -1674,16 +1674,17 @@ Solo amministratori. **Body:** lo stesso file di `POST /api/publish/missing/impo
 
 ### Film WEB-DL
 
-I film che arrivano già pronti ([I film da un WEB-DL](usage.md#i-film-da-un-web-dl)). Il loro caricamento ha `web`: `{ "title": "Il Faro Spento", "year": 2021, "tmdbId": 900909, "service": "Amazon", "tag": "AMZN", "signs": "" }`, `null` per gli altri; `tag` è `""` quando il servizio non è nella tabella, `signs` elenca i segni di un disco (`MakeMKV, PGS`). Uno che aspetta è `PAUSED`, con il motivo in `holdMessage`.
+I film che arrivano già pronti ([I film da un WEB-DL](usage.md#i-film-da-un-web-dl)). Il loro caricamento ha `web`: `{ "title": "Il Faro Spento", "year": 2021, "tmdbId": 900909, "service": "Amazon", "tag": "AMZN", "signs": "" }`, `null` per gli altri; `tag` è `""` quando il servizio non è nella tabella, `signs` elenca i segni di un disco (`MakeMKV, PGS`), `toJoin` se aspetta di essere unito all'altra versione per il Dolby Vision 8.1, `join` come va ([come per gli episodi](#piano-le-serie)). Uno che aspetta è `PAUSED`, con il motivo in `holdMessage`.
 
 ```
 POST   /api/uploads/:id/paused/upload
 PUT    /api/uploads/:id/web
 DELETE /api/uploads/:id/web
+POST   /api/uploads/:id/web/join
 POST   /api/publish/web-films/try
 ```
 
-`paused/upload` ne manda in coda uno in pausa. **Body (PUT):** `{ "service": "Amazon" }`, un nome o un tag della tabella: 400 altrimenti, 404 per un caricamento che non è un film WEB-DL. `DELETE`: uno in pausa non è un WEB-DL, va avanti come un rip; 409 quando non è in pausa. I tre rispondono con il caricamento. `try` (amministratori): `{ "template": "…", "services": "Amazon = AMZN", "name": "…" }` legge un nome di file con impostazioni non ancora salvate: `{ "film": { "title", "year", "service", "tag", "suffix" }, "error": "" }`.
+`paused/upload` ne manda in coda uno in pausa. **Body (PUT):** `{ "service": "Amazon" }`, un nome o un tag della tabella: 400 altrimenti, 404 per un caricamento che non è un film WEB-DL. `DELETE`: uno in pausa non è un WEB-DL, va avanti come un rip; 409 quando non è in pausa. I tre rispondono con il caricamento. `web/join` riprova due versioni che non sono state unite: 409 quando non c'è niente da riprovare; `paused/upload` su una delle due la manda da sola, e l'altra è `SKIPPED`. `try` (amministratori): `{ "template": "…", "services": "Amazon = AMZN", "name": "…" }` legge un nome di file con impostazioni non ancora salvate: `{ "film": { "title", "year", "service", "tag", "suffix" }, "error": "" }`.
 
 Nella Release API un film WEB-DL ha `episode: { "name", "missing", "film": { "service", "services" } }` nella sua proposta, e prende il nome intero nel campo `name` delle risposte, come gli episodi.
 
@@ -1701,15 +1702,15 @@ GET /api/publish/series
 {
   "series": [
     {
-      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null, "method": null,
+      "id": "series1", "tmdbId": 900911, "title": "La Costa Lunga", "originalTitle": "La Costa Lunga", "year": "2024", "after": null, "method": null, "dv": false,
       "seasons": [
         {
-          "season": 2, "services": ["NF"], "ownMethod": null, "chosen": "single", "method": "single", "listed": true, "pack": null, "waitsFor": [],
+          "season": 2, "services": ["NF"], "ownMethod": null, "chosen": "single", "method": "single", "listed": true, "pack": null, "waitsFor": [], "ownDv": null, "dv": false,
           "episodes": [
             {
               "episode": 3, "title": "Il molo", "airDate": "2026-12-08", "state": "paused", "message": "The episode is ready: it waits for you",
               "fileId": "file1", "filename": "La Costa Lunga_S02E03_Il molo.Netflix.mkv", "service": "NF",
-              "upload": { "id": "upload123", "status": "PAUSED", "progress": 0, "releaseStatus": null, "releaseName": null }
+              "upload": { "id": "upload123", "status": "PAUSED", "progress": 0, "releaseStatus": null, "releaseName": null }, "join": null
             }
           ]
         }
@@ -1723,11 +1724,14 @@ GET /api/publish/series
   "after": "upload",
   "method": "single",
   "folder": { "path": "/series", "error": "" },
-  "disabled": ""
+  "disabled": "",
+  "joinDisabled": ""
 }
 ```
 
-`state`: `missing` (uscito, non arrivato), `upcoming`, `waiting` (nella cartella), `working`, `paused`, `uploaded`, `released` (sul tracker), `skipped`, `failed`, `gone` (il suo caricamento è stato tolto dallo storico). `after`: `upload`, `local` o `pause`; su una serie `null` è l'impostazione. `method`: `single` o `pack`, allo stesso modo; su una stagione `ownMethod` è la sua scelta, `chosen` quella che vale per lei e `method` come va (`single` anche con `pack` scelto, quando alcuni episodi sono già partiti da soli). Con `pack`, `waitsFor` ha i numeri degli episodi che il pack aspetta, `listed` se TMDB ha detto gli episodi, `pack` il pack una volta fatto: `{ "state", "message", "files", "upload" }`. `found[].tmdb` è `null` quando nessuna serie, o più di una, ha quel titolo. `folder.error` dice perché non arriva nessun episodio, `disabled` perché non si possono aggiungere serie.
+`state`: `missing` (uscito, non arrivato), `upcoming`, `waiting` (nella cartella), `working`, `paused`, `uploaded`, `released` (sul tracker), `skipped`, `failed`, `gone` (il suo caricamento è stato tolto dallo storico); di un episodio da unire per il Dolby Vision 8.1 (#238) `half` (c'è una delle due versioni), `joining` e `unjoined`. `after`: `upload`, `local` o `pause`; su una serie `null` è l'impostazione. `method`: `single` o `pack`, allo stesso modo; su una stagione `ownMethod` è la sua scelta, `chosen` quella che vale per lei e `method` come va (`single` anche con `pack` scelto, quando alcuni episodi sono già partiti da soli). Con `pack`, `waitsFor` ha i numeri degli episodi che il pack aspetta, `listed` se TMDB ha detto gli episodi, `pack` il pack una volta fatto: `{ "state", "message", "files", "upload" }`. `found[].tmdb` è `null` quando nessuna serie, o più di una, ha quel titolo. `folder.error` dice perché non arriva nessun episodio, `disabled` perché non si possono aggiungere serie.
+
+`dv`: se le due versioni di ogni episodio si uniscono; su una stagione `ownDv` è la sua scelta (`null` come la sua serie). `joinDisabled` dice perché non si può unire niente, `""` quando si può. `join` di un episodio è `null` o `{ "status", "phase", "progress", "code", "message", "warnings": [{ "code", "message" }] }`: `status` `JOINING`, `JOINED`, `REFUSED`, `FAILED` o `STOPPED`, `phase` `null` mentre aspetta il suo turno, `code` quello di Dyadrr.
 
 ```
 GET    /api/publish/series/search?q=
@@ -1737,12 +1741,16 @@ PUT    /api/publish/series/:id/seasons/:season
 DELETE /api/publish/series/:id
 POST   /api/publish/series/ignore
 POST   /api/publish/series/files/:id/start
+POST   /api/publish/series/files/:id/alone
+POST   /api/publish/series/files/:id/join
 POST   /api/publish/series/try
 ```
 
 - `search`: le serie su TMDB con quel titolo.
 - `POST /series`: `{ "tmdbId": 900912, "after": null, "method": null, "nameKey": "ilfarospento" }`; `nameKey` è la `key` di una serie trovata, da allora legata a questa. I suoi file nella cartella partono. 409 quando è già nel Piano.
 - `PUT`: `{ "after": "pause", "method": "pack" }`, uno o tutti e due, per gli episodi successivi; quelli in attesa seguono il nuovo `method`. Su una stagione `{ "method": "single" }`, `null` come la sua serie: 409 per `pack` quando alcuni episodi sono già partiti da soli. `DELETE`: fuori dal Piano, i file e i caricamenti restano.
+- `dv` (`true`, `false`; su una stagione anche `null`) va negli stessi body di `POST` e `PUT`: 409 quando Dyadrr è spento.
+- `files/:id/alone`: un episodio che aspetta di essere unito va avanti senza, con il suo file HDR10 o l'unico che c'è. `files/:id/join`: riprova due file che non sono stati uniti. Tutti e due 409 quando non c'è niente da fare.
 - `ignore`: `{ "key": "ilfarospento", "ignored": true }`.
 - `files/:id/start`: fa ripartire un episodio nello stato `gone`; 409 quando ha un caricamento.
 - `try` (amministratori): `{ "template": "…", "services": "Netflix = NF", "name": "…" }` legge un nome di file con impostazioni non ancora salvate: `{ "episode": { … }, "error": "" }`.

@@ -29,7 +29,7 @@ import { Server, TorrentClient, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../database.js';
-import { fromProbe, mediaInfoParser, ProbeData } from '../mediaInfo.js';
+import { FRAME_ARGS, framesOf, fromProbe, mayBeHdr10plus, mediaInfoParser, ProbeData } from '../mediaInfo.js';
 import { jobQueue } from '../jobQueue.js';
 import { missingFileOf, PackFile, packOf, packText } from '../pack.js';
 import { remoteDirOf, sftpCall, SshLogin, uploadManager } from '../uploadManager.js';
@@ -251,7 +251,12 @@ const probe = async (ssh: SSHClient, remotePath: string): Promise<MediaInfo> => 
   if (result.code !== 0) {
     throw new ReleaseError(`ffprobe failed on the server: ${result.stderr.trim() || `exit code ${result.code}`}`, 502);
   }
-  return fromProbe(JSON.parse(result.stdout) as ProbeData);
+  const data = JSON.parse(result.stdout) as ProbeData;
+  if (mayBeHdr10plus(data)) {
+    const frame = await exec(ssh, `ffprobe ${FRAME_ARGS.map(shellQuote).join(' ')} ${shellQuote(remotePath)}`);
+    if (frame.code === 0) data.frames = framesOf(frame.stdout);
+  }
+  return fromProbe(data);
 };
 
 const mediaFields = (media: MediaInfo) => ({

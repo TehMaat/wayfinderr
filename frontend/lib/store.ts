@@ -3,6 +3,7 @@ import type { ServerType } from './server-types';
 import type { Explanation } from './explain';
 import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi } from './api';
 import { publishApi, type PublishStatus } from './publish';
+import type { Join } from './series';
 import { mergeUploadList, putUpload } from './upload-list';
 
 // HELD: kept for a merge (MERGE_ENABLED), uploaded only when released by hand
@@ -214,7 +215,7 @@ export interface Upload {
   series?: boolean;
   // A film that arrived as a WEB-DL (issue #237): what its name says; tag "" when the service is not in the
   // table, signs of a disc found in the file
-  web?: { title: string; year: number | null; tmdbId: number | null; service: string; tag: string; signs: string } | null;
+  web?: { title: string; year: number | null; tmdbId: number | null; service: string; tag: string; signs: string; toJoin: boolean; join: Join | null } | null;
   // Its file is still on this machine and can be downloaded (uploadsApi.fileUrl, clipUrl)
   localFile?: boolean;
   // Held and ripped again (issue #184): no file until its rip is done, then the new one comes back here

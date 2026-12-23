@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { ArrowRight, EyeOff, FileQuestion, FolderInput, ListChecks, Loader2, MoreHorizontal, Package, Pause, Play, Plus, Search, Settings2, Trash2, TriangleAlert, Tv, Upload as UploadIcon } from 'lucide-react';
+import { ArrowRight, EyeOff, FileQuestion, FolderInput, ListChecks, Loader2, MoreHorizontal, Package, Pause, Play, Plus, RotateCcw, Search, Settings2, Trash2, TriangleAlert, Tv, Upload as UploadIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,10 +14,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/empty-state';
 import { Input, Label } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { uploadPaused } from '@/lib/actions';
 import { useIsAdmin } from '@/lib/auth';
-import { AFTER_LABEL, episodeCode, METHOD_HINT, METHOD_LABEL, SERIES_AFTER, SERIES_METHOD, seriesApi, type Episode, type EpisodeState, type FoundSeries, type PlanSeries, type Season, type SeriesAfter, type SeriesMethod, type SeriesResult, type Show } from '@/lib/series';
+import { AFTER_LABEL, episodeCode, joinReason, joinStep, joinWarnings, METHOD_HINT, METHOD_LABEL, SERIES_AFTER, SERIES_METHOD, seriesApi, type Episode, type EpisodeState, type FoundSeries, type PlanSeries, type Season, type SeriesAfter, type SeriesMethod, type SeriesResult, type Show } from '@/lib/series';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { t, tk, tn, tr } from '@/lib/i18n';
@@ -29,6 +30,9 @@ const LOOK: Record<EpisodeState, { label: string; square: string }> = {
   working: { label: tk('In progress'), square: 'border-primary bg-primary/20 text-primary' },
   paused: { label: tk('Waits for you'), square: 'border-warning bg-warning/20 text-warning' },
   waiting: { label: tk('In the folder'), square: 'border-info/50 bg-info/10 text-info' },
+  joining: { label: tk('Being joined'), square: 'border-primary/60 border-dashed bg-primary/10 text-primary' },
+  half: { label: tk('Waits for its other version'), square: 'border-info border-dashed bg-info/5 text-info' },
+  unjoined: { label: tk('Not joined'), square: 'border-destructive border-dashed bg-destructive/10 text-destructive' },
   skipped: { label: tk('Skipped'), square: 'border-warning/50 border-dashed bg-warning/5 text-warning' },
   failed: { label: tk('Failed'), square: 'border-destructive bg-destructive/15 text-destructive' },
   gone: { label: tk('Removed from the history'), square: 'border-border bg-muted text-muted-foreground' },
@@ -37,7 +41,16 @@ const LOOK: Record<EpisodeState, { label: string; square: string }> = {
 };
 const STATES = Object.keys(LOOK) as EpisodeState[];
 /** The states with something to read under the squares. */
-const TOLD: EpisodeState[] = ['skipped', 'failed', 'gone', 'paused'];
+const TOLD: EpisodeState[] = ['skipped', 'failed', 'gone', 'paused', 'joining', 'unjoined'];
+/** The states of an episode still to be joined for Dolby Vision 8.1 (issue #238). */
+const TO_JOIN: EpisodeState[] = ['half', 'joining', 'unjoined'];
+
+/** What there is to know of an episode: its message, or how its join goes. */
+const toldOf = (e: Episode): string => {
+  if (e.join && e.state === 'joining') return joinStep(e.join);
+  if (e.join && e.state === 'unjoined') return joinReason(e.join);
+  return [e.message, ...joinWarnings(e.join)].filter(Boolean).join(' · ');
+};
 
 const showTitle = (s: Pick<Show, 'title' | 'year'>) => (s.year ? `${s.title} (${s.year})` : s.title);
 const uploadHref = (id: string) => `/uploads/${id}`;
@@ -76,10 +89,22 @@ function EpisodeSquare({ season, e, pack, reload }: { season: number; e: Episode
           <p className="text-muted-foreground">
             {[t(look.label), e.service, e.airDate && t('out on {date}', { date: e.airDate })].filter(Boolean).join(' · ')}
           </p>
-          {e.message && <p className="wrap-break-word text-warning">{e.message}</p>}
+          {toldOf(e) && <p className={cn('wrap-break-word', ['half', 'joining'].includes(e.state) ? 'text-muted-foreground' : 'text-warning')}>{toldOf(e)}</p>}
           {e.filename && <p className="break-all font-mono text-[11px] text-muted-foreground">{e.upload?.releaseName ?? e.filename}</p>}
         </div>
-        {(e.upload || e.state === 'gone') && <DropdownMenuSeparator />}
+        {(e.upload || e.state === 'gone' || TO_JOIN.includes(e.state)) && <DropdownMenuSeparator />}
+        {e.state === 'unjoined' && (
+          <DropdownMenuItem onSelect={() => act(() => seriesApi.joinAgain(e.fileId!), t('Not joined'))}>
+            <RotateCcw />
+            {t('Try joining again')}
+          </DropdownMenuItem>
+        )}
+        {TO_JOIN.includes(e.state) && (
+          <DropdownMenuItem onSelect={() => act(() => seriesApi.goAlone(e.fileId!), t('Not started'))}>
+            <Play />
+            {t('Go on without DV 8.1')}
+          </DropdownMenuItem>
+        )}
         {e.state === 'paused' && e.upload && (
           <DropdownMenuItem onSelect={() => uploadPaused(e.upload!.id).then(reload)}>
             <UploadIcon />
@@ -131,18 +156,38 @@ function Choices<T extends string>({ name, legend, value, options, onChange }: {
 const methods = (first: string): Option<SeriesMethod>[] => [{ value: null, label: first }, ...SERIES_METHOD.map((m) => ({ value: m, label: t(METHOD_LABEL[m]), hint: t(METHOD_HINT[m]) }))];
 const afters = (by: Defaults): Option<SeriesAfter>[] => [{ value: null, label: inSettings(AFTER_LABEL[by.after]) }, ...SERIES_AFTER.map((a) => ({ value: a, label: t(AFTER_LABEL[a]) }))];
 
+/** Whether the two versions of each episode are joined (issue #238). */
+function JoinSwitch({ checked, disabled, onChange }: { checked: boolean; disabled: string; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex items-start gap-3 rounded-md border px-3 py-2 text-sm">
+      <div className="min-w-0 flex-1">
+        <Label htmlFor="series-dv">{t('Join for Dolby Vision 8.1')}</Label>
+        <p className="text-xs text-muted-foreground">
+          {t('Each episode waits for two files, one with Dolby Vision and one HDR10 or HDR10+ from the same service: Dyadrr makes them into one, without re-encoding.')}
+        </p>
+        {disabled && <p className="text-xs text-warning">{tr(disabled)}</p>}
+      </div>
+      <Switch id="series-dv" checked={checked} disabled={Boolean(disabled) && !checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
 /** How a series goes, and one season of it that does otherwise. */
-function ChangeDialog({ s, season, byDefault, onClose, reload }: { s: PlanSeries; season: Season | null; byDefault: Defaults; onClose: () => void; reload: () => void }) {
+function ChangeDialog({ s, season, byDefault, joinDisabled, onClose, reload }: { s: PlanSeries; season: Season | null; byDefault: Defaults; joinDisabled: string; onClose: () => void; reload: () => void }) {
   const [method, setMethod] = useState(s.method);
   const [own, setOwn] = useState(season?.ownMethod ?? null);
   const [after, setAfter] = useState(s.after);
+  const [dv, setDv] = useState(s.dv);
+  const [ownDv, setOwnDv] = useState(season?.ownDv ?? null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
       // The season first: it is the one that can be refused
-      if (season && own !== season.ownMethod) await seriesApi.updateSeason(s.id, season.season, own);
-      if (method !== s.method || after !== s.after) await seriesApi.update(s.id, { method, after });
+      if (season && (own !== season.ownMethod || ownDv !== season.ownDv)) {
+        await seriesApi.updateSeason(s.id, season.season, { ...(own !== season.ownMethod && { method: own }), ...(ownDv !== season.ownDv && { dv: ownDv }) });
+      }
+      if (method !== s.method || after !== s.after || dv !== s.dv) await seriesApi.update(s.id, { method, after, ...(dv !== s.dv && { dv }) });
       onClose();
     } catch (err) {
       toast.error(t('Not saved'), { description: errorMessage(err) });
@@ -170,6 +215,20 @@ function ChangeDialog({ s, season, byDefault, onClose, reload }: { s: PlanSeries
             />
           )}
           <Choices name="series-after" legend={t('When an episode or a pack is ready')} value={after} options={afters(byDefault)} onChange={(v) => setAfter(v)} />
+          <JoinSwitch checked={dv} disabled={joinDisabled} onChange={setDv} />
+          {season && (
+            <Choices
+              name="season-dv"
+              legend={t('DV 8.1 in season {n}', { n: season.season })}
+              value={ownDv === null ? null : ownDv ? 'yes' : 'no'}
+              options={[
+                { value: null, label: t('As the series ({what})', { what: dv ? t('joined') : t('not joined') }) },
+                ...(joinDisabled && !ownDv ? [] : [{ value: 'yes' as const, label: t('Join its two versions') }]),
+                { value: 'no' as const, label: t('Do not join') },
+              ]}
+              onChange={(v) => setOwnDv(v === null ? null : v === 'yes')}
+            />
+          )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
@@ -195,10 +254,12 @@ function PackLine({ s, season, reload }: { s: PlanSeries; season: Season; reload
     const waited = season.episodes.filter((e) => season.waitsFor.includes(e.episode));
     const list = (state: EpisodeState) => waited.filter((e) => e.state === state);
     const [missing, upcoming, gone] = [list('missing'), list('upcoming'), list('gone')];
+    const toJoin = waited.filter((e) => TO_JOIN.includes(e.state));
     const last = upcoming.map((e) => e.airDate).sort().pop();
     const parts = [
       missing.length > 0 && t('not arrived: {list}', { list: missing.map(short).join(', ') }),
       upcoming.length > 0 && (last ? t('not out yet: {list}, the last on {date}', { list: upcoming.map(short).join(', '), date: last }) : t('not out yet: {list}', { list: upcoming.map(short).join(', ') })),
+      toJoin.length > 0 && t('to be joined for DV 8.1: {list}', { list: toJoin.map(short).join(', ') }),
       gone.length > 0 && t('removed from the history: {list}', { list: gone.map(short).join(', ') }),
     ].filter(Boolean);
     return (
@@ -207,7 +268,7 @@ function PackLine({ s, season, reload }: { s: PlanSeries; season: Season; reload
           <span className="font-medium text-warning">{t('The pack waits')}</span>{' '}
           <span className="text-muted-foreground">{season.listed ? parts.join(' · ') : t('for TMDB to say which episodes the season has')}</span>
         </p>
-        <Button size="sm" variant="outline" onClick={() => act(() => seriesApi.updateSeason(s.id, season.season, 'single'), t('Not saved'))}>
+        <Button size="sm" variant="outline" onClick={() => act(() => seriesApi.updateSeason(s.id, season.season, { method: 'single' }), t('Not saved'))}>
           {t('Go on with single episodes')}
         </Button>
       </div>
@@ -245,12 +306,13 @@ function PackLine({ s, season, reload }: { s: PlanSeries; season: Season; reload
   );
 }
 
-function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries; season: Season | null; byDefault: Defaults; reload: () => void; onRemove: () => void }) {
+function SeasonCard({ s, season, byDefault, joinDisabled, reload, onRemove }: { s: PlanSeries; season: Season | null; byDefault: Defaults; joinDisabled: string; reload: () => void; onRemove: () => void }) {
   const [changing, setChanging] = useState(false);
+  const act = useAct(reload);
   const method = season?.method ?? s.method ?? byDefault.method;
   const inPack = (e: Episode) => Boolean(season?.pack && e.upload?.id === season.pack.upload.id);
   // One that just waits says it with its colour: only another reason is told
-  const told = season?.episodes.filter((e) => !inPack(e) && (TOLD.includes(e.state) || e.message) && e.message !== tr('The episode is ready: it waits for you')) ?? [];
+  const told = season?.episodes.filter((e) => !inPack(e) && (TOLD.includes(e.state) || toldOf(e)) && e.message !== tr('The episode is ready: it waits for you')) ?? [];
   const waiting = (season?.episodes ?? []).filter((e) => e.state === 'paused' && e.upload && !inPack(e));
   const arrived = season?.episodes.filter((e) => e.state !== 'missing' && e.state !== 'upcoming').length ?? 0;
 
@@ -282,6 +344,7 @@ function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries;
               {t('When ready: {what}', { what: t(AFTER_LABEL[s.after ?? byDefault.after]).toLowerCase() })}
               {!s.after && ` · ${t('default')}`}
             </Badge>
+            {(season?.dv ?? s.dv) && <Badge variant="outline">DV 8.1</Badge>}
             {season && (
               <span className="text-xs text-muted-foreground tabular">{t('{n} of {total} episodes arrived', { n: arrived, total: season.episodes.length })}</span>
             )}
@@ -337,15 +400,20 @@ function SeasonCard({ s, season, byDefault, reload, onRemove }: { s: PlanSeries;
       {told.length > 0 && (
         <ul className="space-y-1 border-t pt-3 text-xs">
           {told.map((e) => (
-            <li key={e.episode} className="flex gap-2">
+            <li key={e.episode} className="flex min-h-7 items-center gap-2">
               <span className="shrink-0 font-medium tabular">{episodeCode(season!.season, e.episode)}</span>
-              <span className={cn('shrink-0', e.state === 'failed' ? 'text-destructive' : ['gone', 'waiting'].includes(e.state) ? 'text-muted-foreground' : 'text-warning')}>{t(LOOK[e.state].label)}</span>
-              <span className="min-w-0 wrap-break-word text-muted-foreground">{e.message}</span>
+              <span className={cn('shrink-0', ['failed', 'unjoined'].includes(e.state) ? 'text-destructive' : ['gone', 'waiting', 'half', 'joining'].includes(e.state) ? 'text-muted-foreground' : 'text-warning')}>{t(LOOK[e.state].label)}</span>
+              <span className="min-w-0 flex-1 wrap-break-word text-muted-foreground">{toldOf(e)}</span>
+              {['half', 'unjoined'].includes(e.state) && (
+                <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => act(() => seriesApi.goAlone(e.fileId!), t('Not started'))}>
+                  {t('Go on without DV 8.1')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>
       )}
-      {changing && <ChangeDialog s={s} season={season} byDefault={byDefault} onClose={() => setChanging(false)} reload={reload} />}
+      {changing && <ChangeDialog s={s} season={season} byDefault={byDefault} joinDisabled={joinDisabled} onClose={() => setChanging(false)} reload={reload} />}
     </Card>
   );
 }
@@ -388,12 +456,14 @@ export function AddSeriesDialog({
   onOpenChange,
   found,
   byDefault,
+  joinDisabled,
   onAdded,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   found: FoundSeries | null;
   byDefault: Defaults;
+  joinDisabled: string;
   onAdded: () => void;
 }) {
   const [query, setQuery] = useState('');
@@ -403,6 +473,7 @@ export function AddSeriesDialog({
   const [show, setShow] = useState<Show | null>(null);
   const [after, setAfter] = useState<SeriesAfter | null>(null);
   const [method, setMethod] = useState<SeriesMethod | null>(null);
+  const [dv, setDv] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -413,6 +484,7 @@ export function AddSeriesDialog({
     setShow(found?.tmdb ?? null);
     setAfter(null);
     setMethod(null);
+    setDv(false);
   }, [open, found]);
 
   // On TMDB, a moment after the user stops typing
@@ -443,7 +515,7 @@ export function AddSeriesDialog({
     if (!show) return;
     setBusy(true);
     try {
-      await seriesApi.add({ tmdbId: show.tmdbId, after, method, nameKey: found?.key });
+      await seriesApi.add({ tmdbId: show.tmdbId, after, method, dv, nameKey: found?.key });
       toast.success(t('{title} added to the plan', { title: show.title }));
       onAdded();
       onOpenChange(false);
@@ -514,8 +586,9 @@ export function AddSeriesDialog({
 
           <Choices name="series-method" legend={t('How the series goes')} value={method} options={methods(inSettings(METHOD_LABEL[byDefault.method]))} onChange={(v) => setMethod(v)} />
           <Choices name="series-after" legend={t('When an episode or a pack is ready')} value={after} options={afters(byDefault)} onChange={(v) => setAfter(v)} />
+          <JoinSwitch checked={dv} disabled={joinDisabled} onChange={setDv} />
 
-          {found && (
+          {found && !dv && (
             <p className="rounded-md border border-info/40 bg-info/10 p-3 text-sm text-info">
               {(method ?? byDefault.method) === 'pack'
                 ? tn(found.files.length, '{n} episode is already in the folder: it waits for the rest of its season.', '{n} episodes are already in the folder: they go once their season is complete.')
@@ -554,7 +627,7 @@ export function useSeries(enabled: boolean) {
   useEffect(() => {
     if (enabled) reload();
   }, [enabled, tick, reload]);
-  const busy = data?.series.some((s) => s.seasons.some((x) => x.episodes.some((e) => e.state === 'working'))) ?? false;
+  const busy = data?.series.some((s) => s.seasons.some((x) => x.episodes.some((e) => e.state === 'working' || e.state === 'joining'))) ?? false;
   useEffect(() => {
     if (!enabled || !busy) return;
     const timer = setInterval(reload, 15_000);
@@ -701,7 +774,7 @@ export function SeriesPlan({ state, adding, onAdding }: { state: ReturnType<type
       ) : (
         <div className="space-y-3">
           {cards.map(({ s, season }) => (
-            <SeasonCard key={`${s.id}-${season?.season ?? ''}`} s={s} season={season} byDefault={data} reload={reload} onRemove={() => setRemoving(s)} />
+            <SeasonCard key={`${s.id}-${season?.season ?? ''}`} s={s} season={season} byDefault={data} joinDisabled={data.joinDisabled} reload={reload} onRemove={() => setRemoving(s)} />
           ))}
         </div>
       )}
@@ -726,6 +799,7 @@ export function SeriesPlan({ state, adding, onAdding }: { state: ReturnType<type
         }}
         found={found}
         byDefault={data}
+        joinDisabled={data.joinDisabled}
         onAdded={reload}
       />
       <ConfirmDialog

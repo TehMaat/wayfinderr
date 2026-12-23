@@ -3,6 +3,8 @@ import { db } from '../../services/database.js';
 import { jobQueue } from '../../services/jobQueue.js';
 import { releaseManager } from '../../services/release/index.js';
 import { matchMovie, tmdbConfigured } from '../../services/ripper/tmdb.js';
+import { mediaInfoParser } from '../../services/mediaInfo.js';
+import { doviJoins } from './dovi.js';
 import { WebFilmService } from './webFilmService.js';
 
 export const webFilms: WebFilmService = new WebFilmService(
@@ -11,5 +13,7 @@ export const webFilms: WebFilmService = new WebFilmService(
   {
     enqueue: (uploadId, filepath) => jobQueue.enqueueUpload({ uploadId, filepath }),
     releaseLocally: async (uploadId) => void (await releaseManager.confirmEpisode(uploadId, true)),
-  }
+    read: (filepath) => mediaInfoParser.parseFile(filepath),
+  },
+  doviJoins
 );

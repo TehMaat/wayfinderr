@@ -441,10 +441,12 @@ export class ListoService {
     const [tracker, linked, web] = await Promise.all([
       readTracker(this.prisma),
       linkedTo(this.prisma, films),
-      this.prisma.publishWebFilm.findMany({ where: { tmdbId: { not: null } }, select: { tmdbId: true, uploadId: true }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.publishWebFilm.findMany({ where: { tmdbId: { not: null } }, select: { tmdbId: true, uploadId: true, upload: { select: { status: true } } }, orderBy: { createdAt: 'asc' } }),
     ]);
     const released = new Map(tracker.uploads.map((u) => [u.id, u]));
-    const webOf = new Map(web.map((w) => [w.tmdbId!, w.uploadId]));
+    // One joined into another file or left out for it (issue #238) counts only when it is alone
+    const leftOut = (w: (typeof web)[number]) => ['MERGED', 'SKIPPED'].includes(w.upload.status);
+    const webOf = new Map([...web.filter(leftOut), ...web.filter((w) => !leftOut(w))].map((w) => [w.tmdbId!, w.uploadId]));
 
     /** The file of a film: the WEB-DL that arrived, the merged one, or the one of its .torrent. */
     const fileOf = (f: PlanEntryWithTorrents): string | null => {
