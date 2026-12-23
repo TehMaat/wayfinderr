@@ -505,6 +505,14 @@ The pack is on the server with its name, but nothing uploaded it to the tracker:
 - "The name says WEB-DL, but the file has the signs of a disc": see [Films from a WEB-DL](usage.md#films-from-a-web-dl). **Upload it** or **It is a rip**.
 - "Another WEB-DL of this film is already here": delete one of the two, or **Upload it** all the same.
 
+### Two versions are not joined for Dolby Vision 8.1
+
+- "Waits for its other version": only one of the two is in the folder, or both are the same kind (two HDR10, for example). The square of the episode says which one is missing. **Go on without DV 8.1** sends it as it is.
+- "Dyadrr 0.42.0 or later is needed": `docker compose pull dyadrr && docker compose --profile merge up -d`, then **Try joining again**.
+- It stays at "waits for Dyadrr": the `dyadrr` container is not running, or it is at work on something else (one job at a time).
+- Dyadrr does not find an episode: its container needs the folder of the series (`SERIES_DIR`, on `/data/series`), in the compose since 0.91.0. Update your `docker-compose.yml` and start the containers again.
+- "The scene changes of the two videos do not match", "The two videos do not have the same frames all along": the services gave two different edits. It cannot be joined without risking a Dolby Vision on the wrong scenes.
+
 ### An episode asks for its name
 
 "The release name lacks {servizio}": the service in the file name is not in the table of **Settings** → *Series*. Add it there and complete this name by hand: the next episodes no longer ask. The same for a track that the file does not name.

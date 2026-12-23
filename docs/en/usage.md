@@ -619,6 +619,33 @@ A service that is not in the table is taken for a WEB-DL only when the file has 
 
 ![The settings of the WEB-DL films](../img/screenshot/en/settings-films-dark.png)
 
+### Two versions joined for Dolby Vision 8.1
+
+Some services give an episode or a film twice: one file with Dolby Vision, which looks wrong on a screen without it (profile 5), and one in HDR10 or HDR10+. Wayfinderr can wait for both and have [Dyadrr](#merge-with-dyadrr) make them into one, without re-encoding: the video, the audio and the subtitles of the HDR10 file with the Dolby Vision of the other, as profile 8.1. It plays in Dolby Vision where there is, in HDR10 or HDR10+ elsewhere.
+
+It needs Dyadrr on (`MERGE_ENABLED` and its service), at version 0.42.0 or later. Off until you choose it:
+
+- **a series**: **Join for Dolby Vision 8.1** when you add it, or … → **Change how it goes…**; there each season can do otherwise;
+- **a film of the plan** with no .torrent: … → **Join two WEB-DL for DV 8.1**. It counts as made from a WEB-DL too.
+
+**The names.** The two files have the name of the template, with something after the service that keeps them apart: `La Costa Lunga_S02E03_Il molo.Netflix_1.mkv` and `…Netflix_2.mkv`. Which is which is read from the video, and they can arrive in any order. The joined file is next to the HDR10 one, `… - DV 8.1.mkv`, and goes on as a single file would: alone or in the season pack, with a release name that has both (`…2160p.NF.WEB-DL.DV.HDR10.DDP5.1…`).
+
+**Until they are joined nothing is sent.** An episode with one of the two *Waits for its other version*; with both it is *Being joined*, one at a time, with how far it is. A film shows it in the plan, as a step of its own, and in its upload. A file that has already both (profile 8 with HDR10) goes on without waiting.
+
+![A season whose versions are joined for Dolby Vision 8.1: some joined, one at work, one that waits, one that could not be joined](../img/screenshot/en/publish-plan-series-dv-dark.png)
+
+![A film whose two versions are being joined](../img/screenshot/en/publish-plan-dv-dark.png)
+
+**When they cannot be joined** (another edit, other black bars, frames that do not match) the episode is *Not joined* and says why. Then:
+
+- **Go on without DV 8.1** sends the HDR10 file alone, or the only one there is. For a film it is **Upload it without DV 8.1**, on the file you choose; the other one is left out;
+- **Try joining again**, after an update of Dyadrr for example;
+- or put another file in the folder, in the place of the one that did not fit.
+
+Some joined files have a warning worth a look: a Dolby Vision that has only the brightness of the scenes adds little to the HDR10; one whose brightness is far from the video is to be compared on the TV with the original.
+
+**The two files stay** next to the joined one. With `DELETE_AFTER_UPLOAD` they are deleted with it, once it is on the server; after a local release they stay.
+
 ### Series in the Plan
 
 The **Series** half of the Plan (the switch at the top) follows the series you release from WEB-DL, one episode at a time or a season at a time. The files arrive on their own, from a program of yours, in a folder apart (`SERIES_DIR`, [Configuration](configuration.md#docker-compose)); Wayfinderr recognises them by name, renames them and sends them.

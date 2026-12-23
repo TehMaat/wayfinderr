@@ -2,14 +2,21 @@
  * The films that arrive ready as a WEB-DL (issue #237), in the folder of the ripped ones: told by
  * their name, checked on the file, tied to their film of the plan, then uploaded, released on this
  * machine or paused as the setting says. No twin is looked for and no source torrent is removed.
+ *
+ * A film of the plan can be joined for Dolby Vision 8.1 (issue #238): it waits, paused, for its two
+ * versions, that Dyadrr makes into one (doviJoins.ts). The joined file is then an upload of its own.
  */
 import { EventEmitter } from 'node:events';
-import { PrismaClient, PublishWebFilm } from '@prisma/client';
+import { existsSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import path from 'node:path';
+import { PrismaClient, PublishDoviJoin, PublishWebFilm } from '@prisma/client';
 import logger from '../../config/logger.js';
 import type { ReleaseAnalysis } from '../../services/release/name.js';
 import { buildWebName, WebName } from '../../services/release/webName.js';
 import { normalizeTitle } from '../../services/ripper/tmdb.js';
 import type { MediaInfo } from '../../types/index.js';
+import { hdrOf, isToJoin, DoviJoins, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
 import { parseServices, Service, serviceTag } from './episodeName.js';
 import { FilmName, parseFilmName, strayService } from './filmName.js';
 import { isOpen, PLAN_DOING, PLAN_TODO, PlanError } from './plan.js';
@@ -25,6 +32,8 @@ const FALLEN = ['FAILED', 'SKIPPED', 'CANCELLED'];
 export interface WebFilmUploads {
   enqueue(uploadId: string, filepath: string): Promise<void>;
   releaseLocally(uploadId: string): Promise<void>;
+  /** Its media info, as for any file. */
+  read(filepath: string): Promise<MediaInfo>;
 }
 
 export interface KnownFilm {
@@ -42,17 +51,27 @@ export interface WebFilmView {
   /** The tag of the service, "" when it is not in the table. */
   tag: string;
   signs: string;
+  /** It waits to be joined for Dolby Vision 8.1, or could not be: uploaded now, it goes without. */
+  toJoin: boolean;
+  /** Its join: under way, not gone, or the one its file comes from. */
+  join: JoinView | null;
 }
 
-export class WebFilmService extends EventEmitter {
+/** Why an upload of a film to be joined is paused: to know it again. */
+const JOINING_MESSAGE = 'Being joined for Dolby Vision 8.1 with ';
+
+export class WebFilmService extends EventEmitter implements JoinOwner {
   constructor(
     private prisma: PrismaClient,
     /** The film of a name on TMDB, only when there is no doubt. */
     private identify: (name: { title: string; year: number | null }) => Promise<KnownFilm | null>,
     private uploads: WebFilmUploads,
+    private joins: DoviJoins,
     private env: NodeJS.ProcessEnv = process.env
   ) {
     super();
+    joins.addOwner(this);
+    joins.on('progress', () => this.emit('plan'));
   }
 
   private settings() {
@@ -70,6 +89,8 @@ export class WebFilmService extends EventEmitter {
 
   /** Whether a new file of the watch folder is a WEB-DL film: then it is kept as one. */
   async recognize(uploadId: string, filename: string, media: MediaInfo): Promise<boolean> {
+    // The joined file: its name is not the one of the template (a restart in the middle)
+    if ((await this.prisma.publishWebFilm.count({ where: { uploadId, joinedId: { not: null } } })) > 0) return true;
     const s = await this.settings();
     const services = parseServices(s.SERIES_SERVICES);
     const name = parseFilmName(filename, s.FILM_WEB_FILE_NAME, services);
@@ -125,15 +146,16 @@ export class WebFilmService extends EventEmitter {
     this.emit('plan');
   }
 
-  /** Sends a WEB-DL film where the setting says; one in doubt waits for the user. */
-  async decide(uploadId: string): Promise<void> {
-    const film = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, include: { upload: { select: { filepath: true } } } });
+  /** Sends a WEB-DL film where the setting says; one in doubt waits for the user. next: files of it still to be looked at. */
+  async decide(uploadId: string, next: string[] = []): Promise<void> {
+    const film = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, include: { upload: { select: { filepath: true, filename: true, mediaInfo: true } } } });
     if (!film) return;
     if (film.signs) {
       await this.pause(uploadId, `The name says WEB-DL, but the file has the signs of a disc: ${film.signs}`);
       return;
     }
-    const twin = await this.sameFilm(film);
+    if (await this.waitsToJoin(film)) return;
+    const twin = await this.sameFilm(film, next);
     if (twin) {
       await this.pause(uploadId, `Another WEB-DL of this film is already here: ${twin}`);
       return;
@@ -153,13 +175,149 @@ export class WebFilmService extends EventEmitter {
     }
   }
 
-  private async sameFilm(film: PublishWebFilm): Promise<string> {
+  private async sameFilm(film: PublishWebFilm, next: string[]): Promise<string> {
     const same = film.tmdbId ? { tmdbId: film.tmdbId } : { tmdbId: null, title: film.title, year: film.year };
     const other = await this.prisma.publishWebFilm.findFirst({
-      where: { ...same, uploadId: { not: film.uploadId }, upload: { status: { notIn: FALLEN } } },
+      where: { ...same, uploadId: { notIn: [film.uploadId, ...next] }, upload: { status: { notIn: [...FALLEN, 'MERGED'] } } },
       include: { upload: { select: { filename: true } } },
     });
     return other?.upload.filename ?? '';
+  }
+
+  // Joined for Dolby Vision 8.1 (issue #238)
+
+  private async wantsDv(film: Pick<PublishWebFilm, 'tmdbId'>): Promise<boolean> {
+    if (!film.tmdbId) return false;
+    return Boolean((await this.prisma.publishPlanEntry.findUnique({ where: { tmdbId: film.tmdbId }, select: { dv: true } }))?.dv);
+  }
+
+  /** Whether a film waits for its other version, whatever happens; with both here they are sent to Dyadrr. */
+  private async waitsToJoin(film: PublishWebFilm & { upload: { mediaInfo: string | null; filename: string } }): Promise<boolean> {
+    if (film.joinedId || film.dvAlone || !(await this.wantsDv(film))) return false;
+    const hdr = hdrOf(film.upload.mediaInfo);
+    const kind = videoKind(hdr);
+    if (kind === 'both') return false;
+    const others = await this.prisma.publishWebFilm.findMany({
+      where: { tmdbId: film.tmdbId, uploadId: { not: film.uploadId }, upload: { status: { notIn: [...FALLEN, 'MERGED'] } } },
+      include: { upload: { select: { filename: true, filepath: true, status: true, mediaInfo: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const joins = new Map((await this.joins.byIds(others.map((o) => o.joinId))).map((j) => [j.id, j]));
+    // One of them goes on already, or is being joined: this one is told as another file of the film
+    if (others.some((o) => o.upload.status !== 'PAUSED' || o.joinedId || o.dvAlone || (o.joinId && !joinFell(joins.get(o.joinId))))) return false;
+    const wanted = kind === 'dv' ? 'hdr' : kind === 'hdr' ? 'dv' : null;
+    const other = others
+      .filter((o) => !o.signs && existsSync(o.upload.filepath))
+      .sort((a, b) => Number(Boolean(a.joinId)) - Number(Boolean(b.joinId)))
+      .find((o) => videoKind(hdrOf(o.upload.mediaInfo)) === wanted);
+    const problem = this.joins.problem();
+    if (!other || problem) {
+      await this.pause(film.uploadId, problem || waitMessage(hdr));
+      return true;
+    }
+    const mine = await this.prisma.publishWebFilm.findUniqueOrThrow({ where: { id: film.id }, include: { upload: { select: { filename: true, filepath: true } } } });
+    const [base, dv] = kind === 'hdr' ? [mine, other] : [other, mine];
+    // One of a join that did not go leaves it: its companion there is left out
+    for (const o of others) if (o !== other && o.joinId && o.joinId === other.joinId) await this.leaveOut(o.uploadId, mine.upload.filename);
+    const name = [base.title, base.year && `(${base.year})`].filter(Boolean).join(' ').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim();
+    const join = await this.joins.begin(base.upload.filepath, dv.upload.filepath, name);
+    await this.prisma.publishWebFilm.updateMany({ where: { id: { in: [base.id, dv.id] } }, data: { joinId: join.id } });
+    await this.pause(base.uploadId, `${JOINING_MESSAGE}${dv.upload.filename}`, true);
+    await this.pause(dv.uploadId, `${JOINING_MESSAGE}${base.upload.filename}`, true);
+    if (join.status !== 'JOINING') await this.ended(join);
+    this.emit('plan');
+    return true;
+  }
+
+  private sourcesOf(joinId: string) {
+    return this.prisma.publishWebFilm.findMany({ where: { joinId }, include: { upload: { select: { filename: true, filepath: true, status: true, mediaInfo: true } } } });
+  }
+
+  /** JoinOwner: the joined file becomes an upload of the film, in the place of the two. */
+  async take(join: PublishDoviJoin): Promise<void> {
+    const sources = await this.sourcesOf(join.id);
+    const base = sources.find((s) => s.upload.filepath === join.basePath);
+    if (!base || (await this.prisma.publishWebFilm.count({ where: { joinedId: join.id } })) > 0) return;
+    const media = await this.uploads.read(join.outputPath);
+    const { title, year, tmdbId, service } = base;
+    const upload = await this.prisma.upload.create({
+      data: {
+        filename: path.basename(join.outputPath),
+        filepath: join.outputPath,
+        size: BigInt((await stat(join.outputPath)).size),
+        status: 'PENDING',
+        mediaInfo: JSON.stringify(media),
+        hasItalianAudio: media.hasItalianAudio,
+        hasItalianSubtitles: media.hasItalianSubtitles,
+        webFilm: { create: { title, year, tmdbId, service, joinedId: join.id } },
+      },
+    });
+    // Its two versions are done with; one sent on its own meanwhile is left alone
+    await this.prisma.upload.updateMany({ where: { id: { in: sources.map((s) => s.uploadId) }, status: 'PAUSED' }, data: { status: 'MERGED', holdMessage: null } });
+    this.emit('detected', { uploadId: upload.id, filename: upload.filename, mediaInfo: media, size: upload.size.toString() });
+  }
+
+  /** JoinOwner: the joined film goes where the setting says; one that could not be joined waits, with the reason. */
+  async ended(join: PublishDoviJoin): Promise<void> {
+    const sources = await this.sourcesOf(join.id);
+    if (!sources.length) return;
+    if (join.status === 'JOINED') {
+      const joined = await this.prisma.publishWebFilm.findFirst({ where: { joinedId: join.id, upload: { status: 'PENDING' } } });
+      if (joined) await this.decide(joined.uploadId);
+    } else if (join.status !== 'STOPPED') {
+      for (const s of sources) if (s.upload.status === 'PAUSED') await this.pause(s.uploadId, `Not joined for Dolby Vision 8.1: ${join.message}`);
+    }
+    this.emit('plan');
+  }
+
+  /** Whether a paused film waits to be joined, or could not be. */
+  private async toJoin(film: PublishWebFilm & { upload: { mediaInfo: string | null } }): Promise<boolean> {
+    return isToJoin(film, film.upload.mediaInfo, await this.wantsDv(film));
+  }
+
+  /** A film to be joined goes on without, by hand; its other version is left out. */
+  private async goAlone(film: PublishWebFilm & { upload: { filename: string; mediaInfo: string | null } }): Promise<void> {
+    if (!(await this.toJoin(film))) return;
+    if (film.joinId) await this.joins.stopJoin(film.joinId);
+    const others = await this.prisma.publishWebFilm.findMany({ where: { tmdbId: film.tmdbId, uploadId: { not: film.uploadId }, joinedId: null, dvAlone: false, signs: '', upload: { status: 'PAUSED' } } });
+    await this.prisma.publishWebFilm.update({ where: { id: film.id }, data: { dvAlone: true, joinId: null } });
+    for (const o of others) await this.leaveOut(o.uploadId, film.upload.filename);
+    logger.info({ uploadId: film.uploadId, title: film.title }, 'WEB-DL film sent on without Dolby Vision 8.1 by hand');
+  }
+
+  private async leaveOut(uploadId: string, other: string): Promise<void> {
+    await this.prisma.upload.update({ where: { id: uploadId }, data: { status: 'SKIPPED', holdMessage: null, error: `Left out: the film goes on with ${other}` }, select: { id: true } });
+    this.emit('skipped', { uploadId });
+  }
+
+  /** The two versions of a film are sent to Dyadrr again. */
+  async retryJoin(uploadId: string): Promise<void> {
+    const film = await this.pausedFilm(uploadId);
+    if (!film.joinId) throw new PlanError('There is nothing to try again');
+    const join = await this.joins.retry(film.joinId);
+    const sources = await this.sourcesOf(join.id);
+    for (const s of sources) {
+      const other = sources.find((o) => o !== s);
+      if (s.upload.status === 'PAUSED' && other) await this.pause(s.uploadId, `${JOINING_MESSAGE}${other.upload.filename}`, true);
+    }
+    if (join.status !== 'JOINING') await this.ended(join);
+    this.emit('plan');
+  }
+
+  /** The join of a film of the plan turned on or off by hand: its paused files follow it. */
+  async dvChanged(tmdbId: number): Promise<void> {
+    const films = await this.prisma.publishWebFilm.findMany({ where: { tmdbId, signs: '', joinedId: null, dvAlone: false, upload: { status: 'PAUSED' } }, include: { upload: { select: { mediaInfo: true } } }, orderBy: { createdAt: 'asc' } });
+    const joins = new Map((await this.joins.byIds(films.map((f) => f.joinId))).map((j) => [j.id, j]));
+    const free = films.filter((f) => !f.joinId || joinFell(joins.get(f.joinId)));
+    await this.prisma.publishWebFilm.updateMany({ where: { id: { in: free.map((f) => f.id) } }, data: { joinId: null } });
+    // One at a time: the first starts, or finds the other. Without the join the HDR10 one is the first
+    const kindOf = (f: (typeof free)[number]) => Number(videoKind(hdrOf(f.upload.mediaInfo)) !== 'hdr');
+    free.sort((a, b) => kindOf(a) - kindOf(b));
+    for (const [i, { id, uploadId }] of free.entries()) {
+      const now = await this.prisma.publishWebFilm.findUnique({ where: { id }, select: { joinId: true, upload: { select: { status: true } } } });
+      if (now && !now.joinId && now.upload.status === 'PAUSED') await this.decide(uploadId, free.slice(i + 1).map((f) => f.uploadId));
+    }
+    this.emit('plan');
   }
 
   private async pause(uploadId: string, message: string, quiet = false) {
@@ -170,7 +328,7 @@ export class WebFilmService extends EventEmitter {
   }
 
   private async pausedFilm(uploadId: string) {
-    const film = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, include: { upload: { select: { status: true, filepath: true } } } });
+    const film = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, include: { upload: { select: { status: true, filepath: true, filename: true, mediaInfo: true } } } });
     if (!film) throw new PlanError('Not a WEB-DL film', 404);
     if (film.upload.status !== 'PAUSED') throw new PlanError(`Upload is ${film.upload.status}, not paused`);
     return film;
@@ -179,6 +337,7 @@ export class WebFilmService extends EventEmitter {
   /** Uploads a paused film, by hand: what was in doubt is settled. */
   async upload(uploadId: string): Promise<void> {
     const film = await this.pausedFilm(uploadId);
+    await this.goAlone(film);
     await this.prisma.publishWebFilm.update({ where: { uploadId }, data: { signs: '' } });
     await this.prisma.upload.update({ where: { id: uploadId }, data: { holdMessage: null }, select: { id: true } });
     logger.info({ uploadId, title: film.title }, 'Paused WEB-DL film sent by hand');
@@ -204,16 +363,29 @@ export class WebFilmService extends EventEmitter {
     logger.info({ uploadId, service }, 'Service of a WEB-DL film chosen');
   }
 
+  /** The join its file comes from (issue #238). */
+  async joinsOf(uploadId: string): Promise<string[]> {
+    const film = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, select: { joinedId: true } });
+    return film?.joinedId ? [film.joinedId] : [];
+  }
+
   async isWebFilm(uploadId: string): Promise<boolean> {
     return (await this.prisma.publishWebFilm.count({ where: { uploadId } })) > 0;
   }
 
   /** Those of these uploads that are WEB-DL films. */
   async viewsOf(uploadIds: string[]): Promise<Map<string, WebFilmView>> {
-    const rows = await this.prisma.publishWebFilm.findMany({ where: { uploadId: { in: uploadIds } } });
+    const rows = await this.prisma.publishWebFilm.findMany({ where: { uploadId: { in: uploadIds } }, include: { upload: { select: { mediaInfo: true } } } });
     if (!rows.length) return new Map();
     const services = this.servicesOf((await this.settings()).SERIES_SERVICES);
-    return new Map(rows.map(({ uploadId, title, year, tmdbId, service, signs }) => [uploadId, { title, year, tmdbId, service, tag: serviceTag(service, services), signs }]));
+    const joins = new Map((await this.joins.byIds(rows.flatMap((r) => [r.joinId, r.joinedId]))).map((j) => [j.id, j]));
+    const views = new Map<string, WebFilmView>();
+    for (const film of rows) {
+      const { uploadId, title, year, tmdbId, service, signs } = film;
+      const join = joins.get(film.joinId ?? film.joinedId ?? '');
+      views.set(uploadId, { title, year, tmdbId, service, tag: serviceTag(service, services), signs, toJoin: !signs && (await this.toJoin(film)), join: join ? joinView(join) : null });
+    }
+    return views;
   }
 
   async tmdbIdOf(uploadId: string): Promise<number | null> {

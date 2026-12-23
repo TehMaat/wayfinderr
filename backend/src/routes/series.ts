@@ -38,8 +38,8 @@ router.get('/', handle(async () => ({ ...(await seriesService.view()), folder: f
 // GET series on TMDB (?q=)
 router.get('/search', handle((req) => seriesService.search(typeof req.query.q === 'string' ? req.query.q : ''), 'search the series'));
 
-// POST a series to the plan: { tmdbId, after, method, nameKey } (nameKey: the found title it is)
-router.post('/', handle((req, res) => seriesService.add(req.body?.tmdbId, req.body?.after, req.body?.nameKey, req.body?.method, authOf(res).user.id), 'add the series'));
+// POST a series to the plan: { tmdbId, after, method, dv, nameKey } (nameKey: the found title it is)
+router.post('/', handle((req, res) => seriesService.add(req.body?.tmdbId, req.body?.after, req.body?.nameKey, req.body?.method, req.body?.dv, authOf(res).user.id), 'add the series'));
 
 // POST leave a found series alone, or not any more: { key, ignored }
 router.post('/ignore', handle((req) => seriesService.ignore(req.body?.key, req.body?.ignored), 'ignore the series'));
@@ -65,10 +65,16 @@ router.post(
 // POST start again an episode whose upload was removed from the history
 router.post('/files/:id/start', handle((req) => seriesService.startFile(req.params.id), 'start the episode'));
 
-// PUT how one of its seasons goes: { method: single | pack | null }
+// POST an episode that waits to be joined for Dolby Vision 8.1 (issue #238) goes on without
+router.post('/files/:id/alone', handle((req) => seriesService.goAlone(req.params.id), 'go on without joining'));
+
+// POST its two versions are sent to Dyadrr again
+router.post('/files/:id/join', handle((req) => seriesService.retryJoin(req.params.id), 'join the episode again'));
+
+// PUT how one of its seasons goes: { method: single | pack | null, dv: true | false | null }
 router.put('/:id/seasons/:season', handle((req) => seriesService.updateSeason(req.params.id, Number(req.params.season), req.body ?? {}), 'change the season'));
 
-// PUT what happens to its episodes and how they go: { after: upload | local | pause | null, method: single | pack | null }
+// PUT what happens to its episodes and how they go: { after: upload | local | pause | null, method: single | pack | null, dv: true | false }
 router.put('/:id', handle((req) => seriesService.update(req.params.id, req.body ?? {}), 'change the series'));
 
 // DELETE out of the plan: the files stay

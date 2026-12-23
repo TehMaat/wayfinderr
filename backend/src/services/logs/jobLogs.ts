@@ -10,7 +10,7 @@ import { dayOf, LevelName, LogEntry, SOURCE_DIRS } from './store.js';
 export interface JobLogMeta {
   job: string;
   pairId: string | null;
-  command: 'analyze' | 'merge';
+  command: 'analyze' | 'merge' | 'dovi';
   files: string[];
   exitCode: number | null;
   decision: string | null;

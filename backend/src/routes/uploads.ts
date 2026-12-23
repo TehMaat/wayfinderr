@@ -540,6 +540,9 @@ router.post(
 // PUT the service of a WEB-DL film: { service } (a name or a tag of the table)
 router.put('/:id/web', webDl((req) => webFilms.setService(req.params.id, req.body?.service), 'set the service'));
 
+// POST the two versions of a film are sent to Dyadrr again, to be joined for Dolby Vision 8.1 (issue #238)
+router.post('/:id/web/join', webDl((req) => webFilms.retryJoin(req.params.id), 'join the film again'));
+
 // DELETE a paused film is not a WEB-DL: it goes on as the file of a rip
 router.delete('/:id/web', webDl((req) => webFilms.notWebDl(req.params.id), 'go on with the file'));
 

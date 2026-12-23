@@ -169,8 +169,8 @@ export class PlanStore {
    */
   async update(
     id: string,
-    change: { status?: string; note?: string; version?: string | null; webDl?: boolean }
-  ): Promise<{ entry: PlanEntryWithTorrents; versionChanged: boolean }> {
+    change: { status?: string; note?: string; version?: string | null; webDl?: boolean; dv?: boolean }
+  ): Promise<{ entry: PlanEntryWithTorrents; versionChanged: boolean; dvChanged: boolean }> {
     const e = await this.find(id);
     const data: Prisma.PublishPlanEntryUpdateInput = {};
     if (change.note !== undefined) data.note = change.note.trim().slice(0, MAX_NOTE);
@@ -184,12 +184,16 @@ export class PlanStore {
     }
     const versionChanged = change.version !== undefined && change.version !== e.version;
     if (change.version !== undefined) data.version = change.version;
-    if (change.webDl !== undefined && change.webDl !== e.webDl) {
-      if (change.webDl && e.torrents.length > 0) throw new PlanError('Remove its .torrent files first: a WEB-DL arrives ready');
-      data.webDl = change.webDl;
+    // Joined for Dolby Vision 8.1 from its two WEB-DL versions (issue #238): it is made from a WEB-DL
+    const webDl = change.dv ? true : change.webDl;
+    const dv = webDl === false ? false : (change.dv ?? e.dv);
+    if (webDl !== undefined && webDl !== e.webDl) {
+      if (webDl && e.torrents.length > 0) throw new PlanError('Remove its .torrent files first: a WEB-DL arrives ready');
+      data.webDl = webDl;
     }
+    if (dv !== e.dv) data.dv = dv;
     await this.prisma.publishPlanEntry.update({ where: { id }, data });
-    return { entry: await this.find(id), versionChanged };
+    return { entry: await this.find(id), versionChanged, dvChanged: dv !== e.dv };
   }
 
   /** An open film done by an upload of the user on the tracker. */

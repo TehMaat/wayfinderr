@@ -163,6 +163,8 @@ services:
       - ${MAKEMKV_OUTPUT_DIR:-./makemkv-output}:/data/watch
       # The downloads, read only: an .mkv there can be merged too
       - ${DOWNLOADS_DIR:-./downloads}:/data/downloads:ro
+      # The series, writable: the two versions of an episode become one with Dolby Vision 8.1 there
+      - ${SERIES_DIR:-./series}:/data/series
       # The films released locally, read only: merged where they seed
       - ${SEEDING_DIR:-./seeding}:/data/seeding:ro
     restart: unless-stopped

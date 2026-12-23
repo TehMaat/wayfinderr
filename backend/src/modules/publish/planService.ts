@@ -17,6 +17,8 @@ import { describeError, getQbitClient } from '../../services/qbittorrent.js';
 import { followSource } from '../../services/release/versionSources.js';
 import { SourceTorrentError, sourceTorrents, torrentFileName } from '../../services/sourceTorrents.js';
 import { annotatePlan, AnnotatedBest, annotateUploads, Disc, filmKey } from './best.js';
+import { doviJoins } from './dovi.js';
+import { isToJoin, joinView } from './doviJoins.js';
 import { Group, KIND_LIST, KIND_SAGA } from './gaps.js';
 import {
   FROM_WEB_DL,
@@ -100,6 +102,9 @@ const uploadView = (u: Pick<Upload, 'id' | 'filename' | 'releaseName' | 'status'
   progress: u.progress,
   server: server ?? null,
 });
+
+/** A WEB-DL joined into another file (issue #238), or left out for another one. */
+const LEFT_OUT = ['MERGED', 'SKIPPED'];
 
 class PlanService extends EventEmitter {
   readonly store = new PlanStore(db.client);
@@ -259,8 +264,8 @@ class PlanService extends EventEmitter {
     return '';
   }
 
-  async update(id: string, input: { status?: unknown; note?: unknown; version?: unknown; webDl?: unknown }) {
-    const change: { status?: string; note?: string; version?: string | null; webDl?: boolean } = {};
+  async update(id: string, input: { status?: unknown; note?: unknown; version?: unknown; webDl?: unknown; dv?: unknown }) {
+    const change: { status?: string; note?: string; version?: string | null; webDl?: boolean; dv?: boolean } = {};
     if (input.status !== undefined) change.status = String(input.status);
     if (input.note !== undefined) change.note = typeof input.note === 'string' ? input.note : '';
     if (input.version !== undefined) {
@@ -271,8 +276,18 @@ class PlanService extends EventEmitter {
       if (typeof input.webDl !== 'boolean') throw new PlanError('webDl must be true or false', 400);
       change.webDl = input.webDl;
     }
-    const { entry, versionChanged } = await this.store.update(id, change);
+    if (input.dv !== undefined) {
+      if (typeof input.dv !== 'boolean') throw new PlanError('dv must be true or false', 400);
+      if (input.dv && doviJoins.problem()) throw new PlanError(doviJoins.problem());
+      change.dv = input.dv;
+    }
+    const { entry, versionChanged, dvChanged } = await this.store.update(id, change);
     if (versionChanged) await this.followVersion(entry);
+    // Its files that wait follow it (webFilmService.ts)
+    if (dvChanged) {
+      logger.info({ film: entry.title, dv: entry.dv }, 'Join for Dolby Vision 8.1 of a film of the plan changed');
+      this.emit('dv', { tmdbId: entry.tmdbId });
+    }
     this.changed();
     return entry;
   }
@@ -736,14 +751,17 @@ class PlanService extends EventEmitter {
     };
   }
 
-  /** The last upload of each film that arrived as a WEB-DL (issue #237), by TMDB id. */
+  /** The last upload of each film that arrived as a WEB-DL (issue #237), by TMDB id: one left out only when it is alone. */
   private async webUploads() {
+    const wanted = new Set((await db.client.publishPlanEntry.findMany({ where: { dv: true }, select: { tmdbId: true } })).map((e) => e.tmdbId));
     const rows = await db.client.publishWebFilm.findMany({
       where: { tmdbId: { not: null } },
       include: { upload: { include: { server: { select: { name: true } }, localClient: { select: { name: true } } } } },
       orderBy: { createdAt: 'asc' },
     });
-    return new Map(rows.map((r) => [r.tmdbId!, { ...uploadView(r.upload, (r.upload.server ?? r.upload.localClient)?.name), service: r.service, message: r.upload.status === 'PAUSED' ? r.upload.holdMessage : null }]));
+    const joins = new Map((await doviJoins.byIds(rows.map((r) => r.joinId ?? r.joinedId))).map((j) => [j.id, joinView(j)]));
+    const last = [...rows.filter((r) => LEFT_OUT.includes(r.upload.status)), ...rows.filter((r) => !LEFT_OUT.includes(r.upload.status))];
+    return new Map(last.map((r) => [r.tmdbId!, { ...uploadView(r.upload, (r.upload.server ?? r.upload.localClient)?.name), service: r.service, message: r.upload.status === 'PAUSED' ? r.upload.holdMessage : null, toJoin: r.upload.status === 'PAUSED' && isToJoin(r, r.upload.mediaInfo, wanted.has(r.tmdbId!)), join: joins.get(r.joinId ?? r.joinedId ?? '') ?? null }]));
   }
 
   /** The films of the plan with everything the page shows. */

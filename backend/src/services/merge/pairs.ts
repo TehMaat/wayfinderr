@@ -13,7 +13,7 @@ import { filmByName } from '../filmLookup.js';
 import { outputName, ripper, safeFileName } from '../ripper/index.js';
 import { logs } from '../logs/index.js';
 import { dyadrr, mergeActive } from './index.js';
-import { currentProgress, DyadrrChoices, DyadrrEvent, DyadrrReport, jobOutcome, VIDEO_CHECKS, VideoCheck } from './jobs.js';
+import { currentProgress, DyadrrChoices, DyadrrReport, jobOutcome, progressPercent, versionAtLeast, VIDEO_CHECKS, VideoCheck } from './jobs.js';
 import { reportFileName, ReportStep } from './reportName.js';
 import { InputFile, InputNameTaken, orderMoves, pairLabels, planInputTargets, sideMedia, withoutLabel } from './inputNames.js';
 import { MediaInfo } from '../../types/index.js';
@@ -21,6 +21,7 @@ import { analyzedMarks, changedInputs, HandMarks, marksPending } from './marks.j
 import { mergeTracks, parseTrackSelection, TRACKS_SINCE, TrackSelection } from './tracks.js';
 
 export type { HandMarks } from './marks.js';
+export { progressPercent, versionAtLeast };
 
 /**
  * Pairs of files of the same film, merged with Dyadrr. The user pairs two files by
@@ -164,19 +165,6 @@ export const pairOfUploads = <P extends { uploadAId: string; uploadBId: string; 
   );
 // A code ISO 639-1 or 639-2, or an IETF tag (pt-BR): Dyadrr checks it for real
 const LANGUAGE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
-
-/** 0-100 within the phase, when the event says how far it is. */
-export const progressPercent = (event: DyadrrEvent | null): number | null => {
-  if (!event) return null;
-  if (typeof event.percent === 'number') return Math.round(event.percent);
-  if (typeof event.done === 'number' && typeof event.total === 'number' && event.total > 0) {
-    return Math.round((event.done / event.total) * 100);
-  }
-  if (typeof event.step === 'number' && typeof event.steps === 'number' && event.steps > 0) {
-    return Math.round(((event.step - 1) / event.steps) * 100);
-  }
-  return null;
-};
 
 /** The choice settings, with a default for anything missing or no longer valid. */
 export const parseChoiceSettings = (raw: string | undefined): ChoiceSettings => {
@@ -334,15 +322,6 @@ export const markOptions = (marks: HandMarks) => ({
   ...(marks.commonStartMs === null ? {} : { commonStartMs: marks.commonStartMs }),
   ...(marks.commonEndMs === null ? {} : { commonEndMs: marks.commonEndMs }),
 });
-
-/** True when a version (1.2.3, maybe with a suffix) is the same as or later than another */
-export const versionAtLeast = (version: string, least: string): boolean => {
-  const parts = (v: string) => (/^v?(\d+)\.(\d+)\.(\d+)/.exec(v.trim()) ?? []).slice(1, 4).map(Number);
-  const [a, b] = [parts(version), parts(least)];
-  if (a.length < 3) return true; // a version that cannot be read: let Dyadrr say
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
-  return true;
-};
 
 const publicPair = (pair: MergePair) => {
   const { report, mergeReport, mergeChoices, ...rest } = pair;

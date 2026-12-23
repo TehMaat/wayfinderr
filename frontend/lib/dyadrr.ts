@@ -407,6 +407,12 @@ export const CODE_MEANINGS: Record<string, string> = {
   TOO_FEW_CHECKPOINTS: t('Too few consistent checkpoints, or badly spread'),
   LOW_COVERAGE: t('The material in common covers too little of the film'),
   ENDING_WITHOUT_ITALIAN: t('The Italian audio stops before the end credits: the film would end without Italian'),
+  // Of the join for Dolby Vision 8.1 (dyadrr dovi, #238)
+  DOVI_BASE_NOT_HDR10: t('The first video is not HDR10 or HDR10+'),
+  DOVI_MISSING: t('The second video has no Dolby Vision that can be joined (only profiles 5 and 8)'),
+  DOVI_FRAMING_DIFFERS: t('The two videos have another resolution or other black bars'),
+  DOVI_NOT_ALIGNED: t('The scene changes of the two videos do not match: another edit, or another episode'),
+  DOVI_FRAMES_DIFFER: t('The two videos do not have the same frames all along'),
   // Errors (exit 30, 40)
   BAD_ARGUMENTS: t('Invalid arguments, options or calibration, or an --expect report that cannot be used'),
   INPUT_UNREADABLE: t('A file missing, unreadable or not MKV, or audio that does not decode'),
@@ -449,6 +455,10 @@ export const CODE_MEANINGS: Record<string, string> = {
   CREDITS_START_DIFFERS: t('The start of the end credits marked by hand is far from the one the signals agree on'),
   COMMON_BOUNDARY_IGNORED: t('A boundary of the film in common marked by hand is outside the one measured: not used'),
   COMMON_BOUNDARY_EXTENDED: t('A boundary of the film in common marked by hand is beyond the one measured: the stretch in between is taken without a check'),
+  DOVI_POOR_RPU: t('Its Dolby Vision only has the brightness of the scenes: it adds little to the HDR10'),
+  DOVI_MASTER_DIFFERS: t('The brightness of the Dolby Vision is far from the one of the video: compare it on the TV with the original'),
+  DOVI_BARS_VARY: t('The black bars change along the video and the Dolby Vision does not say where'),
+  DOVI_TRACKS_LEFT_OUT: t('Audio or subtitles only the Dolby Vision version has were left out'),
   MKVMERGE_WARNING: t('mkvmerge warning'),
   OUTPUT_TRANSFER_OFFSET: t('In the merged file the Italian is off the measuring language'),
   OUTPUT_TRANSFER_UNVERIFIED: t('In the merged file the Italian could not be checked again'),

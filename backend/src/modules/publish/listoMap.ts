@@ -134,6 +134,9 @@ export const filmStatus = (status: string, uploadStatus: string | null): ListoSt
 
 const EPISODE_STATUS: Partial<Record<EpisodeState, ListoStatus>> = {
   waiting: 'wip',
+  half: 'wip',
+  joining: 'wip',
+  unjoined: 'wip',
   paused: 'wip',
   working: 'wip',
   skipped: 'wip',

@@ -1,7 +1,8 @@
 // The series of the plan (issue #236): WEB-DL episodes that arrive in their own folder. The shapes
 // are those of backend/src/modules/publish/seriesService.ts.
 import apiClient from './api';
-import { tk } from './i18n';
+import { CODE_MEANINGS } from './dyadrr';
+import { t, tk } from './i18n';
 
 /** What happens to an episode once read: uploaded, released on this machine, or it waits. */
 export const SERIES_AFTER = ['upload', 'local', 'pause'] as const;
@@ -24,7 +25,42 @@ export const METHOD_HINT: Record<SeriesMethod, string> = {
   pack: tk('Waits for every episode of the season, then goes as one release'),
 };
 
-export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
+/** half: one of its two versions is here; joining: Dyadrr is at work on them; unjoined: it could not join them (issue #238). */
+export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'half' | 'joining' | 'unjoined' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
+
+/** The join of two versions for Dolby Vision 8.1 (issue #238), of an episode or of a WEB-DL film. */
+export interface Join {
+  status: 'JOINING' | 'JOINED' | 'REFUSED' | 'FAILED' | 'STOPPED';
+  /** While it runs; null: it waits for its turn, or it is not known. */
+  phase: string | null;
+  progress: number | null;
+  /** Dyadrr's code and words when it did not go. */
+  code: string;
+  message: string;
+  warnings: { code: string; message: string }[];
+}
+
+const JOIN_PHASES: Record<string, string> = {
+  read: tk('reading the two files'),
+  rpu: tk('reading the Dolby Vision'),
+  align: tk('comparing the scene changes'),
+  extract: tk('taking the video out'),
+  inject: tk('putting the Dolby Vision in'),
+  merge: tk('writing the file'),
+  verify: tk('checking the file'),
+};
+
+/** How far a join is: "Being joined: comparing the scene changes, 40%". */
+export const joinStep = (j: Join): string => {
+  const what = j.phase ? (JOIN_PHASES[j.phase] ? t(JOIN_PHASES[j.phase]) : j.phase) : t('waits for Dyadrr');
+  return j.progress === null ? what : `${what}, ${j.progress}%`;
+};
+
+/** Why two versions were not joined, in our words when the code is known. */
+export const joinReason = (j: Join): string => (j.code && CODE_MEANINGS[j.code]) || j.message;
+
+/** What Dyadrr says of a joined file, that is worth a look. */
+export const joinWarnings = (j: Join | null): string[] => (j?.status === 'JOINED' ? j.warnings.map((w) => CODE_MEANINGS[w.code] ?? w.message) : []);
 
 export interface Show {
   tmdbId: number;
@@ -44,6 +80,7 @@ export interface Episode {
   filename: string;
   service: string;
   upload: { id: string; status: string; progress: number; releaseStatus: string | null; releaseName: string | null } | null;
+  join: Join | null;
 }
 
 export interface Season {
@@ -53,6 +90,9 @@ export interface Season {
   chosen: SeriesMethod;
   /** How it goes: one that already went one by one goes on that way, also with "pack" chosen. */
   method: SeriesMethod;
+  /** Joined for Dolby Vision 8.1: its own choice (null: as its series), and what it is. */
+  ownDv: boolean | null;
+  dv: boolean;
   /** Whether TMDB said its episodes: no pack is made without. */
   listed: boolean;
   /** The pack once made; until then the episodes it waits for. */
@@ -67,6 +107,8 @@ export interface PlanSeries extends Show {
   /** null: as the settings say. */
   after: SeriesAfter | null;
   method: SeriesMethod | null;
+  /** The two versions of each episode are joined for Dolby Vision 8.1 (issue #238). */
+  dv: boolean;
   createdAt: string;
   seasons: Season[];
 }
@@ -92,6 +134,8 @@ export interface SeriesResult {
   folder: { path: string; error: string };
   /** Why no series can be added: "" when it can. */
   disabled: string;
+  /** Why nothing can be joined for Dolby Vision 8.1: "" when it can. */
+  joinDisabled: string;
 }
 
 export interface TriedName {
@@ -105,12 +149,15 @@ const enc = encodeURIComponent;
 export const seriesApi = {
   list: () => apiClient.get<SeriesResult>(BASE),
   search: (q: string) => apiClient.get<Show[]>(`${BASE}/search`, { params: { q }, timeout: 30000 }),
-  add: (body: { tmdbId: number; after: SeriesAfter | null; method: SeriesMethod | null; nameKey?: string }) => apiClient.post(BASE, body, { timeout: 60000 }),
-  update: (id: string, body: { after?: SeriesAfter | null; method?: SeriesMethod | null }) => apiClient.put(`${BASE}/${enc(id)}`, body),
-  updateSeason: (id: string, season: number, method: SeriesMethod | null) => apiClient.put(`${BASE}/${enc(id)}/seasons/${season}`, { method }),
+  add: (body: { tmdbId: number; after: SeriesAfter | null; method: SeriesMethod | null; dv: boolean; nameKey?: string }) => apiClient.post(BASE, body, { timeout: 60000 }),
+  update: (id: string, body: { after?: SeriesAfter | null; method?: SeriesMethod | null; dv?: boolean }) => apiClient.put(`${BASE}/${enc(id)}`, body),
+  updateSeason: (id: string, season: number, body: { method?: SeriesMethod | null; dv?: boolean | null }) => apiClient.put(`${BASE}/${enc(id)}/seasons/${season}`, body),
   remove: (id: string) => apiClient.delete(`${BASE}/${enc(id)}`),
   ignore: (key: string, ignored: boolean) => apiClient.post(`${BASE}/ignore`, { key, ignored }),
   startFile: (id: string) => apiClient.post(`${BASE}/files/${enc(id)}/start`),
+  /** An episode that waits to be joined goes on without. */
+  goAlone: (id: string) => apiClient.post(`${BASE}/files/${enc(id)}/alone`),
+  joinAgain: (id: string) => apiClient.post(`${BASE}/files/${enc(id)}/join`),
   tryName: (body: { template: string; services: string; name: string }) => apiClient.post<TriedName>(`${BASE}/try`, body),
 };
 

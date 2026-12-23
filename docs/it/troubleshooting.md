@@ -524,6 +524,14 @@ Il pack è sul server con il suo nome, ma nessuno l'ha caricato sul tracker: un 
 - «Il nome dice WEB-DL, ma il file ha i segni di un disco»: vedi [I film da un WEB-DL](usage.md#i-film-da-un-web-dl). **Carica** o **È un rip**.
 - «C'è già un altro WEB-DL di questo film»: elimina uno dei due, o **Carica** lo stesso.
 
+### Due versioni non si uniscono per il Dolby Vision 8.1
+
+- «Aspetta l'altra versione»: nella cartella c'è solo una delle due, o sono tutte e due dello stesso tipo (due HDR10, per esempio). Il quadratino dell'episodio dice quale manca. **Vai avanti senza DV 8.1** lo manda così com'è.
+- «Serve Dyadrr 0.42.0 o successivo»: `docker compose pull dyadrr && docker compose --profile merge up -d`, poi **Riprova a unire**.
+- Resta su «aspetta Dyadrr»: il container `dyadrr` è spento, o sta lavorando ad altro (un lavoro alla volta).
+- Dyadrr non trova un episodio: al suo container serve la cartella delle serie (`SERIES_DIR`, su `/data/series`), nel compose dalla 0.91.0. Aggiorna il tuo `docker-compose.yml` e riavvia i container.
+- «I cambi di scena dei due video non corrispondono», «I due video non hanno gli stessi fotogrammi per tutta la durata»: il servizio ha dato due montaggi diversi. Non si possono unire senza rischiare un Dolby Vision sulle scene sbagliate.
+
 ### Un episodio chiede il suo nome
 
 «Nel nome di release manca {servizio}»: il servizio nel nome del file non è nella tabella di **Impostazioni** → *Serie*. Aggiungilo lì e completa questo nome a mano: gli episodi successivi non lo chiedono più. Lo stesso per una traccia che il file non nomina.

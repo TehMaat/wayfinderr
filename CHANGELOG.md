@@ -4,6 +4,17 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-12-23
+
+### New
+
+- **Plan**: two WEB-DL versions of an episode or of a film, one with Dolby Vision (profile 5 or 8) and one in HDR10 or HDR10+, joined into one file with Dolby Vision 8.1, without re-encoding: it plays in Dolby Vision where there is, in HDR10 elsewhere. Off until you choose it, for a series, a season or a film of the plan. Until the two are joined nothing is sent; when they cannot be, the page says why and you can go on without (#238).
+- HDR10+ is told apart from HDR10 in the media information and in the names of the WEB-DL releases (#238).
+
+### Upgrade notes
+
+- To join the versions of the series, Dyadrr must see their folder: update `docker-compose.yml` (the `dyadrr` service now mounts `SERIES_DIR` on `/data/series`) and update Dyadrr to 0.42.0 or later (0.42.2 recommended): `docker compose --profile merge pull`, then `docker compose --profile merge up -d` (#238).
+
 ## [0.90.0] - 2026-12-23
 
 ### New

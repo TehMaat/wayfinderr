@@ -34,6 +34,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const databaseUrl = env.DATABASE_URL || 'file:./data/wayfinderr.db';
   const watchDir = env.WATCH_DIR || '/makemkv-output';
   const sourceDir = env.RIP_SOURCE_DIR || '/downloads';
+  // The folder the episodes of the series arrive in (issue #236), apart from the films' one
+  const seriesDir = (env.SERIES_WATCH_DIR || '').trim();
   // The release folder of a local release, mounted read only (empty: not mounted)
   const seedingDir = (env.LOCAL_RELEASE_DIR || '').trim();
   return {
@@ -77,15 +79,16 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
         { name: 'watch', dir: watchDir },
         { name: 'downloads', dir: sourceDir },
         ...(seedingDir ? [{ name: 'seeding', dir: seedingDir }] : []),
+        // Its two versions of an episode, joined for Dolby Vision 8.1 (issue #238)
+        ...(seriesDir ? [{ name: 'series', dir: seriesDir }] : []),
       ],
     },
     // The publishing module (issue #205): off by default; its settings are in modules/publish/settings.ts
     PUBLISH: {
       ENABLED: env.PUBLISH_ENABLED === 'true',
     },
-    // The folder the episodes of the series arrive in (issue #236), apart from the films' one
     SERIES: {
-      WATCH_DIR: (env.SERIES_WATCH_DIR || '').trim(),
+      WATCH_DIR: seriesDir,
     },
     LOGS: {
       DIR: path.resolve(env.LOG_DIR || path.join(dataDir(databaseUrl), 'logs')),

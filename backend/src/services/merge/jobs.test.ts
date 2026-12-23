@@ -275,3 +275,10 @@ test('a job still queued is withdrawn; one the runner claimed is not', async () 
     assert.deepEqual(await readdir(jobs.jobsDir), [`${claimed}.run`]);
   });
 });
+
+test('a dovi job has the HDR10 file, the Dolby Vision one and the output (#238)', () => {
+  assert.deepEqual(
+    fakeJobs().jobLines({ command: 'dovi', inputs: ['/makemkv-output/Film_2.mkv', '/makemkv-output/Film_1.mkv'], output: '/makemkv-output/Film - DV 8.1.mkv' }),
+    ['command=dovi', 'input=watch/Film_2.mkv', 'input=watch/Film_1.mkv', 'output=watch/Film - DV 8.1.mkv']
+  );
+});
