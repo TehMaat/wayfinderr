@@ -1,7 +1,7 @@
 import path from 'path';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
-import { JobLogMeta, keepJobLog } from './jobLogs.js';
+import { JobLogMeta, keepJobLog, LiveJob, liveEntries } from './jobLogs.js';
 import { LogQuery, readLogs } from './reader.js';
 import { applyRetention, scanLogDays } from './retention.js';
 import { RunnerLogCollector } from './runnerLog.js';
@@ -27,6 +27,7 @@ class LogService {
   private collectTimer: NodeJS.Timeout | null = null;
   private retentionTimer: NodeJS.Timeout | null = null;
   private collecting = false;
+  private live: (() => Promise<LiveJob[]>)[] = [];
 
   start(): void {
     if (this.collectTimer) return;
@@ -93,8 +94,15 @@ class LogService {
     };
   }
 
-  query(query: LogQuery) {
-    return readLogs(this.dir, query);
+  /** Who has Dyadrr jobs at work: their lines are read while they are written (issue #271). */
+  addLive(jobs: () => Promise<LiveJob[]>): void {
+    this.live.push(jobs);
+  }
+
+  async query(query: LogQuery) {
+    if (!query.sources.includes('dyadrr-job')) return readLogs(this.dir, query);
+    const jobs = (await Promise.all(this.live.map((of) => of()))).flat();
+    return readLogs(this.dir, query, await liveEntries(config.MERGE.JOBS_DIR, jobs));
   }
 
   /** Keeps a Dyadrr job's log before its files are removed (merge/pairs.ts). */

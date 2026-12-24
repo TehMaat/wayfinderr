@@ -1,5 +1,6 @@
 // The series of the plan (issue #236): WEB-DL episodes that arrive in their own folder. The shapes
 // are those of backend/src/modules/publish/seriesService.ts.
+import { formatDuration } from '@/lib/utils';
 import apiClient from './api';
 import { CODE_MEANINGS } from './dyadrr';
 import { t, tk } from './i18n';
@@ -34,6 +35,10 @@ export interface Join {
   /** While it runs; null: it waits for its turn, or it is not known. */
   phase: string | null;
   progress: number | null;
+  /** When Dyadrr started on it; null: it waits for its turn. */
+  since: string | null;
+  /** Its last job in Dyadrr: its lines in Logs, and its report once it ended (issue #271). */
+  job: string | null;
   /** Dyadrr's code and words when it did not go. */
   code: string;
   message: string;
@@ -54,6 +59,18 @@ const JOIN_PHASES: Record<string, string> = {
 export const joinStep = (j: Join): string => {
   const what = j.phase ? (JOIN_PHASES[j.phase] ? t(JOIN_PHASES[j.phase]) : j.phase) : t('waits for Dyadrr');
   return j.progress === null ? what : `${what}, ${j.progress}%`;
+};
+
+/** Which step of how many a join is at, and for how long Dyadrr has been at work: "Step 3 of 7 · at work for 12m 04s". */
+export const joinPlace = (j: Join, now: number): string => {
+  const steps = Object.keys(JOIN_PHASES);
+  const at = j.phase ? steps.indexOf(j.phase) + 1 : 0;
+  return [
+    at > 0 && t('Step {n} of {total}', { n: at, total: steps.length }),
+    j.since && t('at work for {time}', { time: formatDuration(Math.max(0, (now - Date.parse(j.since)) / 1000)) }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 };
 
 /** Why two versions were not joined, in our words when the code is known. */

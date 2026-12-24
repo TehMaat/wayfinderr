@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { useAuthStore, type AuthUser, type OidcProvider, type Role } from './auth';
-import type { DyadrrReport, HandMarks } from './dyadrr';
+import type { DyadrrReport, HandMarks, JobCommand, JobReportRow } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
 import type { MergeTracks, TrackPicks } from './merge-tracks';
 import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipAgainChoice, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
@@ -374,6 +374,11 @@ export const mergeApi = {
   getMergeReport: (id: string) => apiClient.get<DyadrrReport>(`/api/merge/pairs/${id}/merge-report`),
   reportUrl: (id: string, merge = false, download = false) =>
     `/api/merge/pairs/${id}/${merge ? 'merge-report' : 'report'}${download ? '?download=1' : ''}`,
+  // The history of the reports (#271)
+  reports: (params: { command?: JobCommand; q?: string; before?: string }) =>
+    apiClient.get<{ reports: JobReportRow[]; next: string | null }>('/api/merge/reports', { params }),
+  jobReport: (job: string) => apiClient.get<{ row: JobReportRow; report: DyadrrReport }>(`/api/merge/reports/${encodeURIComponent(job)}`),
+  jobReportUrl: (job: string) => `/api/merge/reports/${encodeURIComponent(job)}?download=1`,
   // The merged file's default name (TMDB lookups), and whether a file with that name is there
   mergePreview: (id: string, name?: string) =>
     apiClient.get<{ outputName: string; existsLocally: boolean; existsOnServer: boolean; inputsAfter: MergeInputsAfter; tracks: MergeTracks | null }>(

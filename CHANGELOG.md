@@ -4,6 +4,18 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-24
+
+### New
+
+- **Joins for Dolby Vision 8.1**: while Dyadrr works, the plan and the page of the upload say which step it is at, for how long it has been at work, and link to its log (#271).
+- **Logs**: the phases of an analysis, a merge or a join show up as they start, not only at the end, each with how long the one before took (#271).
+- **Merge** → **Reports**: the history of every report of Dyadrr, analyses, merges and joins for Dolby Vision 8.1 of films and episodes, to filter, read in full and download. The report of a join is no longer deleted. The reports the pairs have now are already there; those of the joins made before were not kept (#271).
+
+### Upgrade notes
+
+- With Dyadrr 0.43.0 or later, the reading of the Dolby Vision has a percentage too. Older versions work as before, without it.
+
 ## [0.91.0] - 2026-12-23
 
 ### New

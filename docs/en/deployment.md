@@ -297,8 +297,9 @@ The backend writes its log to stdout, as always (`docker compose logs wayfinderr
 one file a day in the data volume, `/app/data/logs/wayfinderr/<YYYY-MM-DD>.jsonl` (UTC days, JSON Lines:
 `time`, `source`, `level`, `msg` and the structured fields). With merging on, the Dyadrr runner's log
 (`dyadrr.runner.jsonl` in the jobs folder, which the runner keeps to about 1 MiB) is copied into
-`logs/dyadrr-runner/`, and the log of every analysis and merge is kept in `logs/dyadrr-jobs/<day>/`
-before the job's files are removed, with the pair it was for. The **Logs** page reads them all, and a
+`logs/dyadrr-runner/`, and the log of every analysis, merge and join is kept in
+`logs/dyadrr-jobs/<day>/` before the job's files are removed, with the pair it was for; the log of a job at
+work is read where Dyadrr writes it. The **Logs** page reads them all, and a
 pair's page shows its own.
 
 | Variable | Default | Meaning |

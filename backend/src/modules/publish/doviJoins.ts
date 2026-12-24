@@ -38,6 +38,10 @@ export interface JoinView {
   /** While it runs; null: it waits for its turn, or it is not known. */
   phase: string | null;
   progress: number | null;
+  /** When Dyadrr started on it; null: it waits for its turn, or never did. */
+  since: string | null;
+  /** Its last job: its lines in the Logs page, and its report once it ended (issue #271). */
+  job: string | null;
   /** Dyadrr's code and words when it did not go. */
   code: string;
   message: string;
@@ -91,6 +95,8 @@ export const joinView = (j: PublishDoviJoin): JoinView => ({
   status: j.status as JoinStatus,
   phase: j.phase,
   progress: j.progress,
+  since: j.workingAt?.toISOString() ?? null,
+  job: j.lastJob,
   code: j.code,
   message: j.message,
   warnings: warningsOf(j.warnings),
@@ -108,7 +114,16 @@ export interface JoinOwner {
 }
 
 type Jobs = Pick<DyadrrJobs, 'submit' | 'state' | 'report' | 'log' | 'cancel' | 'withdraw' | 'remove'>;
-type KeepLog = (meta: { job: string; pairId: null; command: 'dovi'; files: string[]; exitCode: number | null; decision: string; code: string | null }) => Promise<void>;
+/** A join that ended: its log and its report are kept, then the job's files go. */
+export interface EndedJoin {
+  job: string;
+  joinId: string;
+  files: string[];
+  exitCode: number | null;
+  decision: string;
+  code: string | null;
+}
+type Keep = (ended: EndedJoin, report: DyadrrReport | null) => Promise<void>;
 
 export class DoviJoins extends EventEmitter {
   private timer: NodeJS.Timeout | null = null;
@@ -123,7 +138,7 @@ export class DoviJoins extends EventEmitter {
     private jobs: Jobs,
     /** Why nothing can be joined, "" when it can. */
     readonly problem: () => string,
-    private keepLog: KeepLog = async () => undefined
+    private keep: Keep = async () => undefined
   ) {
     super();
   }
@@ -149,6 +164,12 @@ export class DoviJoins extends EventEmitter {
 
   async get(id: string | null): Promise<PublishDoviJoin | null> {
     return id ? this.prisma.publishDoviJoin.findUnique({ where: { id } }) : null;
+  }
+
+  /** The joins with a job, for the Logs page to read them while they go. */
+  async atWork(): Promise<{ job: string; pairId: null; command: 'dovi'; files: string[] }[]> {
+    const joins = await this.prisma.publishDoviJoin.findMany({ where: { jobId: { not: null } } });
+    return joins.map((j) => ({ job: j.jobId!, pairId: null, command: 'dovi', files: [j.basePath, j.dvPath] }));
   }
 
   /** Whether a file is one Dyadrr joined, or is writing now: it is not one that arrived. */
@@ -186,10 +207,10 @@ export class DoviJoins extends EventEmitter {
     const files = { base: path.basename(join.basePath), dv: path.basename(join.dvPath) };
     try {
       const jobId = await this.jobs.submit({ command: 'dovi', inputs: [join.basePath, join.dvPath], output: join.outputPath });
-      logger.info({ join: join.id, ...files, output: path.basename(join.outputPath) }, 'Two versions sent to Dyadrr, to be joined for Dolby Vision 8.1');
+      logger.info({ join: join.id, job: jobId, ...files, output: path.basename(join.outputPath) }, 'Two versions sent to Dyadrr, to be joined for Dolby Vision 8.1');
       return await this.prisma.publishDoviJoin.update({
         where: { id: join.id },
-        data: { status: 'JOINING', jobId, phase: null, progress: null, code: '', message: '', warnings: '[]', startedAt: new Date(), endedAt: null },
+        data: { status: 'JOINING', jobId, lastJob: jobId, workingAt: null, phase: null, progress: null, code: '', message: '', warnings: '[]', startedAt: new Date(), endedAt: null },
       });
     } catch (error) {
       const message = (error as Error).message;
@@ -254,7 +275,7 @@ export class DoviJoins extends EventEmitter {
     }
     this.busy.set(join.id, { tries: tries + 1, from: Date.now() + BUSY_MS });
     await this.jobs.remove(jobId);
-    await this.prisma.publishDoviJoin.update({ where: { id: join.id }, data: { jobId: null, phase: null, progress: null } });
+    await this.prisma.publishDoviJoin.update({ where: { id: join.id }, data: { jobId: null, workingAt: null, phase: null, progress: null } });
     logger.info({ join: join.id, reason: report.reasons[0].message }, 'A version was changed a moment ago: sent to Dyadrr again shortly');
     return true;
   }
@@ -266,8 +287,9 @@ export class DoviJoins extends EventEmitter {
       if (join.status !== 'JOINING') return;
       const { phase, progress } = currentProgress((await this.jobs.log(jobId)).events);
       const percent = progressPercent(progress);
-      if (phase === join.phase && percent === join.progress) return;
-      await this.prisma.publishDoviJoin.updateMany({ where: { id: join.id, status: 'JOINING' }, data: { phase, progress: percent } });
+      if (join.workingAt && phase === join.phase && percent === join.progress) return;
+      const workingAt = join.workingAt ?? new Date();
+      await this.prisma.publishDoviJoin.updateMany({ where: { id: join.id, status: 'JOINING' }, data: { phase, progress: percent, workingAt } });
       this.emit('progress', { joinId: join.id });
       return;
     }
@@ -282,7 +304,7 @@ export class DoviJoins extends EventEmitter {
       if (count) this.log(join, end);
     }
     if (exitCode !== null) {
-      await this.keepLog({ job: jobId, pairId: null, command: 'dovi', files: [join.basePath, join.dvPath], exitCode, decision: jobOutcome(report), code: end.code || null });
+      await this.keep({ job: jobId, joinId: join.id, files: [join.basePath, join.dvPath], exitCode, decision: jobOutcome(report), code: end.code || null }, report);
     }
     await this.jobs.remove(jobId);
     const now = await this.prisma.publishDoviJoin.update({ where: { id: join.id }, data: { jobId: null } });
@@ -308,7 +330,7 @@ export class DoviJoins extends EventEmitter {
   }
 
   private log(join: PublishDoviJoin, end: { status: string; code: string; message: string; warnings: string }) {
-    const what = { join: join.id, base: path.basename(join.basePath), dv: path.basename(join.dvPath) };
+    const what = { join: join.id, job: join.jobId, base: path.basename(join.basePath), dv: path.basename(join.dvPath) };
     const warnings = warningsOf(end.warnings).map((w) => w.code);
     if (end.status === 'JOINED') logger.info({ ...what, output: path.basename(join.outputPath), ...(warnings.length ? { warnings } : {}) }, 'Two versions joined for Dolby Vision 8.1');
     else logger.warn({ ...what, code: end.code, reason: end.message }, end.status === 'REFUSED' ? 'Two versions refused by Dyadrr: not joined for Dolby Vision 8.1' : 'Two versions not joined for Dolby Vision 8.1');

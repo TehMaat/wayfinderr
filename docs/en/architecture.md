@@ -136,6 +136,7 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `TorrentClient` | A qBittorrent client: WebUI login, category, removal rules, low-space pause, local release (SSH login and host key) |
 | `SourceTorrent` | A .torrent sent before its upload exists, kept for good |
 | `MergePair` / `MergePlan` | Two files merged with Dyadrr (analysis, report, merge), and pairs planned before their files arrive |
+| `JobReport` | The report of every Dyadrr job, analysis, merge or join: what it was of, its outcome, the whole report (JSON); it stays when its pair is removed |
 | `User` | A local user: username, scrypt hash, role (`ADMIN`, `USER`), token version (its sessions), API key, disabled, must change password, the OIDC account linked (issuer + subject, unique, and its name) |
 | `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | The missing parts: the result of each series, saga and collection (JSON, as in bookrr), the choices on them, the lists followed on MDBList, each as a list of films or of series (`mediatype`) |
 | `PublishPlanEntry` / `PublishPlanTorrent` | The plan: a film to release (TMDB id, status, version, note, its id in bookrr) and its .torrent files, by position (1 video, 2 Italian), each a `SourceTorrent` by info hash; its pair is a `MergePlan` |

@@ -7,17 +7,18 @@
 import { safeFileName } from '../ripper/index.js';
 import { jobOutcome, type DyadrrReport } from './jobs.js';
 
-export type ReportStep = 'analyze' | 'merge';
+export type ReportStep = 'analyze' | 'merge' | 'dovi';
 
 /**
  * The outcome in the name: the analysis's decision (eligible, refused, error, cancelled);
- * a merge is merged (the file delivered), cancelled (stopped) or failed (anything else).
+ * a merge is merged (the file delivered), cancelled (stopped) or failed (anything else); a join
+ * for Dolby Vision 8.1 is joined in place of merged.
  */
 export const reportOutcome = (step: ReportStep, report: DyadrrReport): string => {
   const decision = jobOutcome(report);
   if (step === 'analyze' || decision === 'cancelled') return decision;
   const output = report.output as { delivered?: unknown } | null | undefined;
-  return decision === 'eligible' && output?.delivered === true ? 'merged' : 'failed';
+  return decision === 'eligible' && output?.delivered === true ? (step === 'dovi' ? 'joined' : 'merged') : 'failed';
 };
 
 /** The report's day, in UTC: when it finished, else when it started; null without a valid date. */

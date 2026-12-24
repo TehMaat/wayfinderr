@@ -7,13 +7,13 @@ import { DoviJoins } from './doviJoins.js';
 
 export class FakeRunner {
   readonly joins: DoviJoins;
-  readonly kept: { command: string; decision: string; code: string | null }[] = [];
+  readonly kept: { job: string; decision: string; code: string | null; report: boolean }[] = [];
   problem = '';
   readonly dir: string;
 
   constructor(prisma: PrismaClient, root: string, folder: string) {
     this.dir = fs.mkdtempSync(path.join(root, 'jobs-'));
-    this.joins = new DoviJoins(prisma, new DyadrrJobs(this.dir, [{ name: 'series', dir: folder }]), () => this.problem, async (meta) => void this.kept.push(meta));
+    this.joins = new DoviJoins(prisma, new DyadrrJobs(this.dir, [{ name: 'series', dir: folder }]), () => this.problem, async ({ job, decision, code }, report) => void this.kept.push({ job, decision, code, report: report !== null }));
     this.folder = folder;
   }
   private folder: string;

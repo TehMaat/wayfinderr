@@ -1405,6 +1405,8 @@ A plan:
 GET /api/merge/pairs/:id/merge-preview?name=
 POST /api/merge/pairs/:id/merge   { "choices": { "edgeMismatch": "drop" }, "tracks": { "donor": [1, 4, 6] }, "outputName": "Il Mercante di Nuvole (2010)", "replaceExisting": false }
 GET /api/merge/pairs/:id/merge-report[?download=1]
+GET /api/merge/reports?command=&q=&limit=50&before=
+GET /api/merge/reports/:job[?download=1]
 GET /api/merge/pairs/:id/inputs
 POST /api/merge/pairs/:id/inputs/delete   { "uploadIds": ["cm3..."] }
 ```
@@ -1418,6 +1420,8 @@ POST /api/merge/pairs/:id/inputs/delete   { "uploadIds": ["cm3..."] }
 - `ELIGIBLE` again, with `mergeReasonCode` and `mergeReasonMessage`: stopped (`CANCELLED`) or failed (`NO_SPACE`, `INPUT_CHANGED`, `MERGE_FAILED`, `VERIFY_FAILED`, `INTERRUPTED`...). Not a refusal: merge again.
 
 `merge-report` returns the merge's whole report (404 before one ends); with `?download=1` as a file named like the analysis report's, `<film> - merge - <outcome> - <YYYY-MM-DD>.json`, where the outcome is `merged` (the file delivered), `cancelled` (stopped) or `failed` (anything else, a refusal included). While a pair is `MERGING` its files cannot be uploaded, retried or deleted, and `cancel` stops the merge.
+
+`reports` is the history of Dyadrr's reports (#271), newest first: `{ "reports": [{ "job", "command", "decision", "code", "files", "pairId", "dyadrr", "createdAt" }], "next" }`. `command` is `analyze`, `merge` or `dovi` (a join for Dolby Vision 8.1), `q` looks in the names of the two files, `limit` is at most 200; pass `next` as `before` for the older page. 400 for an unknown `command`. `reports/:job` returns `{ "row", "report" }`, the entry of the list and the whole report (404 when that job left none); with `?download=1` the report alone, as a file.
 
 Every pair has `inputFiles`: its two files, each with `uploadId`, `file`, `deletedAt` (when Wayfinderr deleted it, after the merge or by hand) and `where` (`watch`, `seeding` or `elsewhere`: only one in the watch folder can be deleted). `inputs` gives the two files of a pair as they stand now: `side` (`A` or `B`), `uploadId`, `file`, `filename`, `uploadStatus`, `deletedAt` and `state`: `present` (can be deleted), `missing` (no file there any more: can be recorded as deleted), `deleted`, `seeding` (a film released locally seeds from it), `downloads` (outside the watch folder), `removed` (its upload was removed from the history) or `moved` (the upload's file is another one now, or the path is the merged file's). `inputs/delete` deletes the chosen files of a `MERGED` pair (409 otherwise): `uploadIds` one or both of its two uploads (400 for none or another one). Each is checked first: one whose `state` is neither `present` nor `missing` answers 409 `<file> cannot be deleted: <why>` and nothing is deleted. The upload of a `MERGED` file gets `holdMessage` `Merged into <file> (file deleted)`; a file already on a server (`COMPLETED`) loses only its copy here, its upload stays as it is. It returns the pair.
 
@@ -1730,7 +1734,7 @@ GET /api/publish/series
 
 `state`: `missing` (out, not arrived), `upcoming`, `waiting` (in the folder), `working`, `paused`, `uploaded`, `released` (on the tracker), `skipped`, `failed`, `gone` (its upload was removed from the history); of an episode to be joined for Dolby Vision 8.1 (#238) `half` (one of its two versions is here), `joining` and `unjoined`. `after`: `upload`, `local` or `pause`; on a series `null` is the setting. `method`: `single` or `pack`, the same way; on a season `ownMethod` is its own choice, `chosen` what applies to it and `method` how it goes (`single` also with `pack` chosen, when some of its episodes already went on their own). With `pack`, `waitsFor` has the numbers of the episodes the pack waits for, `listed` whether TMDB said the episodes, `pack` the pack once made: `{ "state", "message", "files", "upload" }`. `found[].tmdb` is `null` when no series, or more than one, has that title. `folder.error` says why no episode arrives, `disabled` why no series can be added.
 
-`dv`: whether the two versions of each episode are joined; on a season `ownDv` is its own choice (`null` as its series). `joinDisabled` says why nothing can be joined, `""` when it can. `join` of an episode is `null` or `{ "status", "phase", "progress", "code", "message", "warnings": [{ "code", "message" }] }`: `status` `JOINING`, `JOINED`, `REFUSED`, `FAILED` or `STOPPED`, `phase` `null` while it waits for its turn, `code` Dyadrr's own.
+`dv`: whether the two versions of each episode are joined; on a season `ownDv` is its own choice (`null` as its series). `joinDisabled` says why nothing can be joined, `""` when it can. `join` of an episode is `null` or `{ "status", "phase", "progress", "since", "job", "code", "message", "warnings": [{ "code", "message" }] }`: `status` `JOINING`, `JOINED`, `REFUSED`, `FAILED` or `STOPPED`, `phase` and `since` (when Dyadrr started on it) `null` while it waits for its turn, `job` its last Dyadrr job (for `GET /api/logs?job=` and `GET /api/merge/reports/:job`), `code` Dyadrr's own.
 
 ```
 GET    /api/publish/series/search?q=
@@ -1766,7 +1770,7 @@ GET /api/logs/info
 GET /api/logs/download?<same filters>
 ```
 
-The log history (see [Deployment](deployment.md#log-history-the-logs-page)): the backend's own log (`wayfinderr`), the Dyadrr runner's (`dyadrr-runner`) and the Dyadrr jobs' (`dyadrr-job`, each `--progress json` event as a line: phases at `info`, progress at `debug`, the end and the outcome Wayfinderr read, with `job`, `pairId`, `command` and the raw `event`).
+The log history (see [Deployment](deployment.md#log-history-the-logs-page)): the backend's own log (`wayfinderr`), the Dyadrr runner's (`dyadrr-runner`) and the Dyadrr jobs' (`dyadrr-job`, each `--progress json` event as a line: phases at `info`, progress at `debug`, the end and the outcome Wayfinderr read, with `job`, `pairId`, `command` and the raw `event`). The lines of a job at work are there as Dyadrr writes them.
 
 `GET /api/logs` returns `{ entries, next }`, newest first. Each entry: `id` (stable, orders entries of the same ms), `time` (ISO, UTC), `source`, `level` (`trace` … `fatal`), `msg`, then its structured fields. Filters, all optional: `source` (comma-separated, default all), `level` (the lowest shown, default `trace`), `q` (text in the message or any field, any case), `from` and `to` (a day `YYYY-MM-DD`, UTC, or an ISO time), `pair` (a merge pair's lines: Wayfinderr's about it and its jobs'), `job` (a Dyadrr job id), `limit` (default 200, at most 1000). `next` is null at the end; pass it as `before` for the older page. 400 for an unknown source or level, or a bad date.
 

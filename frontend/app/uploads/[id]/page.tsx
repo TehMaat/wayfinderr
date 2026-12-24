@@ -20,6 +20,7 @@ import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn } from '@/components/upload-actions';
 import { uploadsApi } from '@/lib/api';
+import { JoinInfo } from '@/components/publish/join-info';
 import { joinStep, joinWarnings } from '@/lib/series';
 import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, joinAgain, notWebDl, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
 import {
@@ -634,6 +635,7 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
         <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1 wrap-break-word text-warning">{upload.holdMessage ? tr(upload.holdMessage) : t('Waits for you')}
             {upload.web?.join?.status === 'JOINING' && <span className="block text-xs">{t('Being joined: {step}', { step: joinStep(upload.web.join) })}</span>}
+            <JoinInfo join={upload.web?.join} />
           </p>
           {upload.web?.signs && (
             <Button size="sm" variant="outline" onClick={() => notWebDl(upload.id)}>
@@ -653,6 +655,8 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
           </Button>
         </div>
       )}
+
+      {upload.status !== 'PAUSED' && <JoinInfo join={upload.web?.join} />}
 
       {joinWarnings(upload.web?.join ?? null).map((w) => (
         <div key={w} className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning">

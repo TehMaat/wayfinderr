@@ -476,6 +476,10 @@ The `dyadrr` service mounts the watch folder writable as `/data/watch` (the job 
 
 ![Merge: the Merged tab](../img/screenshot/en/merge-merged-dark.png)
 
+**The history of the reports.** **Reports**, at the top of the page (`/merge/reports`), lists every report Dyadrr wrote for Wayfinderr, newest first: the analyses, the merges, and the joins for Dolby Vision 8.1 of films and episodes, eligible or refused. Filter by kind or by the name of a file; a report opens in full, with its log, and can be downloaded. The pair's page keeps only its last analysis and its last merge: here the earlier ones stay too, also once the pair is removed. The reports the pairs had when Wayfinderr was updated are there already; those of the joins made before are not, they were not kept.
+
+![The history of the reports](../img/screenshot/en/merge-reports-dark.png)
+
 **Deleting the two files.** Two files kept after a merge are deleted with **Delete files…**, as soon as the merge is done: on the pair's card, in its row of the **Merged** tab (the file icon) and on the page of either file (**Delete file…** in its **Merge** card, that file ticked). It lists the two files: tick one, the other or both. Only a file in the watch folder can go; the others are greyed out with the reason: a film released locally seeds from it (never deleted), it is in the downloads (they belong to the torrent client), it was deleted already, or its upload was removed from the history. A file already on a server before the merge loses only its copy here; one already gone from the watch folder is only recorded as deleted. The merged file is never touched. The card and the table then show which files were deleted.
 
 ![Delete files…: which of the two files to delete](../img/screenshot/en/merge-delete-files-dark.png)
@@ -630,11 +634,15 @@ It needs Dyadrr on (`MERGE_ENABLED` and its service), at version 0.42.0 or later
 
 **The names.** The two files have the name of the template, with something after the service that keeps them apart: `La Costa Lunga_S02E03_Il molo.Netflix_1.mkv` and `…Netflix_2.mkv`. Which is which is read from the video, and they can arrive in any order. The joined file is next to the HDR10 one, `… - DV 8.1.mkv`, and goes on as a single file would: alone or in the season pack, with a release name that has both (`…2160p.NF.WEB-DL.DV.HDR10.DDP5.1…`).
 
-**Until they are joined nothing is sent.** An episode with one of the two *Waits for its other version*; with both it is *Being joined*, one at a time, with how far it is. A film shows it in the plan, as a step of its own, and in its upload. A file that has already both (profile 8 with HDR10) goes on without waiting.
+**Until they are joined nothing is sent.** An episode with one of the two *Waits for its other version*; with both it is *Being joined*, one at a time: which step of the seven, how far, for how long Dyadrr has been at work, and **Its log**, which opens the [Logs](#logs) on that job alone. A film shows it in the plan, as a step of its own, and in its upload. A file that has already both (profile 8 with HDR10) goes on without waiting.
 
 ![A season whose versions are joined for Dolby Vision 8.1: some joined, one at work, one that waits, one that could not be joined](../img/screenshot/en/publish-plan-series-dv-dark.png)
 
 ![A film whose two versions are being joined](../img/screenshot/en/publish-plan-dv-dark.png)
+
+**Once it ended**, joined or not, **Its report** opens what Dyadrr measured: the scene changes compared, the frames, the black bars, the brightness and the checks of the file. It stays in the [history of the reports](#merge-with-dyadrr).
+
+![The report of two versions joined for Dolby Vision 8.1](../img/screenshot/en/merge-report-dovi-dark.png)
 
 **When they cannot be joined** (another edit, other black bars, frames that do not match) the episode is *Not joined* and says why. Then:
 
@@ -765,7 +773,7 @@ It is read only: change the variables in `.env`, then recreate the backend (`doc
 
 ## Logs
 
-What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis and merge, phase by phase. Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)). The **Test** of a client or a server goes to the log, passed or failed and at which step; so do what the interface refuses with an error (an MDBList list that cannot be read, a full disc Prowlarr does not give, a release that cannot be done, an upload that cannot be matched to its torrent again), a client that stops answering to the plan (once, and again when it answers), and on the access side a refused API key, too many sign-in attempts, a request from another site and an OIDC sign-in not completed. Never a password, a key, a token or the query of an address.
+What Wayfinderr and Dyadrr did, kept on disk in the data volume (`/app/data/logs`, one file a day): the backend, the Dyadrr runner, and every analysis, merge and join for Dolby Vision 8.1, phase by phase: each phase shows up as it starts, while Dyadrr works, with how long the one before took (at the `debug` level, also how far it is). Filter by source, level, text and day, and download what you see. A merge pair's page shows its own lines. With merging on, the backend also says at start whether the release folder of the local releases is mounted and how many films released locally it finds there, and why a film released locally is left out of **Pair…** (see [Troubleshooting](troubleshooting.md#torrent-cleanup-and-release)). The **Test** of a client or a server goes to the log, passed or failed and at which step; so do what the interface refuses with an error (an MDBList list that cannot be read, a full disc Prowlarr does not give, a release that cannot be done, an upload that cannot be matched to its torrent again), a client that stops answering to the plan (once, and again when it answers), and on the access side a refused API key, too many sign-in attempts, a request from another site and an OIDC sign-in not completed. Never a password, a key, a token or the query of an address.
 
 Every change to the settings leaves an `info` line with the user who made it and what changed (`changes`): adding, changing or removing a client or a server (`Client changed`, `Server added`…), and saving **Settings** → *Publishing*, *Webhook*, *Merge* and *Rips* (`Publishing settings changed`, `Merge settings changed`, `Rip exclusions changed`). Only the fields that changed, each with its new value; a list shows what was added and removed. A password, a key, a token, the tracker command, the headers and the body of the webhook show only `set`, `changed` or `removed`; the address of the webhook shows only its host. A save that changes nothing writes nothing.
 

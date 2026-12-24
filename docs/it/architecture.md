@@ -139,6 +139,7 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `TorrentClient` | Un client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale (accesso SSH e chiave dell'host) |
 | `SourceTorrent` | Un .torrent mandato prima che esista il suo caricamento, tenuto per sempre |
 | `MergePair` / `MergePlan` | Due file uniti con Dyadrr (analisi, report, merge), e coppie previste prima che arrivino i loro file |
+| `JobReport` | Il report di ogni lavoro di Dyadrr, analisi, merge o unione: di cosa era, il suo esito, il report intero (JSON); resta quando la sua coppia viene rimossa |
 | `User` | Un utente locale: nome utente, hash scrypt, ruolo (`ADMIN`, `USER`), versione dei token (le sue sessioni), chiave API, disattivato, password da cambiare, l'account OIDC collegato (issuer + subject, unico, e il suo nome) |
 | `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | I mancanti: il risultato di ogni serie, saga e collezione (JSON, come in bookrr), le scelte fatte, le liste seguite su MDBList, ognuna come lista di film o di serie (`mediatype`) |
 | `PublishPlanEntry` / `PublishPlanTorrent` | Il piano: un film da pubblicare (id TMDB, stato, versione, nota, il suo id in bookrr) e i suoi .torrent, per posizione (1 video, 2 italiano), ognuno un `SourceTorrent` dall'info hash; la sua coppia è un `MergePlan` |

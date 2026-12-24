@@ -349,6 +349,23 @@ model MergePair {
   @@index([status])
 }
 
+// The report of every Dyadrr job that ended with one (issue #271): analyses, merges and joins for Dolby
+// Vision 8.1. A pair keeps only its last two; here they stay, also once the pair is removed
+model JobReport {
+  job       String   @id
+  command   String   // analyze | merge | dovi
+  decision  String   // eligible | refused | error | cancelled
+  code      String   @default("") // the reason's, if any
+  files     String   // JSON: the paths of the two files
+  pairId    String?
+  joinId    String?  // the PublishDoviJoin
+  dyadrr    String?  // its version
+  report    String   // the whole report, JSON
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 // A source torrent's .torrent sent before its upload exists (by bookrr through the API,
 // or by hand): kept for good, and copied into the upload it is for (torrentFileName,
 // torrentFileData) once the rip of its download is done, or once the upload is
@@ -611,6 +628,8 @@ model PublishDoviJoin {
   dvPath     String    // the one that gives the Dolby Vision
   outputPath String
   jobId      String?   // its Dyadrr job, until its files are removed
+  lastJob    String?   // the last job, kept: its lines in the Logs page and its report (issue #271)
+  workingAt  DateTime? // when Dyadrr started on it, after its turn came
   phase      String?   // Dyadrr's progress phase (read, align, inject...)
   progress   Int?      // 0-100 within the phase, when known
   code       String    @default("") // refused or failed: Dyadrr's code

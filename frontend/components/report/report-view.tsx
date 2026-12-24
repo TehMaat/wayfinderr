@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clapperboard,
+  Combine,
   FileVideo,
   Flag,
   Gauge,
@@ -32,10 +33,12 @@ import {
   formatClock,
   formatNumber,
   REPORT_FORMAT,
+  type Bars,
   type Check,
   type DyadrrReport,
   type InputFile,
   type InputTrack,
+  type Output,
   type PlanEdge,
   type VideoMeasure,
 } from '@/lib/dyadrr';
@@ -164,8 +167,8 @@ function Collapsible({ label, children }: { label: string; children: React.React
 
 // ---------------------------------------------------------------- sections
 
-const DECISION_TONE = { eligible: 'success', refused: 'warning', error: 'destructive', cancelled: 'secondary' } as const;
-const DECISION_LABEL = { eligible: t('Eligible'), refused: t('Refused'), error: t('Error'), cancelled: t('Stopped') } as const;
+export const DECISION_TONE = { eligible: 'success', refused: 'warning', error: 'destructive', cancelled: 'secondary' } as const;
+export const DECISION_LABEL = { eligible: t('Eligible'), refused: t('Refused'), error: t('Error'), cancelled: t('Stopped') } as const;
 
 function Outcome({ report, files }: { report: DyadrrReport; files: SpotFiles | null }) {
   const decision = report.decision ?? 'error';
@@ -174,7 +177,7 @@ function Outcome({ report, files }: { report: DyadrrReport; files: SpotFiles | n
     <Section id="outcome" title={t('Outcome')} icon={ScrollText}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={DECISION_TONE[decision] ?? 'secondary'} className="px-2 py-1 text-xs">
-          {report.mode === 'merge' && decision === 'eligible' ? t('Merged and verified') : DECISION_LABEL[decision] ?? decision}
+          {report.mode === 'merge' && decision === 'eligible' ? t('Merged and verified') : report.mode === 'dovi' && decision === 'eligible' ? t('Joined and verified') : DECISION_LABEL[decision] ?? decision}
         </Badge>
         {report.mode && <span className="text-xs text-muted-foreground">{t('dyadrr {mode}', { mode: report.mode })}</span>}
       </div>
@@ -690,6 +693,33 @@ function Warnings({ report, files }: { report: DyadrrReport; files: SpotFiles | 
   );
 }
 
+/** The programs Dyadrr ran, with what they said */
+function Commands({ commands }: { commands: NonNullable<Output['build']>['commands'] }) {
+  if (commands.length === 0) return null;
+  return (
+    <Collapsible label={`Commands (${commands.length})`}>
+      <ul className="space-y-2">
+        {commands.map((c, i) => (
+          <li key={i} className="space-y-1 rounded-md border p-2 text-[11px]">
+            <p className="flex items-center gap-2">
+              <span className="font-medium">{c.tool}</span>
+              <Badge variant={c.exitCode === 0 ? 'success' : c.exitCode === 1 ? 'warning' : 'destructive'}>
+                {t('exit')}{' '}{c.exitCode ?? '—'}
+              </Badge>
+            </p>
+            <pre className="whitespace-pre-wrap break-all font-mono text-muted-foreground">{c.args.join(' ')}</pre>
+            {[...c.warnings, ...c.errors].map((m, j) => (
+              <p key={j} className={j < c.warnings.length ? 'text-warning' : 'text-destructive'}>
+                {m}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </Collapsible>
+  );
+}
+
 function MergeSection({ report }: { report: DyadrrReport }) {
   const output = report.output;
   const build = output?.build;
@@ -805,28 +835,7 @@ function MergeSection({ report }: { report: DyadrrReport }) {
               )}
             </>
           )}
-          {(build?.commands ?? []).length > 0 && (
-            <Collapsible label={`Commands (${build!.commands.length})`}>
-              <ul className="space-y-2">
-                {build!.commands.map((c, i) => (
-                  <li key={i} className="space-y-1 rounded-md border p-2 text-[11px]">
-                    <p className="flex items-center gap-2">
-                      <span className="font-medium">{c.tool}</span>
-                      <Badge variant={c.exitCode === 0 ? 'success' : c.exitCode === 1 ? 'warning' : 'destructive'}>
-                        {t('exit')}{' '}{c.exitCode ?? '—'}
-                      </Badge>
-                    </p>
-                    <pre className="whitespace-pre-wrap break-all font-mono text-muted-foreground">{c.args.join(' ')}</pre>
-                    {[...c.warnings, ...c.errors].map((m, j) => (
-                      <p key={j} className={j < c.warnings.length ? 'text-warning' : 'text-destructive'}>
-                        {m}
-                      </p>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            </Collapsible>
-          )}
+          <Commands commands={build?.commands ?? []} />
           {output.inputs && output.inputs.deleted.length > 0 && (
             <p className="text-xs text-muted-foreground">{t('Deleted by Dyadrr: {map}', { map: output.inputs.deleted.map(fileName).join(', ') })}</p>
           )}
@@ -838,6 +847,75 @@ function MergeSection({ report }: { report: DyadrrReport }) {
   );
 }
 
+const bars = (b: Bars | null) => (b ? `${b.top}/${b.bottom} · ${b.left}/${b.right}` : '—');
+const edges = (e: { start: number; end: number } | null) => (e ? `${formatNumber(e.start)} / ${formatNumber(e.end)}` : '—');
+
+/** The join for Dolby Vision 8.1 (#238, #271): whether the two videos go together, and the checks of the file */
+function DoviSection({ report }: { report: DyadrrReport }) {
+  const d = report.dovi!;
+  const output = report.output;
+  return (
+    <Section id="dovi" title={t('Dolby Vision')} icon={Combine}>
+      <Facts
+        items={[
+          [t('File'), output?.delivered ? fileName(output.path) : t('not delivered'), output?.path],
+          [t('Dolby Vision taken from'), d.source ? t('profile {n}', { n: d.source.profile ?? '?' }) : '—'],
+          [t('Levels'), d.source ? `${d.source.levels.join(', ')} (CM ${d.source.cmVersion})` : '—', t('What its metadata carry: 1 the brightness of each scene, 2 and 8 the trims, 5 the black bars')],
+          [t('Frames'), `${d.videoFrames === null ? '—' : formatNumber(d.videoFrames)} / ${d.source ? formatNumber(d.source.frames) : '—'}`, t('Of the video / of the Dolby Vision')],
+          [t('Offset'), d.offsetFrames === null ? '—' : t('{n} frames', { n: d.offsetFrames }), t('Frames of the video before the first one of the Dolby Vision')],
+          [t('Added start / end'), edges(d.added), t('Frames of the video that had no Dolby Vision, at the start and at the end')],
+          [t('Left out start / end'), edges(d.removed), t('Dolby Vision without a frame of the video, at the start and at the end')],
+          [t('Black bars of the video'), bars(d.bars?.video ?? null), t('Top/bottom · left/right, in pixels')],
+          [t('Black bars of the Dolby Vision'), bars(d.bars?.source ?? null), t('Top/bottom · left/right, in pixels')],
+          [t('Space'), d.space ? t('{formatBytes} needed, {formatBytes2} free', { formatBytes: formatBytes(d.space.requiredBytes, 1), formatBytes2: formatBytes(d.space.availableBytes, 1) }) : '—'],
+          ...(d.luminance
+            ? ([
+                [t('Brightness, difference'), formatNumber(d.luminance.meanDifference, 1), t('The one measured less the one the Dolby Vision says, scene by scene: in PQ, out of 4095')],
+                [t('Brightness, correlation'), d.luminance.correlation === null ? '—' : formatNumber(d.luminance.correlation, 3), t('1: the scenes go up and down together')],
+              ] as [string, string, string][])
+            : []),
+        ]}
+      />
+      {d.windows.length > 0 && (
+        <Collapsible label={t('Scene changes compared ({n} stretches)', { n: d.windows.length })}>
+          <Table head={[t('From'), t('To'), t('Cuts'), t('Matched'), t('Second best'), t('Offset'), t('Used'), t('Black bars')]}>
+            {d.windows.map((w) => (
+              <tr key={w.startMs}>
+                <Td>
+                  <Ms value={w.startMs} />
+                </Td>
+                <Td>
+                  <Ms value={w.endMs} />
+                </Td>
+                <Td className="tabular">{w.cuts}</Td>
+                <Td className="tabular">{w.matched}</Td>
+                <Td className="tabular">{w.secondBest}</Td>
+                <Td className="tabular">{w.offsetFrames}</Td>
+                <Td>{yes(w.valid)}</Td>
+                <Td className="tabular">{bars(w.bars)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Collapsible>
+      )}
+      {d.checks.length > 0 && (
+        <Table head={[t('Check'), t('Result'), t('Details')]}>
+          {d.checks.map((c) => (
+            <tr key={c.name}>
+              <Td className="font-mono">{c.name}</Td>
+              <Td>
+                <Result result={c.result} />
+              </Td>
+              <Td className="min-w-48">{c.details.length ? c.details.join(' · ') : undefined}</Td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      <Commands commands={d.commands} />
+    </Section>
+  );
+}
+
 // ---------------------------------------------------------------- page body
 
 /** The sections there is something to show in, for the table of contents */
@@ -845,6 +923,7 @@ export const reportSections = (report: DyadrrReport, withFiles = false) =>
   [
     ['outcome', t('Outcome'), true],
     ['merge', t('Merge'), report.mode === 'merge'],
+    ['dovi', t('Dolby Vision'), Boolean(report.dovi)],
     ['files', t('Files'), (report.inputs ?? []).length > 0 || (report.arguments?.files ?? []).length > 0],
     ['checks', t('Checks'), (report.checks ?? []).length > 0],
     ['ending', t('Film ending'), Boolean(report.measurement?.credits)],
@@ -901,6 +980,7 @@ export function ReportView({
         <Fragment key={id}>
           {id === 'outcome' && <Outcome report={report} files={files} />}
           {id === 'merge' && <MergeSection report={report} />}
+          {id === 'dovi' && <DoviSection report={report} />}
           {id === 'files' && <Files report={report} />}
           {id === 'checks' && <Checks checks={report.checks ?? []} />}
           {id === 'ending' && (
