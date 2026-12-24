@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { uploadPaused } from '@/lib/actions';
 import { useIsAdmin } from '@/lib/auth';
+import { JoinInfo } from '@/components/publish/join-info';
 import { AFTER_LABEL, episodeCode, joinReason, joinStep, joinWarnings, METHOD_HINT, METHOD_LABEL, SERIES_AFTER, SERIES_METHOD, seriesApi, type Episode, type EpisodeState, type FoundSeries, type PlanSeries, type Season, type SeriesAfter, type SeriesMethod, type SeriesResult, type Show } from '@/lib/series';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
@@ -90,6 +91,7 @@ function EpisodeSquare({ season, e, pack, reload }: { season: number; e: Episode
             {[t(look.label), e.service, e.airDate && t('out on {date}', { date: e.airDate })].filter(Boolean).join(' · ')}
           </p>
           {toldOf(e) && <p className={cn('wrap-break-word', ['half', 'joining'].includes(e.state) ? 'text-muted-foreground' : 'text-warning')}>{toldOf(e)}</p>}
+          <JoinInfo join={e.join} />
           {e.filename && <p className="break-all font-mono text-[11px] text-muted-foreground">{e.upload?.releaseName ?? e.filename}</p>}
         </div>
         {(e.upload || e.state === 'gone' || TO_JOIN.includes(e.state)) && <DropdownMenuSeparator />}
@@ -403,7 +405,10 @@ function SeasonCard({ s, season, byDefault, joinDisabled, reload, onRemove }: { 
             <li key={e.episode} className="flex min-h-7 items-center gap-2">
               <span className="shrink-0 font-medium tabular">{episodeCode(season!.season, e.episode)}</span>
               <span className={cn('shrink-0', ['failed', 'unjoined'].includes(e.state) ? 'text-destructive' : ['gone', 'waiting', 'half', 'joining'].includes(e.state) ? 'text-muted-foreground' : 'text-warning')}>{t(LOOK[e.state].label)}</span>
-              <span className="min-w-0 flex-1 wrap-break-word text-muted-foreground">{toldOf(e)}</span>
+              <span className="min-w-0 flex-1 wrap-break-word text-muted-foreground">
+                {toldOf(e)}
+                {TO_JOIN.includes(e.state) && <JoinInfo join={e.join} />}
+              </span>
               {['half', 'unjoined'].includes(e.state) && (
                 <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => act(() => seriesApi.goAlone(e.fileId!), t('Not started'))}>
                   {t('Go on without DV 8.1')}

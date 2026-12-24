@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rename, rm, utimes, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import path from 'path';
-import { describeEvent, jobEntries, keepJobLog } from './jobLogs.js';
+import { describeEvent, jobEntries, keepJobLog, liveEntries } from './jobLogs.js';
 import { readLogs } from './reader.js';
 import { applyRetention, daysBefore, LogDay, retentionPlan, scanLogDays } from './retention.js';
 import { fromRunnerLine, RunnerLogCollector, wholeLines } from './runnerLog.js';
@@ -151,6 +151,7 @@ test('progress events in words', () => {
     'checkpoints 12/40 · 11 consistent, 1 unmatched'
   );
   assert.equal(describeEvent({ event: 'progress', phase: 'merge', step: 2, steps: 2, percent: 45.4 }), 'merge step 2/2 45%');
+  assert.equal(describeEvent({ event: 'progress', phase: 'rpu', percent: 7 }), 'rpu 7%');
   assert.equal(describeEvent({ event: 'end', decision: 'refused', exitCode: 20 }), 'end: refused, exit code 20');
 });
 
@@ -178,13 +179,13 @@ test('a job log is kept with its pair, and read back as entries', () =>
     );
     assert.equal(meta?.startedAt, '2026-11-06T10:00:00.000Z');
     const text = await readFile(path.join(logsDir, 'dyadrr-jobs', '2026-11-06', 'j1.log'), 'utf8');
-    const entries = jobEntries(text, meta!, '2026-11-06');
+    const entries = jobEntries(text, meta!);
     assert.deepEqual(
       entries.map((e) => [e.time, e.level, e.msg]),
       [
         ['2026-11-06T10:00:00.000Z', 'info', 'analyze: phase read'],
         ['2026-11-06T10:00:01.000Z', 'debug', 'analyze: checkpoints 1/2'],
-        ['2026-11-06T10:00:02.000Z', 'warn', 'analyze: end: refused, exit code 20'],
+        ['2026-11-06T10:00:02.000Z', 'warn', 'analyze: end: refused, exit code 20 (read took 2s)'],
         ['2026-11-06T10:00:04.000Z', 'warn', 'analyze ended: refused NO_MATCH, exit code 20'],
       ]
     );
@@ -221,4 +222,45 @@ test('reading: newest first, filtered, page by page, across sources and days', (
       (await readLogs(dir, { ...base, limit: 10, sources: ['wayfinderr'], from: Date.parse('2026-11-05T00:00:00Z'), to: Date.parse('2026-11-05T23:59:59Z') })).entries.map((e) => e.msg),
       ['own 4', 'own 2', 'own 0']
     );
+  }));
+
+test('a job at work: its lines as they are written, once, and not twice when it ends (issue #271)', () =>
+  withDir(async (dir) => {
+    const file = path.join(dir, 'j9.log');
+    const line = (e: object) => JSON.stringify(e) + '\n';
+    const job = { job: 'j9', pairId: null, command: 'dovi' as const, files: ['a.mkv', 'b.mkv'] };
+    const at = async (iso: string) => utimes(file, new Date(iso), new Date(iso));
+    // In line: nothing yet
+    assert.deepEqual(await liveEntries(dir, [job]), []);
+
+    // The last line is still being written
+    await writeFile(file, line({ event: 'phase', phase: 'read', elapsedMs: 0 }) + line({ event: 'phase', phase: 'rpu', elapsedMs: 5000 }) + '{"event":"pro');
+    await at('2026-11-06T10:00:05.000Z');
+    let live = await liveEntries(dir, [job]);
+    assert.deepEqual(live.map((e) => [e.time, e.msg]), [
+      ['2026-11-06T10:00:00.000Z', 'dovi: phase read'],
+      ['2026-11-06T10:00:05.000Z', 'dovi: phase rpu (read took 5s)'],
+    ]);
+
+    // The clock of the disk is a little off: the lines read before stay where they were
+    await writeFile(file, line({ event: 'phase', phase: 'read', elapsedMs: 0 }) + line({ event: 'phase', phase: 'rpu', elapsedMs: 5000 }) + line({ event: 'phase', phase: 'align', elapsedMs: 377000 }));
+    await at('2026-11-06T10:06:17.200Z');
+    live = await liveEntries(dir, [job]);
+    assert.deepEqual(live.map((e) => [e.time, e.msg]).at(-1), ['2026-11-06T10:06:17.000Z', 'dovi: phase align (rpu took 6m 12s)']);
+
+    // Ended and kept, while it still counts as at work
+    const logsDir = path.join(dir, 'logs');
+    await keepJobLog(logsDir, file, { ...job, exitCode: 0, decision: 'eligible', code: null }, new Date('2026-11-06T10:07:00.000Z'));
+    const query = { sources: ['dyadrr-job'] as const, minLevel: 'info' as const, limit: 10, job: 'j9' };
+    const both = await readLogs(logsDir, query, live);
+    assert.deepEqual(both.entries.map((e) => e.msg), [
+      'dovi ended: eligible, exit code 0',
+      'dovi: phase align (rpu took 6m 12s)',
+      'dovi: phase rpu (read took 5s)',
+      'dovi: phase read',
+    ]);
+    // Page by page too
+    const first = await readLogs(logsDir, { ...query, limit: 3 }, live);
+    assert.deepEqual((await readLogs(logsDir, { ...query, before: first.next }, live)).entries.map((e) => e.msg), ['dovi: phase read']);
+    assert.deepEqual((await readLogs(logsDir, { ...query, job: 'other' }, live)).entries, []);
   }));

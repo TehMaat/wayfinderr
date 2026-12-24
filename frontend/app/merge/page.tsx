@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarPlus, Cpu, Languages, Link2, Merge, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { CalendarPlus, Cpu, FileText, Languages, Link2, Merge, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -348,6 +349,14 @@ export default function MergePage() {
         description={t('Two rips of the same film, one with the better video and one with the Italian audio, become one file with Dyadrr: the Italian audio is lined up with the better video and added to it, without re-encoding.')}
         actions={
           <>
+            <Tooltip content="Every report of Dyadrr: analyses, merges and joins for Dolby Vision 8.1">
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/merge/reports">
+                  <FileText />
+                  {t('Reports')}
+                </Link>
+              </Button>
+            </Tooltip>
             {status?.enabled && (
               <>
                 <Tooltip content="Two downloads that will become a pair: each file is held as it arrives">

@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, composeRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withWebFilm } from './fixtures.mjs';
+import { commonBoundsRoute, composeRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withReports, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -396,6 +396,9 @@ export const shots = [
     },
   },
   { name: 'merge-merged', path: '/merge?tab=merged' },
+  // The history of the reports, and the one of a join for Dolby Vision 8.1 (issue #271)
+  { name: 'merge-reports', path: '/merge/reports', viewport: { width: 1440, height: 620 }, route: withReports },
+  { name: 'merge-report-dovi', path: '/merge/reports/r1', viewport: { width: 1440, height: 980 }, route: withReports },
   {
     // The two files of a merged pair, kept after the merge: which ones to delete (issue #144)
     name: 'merge-delete-files',

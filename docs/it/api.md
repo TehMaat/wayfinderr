@@ -1405,6 +1405,8 @@ Un piano:
 GET /api/merge/pairs/:id/merge-preview?name=
 POST /api/merge/pairs/:id/merge   { "choices": { "edgeMismatch": "drop" }, "tracks": { "donor": [1, 4, 6] }, "outputName": "Il Mercante di Nuvole (2010)", "replaceExisting": false }
 GET /api/merge/pairs/:id/merge-report[?download=1]
+GET /api/merge/reports?command=&q=&limit=50&before=
+GET /api/merge/reports/:job[?download=1]
 GET /api/merge/pairs/:id/inputs
 POST /api/merge/pairs/:id/inputs/delete   { "uploadIds": ["cm3..."] }
 ```
@@ -1418,6 +1420,8 @@ POST /api/merge/pairs/:id/inputs/delete   { "uploadIds": ["cm3..."] }
 - di nuovo `ELIGIBLE`, con `mergeReasonCode` e `mergeReasonMessage`: fermato (`CANCELLED`) o fallito (`NO_SPACE`, `INPUT_CHANGED`, `MERGE_FAILED`, `VERIFY_FAILED`, `INTERRUPTED`...). Non è un rifiuto: si riprova il merge.
 
 `merge-report` restituisce il report intero del merge (404 prima che ne finisca uno); con `?download=1` come file chiamato come quello del report dell'analisi, `<film> - merge - <esito> - <AAAA-MM-GG>.json`, dove l'esito è `merged` (il file consegnato), `cancelled` (fermato) o `failed` (tutto il resto, rifiuto compreso). Mentre una coppia è `MERGING` i suoi file non si possono caricare, riprovare o cancellare, e `cancel` ferma il merge.
+
+`reports` è lo storico dei report di Dyadrr (#271), dal più recente: `{ "reports": [{ "job", "command", "decision", "code", "files", "pairId", "dyadrr", "createdAt" }], "next" }`. `command` è `analyze`, `merge` o `dovi` (un'unione per il Dolby Vision 8.1), `q` cerca nei nomi dei due file, `limit` è al massimo 200; passa `next` come `before` per la pagina più vecchia. 400 per un `command` sconosciuto. `reports/:job` restituisce `{ "row", "report" }`, la voce dell'elenco e il report intero (404 quando quel lavoro non ne ha lasciato uno); con `?download=1` il solo report, come file.
 
 Ogni coppia ha `inputFiles`: i suoi due file, ciascuno con `uploadId`, `file`, `deletedAt` (quando Wayfinderr l'ha cancellato, dopo il merge o a mano) e `where` (`watch`, `seeding` o `elsewhere`: si cancella solo uno nella cartella osservata). `inputs` dà i due file di una coppia come stanno ora: `side` (`A` o `B`), `uploadId`, `file`, `filename`, `uploadStatus`, `deletedAt` e `state`: `present` (si può cancellare), `missing` (lì non c'è più nessun file: si può segnare come cancellato), `deleted`, `seeding` (un film pubblicato in locale fa seeding da lì), `downloads` (fuori dalla cartella osservata), `removed` (il suo caricamento è stato tolto dalla cronologia) o `moved` (il file del caricamento ora è un altro, o il percorso è quello del file unito). `inputs/delete` cancella i file scelti di una coppia `MERGED` (409 altrimenti): `uploadIds` uno o tutti e due i suoi caricamenti (400 se nessuno o un altro). Ciascuno si controlla prima: uno con `state` né `present` né `missing` risponde 409 `<file> cannot be deleted: <motivo>` e non si cancella niente. Il caricamento di un file `MERGED` prende `holdMessage` `Merged into <file> (file deleted)`; un file già su un server (`COMPLETED`) perde solo la copia qui, il suo caricamento resta com'è. Restituisce la coppia.
 
@@ -1731,7 +1735,7 @@ GET /api/publish/series
 
 `state`: `missing` (uscito, non arrivato), `upcoming`, `waiting` (nella cartella), `working`, `paused`, `uploaded`, `released` (sul tracker), `skipped`, `failed`, `gone` (il suo caricamento è stato tolto dallo storico); di un episodio da unire per il Dolby Vision 8.1 (#238) `half` (c'è una delle due versioni), `joining` e `unjoined`. `after`: `upload`, `local` o `pause`; su una serie `null` è l'impostazione. `method`: `single` o `pack`, allo stesso modo; su una stagione `ownMethod` è la sua scelta, `chosen` quella che vale per lei e `method` come va (`single` anche con `pack` scelto, quando alcuni episodi sono già partiti da soli). Con `pack`, `waitsFor` ha i numeri degli episodi che il pack aspetta, `listed` se TMDB ha detto gli episodi, `pack` il pack una volta fatto: `{ "state", "message", "files", "upload" }`. `found[].tmdb` è `null` quando nessuna serie, o più di una, ha quel titolo. `folder.error` dice perché non arriva nessun episodio, `disabled` perché non si possono aggiungere serie.
 
-`dv`: se le due versioni di ogni episodio si uniscono; su una stagione `ownDv` è la sua scelta (`null` come la sua serie). `joinDisabled` dice perché non si può unire niente, `""` quando si può. `join` di un episodio è `null` o `{ "status", "phase", "progress", "code", "message", "warnings": [{ "code", "message" }] }`: `status` `JOINING`, `JOINED`, `REFUSED`, `FAILED` o `STOPPED`, `phase` `null` mentre aspetta il suo turno, `code` quello di Dyadrr.
+`dv`: se le due versioni di ogni episodio si uniscono; su una stagione `ownDv` è la sua scelta (`null` come la sua serie). `joinDisabled` dice perché non si può unire niente, `""` quando si può. `join` di un episodio è `null` o `{ "status", "phase", "progress", "since", "job", "code", "message", "warnings": [{ "code", "message" }] }`: `status` `JOINING`, `JOINED`, `REFUSED`, `FAILED` o `STOPPED`, `phase` e `since` (quando Dyadrr ha cominciato) `null` mentre aspetta il suo turno, `job` il suo ultimo lavoro di Dyadrr (per `GET /api/logs?job=` e `GET /api/merge/reports/:job`), `code` quello di Dyadrr.
 
 ```
 GET    /api/publish/series/search?q=
@@ -1767,7 +1771,7 @@ GET /api/logs/info
 GET /api/logs/download?<same filters>
 ```
 
-Lo storico dei log (vedi [Messa in servizio](deployment.md#storico-dei-log-la-pagina-logs)): il log del backend (`wayfinderr`), quello del runner di Dyadrr (`dyadrr-runner`) e quelli dei lavori di Dyadrr (`dyadrr-job`, ogni evento di `--progress json` come una riga: fasi a `info`, avanzamento a `debug`, la fine e l'esito letto da Wayfinderr, con `job`, `pairId`, `command` e l'`event` grezzo).
+Lo storico dei log (vedi [Messa in servizio](deployment.md#storico-dei-log-la-pagina-logs)): il log del backend (`wayfinderr`), quello del runner di Dyadrr (`dyadrr-runner`) e quelli dei lavori di Dyadrr (`dyadrr-job`, ogni evento di `--progress json` come una riga: fasi a `info`, avanzamento a `debug`, la fine e l'esito letto da Wayfinderr, con `job`, `pairId`, `command` e l'`event` grezzo). Le righe di un lavoro in corso ci sono già, man mano che Dyadrr le scrive.
 
 `GET /api/logs` restituisce `{ entries, next }`, dalla più recente. Ogni voce: `id` (stabile, ordina le voci dello stesso ms), `time` (ISO, UTC), `source`, `level` (`trace` … `fatal`), `msg`, poi i suoi campi strutturati. Filtri, tutti facoltativi: `source` (separati da virgole, di base tutte), `level` (il più basso mostrato, di base `trace`), `q` (testo nel messaggio o in un campo qualsiasi, maiuscole o minuscole), `from` e `to` (un giorno `AAAA-MM-GG`, UTC, o un'ora ISO), `pair` (le righe di una coppia: quelle di Wayfinderr su di lei e quelle dei suoi lavori), `job` (l'id di un lavoro di Dyadrr), `limit` (di base 200, al massimo 1000). `next` è null alla fine; passalo come `before` per la pagina più vecchia. 400 per una sorgente o un livello sconosciuti, o una data sbagliata.
 

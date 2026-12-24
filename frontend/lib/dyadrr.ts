@@ -283,10 +283,45 @@ export interface Output {
   inputs: { value: 'keep' | 'delete'; origin: string; deleted: string[] } | null;
 }
 
+export interface Bars {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** What Dyadrr measured to put the Dolby Vision of a file into the video of another; null: it did not get there. */
+export interface DoviMeasure {
+  source: { profile: number | null; frames: number; cmVersion: string; levels: number[] } | null;
+  videoFrames: number | null;
+  offsetFrames: number | null;
+  windows: { startMs: number; endMs: number; cuts: number; matched: number; secondBest: number; offsetFrames: number; valid: boolean; bars: Bars | null }[];
+  added: { start: number; end: number } | null;
+  removed: { start: number; end: number } | null;
+  bars: { video: Bars; source: Bars | null; sourceFrom: 'level5' | 'picture' | null; vary: boolean } | null;
+  luminance: { scenes: number; meanDifference: number; spread: number; correlation: number | null; maxDifference: number } | null;
+  space: { requiredBytes: number; availableBytes: number } | null;
+  commands: NonNullable<Output['build']>['commands'];
+  checks: { name: string; result: 'pass' | 'fail'; details: string[] }[];
+}
+
+/** A report of the history (#271): of an analysis, a merge or a join for Dolby Vision 8.1. */
+export type JobCommand = 'analyze' | 'merge' | 'dovi';
+export interface JobReportRow {
+  job: string;
+  command: JobCommand;
+  decision: Decision;
+  code: string;
+  files: string[];
+  pairId: string | null;
+  dyadrr: string | null;
+  createdAt: string;
+}
+
 export interface DyadrrReport {
   format?: number;
   dyadrr?: string | null;
-  mode?: 'analyze' | 'merge' | null;
+  mode?: 'analyze' | 'merge' | 'dovi' | null;
   startedAt?: string | null;
   finishedAt?: string | null;
   durationMs?: number | null;
@@ -324,6 +359,8 @@ export interface DyadrrReport {
   // scope: Dyadrr 0.38.0 or later; inputs when only the files were compared (#175)
   expect?: { path: string; scope?: 'all' | 'inputs'; result: 'pass' | 'fail'; differences: string[] } | null;
   output?: Output | null;
+  // Of `dyadrr dovi` (since Dyadrr 0.42.0, #238)
+  dovi?: DoviMeasure | null;
   warnings?: { code: string; message: string; value?: number; source?: string; explanation?: Explanation | null }[] | null;
 }
 
@@ -387,6 +424,8 @@ export const CHECKPOINT_OUTCOMES: { value: CheckpointOutcome; label: string; col
 
 export const outcomeColor = (outcome: string) =>
   CHECKPOINT_OUTCOMES.find((o) => o.value === outcome)?.color ?? 'hsl(var(--muted-foreground))';
+
+export const COMMAND_LABEL: Record<JobCommand, string> = { analyze: t('Analysis'), merge: t('Merge'), dovi: t('DV 8.1 join') };
 
 // What each code means (Dyadrr's docs/en/codes.md, in short)
 export const CODE_MEANINGS: Record<string, string> = {

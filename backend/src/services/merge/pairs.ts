@@ -11,6 +11,7 @@ import { mkvNames } from '../torrentCleanup.js';
 import { describeMiss, isSeedingPath, lookupUploadFile, UploadFile } from '../seeding.js';
 import { filmByName } from '../filmLookup.js';
 import { outputName, ripper, safeFileName } from '../ripper/index.js';
+import { JobReports } from './jobReports.js';
 import { logs } from '../logs/index.js';
 import { dyadrr, mergeActive } from './index.js';
 import { currentProgress, DyadrrChoices, DyadrrReport, jobOutcome, progressPercent, versionAtLeast, VIDEO_CHECKS, VideoCheck } from './jobs.js';
@@ -350,6 +351,9 @@ export class OutputExistsError extends MergeError {
     super(`${fileName} is already ${existsLocally ? 'in the watch folder' : 'on a server'}`);
   }
 }
+
+/** Every report, of the pairs and of the joins for Dolby Vision 8.1 (issue #271). */
+export const jobReports = new JobReports(db.client);
 
 class MergePairs extends EventEmitter {
   private timer: NodeJS.Timeout | null = null;
@@ -1285,6 +1289,7 @@ class MergePairs extends EventEmitter {
       decision,
       code: reasonCode,
     });
+    await jobReports.keep({ job: jobId, command: merging ? 'merge' : 'analyze', files: [pair.fileA, pair.fileB], pairId: pair.id }, report);
     await dyadrr.remove(jobId);
   }
 
@@ -1443,3 +1448,9 @@ class MergePairs extends EventEmitter {
 }
 
 export const mergePairs = new MergePairs();
+
+logs.addLive(async () =>
+  (await db.getMergePairsByStatus(ACTIVE)).flatMap((p) =>
+    p.jobId ? [{ job: p.jobId, pairId: p.id, command: p.status === 'MERGING' ? ('merge' as const) : ('analyze' as const), files: [p.fileA, p.fileB] }] : []
+  )
+);

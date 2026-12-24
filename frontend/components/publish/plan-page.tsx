@@ -55,6 +55,7 @@ import { type Side } from '@/lib/publish';
 import { versionLabel } from '@/lib/release';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, formatBytes, formatDate, formatSpeed, timeAgo } from '@/lib/utils';
+import { JoinInfo } from '@/components/publish/join-info';
 import { joinStep, joinWarnings } from '@/lib/series';
 import { t, tk, tn, tr } from '@/lib/i18n';
 
@@ -641,6 +642,7 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
               {tr(e.web.message)}
             </p>
           )}
+          <JoinInfo join={e.web.join} />
           {joinWarnings(e.web.join).map((w) => (
             <p key={w} className="flex items-start gap-1.5 text-sm text-warning">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />

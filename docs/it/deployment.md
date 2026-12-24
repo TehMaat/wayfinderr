@@ -298,8 +298,9 @@ Il backend scrive il suo log su stdout, come sempre (`docker compose logs wayfin
 anche in un file al giorno nel volume dei dati, `/app/data/logs/wayfinderr/<AAAA-MM-GG>.jsonl` (giorni
 UTC, JSON Lines: `time`, `source`, `level`, `msg` e i campi strutturati). Con il merge acceso, il log
 del runner di Dyadrr (`dyadrr.runner.jsonl` nella cartella dei lavori, che il runner tiene intorno a
-1 MiB) viene copiato in `logs/dyadrr-runner/`, e il log di ogni analisi e merge si tiene in
-`logs/dyadrr-jobs/<giorno>/` prima che si tolgano i file del lavoro, con la coppia a cui serviva. La
+1 MiB) viene copiato in `logs/dyadrr-runner/`, e il log di ogni analisi, merge e unione si
+tiene in `logs/dyadrr-jobs/<giorno>/` prima che si tolgano i file del lavoro, con la coppia a cui serviva;
+quello di un lavoro in corso si legge dove Dyadrr lo scrive. La
 pagina **Log** li legge tutti, e la pagina di una coppia mostra i suoi.
 
 | Variabile | Predefinito | Significato |

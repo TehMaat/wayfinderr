@@ -94,6 +94,7 @@ const publishSearch = () => ({
 const WEB_DOUBT = 'The name says WEB-DL, but the file has the signs of a disc: MakeMKV, DTS-HD MA, PGS';
 const TRACKER = 'https://tracker.example.invalid';
 const hours = (h) => new Date(Date.now() - h * 3600_000).toISOString();
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const best = (resolution, type, better, extra = {}) => ({
   film: '',
   resolution,
@@ -436,7 +437,7 @@ const seriesFixture = () => {
 
 /** A series whose two versions of each episode are joined for Dolby Vision 8.1 (issue #238), alone on the page. */
 const doviFixture = () => {
-  const join = (status, over = {}) => ({ status, phase: null, progress: null, code: '', message: '', warnings: [], ...over });
+  const join = (status, over = {}) => ({ status, phase: null, progress: null, code: '', message: '', warnings: [], since: ago(37), job: 'dovi-job', ...over });
   const poor = [{ code: 'DOVI_POOR_RPU', message: 'the Dolby Vision has only L1 metadata' }];
   const upload = (n, status, releaseStatus, progress = 100) => ({ id: `dovi-${n}`, status, progress, releaseStatus, releaseName: null });
   const episode = (n, title, state, over = {}) => ({
@@ -611,9 +612,51 @@ export const withJoins = async (route, url) => {
     return true;
   }
   if (url.pathname !== '/api/publish/plan') return false;
-  const join = { status: 'JOINING', phase: 'inject', progress: 42, code: '', message: '', warnings: [] };
+  const join = { status: 'JOINING', phase: 'inject', progress: 42, code: '', message: '', warnings: [], since: ago(37), job: 'dovi-job' };
   const web = { id: 'web-3', filename: 'Vetro Marino_2031.Netflix_2.mkv', status: 'PAUSED', progress: 0, server: null, service: 'Netflix', message: 'Being joined for Dolby Vision 8.1 with Vetro Marino_2031.Netflix_1.mkv', toJoin: true, join };
   await route.fulfill({ json: { ...planFixture(), entries: [film('p10', 'Vetro Marino', 2031, 'doing', { webDl: true, dv: true, best: best('2160p', 'WEB-DL', true), web, createdAt: hours(3) })] } });
+  return true;
+};
+
+const reportRow = (job, command, decision, files, h, code = '') => ({ job, command, decision, code, files, pairId: command === 'dovi' ? null : 'demo', dyadrr: '0.43.0', createdAt: hours(h) });
+const REPORTS = [
+  reportRow('r1', 'dovi', 'eligible', ['Vetro Marino_2031.Netflix_1.mkv', 'Vetro Marino_2031.Netflix_2.mkv'], 2),
+  reportRow('r2', 'dovi', 'refused', ['Maree_S01E04_Il fondale.Netflix_1.mkv', 'Maree_S01E04_Il fondale.Netflix_2.mkv'], 5, 'DOVI_FRAMES_DIFFER'),
+  reportRow('r3', 'merge', 'eligible', ['Codice Aurora (2019) [UHD].mkv', 'Codice Aurora (2019) [ITA].mkv'], 26),
+  reportRow('r4', 'analyze', 'eligible', ['Codice Aurora (2019) [UHD].mkv', 'Codice Aurora (2019) [ITA].mkv'], 27),
+  reportRow('r5', 'analyze', 'refused', ['La Baia Sommersa (2020) [UHD].mkv', 'La Baia Sommersa (2020) [ITA].mkv'], 50, 'NO_MATCH'),
+];
+const doviReport = () => ({
+  format: 1,
+  dyadrr: '0.43.0',
+  mode: 'dovi',
+  startedAt: hours(3),
+  finishedAt: hours(2),
+  durationMs: 3_412_600,
+  tools: { mkvmerge: '82.0', ffmpeg: '6.1', dovi_tool: '2.3.2' },
+  decision: 'eligible',
+  reasons: [],
+  output: { path: '/data/watch/Vetro Marino (2031) - DV 8.1.mkv', delivered: true, sizeBytes: 19_812_004_113, durationMs: 6_423_000, build: null, verification: null, inputs: null },
+  dovi: {
+    source: { profile: 5, frames: 153_998, cmVersion: '4.0', levels: [1, 2, 5, 6, 8] },
+    videoFrames: 153_998,
+    offsetFrames: 0,
+    windows: Array.from({ length: 12 }, (_, i) => ({ startMs: 190_000 + i * 500_000, endMs: 235_000 + i * 500_000, cuts: 11 + (i % 5), matched: 11 + (i % 5), secondBest: 2, offsetFrames: 0, valid: true, bars: { top: 276, bottom: 276, left: 0, right: 0 } })),
+    added: { start: 0, end: 0 },
+    removed: { start: 0, end: 0 },
+    bars: { video: { top: 276, bottom: 276, left: 0, right: 0 }, source: { top: 276, bottom: 276, left: 0, right: 0 }, sourceFrom: 'level5', vary: false },
+    luminance: { scenes: 84, meanDifference: 12.4, spread: 8.1, correlation: 0.994, maxDifference: -31.5 },
+    space: { requiredBytes: 41_200_000_000, availableBytes: 96_500_000_000 },
+    commands: [],
+    checks: ['layout', 'video', 'rpu', 'other-tracks', 'duration'].map((name) => ({ name, result: 'pass', details: [] })),
+  },
+  warnings: [],
+});
+
+/** For their shots only: the history of the reports, and the one of a join (issue #271). */
+export const withReports = async (route, url) => {
+  if (route.request().method() !== 'GET' || !url.pathname.startsWith('/api/merge/reports')) return false;
+  await route.fulfill({ json: url.pathname === '/api/merge/reports' ? { reports: REPORTS, next: null } : { row: REPORTS[0], report: doviReport() } });
   return true;
 };
 

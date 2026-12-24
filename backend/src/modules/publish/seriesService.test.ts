@@ -489,10 +489,16 @@ describe('the series of the plan', () => {
       await arrive(HDR);
       // The HDR10 one first, whatever the order they arrived in
       assert.deepEqual(runner.jobs(), [['command=dovi', `input=series/${HDR}`, `input=series/${DV}`, `output=series/${JOINED}`]]);
-      assert.equal((await e1()).state, 'joining');
+      e = await e1();
+      // In line: no start yet, but its job is known (issue #271)
+      assert.deepEqual([e.state, e.join!.since], ['joining', null]);
+      const job = e.join!.job;
       await runner.start([{ event: 'phase', phase: 'inject' }, { event: 'progress', phase: 'inject', done: 1, total: 4 }]);
       e = await e1();
-      assert.deepEqual([e.join!.phase, e.join!.progress], ['inject', 25]);
+      assert.deepEqual([e.join!.phase, e.join!.progress, e.join!.job], ['inject', 25, job]);
+      const since = e.join!.since;
+      assert.ok(since);
+      assert.deepEqual((await runner.joins.atWork()).map((j) => [j.job, j.files.map((f) => path.basename(f))]), [[job, [HDR, DV]]]);
       // Dyadrr writes it in the folder: it is not an episode that arrived
       await arrive(JOINED);
       assert.deepEqual(await uploads(), []);
@@ -501,7 +507,9 @@ describe('the series of the plan', () => {
       assert.deepEqual(await uploads(), [`${JOINED}: QUEUED`]);
       e = await e1();
       assert.deepEqual([e.state, e.filename, e.service, e.join!.status, e.join!.warnings], ['working', JOINED, 'NF', 'JOINED', [{ code: 'DOVI_POOR_RPU', message: 'only L1' }]]);
-      assert.deepEqual([runner.left(), runner.kept.map((k) => k.command)], [[], ['dovi']]);
+      assert.deepEqual([runner.left(), runner.kept], [[], [{ job, decision: 'eligible', code: null, report: true }]]);
+      // It ended: its log and its report are still found
+      assert.deepEqual([e.join!.job, e.join!.since, await runner.joins.atWork()], [job, since, []]);
       assert.equal(series.dv, true);
 
       // The two stay until the joined one is on the server

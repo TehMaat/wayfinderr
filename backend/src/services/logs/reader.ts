@@ -66,7 +66,7 @@ export const parseDayFile = (text: string, source: LogSource, day: string): LogR
   return rows;
 };
 
-const loadJobDay = async (dir: string, day: string): Promise<LogRow[]> => {
+const loadJobDay = async (dir: string): Promise<LogRow[]> => {
   const rows: LogRow[] = [];
   for (const name of await readdir(dir).catch(() => [])) {
     if (!name.endsWith('.meta.json')) continue;
@@ -74,7 +74,7 @@ const loadJobDay = async (dir: string, day: string): Promise<LogRow[]> => {
     try {
       const meta = JSON.parse(await readFile(path.join(dir, name), 'utf8')) as JobLogMeta;
       const text = await readFile(path.join(dir, `${job}.log`), 'utf8').catch(() => '');
-      rows.push(...jobEntries(text, { ...meta, job }, day));
+      rows.push(...jobEntries(text, { ...meta, job }));
     } catch {
       // A meta file half written or edited by hand: that job is left out
     }
@@ -88,7 +88,7 @@ const loadDay = async (d: LogDay): Promise<LogRow[]> => {
   const key = `${info.mtimeMs}:${info.size}`;
   if (d.source === 'dyadrr-job') {
     // The folder's mtime changes when a job is added; the jobs themselves never change
-    return cached(d.path, key, () => loadJobDay(d.path, d.day));
+    return cached(d.path, key, () => loadJobDay(d.path));
   }
   return cached(d.path, key, async () => parseDayFile(await readFile(d.path, 'utf8'), d.source, d.day));
 };
@@ -132,8 +132,9 @@ export const matches = (row: LogRow, query: LogQuery): boolean => {
 /**
  * A page of the history, newest first: the days of the period, from the most
  * recent, until the page is full. `next` reads on from where this page ends.
+ * live: the lines of the jobs at work, not in the history yet.
  */
-export const readLogs = async (dir: string, query: LogQuery): Promise<LogPage> => {
+export const readLogs = async (dir: string, query: LogQuery, live: LogRow[] = []): Promise<LogPage> => {
   const fromDay = query.from != null ? dayOf(query.from) : null;
   const toDay = query.to != null ? dayOf(query.to) : null;
   const before = beforeCursor(query.before);
@@ -147,13 +148,16 @@ export const readLogs = async (dir: string, query: LogQuery): Promise<LogPage> =
   const byDay = new Map<string, LogDay[]>();
   for (const d of days) byDay.set(d.day, [...(byDay.get(d.day) ?? []), d]);
 
-  const found: LogRow[] = [];
+  const found = live.filter((row) => before(row) && matches(row, query)).sort(newestFirst);
+  found.splice(query.limit + 1);
+  // A job that ended a moment ago can be in both
+  const seen = new Set(live.map((row) => row.id));
   for (const day of [...byDay.keys()].sort().reverse()) {
     // A day holds entries of that day only (the job logs, of the day before too): once
     // the page and one more are found, and they are all newer than this day, it is done
     if (found.length > query.limit && day < found[query.limit].time.slice(0, 10)) break;
     const rows = (await Promise.all(byDay.get(day)!.map(loadDay))).flat();
-    for (const row of rows) if (before(row) && matches(row, query)) found.push(row);
+    for (const row of rows) if (!seen.has(row.id) && before(row) && matches(row, query)) found.push(row);
     found.sort(newestFirst);
     found.splice(query.limit + 1);
   }

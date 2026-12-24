@@ -2,11 +2,12 @@ import { Router, Request, Response } from 'express';
 import logger from '../config/logger.js';
 import { changed, changesOf } from '../services/logs/changes.js';
 import { mergeStatus } from '../services/merge/index.js';
-import { MergeError, mergePairs, OutputExistsError } from '../services/merge/pairs.js';
+import { JOB_COMMANDS, type JobCommand } from '../services/merge/jobReports.js';
+import { jobReports, MergeError, mergePairs, OutputExistsError } from '../services/merge/pairs.js';
 import { HoldError, manualHolds } from '../services/merge/manual.js';
 import { mergePlans } from '../services/merge/plans.js';
 import type { DyadrrReport } from '../services/merge/jobs.js';
-import { attachmentHeader, type ReportStep } from '../services/merge/reportName.js';
+import { attachmentHeader, reportFileName, type ReportStep } from '../services/merge/reportName.js';
 
 const router = Router();
 
@@ -135,6 +136,44 @@ const sendReport = async (req: Request, res: Response, report: DyadrrReport, ste
   }
   res.json(report);
 };
+
+const REPORTS_PAGE = 50;
+
+// GET the history of the reports, newest first (issue #271): ?command=analyze|merge|dovi &q= (in the names
+// of the files) &limit= &before= (the `next` of the last page)
+router.get('/reports', async (req: Request, res: Response) => {
+  try {
+    const command = String(req.query.command ?? '') || null;
+    if (command && !JOB_COMMANDS.includes(command as JobCommand)) {
+      res.status(400).json({ error: `Unknown command: ${command}` });
+      return;
+    }
+    const limit = Math.min(Math.max(Number.parseInt(String(req.query.limit ?? ''), 10) || REPORTS_PAGE, 1), 200);
+    res.json(await jobReports.list({ command: command as JobCommand | null, q: String(req.query.q ?? ''), before: String(req.query.before ?? '') || null, limit }));
+  } catch (error) {
+    fail(res, error, 'read the reports');
+  }
+});
+
+// GET one, as Dyadrr wrote it, with what it is of (?download=1: the report alone, as a file)
+router.get('/reports/:job', async (req: Request, res: Response) => {
+  try {
+    const found = await jobReports.get(req.params.job);
+    if (!found) {
+      res.status(404).json({ error: 'No report of this job' });
+      return;
+    }
+    if (req.query.download === '1') {
+      const film = (found.row.files[0] ?? 'report').replace(/\.[^.]+$/, '');
+      res.setHeader('Content-Disposition', attachmentHeader(reportFileName(film, found.row.command, found.report)));
+      res.type('application/json').send(JSON.stringify(found.report, null, 2) + '\n');
+      return;
+    }
+    res.json(found);
+  } catch (error) {
+    fail(res, error, 'read the report');
+  }
+});
 
 // GET the full analyze report, as Dyadrr wrote it (?download=1: as a file)
 router.get('/pairs/:id/report', async (req: Request, res: Response) => {
