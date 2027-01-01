@@ -1,5 +1,4 @@
 import PQueue from 'p-queue';
-import { unlink } from 'fs/promises';
 import { EventEmitter } from 'events';
 import { setTimeout as sleep } from 'timers/promises';
 import logger from '../config/logger.js';
@@ -8,6 +7,7 @@ import { db } from './database.js';
 import { uploadManager } from './uploadManager.js';
 import { serverManager } from './serverManager.js';
 import { localFilesOf, packOf } from './pack.js';
+import { unlink } from './localFiles.js';
 
 export interface UploadJob {
   uploadId: string;

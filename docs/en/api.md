@@ -498,6 +498,32 @@ Administrators only (403 otherwise). The variables set only in the environment, 
 ]
 ```
 
+### Folders
+
+```
+GET /api/system/folders
+PUT /api/system/folders
+```
+
+Administrators only (403 otherwise). Where the folders are, for **Settings** → *Folders*. `value` is relative to `root` (`DATA_DIR`); with `root` empty each folder has its own mount, and `value` is its whole path. `available` are the folders there, to choose from. `pending`: an installation gone over to `DATA_DIR` whose folders are still to be confirmed; until then every other request that changes something (but for users, access, servers, clients and logs) answers 409.
+
+**Response:** 200 OK
+```json
+{
+  "root": "/data",
+  "pending": false,
+  "folders": [
+    { "key": "downloads", "value": "downloads", "default": "downloads", "exists": true },
+    { "key": "rip", "value": "media/rip", "default": "rip", "exists": true },
+    { "key": "webdl", "value": "webdl", "default": "webdl", "exists": true },
+    { "key": "seeding", "value": "seeding", "default": "seeding", "exists": true }
+  ],
+  "available": ["downloads", "media", "media/rip", "seeding", "webdl"]
+}
+```
+
+`PUT` takes the four folders, `{ "downloads": "downloads", "rip": "media/rip", "webdl": "webdl", "seeding": "seeding" }`, and answers like `GET` plus what happened to the saved paths: `moved` (they follow their folder), `left` (their file is still in the folder of before) and `unknown` (in none of the folders). 400 for a folder that cannot be used, with its `key` in `folder`; 409 without `DATA_DIR`, or while a rip, a merge or an upload is running.
+
 ## Uploads API
 
 ### List Uploads

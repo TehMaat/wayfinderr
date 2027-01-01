@@ -9,9 +9,10 @@
  */
 import { spawn } from 'child_process';
 import { createHash } from 'crypto';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises';
+import { readdir, readFile, stat } from 'fs/promises';
 import { tmpdir } from 'os';
 import path from 'path';
+import { mkdir, rename, rm, writeFile } from './localFiles.js';
 
 export const FRAME_DEFAULT_WIDTH = 320;
 export const FRAME_MIN_WIDTH = 64;

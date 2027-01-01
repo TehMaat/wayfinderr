@@ -36,9 +36,20 @@ cd wayfinderr
 cp .env.example .env
 ```
 
-Edit `.env`: at least `MAKEMKV_OUTPUT_DIR`, the folder where the `.mkv` files land (the watch
-folder). On Windows/macOS (Docker Desktop) or a network share also set `WATCH_USE_POLLING=true`:
-file events do not reach the container from there.
+Edit `.env`: at least `DATA_DIR`, the folder that holds the downloads and the films. Inside it
+Wayfinderr uses these folders, made if missing; **Settings** → *Folders* changes their names:
+
+```
+DATA_DIR/
+├── downloads/    full discs and RAR archives, from the torrent client
+├── rip/          the .mkv files: the watch folder
+├── webdl/        the WEB-DL episodes of the series
+├── seeding/      the films released on this machine
+└── .wayfinderr/  jobs and temporary files (always this name)
+```
+
+They must all be on the same disk. On Windows/macOS (Docker Desktop) or a network share also set
+`WATCH_USE_POLLING=true`: file events do not reach the container from there.
 
 ```bash
 docker compose pull
@@ -62,8 +73,9 @@ updates. `./scripts/setup.sh`, `./scripts/start.sh` and `./scripts/stop.sh` wrap
 
 Or set `COMPOSE_PROFILES=makemkv,merge` in `.env`, and plain `docker compose up -d` starts them too.
 To rip a physical disc with the MakeMKV container (Linux host with an optical drive), uncomment the
-`devices` section of the `makemkv` service. Set its `USER_ID`/`GROUP_ID` to the owner of the watch
-folder.
+`devices` section of the `makemkv` service. Set its `USER_ID`/`GROUP_ID` to the owner of `DATA_DIR`.
+For the rips you start by hand in MakeMKV's own GUI, choose `/data/rip` as the output folder there:
+`/output` is no longer a folder of the host.
 
 ### Update
 
@@ -74,6 +86,28 @@ docker compose up -d
 
 (with `--profile …` on both commands for the optional services, unless `COMPOSE_PROFILES` is set).
 To stay on a release, set `WAYFINDERR_TAG=0.32.1` in `.env` instead of `latest`.
+
+### One folder for everything
+
+Since 0.93.0 the compose mounts one folder, `DATA_DIR`, instead of four (`MAKEMKV_OUTPUT_DIR`,
+`SERIES_DIR`, `DOWNLOADS_DIR`, `SEEDING_DIR`). Your compose file of before keeps working: go over when
+you like. With the new one and no `DATA_DIR`, Compose stops and says so, and nothing starts.
+
+1. Your folders must be on the same disk, under a common folder: `/mnt/data/MakeMKV` and
+   `/mnt/data/torrents` have `/mnt/data`. If they are not, move them there first.
+2. Let the rips, the merges and the uploads in progress end, and copy the `wayfinderr-data` volume.
+3. Take the new `docker-compose.yml`, set `DATA_DIR=/mnt/data` in `.env`, and Dyadrr 0.44.0 or later if
+   you use it. Then `docker compose pull` and `docker compose up -d`, with your profiles.
+4. Open **Settings** → *Folders*, say where each folder is (`MakeMKV`, `torrents`…) and confirm. Until
+   then nothing runs: no rip, merge or upload.
+
+The uploads, the rips and the pairs already in Wayfinderr follow the folders. A saved path that was in
+none of them stays as it is, and the log counts them. The `.wayfinderr` folder left in the watch folder
+and in the downloads can be deleted once nothing is being unpacked. To go back, put the old compose file
+back: the paths return too.
+
+The downloads and the films being seeded are no longer mounted read-only, since the compose does not know
+their names: Wayfinderr itself refuses to change or delete anything in them.
 
 ## B. Docker Compose, built from source
 
@@ -98,7 +132,7 @@ and ffmpeg/ffprobe on the `PATH`.
 ```bash
 # 1. Backend
 cd backend
-cp .env.example .env        # then set WATCH_DIR to your MakeMKV output folder
+cp .env.example .env        # then set DATA_DIR, or WATCH_DIR to your MakeMKV output folder
 npm install
 npm run db:deploy           # creates the SQLite database
 npm run dev                 # API on http://localhost:3001

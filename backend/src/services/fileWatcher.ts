@@ -30,7 +30,6 @@ const isMkv = (filepath: string) => path.extname(filepath).toLowerCase() === '.m
 
 export class FileWatcher extends EventEmitter {
   private watcher: chokidar.FSWatcher | null = null;
-  private watchDir: string;
   // Files already handled, by absolute path. 'existing' were there at startup
   // and are not uploaded (like ignoreInitial), 'detected' were already emitted.
   private known: Map<string, 'existing' | 'detected'> = new Map();
@@ -39,15 +38,38 @@ export class FileWatcher extends EventEmitter {
   private baselineDone = false;
   private rescanTimer: NodeJS.Timeout | null = null;
   private stopped = false;
+  // Goes up at every start: a rescan begun before a restart counts for nothing
+  private run = 0;
 
   /**
    * existing: the files already there at the start are emitted too, and whoever listens knows
    * which ones it has handled (the folder of the series, issue #236).
    */
-  constructor(watchDir: string, private options: { existing?: boolean } = {}) {
+  constructor(private folder: string | (() => string), private options: { existing?: boolean } = {}) {
     super();
-    this.watchDir = watchDir;
     this.baselineDone = options.existing === true;
+  }
+
+  /** Read again at every start: the Settings page can change it (issue #284). */
+  private get watchDir(): string {
+    return typeof this.folder === 'string' ? this.folder : this.folder();
+  }
+
+  /** Stops, lets go of the files of the folder watched so far, and starts on the current one. */
+  async restart(change: () => Promise<void>): Promise<void> {
+    const running = this.watcher !== null;
+    if (running) await this.stop();
+    const before = this.watchDir;
+    try {
+      await change();
+    } finally {
+      if (this.watchDir !== before) {
+        this.known.clear();
+        this.pending.clear();
+        this.baselineDone = this.options.existing === true;
+      }
+      if (running) this.start();
+    }
   }
 
   start(): void {
@@ -83,6 +105,7 @@ export class FileWatcher extends EventEmitter {
 
       // First run records the files already there, the next ones pick up new files
       this.stopped = false;
+      this.run++;
       this.scheduleRescan(0);
 
       logger.info('File watcher started successfully');
@@ -134,20 +157,22 @@ export class FileWatcher extends EventEmitter {
   }
 
   private scheduleRescan(delay: number): void {
+    const run = this.run;
     this.rescanTimer = setTimeout(() => {
       this.rescan()
         .catch((error) => logger.error({ error }, 'Folder rescan failed'))
         .finally(() => {
-          if (!this.stopped) this.scheduleRescan(RESCAN_INTERVAL_MS);
+          if (!this.stopped && run === this.run) this.scheduleRescan(RESCAN_INTERVAL_MS);
         });
     }, delay);
   }
 
   private async rescan(): Promise<void> {
+    const run = this.run;
     const knownBefore = new Set(this.known.keys());
     const found = new Map<string, ScannedFile>();
     const complete = await this.walk(this.watchDir, found);
-    if (this.stopped) return;
+    if (this.stopped || run !== this.run) return;
 
     if (!this.baselineDone) {
       for (const key of found.keys()) {
@@ -226,4 +251,4 @@ export class FileWatcher extends EventEmitter {
   }
 }
 
-export const fileWatcher = new FileWatcher(config.WATCH_DIR);
+export const fileWatcher = new FileWatcher(() => config.WATCH_DIR);

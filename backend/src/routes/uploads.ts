@@ -1,5 +1,4 @@
 import { existsSync } from 'fs';
-import { rm } from 'fs/promises';
 import path from 'path';
 import express, { Router, Request, Response } from 'express';
 import { db } from '../services/database.js';
@@ -34,6 +33,7 @@ import { FetchError, twinFetcher } from '../services/merge/twinFetch.js';
 import { ripper } from '../services/ripper/index.js';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
+import { rm } from '../services/localFiles.js';
 
 const router = Router();
 

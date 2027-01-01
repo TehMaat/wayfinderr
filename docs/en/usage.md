@@ -257,7 +257,7 @@ Every server card shows its free space and where it was read (the API, or over S
 
 For films downloaded as discs: every `.iso`, Blu-ray folder (`BDMV`) or DVD folder (`VIDEO_TS`) that finishes downloading is ripped to MKV and uploaded.
 
-1. In `.env`: `RIP_ENABLED=true`, `DOWNLOADS_DIR` (the torrent client's download folder), `TMDB_API_KEY` ([themoviedb.org](https://www.themoviedb.org/settings/api) API key or read access token) and `MAKEMKV_KEY` (your registration key, or `BETA`).
+1. In `.env`: `RIP_ENABLED=true`, `TMDB_API_KEY` ([themoviedb.org](https://www.themoviedb.org/settings/api) API key or read access token) and `MAKEMKV_KEY` (your registration key, or `BETA`).
 2. Start the MakeMKV service too: `docker compose --profile makemkv up -d`. Its image, `wayfinderr-makemkv`, is [jlesage/makemkv](https://github.com/jlesage/docker-makemkv) (web GUI on port 5800) plus a runner that executes the rips Wayfinderr asks for.
 
 For each disc Wayfinderr:
@@ -285,7 +285,7 @@ If the torrent client keeps the downloads in progress in a folder inside the dow
 
 To keep some discs from being ripped (TV series, extras discs...), add rules in **Settings** → *Rips*: a disc whose path in the downloads contains one of them (`Serie TV/`, `S0*E`; `*` matches any text, case doesn't matter) is listed as skipped. The dialog shows which discs each rule matches. A new rule also skips the discs not ripped yet; removing it puts back in the queue the discs it skipped.
 
-The rips run one at a time inside the MakeMKV container; Wayfinderr only exchanges small job files with it in `<watch folder>/.wayfinderr`. Set the MakeMKV container's `USER_ID`/`GROUP_ID` to the owner of the watch folder: at start it takes ownership of `/output` if it cannot write there.
+The rips run one at a time inside the MakeMKV container; Wayfinderr only exchanges small job files with it in `.wayfinderr`, in the folder of `DATA_DIR`. Set the MakeMKV container's `USER_ID`/`GROUP_ID` to the owner of that folder.
 
 ### RAR archives
 
@@ -381,7 +381,7 @@ What the file name says (`…Extended.Cut…`, `…Directors.Cut…`) is only of
 With room on this machine, a file can be released from the qBittorrent client here instead of being uploaded to a server: the same rename and tracker command as on a server (the **Tracker** card), run over SSH on the machine qBittorrent runs on.
 
 1. On that machine: an SSH login, `tmux`, and the tracker upload command set up to seed in this qBittorrent. The command gives qBittorrent the folder of the file as it sees it, so qBittorrent must see the release folder at the same path: with qBittorrent in Docker, mount it there too (e.g. `- /mnt/data/downloads/releases:/mnt/data/downloads/releases`); if the uploader can put every release in one fixed folder (`SHARED_QBIT_PATH` in Unit3Dup-style uploaders), turn that off (`no_path`)
-2. **Clients** → edit the client → **Local release** on: SSH host (from Docker, the host's address on the Docker network) and login, the **watch folder** as that machine sees it (e.g. `/mnt/data/extracted-mkv` for a container's `/makemkv-output`), the **series folder** to release the episodes of the plan there too, the **release folder** (e.g. `/mnt/data/downloads/releases`, a folder qBittorrent sees too), the release tag and the tracker command (e.g. `uploader -u {path}`). The watch folder and the release folder must be on the same disk: the file is moved, not copied
+2. **Clients** → edit the client → **Local release** on: SSH host (from Docker, the host's address on the Docker network) and login, the **watch folder** as that machine sees it (e.g. `/mnt/data/rip` for a container's `/data/rip`), the **series folder** to release the episodes of the plan there too, the **release folder** (e.g. `/mnt/data/downloads/releases`, a folder qBittorrent sees too), the release tag and the tracker command (e.g. `uploader -u {path}`). The watch folder and the release folder must be on the same disk: the file is moved, not copied
 3. **Test connection** also checks the SSH login, both folders, tmux and the command
 
 Then **Release locally…** shows in the menu of an upload not on a server yet (queued, uploading, failed, skipped or stopped) and in its **Tracker** card: the upload stops, the file is moved into `<release folder>/<name>/<name>.mkv` on that machine and the tracker command uploads it and seeds it there. The upload then counts as completed (on the client, "qBittorrent (local)"), and its source torrent is cleaned up as after an upload (for a merged file, the source torrents of its two files). The torrent of a release, local or on a server, seeds for good: the torrent cleanup never takes it for a source torrent and never removes it, not even by hand. To merge a film released locally later (a better video arriving), mount the release folder with `SEEDING_DIR`.
@@ -423,7 +423,7 @@ A held file is never uploaded, deleted, released locally, cleaned up with its ar
 **File names.** Pairing renames the two files in the watch folder after what each brings, so that the merged file can have the film's usual name: two rips named `Le Vele di Corallo (1994).mkv` and `Le Vele di Corallo (1994) (2).mkv` by the ripper become `Le Vele di Corallo (1994) 2160p.mkv` (the better video: its resolution, `2160p`, `1080p`, `720p`…) and `Le Vele di Corallo (1994) ITA.mkv` (the Italian audio). When both have Italian audio, the one with the lower resolution is `ITA` (the smaller file when the resolution is the same); a name already taken gets ` (2)`. The dialog shows the names once both files are chosen, and they can be changed; the planned pairs get the proposed ones. Files already named that way stay as they are, and two files that got the same label on their own (two rips of a planned pair both with Italian audio: `… ITA` and `… ITA (2)`) are corrected. The film's name is the one of the merged file (the rip's `Title (Year)`, else its TMDB title, else the file's name). A file read where it seeds, or in the downloads, keeps its name; two files already a pair (**Analyze again**) are not renamed again, and removing or refusing a pair leaves the new names. The upload, its rip and its pairs follow the new path; an upload already on a server keeps the name it has there.
 
 ![Pairing two files: the names they get](../img/screenshot/en/merge-pair-dark.png)
- A film **released locally** is there too, with a *seeding* badge, when its release folder is mounted (`SEEDING_DIR`, [Configuration](configuration.md#docker-compose)): Dyadrr reads it where it seeds, read only. It is never moved or deleted, its upload stays completed after the merge, and its torrent keeps seeding. Dyadrr tells which one is the better video and which one the Italian file (the card and the report mark them: **Video** with a screen icon on blue, **Italian** with the Italian flag on grey), and runs its analysis in its container: it measures how the Italian lines up with the video along the whole film, without writing anything. The page follows it live, then shows what it found: the offset, how much of the film the two files have in common, where the Italian audio goes, the Italian tracks, the warnings, and the choices still to make with what each value would do; or why the pair was refused (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), with Dyadrr's full report a click away. On a pair Dyadrr is not running (ready, refused, failed or stopped), each held file of it has its own line at the bottom of the card, with what it could do in the list: **Pair with another…**, **Upload as it is**, **Delete file…**. In **Pair…**, a file already paired with the first one is marked: *Refused* with Dyadrr's code (and listed last), or the pair's status. Choosing it does not pair the two files twice: their pair is analyzed again (**Analyze again**), with the original language typed in, or the one it had. The original language (the sync is measured on it when both files have it, else on English) comes from the rip or TMDB, or is typed in. A file being analyzed cannot be uploaded or deleted until it ends or is stopped.
+ A film **released locally** is there too, with a *seeding* badge, when its release folder is the **Seeding** one ([Folders](#folders)): Dyadrr reads it where it seeds, read only. It is never moved or deleted, its upload stays completed after the merge, and its torrent keeps seeding. Dyadrr tells which one is the better video and which one the Italian file (the card and the report mark them: **Video** with a screen icon on blue, **Italian** with the Italian flag on grey), and runs its analysis in its container: it measures how the Italian lines up with the video along the whole film, without writing anything. The page follows it live, then shows what it found: the offset, how much of the film the two files have in common, where the Italian audio goes, the Italian tracks, the warnings, and the choices still to make with what each value would do; or why the pair was refused (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), with Dyadrr's full report a click away. On a pair Dyadrr is not running (ready, refused, failed or stopped), each held file of it has its own line at the bottom of the card, with what it could do in the list: **Pair with another…**, **Upload as it is**, **Delete file…**. In **Pair…**, a file already paired with the first one is marked: *Refused* with Dyadrr's code (and listed last), or the pair's status. Choosing it does not pair the two files twice: their pair is analyzed again (**Analyze again**), with the original language typed in, or the one it had. The original language (the sync is measured on it when both files have it, else on English) comes from the rip or TMDB, or is typed in. A file being analyzed cannot be uploaded or deleted until it ends or is stopped.
 
 **In plain words.** From Dyadrr 0.39.0, a refusal and each warning come with a sentence that says what it means for the film, in the interface language: *Between 0:41:10 and 0:43:20 the Italian file has 1 min more: from there the same frame comes 1 min later in it. Probably another edition (a longer or added scene).* When there is something to do, an advice follows (the lightbulb), such as marking where the end credits start or looking for the same edition. Dyadrr's code and technical message stay in **Technical detail**, which opens under the sentence. A pair that can be merged has a summary on top of its result: *Same cut: the Italian is moved 1.5 s later; 97% of the film in common, 30 of 30 points agree.* With an older Dyadrr the card shows the code and the message as before.
 
@@ -468,7 +468,7 @@ A pair moves to its tab by itself when its status changes (*Analyze again* on a 
 
 ![Analyze and merge again: the confirmation](../img/screenshot/en/merge-again-dark.png) The tab is in the address (`/merge?tab=refused`, `/merge?tab=merged`), and **← Merge** on a pair's page goes back to the pair's tab.
 
-The `dyadrr` service mounts the watch folder writable as `/data/watch` (the job files in `<watch folder>/.wayfinderr/dyadrr/jobs`, the merged film and Dyadrr's temporary files) the downloads read-only as `/data/downloads` and the release folder of the local releases read-only as `/data/seeding`. It keeps the fixed host name `dyadrr`: Dyadrr recognizes its own temporary files by host name, so the ones left by a job stopped abruptly are removed by the next job only if the name stays the same. Only one Dyadrr container per watch folder.
+The `dyadrr` service mounts the same `/data` as the backend: the job files are in `/data/.wayfinderr/dyadrr/jobs`, the two films are read where they are, the merged one and Dyadrr's temporary files are written in the watch folder. It keeps the fixed host name `dyadrr`: Dyadrr recognizes its own temporary files by host name, so the ones left by a job stopped abruptly are removed by the next job only if the name stays the same. Only one Dyadrr container per `DATA_DIR`.
 
 ![Merge: the Active tab](../img/screenshot/en/merge-dark.png)
 
@@ -656,7 +656,7 @@ Some joined files have a warning worth a look: a Dolby Vision that has only the 
 
 ### Series in the Plan
 
-The **Series** half of the Plan (the switch at the top) follows the series you release from WEB-DL, one episode at a time or a season at a time. The files arrive on their own, from a program of yours, in a folder apart (`SERIES_DIR`, [Configuration](configuration.md#docker-compose)); Wayfinderr recognises them by name, renames them and sends them.
+The **Series** half of the Plan (the switch at the top) follows the series you release from WEB-DL, one episode at a time or a season at a time. The files arrive on their own, from a program of yours, in a folder apart (**WEB-DL episodes**, [Folders](#folders)); Wayfinderr recognises them by name, renames them and sends them.
 
 ![The series of the plan: a series found in the folder, the episodes of the seasons, and a pack that waits for two of them](../img/screenshot/en/publish-plan-series-dark.png)
 
@@ -759,15 +759,36 @@ If the [Plan webhook](#plan-webhook) calls ListO already, empty its address: wit
 
 ## Settings
 
-**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on; **Compose** ([below](#variables-of-the-compose)) for administrators. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
+**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on; **Folders** and **Compose** ([below](#folders)) for administrators. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
 
 ![The Settings page, on the Rips tab](../img/screenshot/en/settings-rips-dark.png)
+
+### Folders
+
+**Settings** → *Folders* (administrators) says where each folder is, inside the one mounted as `/data` (`DATA_DIR`, [Configuration](configuration.md#docker-compose)):
+
+| Folder | By default | What is in it |
+|---|---|---|
+| **Downloads** | `downloads` | The full discs and the RAR archives, from the torrent client |
+| **Rips** | `rip` | The watch folder: the `.mkv` files made from the discs, the merged ones and the WEB-DL films |
+| **WEB-DL episodes** | `webdl` | The episodes of the [series of the plan](#series-in-the-plan) |
+| **Seeding** | `seeding` | The films released on this machine, where they seed |
+
+They must be on the same disk, none inside another. A folder can be deeper (`media/rip`), and one that is missing is created. Changing a folder does not move its files: rename it on the disk first, then here. The uploads, the rips and the pairs follow it; a file still in the folder of before stays there and is read from there. Nothing can be changed while a rip, a merge or an upload is running. With another downloads folder the discs already in it are listed but not ripped, as the first time.
+
+Wayfinderr never writes, moves or deletes anything in the downloads and in the seeding folder.
+
+The download client of a [local release](#release-locally) has its own paths, as its machine sees them: if you rename the watch folder or the one of the series, change them there too.
+
+With a compose from before 0.93.0, which mounts each folder on its own, the page only shows them. After going over to `DATA_DIR`, it asks to confirm them, and nothing runs until then ([Installation](installation.md#one-folder-for-everything)).
+
+![The folders, inside the one mounted for everything](../img/screenshot/en/settings-folders-dark.png)
 
 ### Variables of the compose
 
 **Settings** → *Compose* (administrators) lists the variables that are set only in `.env` or in the compose ([Configuration](configuration.md#backend)), with the value in use. Next to each one, *From the compose* or *Default*: a variable to which the compose gives the default value counts as *Default*. If a value is not understood (`RIP_ENABLED=True`: only `true` turns it on), the row says so and shows the one in use instead.
 
-It is read only: change the variables in `.env`, then recreate the backend (`docker compose up -d`). Folders are the ones inside the container. Keys and codes are never shown, only whether they are set. The variables that can also be set in the web UI are in their own tab, or in **Access**.
+It is read only: change the variables in `.env`, then recreate the backend (`docker compose up -d`). Keys and codes are never shown, only whether they are set. The variables that can also be set in the web UI are in their own tab, or in **Access**.
 
 ![The variables of the compose, with their value and where it comes from](../img/screenshot/en/settings-compose-dark.png)
 

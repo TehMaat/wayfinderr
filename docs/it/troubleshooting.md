@@ -256,6 +256,24 @@ bash <(wget -qO- https://scripts.ultra.cc/util-v2/Ultra-API/main.sh)
 solo, al massimo una volta ogni 15 minuti per server. Se il riavvio riesce ma l'API resta
 irraggiungibile, controlla l'endpoint e il token.
 
+## Cartelle
+
+### «Tutto è fermo finché non confermi le cartelle»
+
+Ora il compose monta una sola cartella (`DATA_DIR`) e Wayfinderr aveva dei file di prima. Apri
+**Impostazioni** → *Cartelle*, indica dov'è ogni cartella e conferma
+([Installazione](installation.md#una-cartella-per-tutto)).
+
+### Una cartella viene rifiutata
+
+- *devono essere separate*: una cartella non può essere un'altra, né starci dentro: i suoi file si
+  prenderebbero due volte.
+- *è su un altro disco*: una cartella montata dentro `DATA_DIR` da un altro disco (o un volume btrfs o ZFS
+  a sé) non si può usare: spostarci un file sarebbe una copia.
+- *non si può creare*, *non si può scrivere*: controlla il proprietario e i permessi sull'host.
+- *… in corso: cambia le cartelle quando ha finito*: sotto un rip, un merge o un caricamento non cambia
+  niente.
+
 ## Caricamenti
 
 ### Un file non viene preso
@@ -265,9 +283,9 @@ irraggiungibile, controlla l'endpoint e il token.
 - Docker Desktop (Windows/macOS) e le condivisioni di rete non passano gli eventi sui file: imposta
   `WATCH_USE_POLLING=true`. La nuova scansione ogni 30 secondi prende i file comunque, entro un
   minuto o due.
-- Controlla che la cartella in `MAKEMKV_OUTPUT_DIR` sia quella in cui scrive MakeMKV:
+- Controlla in **Impostazioni** → *Cartelle* che la cartella **Rip** sia quella in cui arrivano i file:
   ```bash
-  docker compose exec wayfinderr-backend ls -la /makemkv-output/
+  docker compose exec wayfinderr-backend ls -la /data/rip/
   ```
 
 ### Saltato: "No Italian audio or subtitles"
@@ -275,7 +293,7 @@ irraggiungibile, controlla l'endpoint e il token.
 La regola sulle tracce del server salta i file senza italiano. Controlla le tracce:
 
 ```bash
-docker compose exec wayfinderr-backend ffprobe -v error -show_entries stream=codec_type:stream_tags=language "/makemkv-output/<file>.mkv"
+docker compose exec wayfinderr-backend ffprobe -v error -show_entries stream=codec_type:stream_tags=language "/data/rip/<file>.mkv"
 ```
 
 Se l'italiano manca, saltarlo è giusto. Per caricare comunque questi file, imposta la **Media
@@ -352,8 +370,9 @@ dice `Languages of N tracks taken from the playlist`.
 
 ### Il container di MakeMKV non riesce a scrivere la cartella osservata
 
-Imposta i suoi `USER_ID`/`GROUP_ID` sul proprietario della cartella osservata: all'avvio prende la
-proprietà di `/output` se non riesce a scriverci.
+Imposta i suoi `USER_ID`/`GROUP_ID` sul proprietario di `DATA_DIR`. I rip automatici si scrivono in
+`/data/.wayfinderr` e li sposta il backend; un rip avviato a mano nella sua interfaccia vuole `/data/rip`
+come cartella di uscita.
 
 ## Pulizia dei torrent e pubblicazione
 
@@ -368,15 +387,15 @@ proprietà di `/output` se non riesce a scriverci.
   Wayfinderr ha pubblicato (su un server o in locale) resta in seeding per sempre. Il caricamento
   dice *seeds the release of …: it is never removed*; toglilo tu da qBittorrent se vuoi.
 - **"mount its release folder (LOCAL_RELEASE_DIR) to pair it"**, o un film pubblicato in locale che
-  manca in **In coppia…**: imposta `SEEDING_DIR` in `.env` sulla cartella di pubblicazione del client su
-  questa macchina (lo stesso disco della cartella osservata) e ricrea i container del backend e di
-  `dyadrr`. Se è impostata, il file in seeding lì deve avere la dimensione di quello caricato: un
+  manca in **In coppia…**: scegli la cartella di pubblicazione del client su questa macchina come
+  **Seeding** in **Impostazioni** → *Cartelle* (senza `DATA_DIR`: `SEEDING_DIR` in `.env`, poi ricrea i
+  container). Se è impostata, il file in seeding lì deve avere la dimensione di quello caricato: un
   file cambiato o spostato a mano non viene preso. Il log del backend dice quale (`docker logs
   wayfinderr-backend`, o **Log**, sorgente *backend*): all'avvio, `Release folder /seeding: N
   entries, X of Y films released locally found there`, o perché la cartella non si può leggere; poi
   una riga per ogni film lasciato fuori, `Released locally, not offered for a merge: <file>:
   <motivo>` con il percorso guardato:
-  - `NOT_MOUNTED`: `LOCAL_RELEASE_DIR` non è impostata nel backend;
+  - `NOT_MOUNTED`: nel backend non sono impostate né `DATA_DIR` né `LOCAL_RELEASE_DIR`;
   - `NO_REMOTE_PATH`: Wayfinderr non sa dove la pubblicazione ha spostato il file;
   - `NOT_FOUND`: nessun file in `<cartella di pubblicazione>/<nome>/<nome>.mkv` (spostato o
     rinominato dopo la pubblicazione, o la cartella di pubblicazione del client non è quella
@@ -504,7 +523,7 @@ I tuoi upload si leggono dal tracker ogni ora, e con il pulsante per rileggere d
 
 In **Piano** → *Serie*:
 
-- «Non arriva nessun episodio»: la cartella non c'è, non è impostata o è dentro la cartella osservata (o il contrario). Imposta `SERIES_DIR` in `.env` su una cartella tutta sua e riavvia i container (`docker compose up -d`).
+- «Non arriva nessun episodio»: la cartella non c'è, non è impostata o è dentro la cartella osservata (o il contrario). Scegli una cartella tutta sua in **Impostazioni** → *Cartelle* (senza `DATA_DIR`: `SERIES_DIR` in `.env`, poi `docker compose up -d`).
 - In **Nomi non capiti**: il nome non segue il modello. Provalo in **Impostazioni** → *Serie*; i file si rileggono quando premi **Salva**.
 - Nemmeno lì: su Windows, macOS o una condivisione di rete imposta `WATCH_USE_POLLING=true`. Una serie ignorata è nominata in fondo alla pagina.
 
@@ -529,7 +548,8 @@ Il pack è sul server con il suo nome, ma nessuno l'ha caricato sul tracker: un 
 - «Aspetta l'altra versione»: nella cartella c'è solo una delle due, o sono tutte e due dello stesso tipo (due HDR10, per esempio). Il quadratino dell'episodio dice quale manca. **Vai avanti senza DV 8.1** lo manda così com'è.
 - «Serve Dyadrr 0.42.0 o successivo»: `docker compose pull dyadrr && docker compose --profile merge up -d`, poi **Riprova a unire**.
 - Resta su «aspetta Dyadrr»: il container `dyadrr` è spento, o sta lavorando ad altro (un lavoro alla volta).
-- Dyadrr non trova un episodio: al suo container serve la cartella delle serie (`SERIES_DIR`, su `/data/series`), nel compose dalla 0.91.0. Aggiorna il tuo `docker-compose.yml` e riavvia i container.
+- Dyadrr non trova un episodio: al suo container serve la stessa `DATA_DIR` del backend (con un compose di prima della 0.93.0: la cartella delle serie, `SERIES_DIR`, su `/data/series`). Aggiorna il tuo `docker-compose.yml` e riavvia i container.
+- «Il container dyadrr non è in esecuzione, o è più vecchio della 0.44.0»: con `DATA_DIR` un Dyadrr più vecchio si ferma all'avvio (`/data/watch is missing`). Aggiorna la sua immagine.
 - «I cambi di scena dei due video non corrispondono», «I due video non hanno gli stessi fotogrammi per tutta la durata»: il servizio ha dato due montaggi diversi. Non si possono unire senza rischiare un Dolby Vision sulle scene sbagliate.
 
 ### Un episodio chiede il suo nome

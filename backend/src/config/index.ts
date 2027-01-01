@@ -29,19 +29,27 @@ export const videoCheck = (value: string | undefined): 'off' | 'diagnose' | 'mer
   return v === 'diagnose' || v === 'merge' ? v : 'off';
 };
 
+/** The folders in DATA_DIR until the Settings page changes them (issue #284, services/folders.ts). */
+export const DEFAULT_FOLDERS = { downloads: 'downloads', rip: 'rip', webdl: 'webdl', seeding: 'seeding' } as const;
+
 /** The configuration of an environment: with an empty one, the defaults. */
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const databaseUrl = env.DATABASE_URL || 'file:./data/wayfinderr.db';
-  const watchDir = env.WATCH_DIR || '/makemkv-output';
-  const sourceDir = env.RIP_SOURCE_DIR || '/downloads';
+  // One folder mounted for everything (issue #284): the variables of the single folders do not count
+  const root = (env.DATA_DIR || '').trim() ? path.resolve((env.DATA_DIR || '').trim()) : '';
+  const watchDir = root ? path.join(root, DEFAULT_FOLDERS.rip) : env.WATCH_DIR || '/makemkv-output';
+  const sourceDir = root ? path.join(root, DEFAULT_FOLDERS.downloads) : env.RIP_SOURCE_DIR || '/downloads';
   // The folder the episodes of the series arrive in (issue #236), apart from the films' one
-  const seriesDir = (env.SERIES_WATCH_DIR || '').trim();
+  const seriesDir = root ? path.join(root, DEFAULT_FOLDERS.webdl) : (env.SERIES_WATCH_DIR || '').trim();
   // The release folder of a local release, mounted read only (empty: not mounted)
-  const seedingDir = (env.LOCAL_RELEASE_DIR || '').trim();
+  const seedingDir = root ? path.join(root, DEFAULT_FOLDERS.seeding) : (env.LOCAL_RELEASE_DIR || '').trim();
+  // Fixed in DATA_DIR, so that the runners of MakeMKV and Dyadrr find it whatever the folders are called
+  const workDir = root ? path.join(root, '.wayfinderr') : env.RIP_WORK_DIR || path.join(watchDir, '.wayfinderr');
   return {
     NODE_ENV: (env.NODE_ENV as 'development' | 'production') || 'development',
     PORT: parseInt(env.PORT || '3001', 10),
     DATABASE_URL: databaseUrl,
+    DATA_DIR: root,
     WATCH_DIR: watchDir,
     WATCH_USE_POLLING: env.WATCH_USE_POLLING === 'true',
     LOG_LEVEL: env.LOG_LEVEL || 'info',
@@ -51,7 +59,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     RIP: {
       ENABLED: env.RIP_ENABLED === 'true',
       SOURCE_DIR: sourceDir,
-      WORK_DIR: env.RIP_WORK_DIR || path.join(watchDir, '.wayfinderr'),
+      WORK_DIR: workDir,
       QUIET_MINUTES: parseInt(env.RIP_QUIET_MINUTES || '10', 10),
       MIN_LENGTH: parseInt(env.RIP_MIN_LENGTH || '2700', 10),
       RIP_EXISTING: env.RIP_EXISTING === 'true',
@@ -70,18 +78,21 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       ENABLED: env.MERGE_ENABLED === 'true',
       // Dyadrr's video check (--video-check, issue #138): the starting value, the GUI changes it
       VIDEO_CHECK: videoCheck(env.MERGE_VIDEO_CHECK),
-      // Fixed by Dyadrr's file job protocol: /data/watch/.wayfinderr/dyadrr/jobs in its container
-      JOBS_DIR: path.join(watchDir, '.wayfinderr', 'dyadrr', 'jobs'),
+      // Fixed by Dyadrr's file job protocol: /data/watch/.wayfinderr/dyadrr/jobs in its container,
+      // or DYADRR_JOBS_DIR (/data/.wayfinderr/dyadrr/jobs) with one folder for everything
+      JOBS_DIR: path.join(root || watchDir, '.wayfinderr', 'dyadrr', 'jobs'),
       // The folders the dyadrr service mounts as /data/<name> (docker-compose.yml)
       // Files released locally, still seeding: read where they are, never written
       SEEDING_DIR: seedingDir,
-      FOLDERS: [
-        { name: 'watch', dir: watchDir },
-        { name: 'downloads', dir: sourceDir },
-        ...(seedingDir ? [{ name: 'seeding', dir: seedingDir }] : []),
-        // Its two versions of an episode, joined for Dolby Vision 8.1 (issue #238)
-        ...(seriesDir ? [{ name: 'series', dir: seriesDir }] : []),
-      ],
+      FOLDERS: root
+        ? [{ name: '', dir: root }]
+        : [
+            { name: 'watch', dir: watchDir },
+            { name: 'downloads', dir: sourceDir },
+            ...(seedingDir ? [{ name: 'seeding', dir: seedingDir }] : []),
+            // Its two versions of an episode, joined for Dolby Vision 8.1 (issue #238)
+            ...(seriesDir ? [{ name: 'series', dir: seriesDir }] : []),
+          ],
     },
     // The publishing module (issue #205): off by default; its settings are in modules/publish/settings.ts
     PUBLISH: {

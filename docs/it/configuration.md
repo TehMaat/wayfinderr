@@ -21,10 +21,7 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
-| `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Cartella dell'host con i `.mkv` (la cartella osservata), montata come `/makemkv-output` nel backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
-| `SERIES_DIR` | `./series` | Cartella dell'host dove arrivano gli episodi WEB-DL delle [serie del Piano](usage.md#le-serie-nel-piano), montata come `/series` nel backend, `/data/series` in Dyadrr. Separata dalla cartella osservata: nessuna delle due dentro l'altra |
-| `DOWNLOADS_DIR` | `./downloads` | Cartella dell'host con i download (dischi, archivi RAR): in sola lettura nel backend (`/downloads`, tranne la sua cartella `.wayfinderr` dove si estraggono gli archivi), in MakeMKV (`/storage`) e in Dyadrr (`/data/downloads`) |
-| `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Client**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
+| `DATA_DIR` | – (`./data` in `.env.example`) | **Obbligatoria.** Cartella dell'host che contiene tutte le altre, montata come `/data` nel backend, in MakeMKV e in Dyadrr. Quale cartella è quale si sceglie in **Impostazioni** → *Cartelle* ([Guida all'uso](usage.md#cartelle)) |
 | `WAYFINDERR_TAG` | `latest` | Versione delle immagini: `latest` (ultimo commit su `main`), una release come `0.32.1`, o `sha-<commit>` |
 | `WAYFINDERR_REGISTRY` | `ghcr.io/tehmaat` | Da dove arrivano le immagini di Wayfinderr (il registry di un fork, un mirror) |
 | `DYADRR_TAG` | `latest` | Versione dell'immagine di Dyadrr: `latest`, una release come `0.21.0`, o `sha-<commit>` |
@@ -32,12 +29,27 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 | `COMPOSE_PROFILES` | – | Servizi facoltativi avviati da un semplice `docker compose up -d`: `makemkv`, `merge`, o tutti e due (`makemkv,merge`) |
 | `HTTPS_DOMAIN` | – | Il dominio dell'app, passato al frontend: la sua porta parla HTTPS con il certificato copiato a mano ([Frontend (HTTPS)](#frontend-https)). Vuota: HTTP semplice |
 
+### Mount separati
+
+Fino alla 0.92.0 il compose montava ogni cartella per conto suo. Un compose di allora funziona ancora
+così com'è, con queste variabili, fino alla prossima versione major; in **Impostazioni** → *Cartelle*
+le cartelle allora si vedono soltanto. Per passare a `DATA_DIR`:
+[Installazione](installation.md#una-cartella-per-tutto).
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Cartella dell'host con i `.mkv` (la cartella osservata), montata come `/makemkv-output` nel backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
+| `SERIES_DIR` | `./series` | Cartella dell'host dove arrivano gli episodi WEB-DL delle [serie del Piano](usage.md#le-serie-nel-piano), montata come `/series` nel backend, `/data/series` in Dyadrr. Separata dalla cartella osservata: nessuna delle due dentro l'altra |
+| `DOWNLOADS_DIR` | `./downloads` | Cartella dell'host con i download (dischi, archivi RAR): in sola lettura nel backend (`/downloads`, tranne la sua cartella `.wayfinderr` dove si estraggono gli archivi), in MakeMKV (`/storage`) e in Dyadrr (`/data/downloads`) |
+| `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Client**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
+
 ## Backend
 
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
-| `WATCH_DIR` | `/makemkv-output` | Cartella osservata per i `.mkv` nuovi, sottocartelle comprese. *Fissa nel compose* |
-| `SERIES_WATCH_DIR` | `/series` | Cartella osservata per gli episodi delle serie del Piano, con `PUBLISH_ENABLED`; vuota: nessuna. *Fissa nel compose* |
+| `DATA_DIR` | – | La cartella che contiene tutte le altre, come la vede il backend. Con questa, `WATCH_DIR`, `SERIES_WATCH_DIR`, `RIP_SOURCE_DIR`, `RIP_WORK_DIR` e `LOCAL_RELEASE_DIR` non si leggono: le cartelle si scelgono in **Impostazioni** → *Cartelle*, e i lavori stanno in `<DATA_DIR>/.wayfinderr`. *Fissa nel compose* (`/data`) |
+| `WATCH_DIR` | `/makemkv-output` | Senza `DATA_DIR`: cartella osservata per i `.mkv` nuovi, sottocartelle comprese |
+| `SERIES_WATCH_DIR` | – | Senza `DATA_DIR`: cartella osservata per gli episodi delle serie del Piano, con `PUBLISH_ENABLED`; vuota: nessuna |
 | `WATCH_USE_POLLING` | `false` | Controlla la cartella a intervalli invece di usare gli eventi sui file: serve su Docker Desktop (Windows/macOS) e sulle condivisioni di rete |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | File SQLite, relativo a `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fissa nel compose*: `/app/data`, il volume `wayfinderr-data` |
 | `PORT` | `3001` | Porta del backend. *Fissa nel compose* (non pubblicata) |
@@ -79,8 +91,8 @@ Vedi [Rip automatico](usage.md#rip-automatico). Serve il servizio `makemkv`.
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `RIP_ENABLED` | `false` | Fa il rip dei dischi dei film che finiscono di scaricare nella cartella dei download |
-| `RIP_SOURCE_DIR` | `/downloads` | La cartella dei download, come la vede il backend. *Fissa nel compose* |
-| `RIP_WORK_DIR` | `<WATCH_DIR>/.wayfinderr` | Cartella condivisa con il runner di MakeMKV (lavori, rip in corso) |
+| `RIP_SOURCE_DIR` | `/downloads` | Senza `DATA_DIR`: la cartella dei download, come la vede il backend |
+| `RIP_WORK_DIR` | `<WATCH_DIR>/.wayfinderr` | Senza `DATA_DIR`: cartella condivisa con il runner di MakeMKV (lavori, rip in corso) |
 | `RIP_EXISTING` | `false` | Fa il rip anche dei download già presenti quando il rip si accende la prima volta |
 | `RIP_QUIET_MINUTES` | `10` | Un download è completo quando dentro non cambia niente per questo tempo |
 | `RIP_MIN_LENGTH` | `2700` | Secondi: i titoli più corti non sono mai il film |
@@ -107,7 +119,7 @@ Ci sono tutti nell'immagine Docker; in locale installali, oppure indica dove sta
 |---|---|---|
 | `MERGE_ENABLED` | `false` | Unisce due rip di un film con Dyadrr (servono il servizio `dyadrr` e `RIP_LANGUAGE=it`). Vedi [Merge con Dyadrr](usage.md#merge-con-dyadrr) |
 | `MERGE_VIDEO_CHECK` | `off` | Il controllo del video di Dyadrr quando i punti di controllo di una coppia non vanno d'accordo: `off`, `diagnose` (il rifiuto dice se il video è a uno spostamento costante) o `merge` (la coppia si può unire allo spostamento del video, dopo che lo confermi). Decodifica il video: minuti in più con poche CPU. Il valore iniziale: lo cambia **Impostazioni** → *Merge*. Vedi [Controllo del video](usage.md#merge-con-dyadrr) |
-| `LOCAL_RELEASE_DIR` | – | La cartella di pubblicazione di una pubblicazione locale (`SEEDING_DIR`), come la vede il backend, in sola lettura: un film pubblicato in locale va in coppia dove è in seeding, e Dyadrr lo legge come `/data/seeding`. Vuota: non montata. *Fissa nel compose* (`/seeding`) |
+| `LOCAL_RELEASE_DIR` | – | Senza `DATA_DIR`: la cartella di pubblicazione di una pubblicazione locale, come la vede il backend: un film pubblicato in locale va in coppia dove è in seeding, e Dyadrr lo legge lì. Vuota: non montata |
 
 ### Pubblicazione
 

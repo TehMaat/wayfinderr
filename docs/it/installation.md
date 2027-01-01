@@ -37,9 +37,21 @@ cd wayfinderr
 cp .env.example .env
 ```
 
-Modifica `.env`: almeno `MAKEMKV_OUTPUT_DIR`, la cartella dove arrivano i `.mkv` (la cartella
-osservata). Su Windows/macOS (Docker Desktop) o su una condivisione di rete imposta anche
-`WATCH_USE_POLLING=true`: da lì gli eventi sui file non arrivano al container.
+Modifica `.env`: almeno `DATA_DIR`, la cartella che contiene i download e i film. Lì dentro
+Wayfinderr usa queste cartelle, e crea quelle che mancano; i nomi si cambiano in **Impostazioni** →
+*Cartelle*:
+
+```
+DATA_DIR/
+├── downloads/    full disc e archivi RAR, dal client torrent
+├── rip/          i file .mkv: la cartella osservata
+├── webdl/        gli episodi WEB-DL delle serie
+├── seeding/      i film pubblicati su questa macchina
+└── .wayfinderr/  lavori e file temporanei (sempre questo nome)
+```
+
+Devono stare tutte sullo stesso disco. Su Windows/macOS (Docker Desktop) o su una condivisione di
+rete imposta anche `WATCH_USE_POLLING=true`: da lì gli eventi sui file non arrivano al container.
 
 ```bash
 docker compose pull
@@ -65,7 +77,8 @@ comandi.
 Oppure imposta `COMPOSE_PROFILES=makemkv,merge` in `.env`, e basta `docker compose up -d` per
 avviare anche loro. Per fare il rip di un disco fisico con il container di MakeMKV (host Linux con
 un lettore ottico), togli il commento alla sezione `devices` del servizio `makemkv`. Imposta i suoi
-`USER_ID`/`GROUP_ID` sul proprietario della cartella osservata.
+`USER_ID`/`GROUP_ID` sul proprietario di `DATA_DIR`. Per i rip che avvii a mano nell'interfaccia di
+MakeMKV, lì scegli `/data/rip` come cartella di uscita: `/output` non è più una cartella dell'host.
 
 ### Aggiornare
 
@@ -76,6 +89,28 @@ docker compose up -d
 
 (con `--profile …` in tutti e due i comandi per i servizi facoltativi, se `COMPOSE_PROFILES` non è
 impostata). Per restare su una versione, metti `WAYFINDERR_TAG=0.32.1` in `.env` invece di `latest`.
+
+### Una cartella per tutto
+
+Dalla 0.93.0 il compose monta una sola cartella, `DATA_DIR`, invece di quattro (`MAKEMKV_OUTPUT_DIR`,
+`SERIES_DIR`, `DOWNLOADS_DIR`, `SEEDING_DIR`). Il tuo compose di prima funziona ancora: passa quando
+vuoi. Con quello nuovo e senza `DATA_DIR`, Compose si ferma e lo dice, e non parte niente.
+
+1. Le tue cartelle devono stare sullo stesso disco, sotto una cartella comune: `/mnt/data/MakeMKV` e
+   `/mnt/data/torrents` hanno `/mnt/data`. Se non è così, prima spostale lì.
+2. Lascia finire i rip, i merge e i caricamenti in corso, e fai una copia del volume `wayfinderr-data`.
+3. Prendi il nuovo `docker-compose.yml`, metti `DATA_DIR=/mnt/data` in `.env`, e Dyadrr 0.44.0 o più
+   nuovo se lo usi. Poi `docker compose pull` e `docker compose up -d`, con i tuoi profili.
+4. Apri **Impostazioni** → *Cartelle*, indica dov'è ogni cartella (`MakeMKV`, `torrents`…) e conferma.
+   Fino ad allora è tutto fermo: niente rip, merge o caricamenti.
+
+I caricamenti, i rip e le coppie già in Wayfinderr seguono le cartelle. Un percorso salvato che non era
+in nessuna resta com'è, e il log dice quanti sono. La cartella `.wayfinderr` rimasta nella cartella
+osservata e nei download si può cancellare quando non c'è niente in estrazione. Per tornare indietro
+rimetti il compose di prima: tornano anche i percorsi.
+
+I download e i film in seeding non sono più montati in sola lettura, perché il compose non ne conosce i
+nomi: è Wayfinderr che si rifiuta di modificarci o cancellarci qualcosa.
 
 ## B. Docker Compose, dal sorgente
 
@@ -100,7 +135,7 @@ e ffmpeg/ffprobe nel `PATH`.
 ```bash
 # 1. Backend
 cd backend
-cp .env.example .env        # poi imposta WATCH_DIR sulla cartella di uscita di MakeMKV
+cp .env.example .env        # poi imposta DATA_DIR, o WATCH_DIR sulla cartella di uscita di MakeMKV
 npm install
 npm run db:deploy           # crea il database SQLite
 npm run dev                 # API su http://localhost:3001

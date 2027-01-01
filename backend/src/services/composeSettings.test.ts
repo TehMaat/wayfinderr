@@ -41,3 +41,11 @@ test('keys, codes and passwords in an address never come out', () => {
   assert.doesNotMatch(JSON.stringify(composeSettings(env)), /key-one|code-two|pass-three|key-four/);
   assert.equal(read({}).TMDB_API_KEY.isSet, false);
 });
+
+test('with DATA_DIR the folders chosen in the Settings page are not listed as variables', () => {
+  const s = read({ DATA_DIR: '/data', WATCH_DIR: '/makemkv-output' });
+  assert.deepEqual([s.DATA_DIR.value, s.DATA_DIR.source], ['/data', 'compose']);
+  assert.equal(s.WATCH_DIR, undefined);
+  assert.equal(s.RIP_SOURCE_DIR, undefined);
+  assert.equal(read({}).DATA_DIR.value, '');
+});

@@ -1,6 +1,7 @@
-import { mkdir, open, readFile, stat, writeFile } from 'fs/promises';
+import { open, readFile, stat } from 'fs/promises';
 import path from 'path';
 import { DailyLog, levelName, LogEntry, SOURCE_DIRS } from './store.js';
+import { mkdir, writeFile } from '../localFiles.js';
 
 /**
  * Copies the Dyadrr runner's log into the history. The runner writes its lines to

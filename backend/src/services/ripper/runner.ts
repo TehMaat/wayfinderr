@@ -1,7 +1,8 @@
 import { randomBytes } from 'crypto';
-import { chmod, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'fs/promises';
+import { open, readdir, readFile, stat } from 'fs/promises';
 import path from 'path';
 import { config } from '../../config/index.js';
+import { chmod, mkdir, rename, rm, writeFile } from '../localFiles.js';
 
 /**
  * Talks to the runner service in the MakeMKV container (makemkv/rootfs) through
@@ -17,7 +18,8 @@ import { config } from '../../config/index.js';
  *
  * Sources are relative to the downloads folder, or to this work folder with
  * root=work (a disc unpacked from an archive there): each container adds its
- * own path of that folder.
+ * own path of that folder. With one folder for everything (DATA_DIR, issue #284)
+ * they are relative to it.
  */
 
 export interface RunnerJob {
@@ -52,6 +54,9 @@ export const ensureWorkDirs = async () => {
     if (!(await exists(dir))) {
       await mkdir(dir, { recursive: true });
       await chmod(dir, 0o777);
+    } else if (config.DATA_DIR && ((await stat(dir)).mode & 0o002) === 0) {
+      // In DATA_DIR the Dyadrr container, which runs as root, may have made the first one (issue #284)
+      await chmod(dir, 0o777);
     }
   }
 };
@@ -68,7 +73,15 @@ export const runnerAlive = async () => {
   return seen !== null && seen * 1000 < ALIVE_MS;
 };
 
-export const submitJob = async (job: RunnerJob): Promise<string> => {
+/** In DATA_DIR the runner's source folder is the whole of it (WAYFINDERR_SOURCE_DIR): the downloads can have any name. */
+const sourceInRoot = (source: string): string => {
+  const [kind, ...rest] = source.split(':');
+  const downloads = path.relative(config.DATA_DIR, config.RIP.SOURCE_DIR).split(path.sep).join('/');
+  return `${kind}:${path.posix.join(downloads, rest.join(':'))}`;
+};
+
+export const submitJob = async (given: RunnerJob): Promise<string> => {
+  const job = config.DATA_DIR && !given.root ? { ...given, source: sourceInRoot(given.source) } : given;
   const lines = Object.entries(job)
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => {

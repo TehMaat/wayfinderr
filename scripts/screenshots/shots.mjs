@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, composeRoute, creditsByHandRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withReports, withWebFilm } from './fixtures.mjs';
+import { commonBoundsRoute, composeRoute, creditsByHandRoute, foldersRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withReports, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -455,6 +455,16 @@ export const shots = [
     prepare: async (page, tx) => {
       await page.getByRole('heading', { name: tx('Rip exclusions') }).waitFor();
       await page.waitForTimeout(600);
+    },
+  },
+  {
+    // Where the folders are in the one mounted for everything (issue #284)
+    name: 'settings-folders',
+    path: '/settings?tab=folders',
+    route: foldersRoute,
+    prepare: async (page, tx) => {
+      await page.getByRole('heading', { name: tx('Folders'), exact: true }).waitFor();
+      await page.waitForTimeout(400);
     },
   },
   {

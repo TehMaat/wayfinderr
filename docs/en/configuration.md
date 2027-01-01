@@ -21,10 +21,7 @@ its [HTTPS settings](#frontend-https) are read at start.
 
 | Variable | Default | Description |
 |---|---|---|
-| `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Host folder with the `.mkv` files (the watch folder), mounted as `/makemkv-output` in the backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
-| `SERIES_DIR` | `./series` | Host folder where the WEB-DL episodes of the [series of the plan](usage.md#series-in-the-plan) arrive, mounted as `/series` in the backend, `/data/series` in Dyadrr. Apart from the watch folder: neither inside the other |
-| `DOWNLOADS_DIR` | `./downloads` | Host folder with the downloads (discs, RAR archives): read-only in the backend (`/downloads`, but for its `.wayfinderr` folder where archives are unpacked), MakeMKV (`/storage`) and Dyadrr (`/data/downloads`) |
-| `SEEDING_DIR` | `./seeding` | Host folder where the films released locally seed (the **release folder** of the download client on this machine, **Clients** page): read-only in the backend (`/seeding`) and Dyadrr (`/data/seeding`), so a film released locally can still be merged where it seeds. Wayfinderr never writes or deletes there |
+| `DATA_DIR` | – (`./data` in `.env.example`) | **Required.** Host folder that holds all the others, mounted as `/data` in the backend, MakeMKV and Dyadrr. Which folder is which is chosen in **Settings** → *Folders* ([User guide](usage.md#folders)) |
 | `WAYFINDERR_TAG` | `latest` | Image version: `latest` (last commit on `main`), a release like `0.32.1`, or `sha-<commit>` |
 | `WAYFINDERR_REGISTRY` | `ghcr.io/tehmaat` | Where the Wayfinderr images come from (a fork's registry, a mirror) |
 | `DYADRR_TAG` | `latest` | Dyadrr image version: `latest`, a release like `0.21.0`, or `sha-<commit>` |
@@ -32,12 +29,26 @@ its [HTTPS settings](#frontend-https) are read at start.
 | `COMPOSE_PROFILES` | – | Optional services started by plain `docker compose up -d`: `makemkv`, `merge`, or both (`makemkv,merge`) |
 | `HTTPS_DOMAIN` | – | The app's domain, passed to the frontend: its port speaks HTTPS with the certificate copied in ([Frontend (HTTPS)](#frontend-https)). Empty: plain HTTP |
 
+### Separate mounts
+
+Up to 0.92.0 the compose mounted each folder on its own. A compose file from then keeps working as it
+is, with these variables, until the next major version; the folders are then only shown in
+**Settings** → *Folders*. To go over to `DATA_DIR`: [Installation](installation.md#one-folder-for-everything).
+
+| Variable | Default | Description |
+|---|---|---|
+| `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Host folder with the `.mkv` files (the watch folder), mounted as `/makemkv-output` in the backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
+| `SERIES_DIR` | `./series` | Host folder where the WEB-DL episodes of the [series of the plan](usage.md#series-in-the-plan) arrive, mounted as `/series` in the backend, `/data/series` in Dyadrr. Apart from the watch folder: neither inside the other |
+| `DOWNLOADS_DIR` | `./downloads` | Host folder with the downloads (discs, RAR archives): read-only in the backend (`/downloads`, but for its `.wayfinderr` folder where archives are unpacked), MakeMKV (`/storage`) and Dyadrr (`/data/downloads`) |
+| `SEEDING_DIR` | `./seeding` | Host folder where the films released locally seed (the **release folder** of the download client on this machine, **Clients** page): read-only in the backend (`/seeding`) and Dyadrr (`/data/seeding`), so a film released locally can still be merged where it seeds. Wayfinderr never writes or deletes there |
+
 ## Backend
 
 | Variable | Default | Description |
 |---|---|---|
-| `WATCH_DIR` | `/makemkv-output` | Folder watched for new `.mkv` files, subfolders included. *Fixed in compose* |
-| `SERIES_WATCH_DIR` | `/series` | Folder watched for the episodes of the series of the plan, with `PUBLISH_ENABLED`; empty: none. *Fixed in compose* |
+| `DATA_DIR` | – | The folder that holds all the others, as the backend sees it. With it, `WATCH_DIR`, `SERIES_WATCH_DIR`, `RIP_SOURCE_DIR`, `RIP_WORK_DIR` and `LOCAL_RELEASE_DIR` are not read: the folders are chosen in **Settings** → *Folders*, and the jobs are in `<DATA_DIR>/.wayfinderr`. *Fixed in compose* (`/data`) |
+| `WATCH_DIR` | `/makemkv-output` | Without `DATA_DIR`: folder watched for new `.mkv` files, subfolders included |
+| `SERIES_WATCH_DIR` | – | Without `DATA_DIR`: folder watched for the episodes of the series of the plan, with `PUBLISH_ENABLED`; empty: none |
 | `WATCH_USE_POLLING` | `false` | Poll the folder instead of using file events: needed on Docker Desktop (Windows/macOS) and network shares |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | SQLite file, relative to `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fixed in compose*: `/app/data`, the `wayfinderr-data` volume |
 | `PORT` | `3001` | Backend port. *Fixed in compose* (not published) |
@@ -79,8 +90,8 @@ See [Automatic ripping](usage.md#automatic-ripping). Needs the `makemkv` service
 | Variable | Default | Description |
 |---|---|---|
 | `RIP_ENABLED` | `false` | Rip the film discs that finish downloading in the downloads folder |
-| `RIP_SOURCE_DIR` | `/downloads` | The downloads folder, as the backend sees it. *Fixed in compose* |
-| `RIP_WORK_DIR` | `<WATCH_DIR>/.wayfinderr` | Folder shared with the MakeMKV runner (jobs, rips in progress) |
+| `RIP_SOURCE_DIR` | `/downloads` | Without `DATA_DIR`: the downloads folder, as the backend sees it |
+| `RIP_WORK_DIR` | `<WATCH_DIR>/.wayfinderr` | Without `DATA_DIR`: folder shared with the MakeMKV runner (jobs, rips in progress) |
 | `RIP_EXISTING` | `false` | Also rip the downloads already there when ripping is first turned on |
 | `RIP_QUIET_MINUTES` | `10` | A download is complete when nothing in it changed for this long |
 | `RIP_MIN_LENGTH` | `2700` | Seconds: shorter titles are never the film |
@@ -107,7 +118,7 @@ All of them are in the Docker image; for a local run install them, or point thes
 |---|---|---|
 | `MERGE_ENABLED` | `false` | Merge two rips of a film with Dyadrr (needs the `dyadrr` service and `RIP_LANGUAGE=it`). See [Merge with Dyadrr](usage.md#merge-with-dyadrr) |
 | `MERGE_VIDEO_CHECK` | `off` | Dyadrr's video check when the checkpoints of a pair disagree: `off`, `diagnose` (the refusal says whether the video is at a constant offset) or `merge` (the pair can be merged at the video's offset, after you confirm it). It decodes the video: minutes more with few CPUs. The starting value: **Settings** → *Merge* changes it. See [Video check](usage.md#merge-with-dyadrr) |
-| `LOCAL_RELEASE_DIR` | – | The release folder of a local release (`SEEDING_DIR`), as the backend sees it, read only: a film released locally is paired where it seeds, and Dyadrr reads it as `/data/seeding`. Empty: not mounted. *Fixed in compose* (`/seeding`) |
+| `LOCAL_RELEASE_DIR` | – | Without `DATA_DIR`: the release folder of a local release, as the backend sees it: a film released locally is paired where it seeds, and Dyadrr reads it there. Empty: not mounted |
 
 ### Publishing
 

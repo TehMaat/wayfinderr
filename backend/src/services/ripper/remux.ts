@@ -1,10 +1,11 @@
 import { spawn } from 'child_process';
-import { mkdir, readdir, readFile, rm, stat } from 'fs/promises';
+import { readdir, readFile, stat } from 'fs/promises';
 import path from 'path';
 import { config } from '../../config/index.js';
 import { DiscType } from './downloads.js';
 import { DiscStream, DiscTitle } from './makemkv.js';
 import { parseMpls, Playlist, playlistNumber } from './mpls.js';
+import { mkdir, rm } from '../localFiles.js';
 
 /**
  * Ripping without MakeMKV, for when it fails (a makemkvcon crash, an expired

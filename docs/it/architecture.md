@@ -19,10 +19,10 @@ HTTP vedi [API](api.md).
 | **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Osserva la cartella, legge le tracce (ffprobe), mette in coda e fa i caricamenti (SFTP), i rip, i merge, la pulizia dei torrent, le pubblicazioni; API REST ed eventi dal vivo |
 | **Modulo della pubblicazione** (facoltativo) | Un worker `worker_threads` nel backend (`modules/publish`) | Con `PUBLISH_ENABLED`: i film mancanti di quello che è stato caricato su un tracker UNIT3D, e il piano dei film da pubblicare. I controlli (TMDB, il tracker, MDBList) e le ricerche su Prowlarr girano in un loro thread con un suo client Prisma, così i caricamenti e l'API non li aspettano mai; le route leggono i risultati dal database. Il piano legge le sue fasi da quello che Wayfinderr ha già: i .torrent sorgente, i client, i rip, le coppie previste, i caricamenti ([Mancanti](usage.md#mancanti), [Piano](usage.md#piano)) |
 | **Database** | SQLite (Prisma, migrazioni in `backend/prisma/migrations`) | Server, caricamenti, rip, client, coppie da unire, impostazioni, gli utenti. Nel volume `wayfinderr-data` |
-| **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide la cartella osservata con il backend: il backend scrive un file di lavoro in `<cartella osservata>/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
-| **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `<cartella osservata>/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
+| **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide `/data` con il backend: il backend scrive un file di lavoro in `/data/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
+| **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `/data/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
 
-Il backend non chiama mai i due container in rete: condividono solo la cartella osservata, e
+Il backend non chiama mai i due container in rete: condividono solo `/data` (`DATA_DIR`), e
 ciascuno ci scrive un file `alive` perché l'interfaccia sappia se è in funzione. Il browser parla
 solo con il frontend, quindi a un reverse proxy basta una voce, e l'HTTPS integrato sta nel
 container del frontend: `server.js` avvia `next start` e, con `HTTPS_DOMAIN`, l'HTTPS davanti a lui
@@ -97,6 +97,8 @@ backend/
     │                         best.ts, planData.ts, planImport.ts
     └── services/
         ├── fileWatcher.ts    la cartella osservata
+        ├── folders.ts        dove sono le cartelle in DATA_DIR, e i percorsi salvati che le seguono
+        ├── localFiles.ts     ogni modifica ai file di qui: mai nei download né dove i film sono in seeding
         ├── mediaInfo.ts      ffprobe
         ├── serverManager.ts  spazio dei server (ultraApi.ts, sshSpace.ts, serverTypes.ts)
         ├── jobQueue.ts       la coda dei caricamenti
@@ -194,4 +196,6 @@ Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.pr
 
 - Un solo processo backend e SQLite: va bene per un'installazione di casa e decine di migliaia di
   caricamenti, non è fatto per scalare.
-- Un solo container di Dyadrr per cartella osservata.
+- Un solo container di Dyadrr per `DATA_DIR`.
+- Solo `services/localFiles.ts` scrive, sposta o cancella file su questa macchina, e mai nei download o
+  nella cartella di seeding; un test controlla che nessun altro file lo faccia.

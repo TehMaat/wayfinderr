@@ -499,6 +499,32 @@ Solo per gli amministratori (altrimenti 403). Le variabili che si impostano solo
 ]
 ```
 
+### Cartelle
+
+```
+GET /api/system/folders
+PUT /api/system/folders
+```
+
+Solo per gli amministratori (altrimenti 403). Dove sono le cartelle, per **Impostazioni** → *Cartelle*. `value` è relativo a `root` (`DATA_DIR`); con `root` vuoto ogni cartella ha il suo mount, e `value` è il percorso intero. `available` sono le cartelle che ci sono, tra cui scegliere. `pending`: un'installazione passata a `DATA_DIR` con le cartelle ancora da confermare; fino ad allora ogni altra richiesta che cambia qualcosa (tranne utenti, accesso, server, client e log) risponde 409.
+
+**Risposta:** 200 OK
+```json
+{
+  "root": "/data",
+  "pending": false,
+  "folders": [
+    { "key": "downloads", "value": "downloads", "default": "downloads", "exists": true },
+    { "key": "rip", "value": "media/rip", "default": "rip", "exists": true },
+    { "key": "webdl", "value": "webdl", "default": "webdl", "exists": true },
+    { "key": "seeding", "value": "seeding", "default": "seeding", "exists": true }
+  ],
+  "available": ["downloads", "media", "media/rip", "seeding", "webdl"]
+}
+```
+
+`PUT` prende le quattro cartelle, `{ "downloads": "downloads", "rip": "media/rip", "webdl": "webdl", "seeding": "seeding" }`, e risponde come `GET` più quello che è successo ai percorsi salvati: `moved` (seguono la loro cartella), `left` (il file è ancora nella cartella di prima) e `unknown` (in nessuna cartella). 400 per una cartella che non si può usare, con la sua `key` in `folder`; 409 senza `DATA_DIR`, o mentre è in corso un rip, un merge o un caricamento.
+
 ## Uploads API
 
 ### Elenco dei caricamenti
