@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import path from 'path';
+import { chmod, mkdir, rename, rm, writeFile } from '../localFiles.js';
 
 /**
  * Talks to the runner in the Dyadrr container (ghcr.io/tehmaat/dyadrr) through
@@ -216,7 +217,7 @@ export class DyadrrJobs {
     for (const folder of folders) {
       const relative = path.relative(path.resolve(folder.dir), resolved);
       if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) continue;
-      return noLineBreak('path', [folder.name, ...relative.split(path.sep)].join('/'));
+      return noLineBreak('path', [...(folder.name ? [folder.name] : []), ...relative.split(path.sep)].join('/'));
     }
     throw new Error(`Not in a folder shared with Dyadrr: ${hostPath}`);
   }
@@ -224,8 +225,10 @@ export class DyadrrJobs {
   /** A path of the Dyadrr container (`/data/watch/…` in a report, or `watch/…`) as this one sees it. */
   fromJobPath(jobPath: string): string | null {
     const relative = jobPath.replace(/^\/data\//, '');
-    const [name, ...rest] = relative.split('/');
-    const folder = this.folders.find((f) => f.name === name);
+    const root = this.folders.find((f) => f.name === '');
+    const [name, ...inside] = relative.split('/');
+    const folder = root ?? this.folders.find((f) => f.name === name);
+    const rest = root ? [name, ...inside] : inside;
     if (!folder || rest.length === 0 || rest.some((part) => !part || part === '.' || part === '..')) return null;
     return path.join(folder.dir, ...rest);
   }

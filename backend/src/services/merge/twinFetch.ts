@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
-import { createWriteStream, existsSync, statSync } from 'fs';
-import { rename, rm, statfs } from 'fs/promises';
+import { existsSync, statSync } from 'fs';
+import { statfs } from 'fs/promises';
 import path from 'path';
 import type { SFTPWrapper, Stats } from 'ssh2';
 import { Upload } from '@prisma/client';
@@ -11,6 +11,7 @@ import { describeError, getQbitClient } from '../qbittorrent.js';
 import { ripper } from '../ripper/index.js';
 import { sftpCall, uploadManager } from '../uploadManager.js';
 import { describeRemoteTwin, parseRemoteTwin, RemoteTwin, resolveRemoteTwin, sshLogin } from './remoteTwin.js';
+import { createWriteStream, rename, rm } from '../localFiles.js';
 
 /**
  * Fetches the twin of a held file from a client of another machine (issue #85): its MKV is
@@ -110,6 +111,11 @@ export class TwinFetcher extends EventEmitter {
   private states = new Map<string, FetchState>();
   private queue: string[] = [];
   private running: { uploadId: string; run: Running } | null = null;
+
+  /** A copy is being written in the watch folder, or is in line. */
+  get active(): boolean {
+    return this.running !== null || this.queue.length > 0;
+  }
 
   state(uploadId: string): FetchState | null {
     return this.states.get(uploadId) ?? null;

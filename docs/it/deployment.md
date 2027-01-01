@@ -151,14 +151,14 @@ services:
       - NODE_ENV=production
       - PORT=3001
       - DATABASE_URL=file:/app/data/wayfinderr.db
-      - WATCH_DIR=/makemkv-output
+      - DATA_DIR=/data
       - WATCH_USE_POLLING=${WATCH_USE_POLLING:-false}
       - MAX_CONCURRENT_UPLOADS=${MAX_CONCURRENT_UPLOADS:-2}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - LOG_RETENTION_DAYS=${LOG_RETENTION_DAYS:-30}
       - LOG_MAX_SIZE_MB=${LOG_MAX_SIZE_MB:-500}
     volumes:
-      - ${MAKEMKV_OUTPUT_DIR:-./makemkv-output}:/makemkv-output:ro
+      - ${DATA_DIR:-./data}:/data
       - wayfinderr-data:/app/data
     restart: unless-stopped
     networks:
@@ -189,9 +189,11 @@ networks:
 
 Gli indirizzi fissi devono essere liberi e dentro la sottorete (`docker network inspect pangolin`).
 
-Per il rip automatico aggiungi, oltre alle impostazioni di `.env` del README: la cartella dei download in sola lettura nel backend (`- /path/to/downloads:/downloads:ro`, con `RIP_ENABLED=true` e `TMDB_API_KEY`) più la sua cartella `.wayfinderr` scrivibile (`- /path/to/downloads/.wayfinderr:/downloads/.wayfinderr`, così gli archivi RAR si possono estrarre anche sul disco dei download), la cartella osservata scrivibile nel backend (senza `:ro`), e il servizio `makemkv` con l'immagine `ghcr.io/tehmaat/wayfinderr-makemkv`, la stessa cartella dei download come `/storage:ro`, la cartella osservata come `/output` e `MAKEMKV_KEY`. MakeMKV non ha bisogno di un indirizzo che il backend conosca: condividono solo la cartella osservata.
+`DATA_DIR` in `.env` è la cartella dell'host che contiene i download, i rip, gli episodi WEB-DL e i film in seeding; quale è quale lo dice **Impostazioni** → *Cartelle* ([Guida all'uso](usage.md#cartelle)).
 
-Per unire i rip con Dyadrr aggiungi `MERGE_ENABLED=true` al backend e il servizio `dyadrr` con l'immagine `ghcr.io/tehmaat/dyadrr`, `hostname: dyadrr`, `stop_grace_period: 30s`, la cartella osservata scrivibile come `/data/watch`, la cartella dei download come `/data/downloads:ro` e, con una pubblicazione locale, la sua cartella di pubblicazione come `/data/seeding:ro` (montata anche nel backend, come `/seeding:ro` con `LOCAL_RELEASE_DIR=/seeding`; vedi `docker-compose.yml`). Come MakeMKV, condivide con il backend solo la cartella osservata.
+Per il rip automatico aggiungi `RIP_ENABLED=true` e `TMDB_API_KEY` al backend, e il servizio `makemkv` con l'immagine `ghcr.io/tehmaat/wayfinderr-makemkv`, lo stesso volume `${DATA_DIR:-./data}:/data`, `WAYFINDERR_WORK_DIR=/data/.wayfinderr`, `WAYFINDERR_SOURCE_DIR=/data` e `MAKEMKV_KEY`. MakeMKV non ha bisogno di un indirizzo che il backend conosca: condividono solo `/data`.
+
+Per unire i rip con Dyadrr aggiungi `MERGE_ENABLED=true` al backend e il servizio `dyadrr` con l'immagine `ghcr.io/tehmaat/dyadrr` (0.44.0 o più nuova), `hostname: dyadrr`, `stop_grace_period: 30s`, lo stesso volume e `DYADRR_JOBS_DIR=/data/.wayfinderr/dyadrr/jobs` (vedi `docker-compose.yml`). Come MakeMKV, condivide con il backend solo `/data`.
 
 Crea l'account prima che la risorsa sia pubblica: prendi il codice di configurazione da `docker logs wayfinderr-backend` e apri l'app dall'host Docker, per esempio con un tunnel SSH (`ssh -L 3000:172.18.0.111:3000 <host-docker>`, poi http://localhost:3000), o tieni l'autenticazione di Pangolin sulla risorsa finché non hai finito.
 

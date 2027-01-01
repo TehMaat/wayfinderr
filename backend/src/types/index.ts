@@ -120,6 +120,8 @@ export interface Config {
   NODE_ENV: 'development' | 'production';
   PORT: number;
   DATABASE_URL: string;
+  /** The one folder that holds all the others (issue #284, services/folders.ts); '' when they are mounted apart. */
+  DATA_DIR: string;
   WATCH_DIR: string;
   WATCH_USE_POLLING: boolean;
   LOG_LEVEL: string;
@@ -156,9 +158,9 @@ export interface LogsConfig {
 export interface MergeConfig {
   ENABLED: boolean;
   VIDEO_CHECK: 'off' | 'diagnose' | 'merge'; // MERGE_VIDEO_CHECK: Dyadrr's video check until the GUI changes it
-  JOBS_DIR: string; // shared with the Dyadrr runner, inside the watch folder
+  JOBS_DIR: string; // shared with the Dyadrr runner: in the watch folder, or in DATA_DIR/.wayfinderr
   SEEDING_DIR: string; // the release folder of a local release, read only ('' when not mounted)
-  FOLDERS: { name: string; dir: string }[]; // mounted in the Dyadrr container as /data/<name>
+  FOLDERS: { name: string; dir: string }[]; // mounted in the Dyadrr container as /data/<name>, '' as /data itself
 }
 
 // Automatic ripping of film discs found in the downloads folder (services/ripper)

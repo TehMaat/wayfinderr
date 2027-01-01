@@ -11,9 +11,9 @@ services:
       - NODE_ENV=production
       - PORT=3001
       - DATABASE_URL=file:/app/data/wayfinderr.db
-      - WATCH_DIR=/makemkv-output
-      # The WEB-DL episodes of the series of the Plan (SERIES_DIR), with PUBLISH_ENABLED
-      - SERIES_WATCH_DIR=/series
+      # The one folder mounted below: the downloads, the rips, the WEB-DL episodes and the films
+      # being seeded are in it, where Settings, Folders says
+      - DATA_DIR=/data
       - WATCH_USE_POLLING=${WATCH_USE_POLLING:-false}
       - MAX_CONCURRENT_UPLOADS=${MAX_CONCURRENT_UPLOADS:-2}
       - LOG_LEVEL=${LOG_LEVEL:-info}
@@ -39,7 +39,6 @@ services:
       - DELETE_AFTER_UPLOAD=${DELETE_AFTER_UPLOAD:-false}
       # Automatic ripping of film discs from the downloads folder (needs the makemkv service)
       - RIP_ENABLED=${RIP_ENABLED:-false}
-      - RIP_SOURCE_DIR=/downloads
       - RIP_EXISTING=${RIP_EXISTING:-false}
       - TMDB_API_KEY=${TMDB_API_KEY:-}
       - TMDB_LANGUAGE=${TMDB_LANGUAGE:-it-IT}
@@ -50,9 +49,6 @@ services:
       - MERGE_ENABLED=${MERGE_ENABLED:-false}
       # Dyadrr's video check (off, diagnose, merge): the starting value, the GUI changes it
       - MERGE_VIDEO_CHECK=${MERGE_VIDEO_CHECK:-off}
-      # The release folder of a local release (SEEDING_DIR), read only: a film released
-      # locally can still be merged where it seeds
-      - LOCAL_RELEASE_DIR=/seeding
       # Publishing: the missing films of what you uploaded to a UNIT3D tracker, and the plan of
       # the films to release (Missing films and Plan pages). Empty settings are taken from the
       # GUI, set ones win and are locked there
@@ -84,21 +80,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      # Folder where MakeMKV saves the .mkv files (set MAKEMKV_OUTPUT_DIR in .env).
-      # Writable: rips are moved in, uploaded files deleted (DELETE_AFTER_UPLOAD)
-      - ${MAKEMKV_OUTPUT_DIR:-./makemkv-output}:/makemkv-output
-      # Folder where the WEB-DL episodes arrive (set SERIES_DIR in .env), apart from the one above.
-      # Writable: uploaded files deleted (DELETE_AFTER_UPLOAD)
-      - ${SERIES_DIR:-./series}:/series
-      # Downloads with the discs to rip (ISO, BDMV, VIDEO_TS) and RAR archives, read only...
-      - ${DOWNLOADS_DIR:-./downloads}:/downloads:ro
-      # ...but for Wayfinderr's own folder in them: a RAR archive is unpacked there when the
-      # downloads disk has more free space than the watch folder's (without this line, only
-      # next to the watch folder)
-      - ${DOWNLOADS_DIR:-./downloads}/.wayfinderr:/downloads/.wayfinderr
-      # The folder where the films released locally seed (the release folder of the download
-      # client on this machine), read only: Wayfinderr never writes or deletes there
-      - ${SEEDING_DIR:-./seeding}:/seeding:ro
+      # One folder for everything, the same in the three containers: moving a file from one of its
+      # folders to another is then immediate, never a copy
+      - ${DATA_DIR:?Set DATA_DIR in .env, the folder that holds all the others (docs/en/installation.md, One folder for everything)}:/data
       - wayfinderr-data:/app/data
     restart: unless-stopped
     networks:
@@ -135,10 +119,11 @@ services:
       - MAKEMKV_KEY=${MAKEMKV_KEY:-BETA}
       - WAYFINDERR_RUNNER=${WAYFINDERR_RUNNER:-1}
       - WAYFINDERR_CACHE_MB=${WAYFINDERR_CACHE_MB:-1024}
+      - WAYFINDERR_WORK_DIR=/data/.wayfinderr
+      - WAYFINDERR_SOURCE_DIR=/data
     volumes:
       - makemkv-config:/config
-      - ${MAKEMKV_OUTPUT_DIR:-./makemkv-output}:/output
-      - ${DOWNLOADS_DIR:-./downloads}:/storage:ro
+      - ${DATA_DIR}:/data
     # devices:
     #   - /dev/sr0:/dev/sr0
     #   - /dev/sg0:/dev/sg0
@@ -157,16 +142,11 @@ services:
     hostname: dyadrr
     # A running job is cancelled cleanly on docker stop
     stop_grace_period: 30s
+    environment:
+      # Needs Dyadrr 0.44.0 or later
+      - DYADRR_JOBS_DIR=/data/.wayfinderr/dyadrr/jobs
     volumes:
-      # The watch folder, writable: the jobs (.wayfinderr/dyadrr/jobs), the files to merge,
-      # the merged film and Dyadrr's temporary files (on the same disk as the merged film)
-      - ${MAKEMKV_OUTPUT_DIR:-./makemkv-output}:/data/watch
-      # The downloads, read only: an .mkv there can be merged too
-      - ${DOWNLOADS_DIR:-./downloads}:/data/downloads:ro
-      # The series, writable: the two versions of an episode become one with Dolby Vision 8.1 there
-      - ${SERIES_DIR:-./series}:/data/series
-      # The films released locally, read only: merged where they seed
-      - ${SEEDING_DIR:-./seeding}:/data/seeding:ro
+      - ${DATA_DIR}:/data
     restart: unless-stopped
     networks:
       - wayfinderr

@@ -1,7 +1,8 @@
-import { copyFile, mkdir, readFile, stat, writeFile } from 'fs/promises';
+import { readFile, stat } from 'fs/promises';
 import path from 'path';
 import { DyadrrEvent, parseLog } from '../merge/jobs.js';
 import { dayOf, LevelName, LogEntry, SOURCE_DIRS } from './store.js';
+import { copyFile, mkdir, writeFile } from '../localFiles.js';
 
 /**
  * The log of a Dyadrr job (`<id>.log`: its `--progress json` events), kept in the

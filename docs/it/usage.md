@@ -257,7 +257,7 @@ Ogni scheda di server mostra lo spazio libero e dove è stato letto (l'API, o vi
 
 Per i film scaricati come dischi: ogni `.iso`, cartella Blu-ray (`BDMV`) o cartella DVD (`VIDEO_TS`) che finisce di scaricare diventa un MKV e viene caricata.
 
-1. In `.env`: `RIP_ENABLED=true`, `DOWNLOADS_DIR` (la cartella di download del client torrent), `TMDB_API_KEY` (chiave API o token di accesso in lettura di [themoviedb.org](https://www.themoviedb.org/settings/api)) e `MAKEMKV_KEY` (la tua chiave di registrazione, o `BETA`).
+1. In `.env`: `RIP_ENABLED=true`, `TMDB_API_KEY` (chiave API o token di accesso in lettura di [themoviedb.org](https://www.themoviedb.org/settings/api)) e `MAKEMKV_KEY` (la tua chiave di registrazione, o `BETA`).
 2. Avvia anche il servizio MakeMKV: `docker compose --profile makemkv up -d`. La sua immagine, `wayfinderr-makemkv`, è [jlesage/makemkv](https://github.com/jlesage/docker-makemkv) (interfaccia web sulla porta 5800) più un runner che esegue i rip chiesti da Wayfinderr.
 
 Per ogni disco Wayfinderr:
@@ -285,7 +285,7 @@ Se il client torrent tiene i download in corso in una cartella dentro i download
 
 Per non fare il rip di alcuni dischi (serie TV, dischi di extra...), aggiungi regole in **Impostazioni** → *Rip*: un disco il cui percorso nei download contiene una di queste (`Serie TV/`, `S0*E`; `*` vale per qualsiasi testo, maiuscole e minuscole sono uguali) compare come saltato. Il dialogo mostra quali dischi prende ogni regola. Una regola nuova salta anche i dischi non ancora passati al rip; toglierla rimette in coda i dischi che aveva saltato.
 
-I rip girano uno alla volta nel container di MakeMKV; Wayfinderr scambia con lui solo piccoli file di lavoro in `<cartella osservata>/.wayfinderr`. Imposta `USER_ID`/`GROUP_ID` del container di MakeMKV sul proprietario della cartella osservata: all'avvio prende la proprietà di `/output` se non riesce a scriverci.
+I rip girano uno alla volta nel container di MakeMKV; Wayfinderr scambia con lui solo piccoli file di lavoro in `.wayfinderr`, nella cartella di `DATA_DIR`. Imposta `USER_ID`/`GROUP_ID` del container di MakeMKV sul proprietario di quella cartella.
 
 ### Archivi RAR
 
@@ -381,7 +381,7 @@ Quello che dice il nome del file (`…Extended.Cut…`, `…Directors.Cut…`) v
 Con spazio su questa macchina, un file si può pubblicare dal client qBittorrent di qui invece di caricarlo su un server: la stessa rinomina e lo stesso comando del tracker che su un server (la scheda **Tracker**), lanciati via SSH sulla macchina dove gira qBittorrent.
 
 1. Su quella macchina: un accesso SSH, `tmux`, e il comando di upload del tracker impostato per fare il seeding in questo qBittorrent. Il comando passa a qBittorrent la cartella del file come la vede lui, quindi qBittorrent deve vedere la cartella di pubblicazione allo stesso percorso: con qBittorrent in Docker, montala anche lì (per esempio `- /mnt/data/downloads/releases:/mnt/data/downloads/releases`); se l'uploader può mettere tutte le pubblicazioni in una cartella fissa (`SHARED_QBIT_PATH` negli uploader in stile Unit3Dup), spegnilo (`no_path`)
-2. **Client** → modifica il client → **Pubblicazione locale** acceso: host SSH (da Docker, l'indirizzo dell'host sulla rete Docker) e accesso, la **cartella osservata** come la vede quella macchina (per esempio `/mnt/data/extracted-mkv` per la `/makemkv-output` di un container), la **cartella delle serie** se vuoi pubblicare lì anche gli episodi del Piano, la **cartella di pubblicazione** (per esempio `/mnt/data/downloads/releases`, una cartella che vede anche qBittorrent), il tag della release e il comando del tracker (per esempio `uploader -u {path}`). La cartella osservata e quella di pubblicazione devono stare sullo stesso disco: il file si sposta, non si copia
+2. **Client** → modifica il client → **Pubblicazione locale** acceso: host SSH (da Docker, l'indirizzo dell'host sulla rete Docker) e accesso, la **cartella osservata** come la vede quella macchina (per esempio `/mnt/data/rip` per la `/data/rip` di un container), la **cartella delle serie** se vuoi pubblicare lì anche gli episodi del Piano, la **cartella di pubblicazione** (per esempio `/mnt/data/downloads/releases`, una cartella che vede anche qBittorrent), il tag della release e il comando del tracker (per esempio `uploader -u {path}`). La cartella osservata e quella di pubblicazione devono stare sullo stesso disco: il file si sposta, non si copia
 3. **Prova il collegamento** controlla anche l'accesso SSH, le due cartelle, tmux e il comando
 
 Poi **Pubblica in locale…** compare nel menu di un caricamento che non è ancora su un server (in coda, in caricamento, fallito, saltato o fermato) e nella sua scheda **Tracker**: il caricamento si ferma, il file si sposta in `<cartella di pubblicazione>/<nome>/<nome>.mkv` su quella macchina e il comando del tracker lo carica e ne fa il seeding lì. Il caricamento conta allora come completato (sul client, "qBittorrent (local)"), e il suo torrent d'origine si pulisce come dopo un caricamento (per un file unito, i torrent d'origine dei suoi due file). Il torrent di una pubblicazione, locale o su un server, resta in seeding per sempre: la pulizia dei torrent non lo prende mai per un torrent d'origine e non lo toglie mai, neanche a mano. Per unire più tardi un film pubblicato in locale (arriva un video migliore), monta la cartella di pubblicazione con `SEEDING_DIR`.
@@ -424,7 +424,7 @@ Un file tenuto non viene mai caricato, cancellato, pubblicato in locale, pulito 
 
 ![Coppia di due file: i nomi che ricevono](../img/screenshot/it/merge-pair-dark.png)
 
-C'è anche un film **pubblicato in locale**, con l'etichetta *seeding*, quando la sua cartella di pubblicazione è montata (`SEEDING_DIR`, [Configurazione](configuration.md#docker-compose)): Dyadrr lo legge dove è in seeding, in sola lettura. Non viene mai spostato né cancellato, il suo caricamento resta completato dopo il merge, e il suo torrent continua il seeding. Dyadrr dice quale dei due è il video migliore e quale il file italiano (la card e il report li segnano: **Video** con l'icona dello schermo su azzurro, **Italiano** con la bandiera italiana su grigio), e fa la sua analisi nel suo container: misura come l'italiano si allinea al video lungo tutto il film, senza scrivere niente. La pagina la segue dal vivo, poi mostra cosa ha trovato: lo spostamento, quanto del film hanno in comune i due file, dove va l'audio italiano, le tracce italiane, gli avvisi, e le scelte ancora da fare con cosa farebbe ogni valore; oppure perché la coppia è stata rifiutata (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), con il report completo di Dyadrr a un clic. Su una coppia che Dyadrr non sta elaborando (pronta, rifiutata, fallita o fermata), ogni suo file tenuto ha la sua riga in fondo alla scheda, con quello che potrebbe fare nella lista: **Pair with another…**, **Carica così com'è**, **Cancella il file…**. In **In coppia…**, un file già in coppia con il primo è segnato: *Rifiutata* con il codice di Dyadrr (e in fondo alla lista), o lo stato della coppia. Sceglierlo non mette in coppia due volte gli stessi file: la loro coppia si analizza di nuovo (**Analizza di nuovo**), con la lingua originale scritta a mano, o quella che aveva. La lingua originale (la sincronia si misura su di lei quando ce l'hanno tutti e due i file, altrimenti sull'inglese) arriva dal rip o da TMDB, o si scrive a mano. Un file in analisi non si può caricare né cancellare finché l'analisi non finisce o non si ferma.
+C'è anche un film **pubblicato in locale**, con l'etichetta *seeding*, quando la sua cartella di pubblicazione è quella **Seeding** ([Cartelle](#cartelle)): Dyadrr lo legge dove è in seeding, in sola lettura. Non viene mai spostato né cancellato, il suo caricamento resta completato dopo il merge, e il suo torrent continua il seeding. Dyadrr dice quale dei due è il video migliore e quale il file italiano (la card e il report li segnano: **Video** con l'icona dello schermo su azzurro, **Italiano** con la bandiera italiana su grigio), e fa la sua analisi nel suo container: misura come l'italiano si allinea al video lungo tutto il film, senza scrivere niente. La pagina la segue dal vivo, poi mostra cosa ha trovato: lo spostamento, quanto del film hanno in comune i due file, dove va l'audio italiano, le tracce italiane, gli avvisi, e le scelte ancora da fare con cosa farebbe ogni valore; oppure perché la coppia è stata rifiutata (`CHECKPOINT_CONTRADICTION`, `LOW_COVERAGE`...), con il report completo di Dyadrr a un clic. Su una coppia che Dyadrr non sta elaborando (pronta, rifiutata, fallita o fermata), ogni suo file tenuto ha la sua riga in fondo alla scheda, con quello che potrebbe fare nella lista: **Pair with another…**, **Carica così com'è**, **Cancella il file…**. In **In coppia…**, un file già in coppia con il primo è segnato: *Rifiutata* con il codice di Dyadrr (e in fondo alla lista), o lo stato della coppia. Sceglierlo non mette in coppia due volte gli stessi file: la loro coppia si analizza di nuovo (**Analizza di nuovo**), con la lingua originale scritta a mano, o quella che aveva. La lingua originale (la sincronia si misura su di lei quando ce l'hanno tutti e due i file, altrimenti sull'inglese) arriva dal rip o da TMDB, o si scrive a mano. Un file in analisi non si può caricare né cancellare finché l'analisi non finisce o non si ferma.
 
 **In parole semplici.** Da Dyadrr 0.39.0 un rifiuto e ogni avviso hanno una frase che dice cosa vuol dire per il film, nella lingua dell'interfaccia: *Tra 0:41:10 e 0:43:20 il file italiano ha 1 min in più: da lì lo stesso fotogramma vi arriva 1 min più tardi. Probabilmente un'altra edizione (una scena più lunga o aggiunta).* Quando c'è qualcosa da fare segue un consiglio (la lampadina), come segnare dove iniziano i titoli di coda o cercare la stessa edizione. Il codice e il messaggio tecnico di Dyadrr restano in **Dettaglio tecnico**, che si apre sotto la frase. Una coppia che si può unire ha un riepilogo in cima al risultato: *Stesso montaggio: l'italiano va spostato di 1,5 s più avanti; in comune il 97% del film, 30 punti su 30 confermano.* Con un Dyadrr più vecchio la scheda mostra codice e messaggio come prima.
 
@@ -469,7 +469,7 @@ Una coppia passa da sola alla sua scheda quando cambia stato (*Analizza di nuovo
 
 ![Analizza e unisci di nuovo: la conferma](../img/screenshot/it/merge-again-dark.png) La scheda è nell'indirizzo (`/merge?tab=refused`, `/merge?tab=merged`), e **← Merge** nella pagina di una coppia torna alla scheda della coppia.
 
-Il servizio `dyadrr` monta la cartella osservata scrivibile come `/data/watch` (i file dei lavori in `<cartella osservata>/.wayfinderr/dyadrr/jobs`, il film unito e i file temporanei di Dyadrr), i download in sola lettura come `/data/downloads` e la cartella di pubblicazione delle pubblicazioni locali in sola lettura come `/data/seeding`. Tiene il nome host fisso `dyadrr`: Dyadrr riconosce i suoi file temporanei dal nome host, quindi quelli lasciati da un lavoro fermato di colpo si tolgono al lavoro successivo solo se il nome resta lo stesso. Un solo container di Dyadrr per cartella osservata.
+Il servizio `dyadrr` monta la stessa `/data` del backend: i file dei lavori stanno in `/data/.wayfinderr/dyadrr/jobs`, i due film si leggono dove sono, quello unito e i file temporanei di Dyadrr si scrivono nella cartella osservata. Tiene il nome host fisso `dyadrr`: Dyadrr riconosce i suoi file temporanei dal nome host, quindi quelli lasciati da un lavoro fermato di colpo si tolgono al lavoro successivo solo se il nome resta lo stesso. Un solo container di Dyadrr per `DATA_DIR`.
 
 ![Merge: la scheda Active](../img/screenshot/it/merge-dark.png)
 
@@ -657,7 +657,7 @@ Alcuni file uniti hanno un avviso da guardare: un Dolby Vision che ha solo la lu
 
 ### Le serie nel Piano
 
-La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi da WEB-DL, un episodio alla volta o una stagione alla volta. I file arrivano da soli, da un tuo programma, in una cartella separata (`SERIES_DIR`, [Configurazione](configuration.md#docker-compose)); Wayfinderr li riconosce dal nome, li rinomina e li manda.
+La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi da WEB-DL, un episodio alla volta o una stagione alla volta. I file arrivano da soli, da un tuo programma, in una cartella separata (**Episodi WEB-DL**, [Cartelle](#cartelle)); Wayfinderr li riconosce dal nome, li rinomina e li manda.
 
 ![Le serie del Piano: una serie trovata nella cartella, gli episodi delle stagioni e un pack che ne aspetta due](../img/screenshot/it/publish-plan-series-dark.png)
 
@@ -760,15 +760,36 @@ Se il [Webhook del Piano](#webhook-del-piano) chiama già ListO, svuota il suo i
 
 ## Impostazioni
 
-**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi; **Compose** ([qui sotto](#variabili-del-compose)) per gli amministratori. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
+**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi; **Cartelle** e **Compose** ([qui sotto](#cartelle)) per gli amministratori. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
 
 ![La pagina Impostazioni, sulla scheda Rip](../img/screenshot/it/settings-rips-dark.png)
+
+### Cartelle
+
+**Impostazioni** → *Cartelle* (amministratori) dice dove si trova ogni cartella, dentro quella montata come `/data` (`DATA_DIR`, [Configurazione](configuration.md#docker-compose)):
+
+| Cartella | Predefinita | Cosa contiene |
+|---|---|---|
+| **Download** | `downloads` | I full disc e gli archivi RAR, dal client torrent |
+| **Rip** | `rip` | La cartella osservata: gli `.mkv` fatti dai dischi, quelli uniti e i film WEB-DL |
+| **Episodi WEB-DL** | `webdl` | Gli episodi delle [serie del Piano](#le-serie-nel-piano) |
+| **Seeding** | `seeding` | I film pubblicati su questa macchina, dove sono in seeding |
+
+Devono stare sullo stesso disco, nessuna dentro un'altra. Una cartella può essere più in fondo (`media/rip`), e se manca viene creata. Cambiare una cartella non sposta i file: prima rinominala sul disco, poi qui. I caricamenti, i rip e le coppie la seguono; un file rimasto nella cartella di prima resta lì e si legge da lì. Non si cambia niente mentre è in corso un rip, un merge o un caricamento. Con un'altra cartella dei download, i dischi che ci sono già si elencano ma non si rippano, come la prima volta.
+
+Nei download e nella cartella di seeding Wayfinderr non scrive, non sposta e non cancella mai niente.
+
+Il client di download di una [pubblicazione locale](#pubblicazione-locale) ha i suoi percorsi, come li vede la sua macchina: se rinomini la cartella osservata o quella delle serie, cambiali anche lì.
+
+Con un compose di prima della 0.93.0, che monta ogni cartella per conto suo, la pagina le mostra soltanto. Dopo il passaggio a `DATA_DIR` chiede di confermarle, e fino ad allora è tutto fermo ([Installazione](installation.md#una-cartella-per-tutto)).
+
+![Le cartelle, dentro quella montata per tutto](../img/screenshot/it/settings-folders-dark.png)
 
 ### Variabili del compose
 
 **Impostazioni** → *Compose* (amministratori) elenca le variabili che si impostano solo nel `.env` o nel compose ([Configurazione](configuration.md#backend)), con il valore in uso. Accanto a ognuna c'è *Dal compose* o *Predefinita*: una variabile a cui il compose dà il valore predefinito conta come *Predefinita*. Se un valore non si capisce (`RIP_ENABLED=True`: solo `true` accende), la riga lo dice e mostra quello in uso.
 
-È in sola lettura: le variabili si cambiano nel `.env`, poi si ricrea il backend (`docker compose up -d`). Le cartelle sono quelle dentro il container. Chiavi e codici non si vedono mai, solo se sono impostati. Le variabili che si possono impostare anche dall'interfaccia sono nella loro scheda, o in **Accesso**.
+È in sola lettura: le variabili si cambiano nel `.env`, poi si ricrea il backend (`docker compose up -d`). Chiavi e codici non si vedono mai, solo se sono impostati. Le variabili che si possono impostare anche dall'interfaccia sono nella loro scheda, o in **Accesso**.
 
 ![Le variabili del compose, con il valore e da dove viene](../img/screenshot/it/settings-compose-dark.png)
 

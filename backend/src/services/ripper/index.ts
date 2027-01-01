@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { access, mkdir, rename, rm, stat, statfs } from 'fs/promises';
+import { access, stat, statfs } from 'fs/promises';
 import path from 'path';
 import { Rip, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
@@ -44,6 +44,7 @@ import { otherAudioLanguages, pickMainTitle } from './titlePicker.js';
 import { hasLanguage } from './makemkv.js';
 import { mergeActive } from '../merge/index.js';
 import { getMovie, matchMovie, TmdbMovie, tmdbConfigured } from './tmdb.js';
+import { mkdir, rename, rm } from '../localFiles.js';
 
 /**
  * Automatic ripping. Every film disc that appears in the downloads folder goes
@@ -277,6 +278,21 @@ class Ripper extends EventEmitter {
     const run = this.lock.then(fn);
     this.lock = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * The folders change (issue #284) while nothing else is done to the rips. With other downloads,
+   * the discs already there are only listed, as the first time: they are not all ripped.
+   */
+  async whileStill(change: () => Promise<void>): Promise<void> {
+    await this.exclusive(async () => {
+      const before = config.RIP.SOURCE_DIR;
+      await change();
+      if (config.RIP.SOURCE_DIR === before) return;
+      this.lastDiscover = 0;
+      for (const rip of await db.getRips()) if (await exists(path.join(config.RIP.SOURCE_DIR, rip.sourcePath))) return;
+      await db.deleteSettings([INITIALIZED_KEY, ARCHIVES_KEY]);
+    });
   }
 
   start() {

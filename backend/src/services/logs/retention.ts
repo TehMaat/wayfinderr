@@ -1,6 +1,7 @@
-import { readdir, rm, stat } from 'fs/promises';
+import { readdir, stat } from 'fs/promises';
 import path from 'path';
 import { DAY, LOG_SOURCES, LogSource, SOURCE_DIRS } from './store.js';
+import { rm } from '../localFiles.js';
 
 /** A day of one source: a file (.jsonl) or, for the job logs, a folder. */
 export interface LogDay {

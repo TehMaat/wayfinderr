@@ -246,6 +246,21 @@ bash <(wget -qO- https://scripts.ultra.cc/util-v2/Ultra-API/main.sh)
 itself, at most once every 15 minutes per server. If the restart works but the API stays
 unreachable, check the endpoint and the token.
 
+## Folders
+
+### "Nothing runs until the folders are confirmed"
+
+The compose now mounts one folder (`DATA_DIR`) and Wayfinderr had files from before. Open **Settings** →
+*Folders*, say where each folder is and confirm ([Installation](installation.md#one-folder-for-everything)).
+
+### A folder is refused
+
+- *must be apart*: no folder can be another one, or be inside it: its files would be taken twice.
+- *is on another disk*: a folder mounted inside `DATA_DIR` from another disk (or a btrfs or ZFS volume of
+  its own) cannot be used: moving a file there would be a copy.
+- *cannot be created*, *cannot be written*: check the owner and the permissions on the host.
+- *… is running: change the folders once it is done*: nothing changes under a rip, a merge or an upload.
+
 ## Uploads
 
 ### A file is not picked up
@@ -254,9 +269,9 @@ unreachable, check the endpoint and the token.
   stable for 30 seconds: MakeMKV may still be writing it.
 - Docker Desktop (Windows/macOS) and network shares do not forward file events: set
   `WATCH_USE_POLLING=true`. The rescan every 30 seconds picks files up anyway, within a minute or two.
-- Check that the folder in `MAKEMKV_OUTPUT_DIR` is the one MakeMKV writes to:
+- Check in **Settings** → *Folders* that the **Rips** folder is the one the files arrive in:
   ```bash
-  docker compose exec wayfinderr-backend ls -la /makemkv-output/
+  docker compose exec wayfinderr-backend ls -la /data/rip/
   ```
 
 ### Skipped: "No Italian audio or subtitles"
@@ -264,7 +279,7 @@ unreachable, check the endpoint and the token.
 The server's media policy skips files without Italian. Check the tracks:
 
 ```bash
-docker compose exec wayfinderr-backend ffprobe -v error -show_entries stream=codec_type:stream_tags=language "/makemkv-output/<file>.mkv"
+docker compose exec wayfinderr-backend ffprobe -v error -show_entries stream=codec_type:stream_tags=language "/data/rip/<file>.mkv"
 ```
 
 If Italian is missing the skip is right. To upload such files anyway, set the server's **Media
@@ -339,8 +354,9 @@ says `Languages of N tracks taken from the playlist`.
 
 ### The MakeMKV container cannot write the watch folder
 
-Set its `USER_ID`/`GROUP_ID` to the owner of the watch folder: at start it takes ownership of
-`/output` if it cannot write there.
+Set its `USER_ID`/`GROUP_ID` to the owner of `DATA_DIR`. The automatic rips are written in
+`/data/.wayfinderr` and moved by the backend; a rip started by hand in its GUI needs `/data/rip` as the
+output folder.
 
 ## Torrent cleanup and release
 
@@ -354,14 +370,14 @@ Set its `USER_ID`/`GROUP_ID` to the owner of the watch folder: at start it takes
   (on a server or locally) seeds for good. The upload says *seeds the release of …: it is never
   removed*; remove it from qBittorrent yourself if you mean to.
 - **"mount its release folder (LOCAL_RELEASE_DIR) to pair it"**, or a film released locally missing
-  from **Pair…**: set `SEEDING_DIR` in `.env` to the client's release folder on this machine (the
-  same disk as the watch folder) and recreate the backend and `dyadrr` containers. If it is set, the
+  from **Pair…**: choose the client's release folder on this machine as **Seeding** in **Settings** →
+  *Folders* (without `DATA_DIR`: `SEEDING_DIR` in `.env`, then recreate the containers). If it is set, the
   file seeding there must have the size of the uploaded one: a file changed or moved by hand is
   not taken. The backend log says which (`docker logs wayfinderr-backend`, or **Logs**, source
   *backend*): at start, `Release folder /seeding: N entries, X of Y films released locally found
   there`, or why the folder cannot be read; then one line per film left out, `Released locally, not
   offered for a merge: <file>: <reason>` with the path it looked at:
-  - `NOT_MOUNTED`: `LOCAL_RELEASE_DIR` is not set in the backend;
+  - `NOT_MOUNTED`: neither `DATA_DIR` nor `LOCAL_RELEASE_DIR` is set in the backend;
   - `NO_REMOTE_PATH`: Wayfinderr does not know where the release moved the file;
   - `NOT_FOUND`: no file at `<release folder>/<name>/<name>.mkv` (moved or renamed after the release,
     or the client's release folder is not the one mounted);
@@ -485,7 +501,7 @@ Your uploads are read from the tracker every hour, and with the refresh button o
 
 Under **Plan** → *Series*:
 
-- "No episode arrives": the folder is not there, is not set or is inside the watch folder (or the other way round). Set `SERIES_DIR` in `.env` to a folder of its own and start the containers again (`docker compose up -d`).
+- "No episode arrives": the folder is not there, is not set or is inside the watch folder (or the other way round). Choose a folder of its own in **Settings** → *Folders* (without `DATA_DIR`: `SERIES_DIR` in `.env`, then `docker compose up -d`).
 - Under **Names not understood**: the name does not follow the template. Try it in **Settings** → *Series*; the files are read again on **Save**.
 - Not even there: on Windows, macOS or a network share set `WATCH_USE_POLLING=true`. An ignored series is named at the bottom of the page.
 
@@ -510,7 +526,8 @@ The pack is on the server with its name, but nothing uploaded it to the tracker:
 - "Waits for its other version": only one of the two is in the folder, or both are the same kind (two HDR10, for example). The square of the episode says which one is missing. **Go on without DV 8.1** sends it as it is.
 - "Dyadrr 0.42.0 or later is needed": `docker compose pull dyadrr && docker compose --profile merge up -d`, then **Try joining again**.
 - It stays at "waits for Dyadrr": the `dyadrr` container is not running, or it is at work on something else (one job at a time).
-- Dyadrr does not find an episode: its container needs the folder of the series (`SERIES_DIR`, on `/data/series`), in the compose since 0.91.0. Update your `docker-compose.yml` and start the containers again.
+- Dyadrr does not find an episode: its container needs the same `DATA_DIR` as the backend (with a compose from before 0.93.0: the folder of the series, `SERIES_DIR`, on `/data/series`). Update your `docker-compose.yml` and start the containers again.
+- "The dyadrr container is not running, or is older than 0.44.0": with `DATA_DIR` an older Dyadrr stops at start (`/data/watch is missing`). Update its image.
 - "The scene changes of the two videos do not match", "The two videos do not have the same frames all along": the services gave two different edits. It cannot be joined without risking a Dolby Vision on the wrong scenes.
 
 ### An episode asks for its name

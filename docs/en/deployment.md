@@ -151,14 +151,14 @@ services:
       - NODE_ENV=production
       - PORT=3001
       - DATABASE_URL=file:/app/data/wayfinderr.db
-      - WATCH_DIR=/makemkv-output
+      - DATA_DIR=/data
       - WATCH_USE_POLLING=${WATCH_USE_POLLING:-false}
       - MAX_CONCURRENT_UPLOADS=${MAX_CONCURRENT_UPLOADS:-2}
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - LOG_RETENTION_DAYS=${LOG_RETENTION_DAYS:-30}
       - LOG_MAX_SIZE_MB=${LOG_MAX_SIZE_MB:-500}
     volumes:
-      - ${MAKEMKV_OUTPUT_DIR:-./makemkv-output}:/makemkv-output:ro
+      - ${DATA_DIR:-./data}:/data
       - wayfinderr-data:/app/data
     restart: unless-stopped
     networks:
@@ -189,9 +189,11 @@ networks:
 
 The fixed addresses must be free and inside the network's subnet (`docker network inspect pangolin`).
 
-For automatic ripping add, besides the `.env` settings in the README: the downloads folder read-only in the backend (`- /path/to/downloads:/downloads:ro`, with `RIP_ENABLED=true` and `TMDB_API_KEY`) plus its `.wayfinderr` folder writable (`- /path/to/downloads/.wayfinderr:/downloads/.wayfinderr`, so RAR archives can be unpacked on the downloads disk too), the watch folder writable in the backend (no `:ro`), and the `makemkv` service with the `ghcr.io/tehmaat/wayfinderr-makemkv` image, the same downloads folder as `/storage:ro`, the watch folder as `/output` and `MAKEMKV_KEY`. MakeMKV needs no address the backend knows: they only share the watch folder.
+`DATA_DIR` in `.env` is the host folder that holds the downloads, the rips, the WEB-DL episodes and the films being seeded; **Settings** → *Folders* says which is which ([User guide](usage.md#folders)).
 
-To merge rips with Dyadrr add `MERGE_ENABLED=true` to the backend and the `dyadrr` service with the `ghcr.io/tehmaat/dyadrr` image, `hostname: dyadrr`, `stop_grace_period: 30s`, the watch folder writable as `/data/watch`, the downloads folder as `/data/downloads:ro` and, with a local release, its release folder as `/data/seeding:ro` (mounted in the backend too, as `/seeding:ro` with `LOCAL_RELEASE_DIR=/seeding`; see `docker-compose.yml`). Like MakeMKV, it only shares the watch folder with the backend.
+For automatic ripping add `RIP_ENABLED=true` and `TMDB_API_KEY` to the backend, and the `makemkv` service with the `ghcr.io/tehmaat/wayfinderr-makemkv` image, the same `${DATA_DIR:-./data}:/data` volume, `WAYFINDERR_WORK_DIR=/data/.wayfinderr`, `WAYFINDERR_SOURCE_DIR=/data` and `MAKEMKV_KEY`. MakeMKV needs no address the backend knows: they only share `/data`.
+
+To merge rips with Dyadrr add `MERGE_ENABLED=true` to the backend and the `dyadrr` service with the `ghcr.io/tehmaat/dyadrr` image (0.44.0 or later), `hostname: dyadrr`, `stop_grace_period: 30s`, the same volume and `DYADRR_JOBS_DIR=/data/.wayfinderr/dyadrr/jobs` (see `docker-compose.yml`). Like MakeMKV, it only shares `/data` with the backend.
 
 Create the account before the resource is public: take the setup code from `docker logs wayfinderr-backend` and open the app from the Docker host, e.g. through an SSH tunnel (`ssh -L 3000:172.18.0.111:3000 <docker-host>`, then http://localhost:3000), or keep Pangolin's own authentication on the resource until it is done.
 

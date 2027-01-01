@@ -26,7 +26,7 @@ import uploadRoutes from './routes/uploads.js';
 import spaceRoutes from './routes/space.js';
 import ripRoutes from './routes/rips.js';
 import { ripper } from './services/ripper/index.js';
-import systemRoutes from './routes/system.js';
+import systemRoutes, { setFolderSwap } from './routes/system.js';
 import clientRoutes from './routes/clients.js';
 import releaseRoutes from './routes/release.js';
 import mergeRoutes from './routes/merge.js';
@@ -52,6 +52,7 @@ import { HOLD_ALL_MESSAGE, manualHolds, RIP_MESSAGE } from './services/merge/man
 import { mergePlans } from './services/merge/plans.js';
 import { fileLabel } from './services/merge/inputNames.js';
 import { logSeedingState } from './services/seeding.js';
+import { folders, FoldersError } from './services/folders.js';
 
 // Prisma returns BigInt for sizes: serialize them as strings in JSON responses
 (BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function () {
@@ -94,6 +95,12 @@ app.use((req, res, next) => (IMPORT_PATHS.includes(req.path) ? next() : jsonBody
 // Routes: everything under /api needs a login, except /api/auth itself
 app.use('/api/auth', authRoutes);
 app.use('/api', requireAuth);
+// The folders still to be confirmed (issue #284): nothing that reads or writes a film starts from the pages
+const WITHOUT_FOLDERS = /^\/(users|access|system|servers|clients|logs)(\/|$)/;
+app.use('/api', (req, res, next) => {
+  if (!folders.pending || req.method === 'GET' || WITHOUT_FOLDERS.test(req.path)) return next();
+  res.status(409).json({ error: 'Choose the folders first (Settings, Folders)' });
+});
 app.use('/api/users', userRoutes);
 app.use('/api/access', accessRoutes);
 app.use('/api/servers', serverRoutes);
@@ -676,6 +683,65 @@ const shutdown = async (signal: string) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
+/** Everything that reads or writes the films: at the start, or once the folders are confirmed (issue #284). */
+const startWork = async () => {
+  // Files still being read when the backend stopped: checked for a merge before they resume
+  // (an episode goes where its series says, never through a merge)
+  await seriesService.resumePending();
+  for (const upload of await db.getUploadsByStatus('PENDING')) {
+    if (!upload.mediaInfo) continue;
+    if (await mergePairs.isMergeOutput(upload.filepath)) await mergePairs.holdMergedFile(upload.id);
+    else if (!(await webFilmArrived(upload.id, JSON.parse(upload.mediaInfo) as MediaInfo))) await holdForMerge(upload.id);
+  }
+
+  // Held files ripped again whose new file came while the backend was down (issue #184)
+  await resumeRippedAgain().catch((error) => logger.error({ error }, 'Failed to take back the files ripped again'));
+
+  // Resume uploads left unfinished by a previous run
+  await jobQueue.resumePending();
+  await torrentCleanup.resumePending();
+  await releaseManager.resumePending();
+
+  // Start file watcher
+  fileWatcher.start();
+
+  // Rip film discs from the downloads folder (RIP_ENABLED)
+  ripper.start();
+
+  // Follow the Dyadrr jobs of the merge pairs (also when merging was turned off since)
+  mergePairs.start();
+  doviJoins.start();
+  // Merging on: whether the films released locally are found where they seed
+  if (mergeActive()) await logSeedingState().catch((error) => logger.error({ error }, 'Release folder check failed'));
+
+  // The publishing module (PUBLISH_ENABLED): the check of the missing films, in its worker thread
+  await publish.start().catch((error) => logger.error({ error }, 'Publishing module failed to start'));
+  // and the release plan, whose downloads are read from the clients
+  if (publish.enabled()) {
+    planService.start();
+    // The lists on ListO follow the plan (issue #234)
+    for (const [from, event] of [[planService, 'changed'], [seriesService, 'changed'], [webFilms, 'plan'], [jobQueue, 'upload-completed'], [releaseManager, 'release-updated'], [mergePairs, 'pair-updated']] as const) {
+      from.on(event, () => listo.touch());
+    }
+    listo.start();
+  }
+  // and the series: the folder their episodes arrive in
+  if (seriesWatcher) {
+    seriesWatcher.start();
+    seriesService.start();
+  } else if (publish.enabled() && seriesProblem()) logger.warn(`Series: ${seriesProblem()}`);
+};
+
+/** The folders change from the Settings page (issue #284): what watches them stops and starts again. */
+setFolderSwap(async (change) => {
+  if (folders.pending) {
+    await change();
+    return;
+  }
+  if (twinFetcher.active) throw new FoldersError('A file is being copied into the watch folder: change the folders once it is done', 409);
+  await ripper.whileStill(() => fileWatcher.restart(() => (seriesWatcher ? seriesWatcher.restart(change) : change())));
+}, startWork);
+
 // Start server
 const startServer = async () => {
   try {
@@ -685,22 +751,9 @@ const startServer = async () => {
     // Without an account everything is closed until it is created with this code
     if (!(await isConfigured())) ensureSetupCode();
 
-    // Files still being read when the backend stopped: checked for a merge before they resume
-    // (an episode goes where its series says, never through a merge)
-    await seriesService.resumePending();
-    for (const upload of await db.getUploadsByStatus('PENDING')) {
-      if (!upload.mediaInfo) continue;
-      if (await mergePairs.isMergeOutput(upload.filepath)) await mergePairs.holdMergedFile(upload.id);
-      else if (!(await webFilmArrived(upload.id, JSON.parse(upload.mediaInfo) as MediaInfo))) await holdForMerge(upload.id);
-    }
-
-    // Held files ripped again whose new file came while the backend was down (issue #184)
-    await resumeRippedAgain().catch((error) => logger.error({ error }, 'Failed to take back the files ripped again'));
-
-    // Resume uploads left unfinished by a previous run
-    await jobQueue.resumePending();
-    await torrentCleanup.resumePending();
-    await releaseManager.resumePending();
+    // Where the folders are, and the saved paths with them (issue #284)
+    await folders.load();
+    if (!folders.pending) await startWork();
 
     // Fetching the HTTPS certificate from Pangolin's host was removed (issue #105)
     if ((process.env.HTTPS_CERT_SSH_HOST || '').trim()) {
@@ -709,37 +762,8 @@ const startServer = async () => {
       );
     }
 
-    // Start file watcher
-    fileWatcher.start();
-
-    // Rip film discs from the downloads folder (RIP_ENABLED)
-    ripper.start();
-
     // Pause the torrents while a disk of this machine is low on space
     spaceGuard.start();
-
-    // Follow the Dyadrr jobs of the merge pairs (also when merging was turned off since)
-    mergePairs.start();
-    doviJoins.start();
-    // Merging on: whether the films released locally are found where they seed
-    if (mergeActive()) await logSeedingState().catch((error) => logger.error({ error }, 'Release folder check failed'));
-
-    // The publishing module (PUBLISH_ENABLED): the check of the missing films, in its worker thread
-    await publish.start().catch((error) => logger.error({ error }, 'Publishing module failed to start'));
-    // and the release plan, whose downloads are read from the clients
-    if (publish.enabled()) {
-      planService.start();
-      // The lists on ListO follow the plan (issue #234)
-      for (const [from, event] of [[planService, 'changed'], [seriesService, 'changed'], [webFilms, 'plan'], [jobQueue, 'upload-completed'], [releaseManager, 'release-updated'], [mergePairs, 'pair-updated']] as const) {
-        from.on(event, () => listo.touch());
-      }
-      listo.start();
-    }
-    // and the series: the folder their episodes arrive in
-    if (seriesWatcher) {
-      seriesWatcher.start();
-      seriesService.start();
-    } else if (publish.enabled() && seriesProblem()) logger.warn(`Series: ${seriesProblem()}`);
 
     // Start HTTP server
     httpServer.listen(config.PORT, () => {

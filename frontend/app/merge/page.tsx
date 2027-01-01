@@ -38,7 +38,9 @@ function SetupStrip({ status }: { status: MergeStatus }) {
           {t('Dyadrr runner offline')}<span className="opacity-80">
             ·{' '}
             {status.runnerLastSeen === null
-              ? t('The dyadrr container is not running')
+              ? status.singleFolder
+                ? t('The dyadrr container is not running, or is older than {version}', { version: '0.44.0' })
+                : t('The dyadrr container is not running')
               : t('Last seen {runnerLastSeen} s ago', { runnerLastSeen: status.runnerLastSeen })}
           </span>
         </Chip>

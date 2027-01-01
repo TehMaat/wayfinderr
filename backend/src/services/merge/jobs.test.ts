@@ -33,6 +33,16 @@ test('paths become relative to /data, starting with the folder name', () => {
   assert.equal(jobs.toJobPath('/downloads/.wayfinderr/Film/Film.mkv'), 'downloads/.wayfinderr/Film/Film.mkv');
 });
 
+test('one folder for everything (DATA_DIR): the paths start with the name of the folder in it', () => {
+  const jobs = new DyadrrJobs('/unused', [{ name: '', dir: '/data' }]);
+  assert.equal(jobs.toJobPath('/data/media/rip/Film (2).mkv'), 'media/rip/Film (2).mkv');
+  assert.equal(jobs.fromJobPath('/data/media/rip/Film (2).mkv'), '/data/media/rip/Film (2).mkv');
+  assert.equal(jobs.fromJobPath('merge/Film.mkv'), '/data/merge/Film.mkv');
+  assert.equal(jobs.fromJobPath('merge/../../etc/x'), null);
+  assert.throws(() => jobs.toJobPath('/data'), /Not in a folder shared/);
+  assert.throws(() => jobs.toJobPath('/database/Film.mkv'), /Not in a folder shared/);
+});
+
 test('a path outside the shared folders, or a folder itself, is refused', () => {
   const jobs = fakeJobs();
   assert.throws(() => jobs.toJobPath('/tmp/Film.mkv'), /Not in a folder shared/);

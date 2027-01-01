@@ -406,7 +406,19 @@ export interface ComposeSetting {
   ignored?: string; // what the compose says, when it was not understood
 }
 
+/** Where the folders are (issue #284): in `root` (DATA_DIR), relative to it; whole paths when root is ''. */
+export type FolderKey = 'downloads' | 'rip' | 'webdl' | 'seeding';
+export interface FoldersView {
+  root: string;
+  pending: boolean; // to be confirmed: nothing runs until then
+  folders: { key: FolderKey; value: string; default: string; exists: boolean }[];
+  available: string[]; // the folders there, to choose from
+}
+
 export const systemApi = {
+  getFolders: () => apiClient.get<FoldersView>('/api/system/folders'),
+  setFolders: (folders: Record<FolderKey, string>) =>
+    apiClient.put<FoldersView & { moved: number; left: number; unknown: number }>('/api/system/folders', folders, { timeout: 120_000 }),
   getDisks: () => apiClient.get('/api/system/disks'),
   getCompose: () => apiClient.get<ComposeSetting[]>('/api/system/compose'),
 };

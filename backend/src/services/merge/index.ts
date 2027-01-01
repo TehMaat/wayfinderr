@@ -26,6 +26,8 @@ export const mergeStatus = async () => {
     // The Dyadrr container: seconds since its runner last checked in (null: never)
     runnerAlive: enabled ? await dyadrr.alive() : false,
     runnerLastSeen: lastSeen,
+    // One folder for everything (DATA_DIR, issue #284): Dyadrr takes the jobs there from 0.44.0
+    singleFolder: config.DATA_DIR !== '',
     // Files held for a merge (also when merging was turned off since)
     held: (await db.getUploadsByStatus('HELD')).length,
   };

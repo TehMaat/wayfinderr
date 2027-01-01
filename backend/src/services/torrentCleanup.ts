@@ -13,6 +13,7 @@ import { tmdbConfigured } from './ripper/tmdb.js';
 import { filmByName } from './filmLookup.js';
 import { sourceTorrents, torrentFileName } from './sourceTorrents.js';
 import { releasedUploads, releaseOfTorrent } from './seeding.js';
+import { isWithin } from './paths.js';
 
 /**
  * Removes from qBittorrent the torrent an uploaded MKV was ripped from.
@@ -122,18 +123,22 @@ export const scoreAgainst = (
   return best;
 };
 
-/** First .mkv in the watch folder written in the last ACTIVITY_WINDOW_MS (a rip still running) */
+/** First .mkv in the watch folder, or in the work folder, written in the last ACTIVITY_WINDOW_MS (a rip still running) */
 const recentMkvActivity = async (): Promise<string | null> => {
-  try {
-    const entries = await readdir(config.WATCH_DIR, { recursive: true });
-    const now = Date.now();
-    for (const entry of entries) {
-      if (path.extname(entry).toLowerCase() !== '.mkv') continue;
-      const info = await stat(path.join(config.WATCH_DIR, entry)).catch(() => null);
-      if (info && now - info.mtimeMs < ACTIVITY_WINDOW_MS) return entry;
+  // The rips in progress are written in the work folder: in the watch folder, or next to it (DATA_DIR)
+  const dirs = isWithin(config.WATCH_DIR, config.RIP.WORK_DIR) ? [config.WATCH_DIR] : [config.WATCH_DIR, config.RIP.WORK_DIR];
+  const now = Date.now();
+  for (const dir of dirs) {
+    try {
+      const entries = await readdir(dir, { recursive: true });
+      for (const entry of entries) {
+        if (path.extname(entry).toLowerCase() !== '.mkv') continue;
+        const info = await stat(path.join(dir, entry)).catch(() => null);
+        if (info && now - info.mtimeMs < ACTIVITY_WINDOW_MS) return entry;
+      }
+    } catch (error) {
+      logger.warn({ dir, error: (error as Error).message }, 'Cannot scan the watch folder for running rips');
     }
-  } catch (error) {
-    logger.warn({ error: (error as Error).message }, 'Cannot scan the watch folder for running rips');
   }
   return null;
 };

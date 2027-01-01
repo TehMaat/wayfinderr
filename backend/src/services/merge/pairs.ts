@@ -1,6 +1,5 @@
 import { EventEmitter } from 'events';
 import { existsSync } from 'fs';
-import { mkdir, rename, rm, writeFile } from 'fs/promises';
 import path from 'path';
 import { MergePair, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
@@ -20,6 +19,7 @@ import { InputFile, InputNameTaken, orderMoves, pairLabels, planInputTargets, si
 import { MediaInfo } from '../../types/index.js';
 import { analyzedMarks, changedInputs, HandMarks, marksPending } from './marks.js';
 import { mergeTracks, parseTrackSelection, TRACKS_SINCE, TrackSelection } from './tracks.js';
+import { mkdir, rename, rm, writeFile } from '../localFiles.js';
 
 export type { HandMarks } from './marks.js';
 export { progressPercent, versionAtLeast };

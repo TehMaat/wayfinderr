@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { ServerType } from './server-types';
 import type { Explanation } from './explain';
-import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi } from './api';
+import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi, type FoldersView } from './api';
 import { publishApi, type PublishStatus } from './publish';
 import type { Join } from './series';
 import { mergeUploadList, putUpload } from './upload-list';
@@ -471,6 +471,7 @@ export interface MergeStatus {
   runnerAlive: boolean;
   runnerLastSeen: number | null; // seconds since the runner last checked in
   held: number; // files held for a merge
+  singleFolder: boolean; // one folder for everything (DATA_DIR): needs Dyadrr 0.44.0
 }
 
 // Dyadrr's choices (its docs/en/cli.md): a fixed value for every merge, or 'ask' each time;
@@ -710,6 +711,8 @@ interface AppState {
   mergeStatus: MergeStatus | null;
   // The publishing module (PUBLISH_ENABLED, issue #205): whether it is on and what its check is doing
   publishStatus: PublishStatus | null;
+  /** Administrators only (issue #284). */
+  folders: FoldersView | null;
   /** Grows each time the release plan changes on the server: the Plan page reads it again (issue #206) */
   planTick: number;
   bumpPlan: () => void;
@@ -739,6 +742,7 @@ interface AppState {
   removeMergePair: (id: string) => void;
   loadMergePlans: () => Promise<void>;
   loadMergeStatus: () => Promise<void>;
+  loadFolders: () => Promise<void>;
   loadPublishStatus: () => Promise<void>;
   setPublishStatus: (status: PublishStatus) => void;
   applyMergeProgress: (id: string, phase: string | null, progress: number | null) => void;
@@ -769,6 +773,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mergePlans: [],
   mergeStatus: null,
   publishStatus: null,
+  folders: null,
   planTick: 0,
   seriesTick: 0,
 
@@ -853,6 +858,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().loadMergePairs(),
       get().loadMergePlans(),
       get().loadMergeStatus(),
+      get().loadFolders(),
       get().loadPublishStatus(),
       get().loadDisks(),
       get().loadClients(),
@@ -966,6 +972,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ mergeStatus: data.status });
     } catch {
       // Unknown: the hold actions stay hidden
+    }
+  },
+
+  loadFolders: async () => {
+    try {
+      const { data } = await systemApi.getFolders();
+      set({ folders: data });
+    } catch {
+      // Not an administrator, or unknown: no notice
     }
   },
 

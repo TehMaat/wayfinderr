@@ -8,13 +8,14 @@
  */
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
-import { stat, unlink } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { PrismaClient, PublishDoviJoin } from '@prisma/client';
 import logger from '../../config/logger.js';
 import { currentProgress, DyadrrJobs, DyadrrReport, jobOutcome, progressPercent, versionAtLeast } from '../../services/merge/jobs.js';
 import type { MediaInfo } from '../../types/index.js';
 import { PlanError } from './plan.js';
+import { unlink } from '../../services/localFiles.js';
 
 const POLL_MS = 2000;
 /** A file Dyadrr finds just changed (INPUT_BUSY) is sent again after this long, so many times. */

@@ -63,15 +63,15 @@ Altre nella [Guida all'uso](docs/it/usage.md).
 
 ## Avvio rapido
 
-1. Scarica il Compose e imposta la cartella osservata:
+1. Scarica il Compose e imposta la cartella che contiene i download e i film:
    ```bash
    git clone https://github.com/TehMaat/wayfinderr.git && cd wayfinderr
-   cp .env.example .env        # imposta MAKEMKV_OUTPUT_DIR (e WATCH_USE_POLLING=true su Windows/macOS)
+   cp .env.example .env        # imposta DATA_DIR (e WATCH_USE_POLLING=true su Windows/macOS)
    ```
 2. Avvialo: `docker compose up -d`, poi apri http://localhost:3000.
 3. Crea l'account amministratore con il codice di configurazione di `docker compose logs wayfinderr-backend | grep "setup code"`, poi **Server** → **Aggiungi server** → **Test**.
 
-Da lì ogni `.mkv` nuovo nella cartella osservata viene caricato. Gli altri modi di installarlo
+Da lì ogni `.mkv` nuovo nella cartella osservata (`rip` in `DATA_DIR`, o quella scelta in **Impostazioni** → *Cartelle*) viene caricato. Gli altri modi di installarlo
 (compilato dal sorgente, in locale su Windows senza Docker), MakeMKV e Dyadrr in Docker, gli
 aggiornamenti: **[Installazione](docs/it/installation.md)**.
 

@@ -1,5 +1,5 @@
 import { execFile } from 'child_process';
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdtemp } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
@@ -9,6 +9,7 @@ import logger from '../../config/logger.js';
 import { fromProbe, ProbeData } from '../mediaInfo.js';
 import { describeError, QbitFile, QbitTorrent } from '../qbittorrent.js';
 import { sftpCall, SshLogin, uploadManager } from '../uploadManager.js';
+import { rm, writeFile } from '../localFiles.js';
 
 const execFileAsync = promisify(execFile);
 

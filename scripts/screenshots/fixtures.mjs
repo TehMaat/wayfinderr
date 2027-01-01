@@ -1162,11 +1162,7 @@ export const rippingAgainRoute = async (route, url) => {
 export const composeRoute = async (route, url) => {
   if (url.pathname !== '/api/system/compose') return false;
   const docker = {
-    WATCH_DIR: '/makemkv-output',
-    SERIES_WATCH_DIR: '/series',
-    RIP_SOURCE_DIR: '/downloads',
-    RIP_WORK_DIR: '/makemkv-output/.wayfinderr',
-    LOCAL_RELEASE_DIR: '/seeding',
+    DATA_DIR: '/data',
     DATABASE_URL: 'file:/app/data/wayfinderr.db',
     MAX_CONCURRENT_UPLOADS: '3',
     TMDB_API_URL: 'https://api.themoviedb.org/3',
@@ -1174,14 +1170,31 @@ export const composeRoute = async (route, url) => {
     LOG_DIR: '/app/data/logs',
     PORT: '3001',
   };
-  const given = ['SERIES_WATCH_DIR', 'LOCAL_RELEASE_DIR', 'DATABASE_URL', 'MAX_CONCURRENT_UPLOADS'];
+  const given = ['DATA_DIR', 'DATABASE_URL', 'MAX_CONCURRENT_UPLOADS'];
   const response = await route.fetch();
-  const json = (await response.json()).map((s) => {
+  // With DATA_DIR the variables of the single folders are not read, nor listed
+  const unread = ['WATCH_DIR', 'SERIES_WATCH_DIR', 'RIP_SOURCE_DIR', 'RIP_WORK_DIR', 'LOCAL_RELEASE_DIR'];
+  const json = (await response.json()).filter((s) => !unread.includes(s.key)).map((s) => {
     if (s.key in docker) return { ...s, value: docker[s.key], source: given.includes(s.key) ? 'compose' : 'default' };
     if (s.key === 'TMDB_API_KEY') return { ...s, isSet: true, source: 'compose' };
     if (s.key === 'WAYFINDERR_SETUP_CODE') return { ...s, isSet: false, source: 'default' };
     return s;
   });
   await route.fulfill({ response, json });
+  return true;
+};
+
+/** The folders (issue #284) as with the compose: the demo has no DATA_DIR, its folders are in a temporary one. */
+export const foldersRoute = async (route, url) => {
+  if (url.pathname !== '/api/system/folders' || route.request().method() !== 'GET') return false;
+  const folder = (key, value, preset = key) => ({ key, value, default: preset, exists: true });
+  await route.fulfill({
+    json: {
+      root: '/data',
+      pending: false,
+      folders: [folder('downloads', 'torrents'), folder('rip', 'media/rip'), folder('webdl', 'webdl'), folder('seeding', 'seeding')],
+      available: ['media', 'media/rip', 'seeding', 'torrents', 'webdl'],
+    },
+  });
   return true;
 };

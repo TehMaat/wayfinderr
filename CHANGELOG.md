@@ -4,6 +4,19 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.93.0] - 2027-01-01
+
+### New
+
+- **One folder for everything**: the compose mounts a single folder, `DATA_DIR`, and the new **Settings** → *Folders* says where the downloads, the rips, the WEB-DL episodes and the films being seeded are in it. They can be changed there without recreating the containers; the uploads, the rips and the pairs follow (#284).
+- Nothing in the downloads and where the films seed is ever written, moved or deleted: one place in Wayfinderr now checks every change to a file (#284).
+
+### Upgrade notes
+
+- Your `docker-compose.yml` of before keeps working, with its variables: to change nothing, keep it. The new one needs `DATA_DIR` in `.env`, and does not start without it. All your folders must be on the same disk, under it (#284).
+- After going over to it, open **Settings** → *Folders* and confirm where each folder is: until then no rip, merge or upload runs. Let the work in progress end first. Steps in [Installation](docs/en/installation.md#one-folder-for-everything) (#284).
+- With `DATA_DIR`, Dyadrr 0.44.0 or later is needed, and a rip started by hand in MakeMKV's own GUI must be saved in `/data/rip`: `/output` is no longer a folder of the host (#284).
+
 ## [0.92.0] - 2026-12-24
 
 ### New

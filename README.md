@@ -63,15 +63,15 @@ More in the [User guide](docs/en/usage.md).
 
 ## Quick start
 
-1. Get the Compose file and set the watch folder:
+1. Get the Compose file and set the folder that holds your downloads and your films:
    ```bash
    git clone https://github.com/TehMaat/wayfinderr.git && cd wayfinderr
-   cp .env.example .env        # set MAKEMKV_OUTPUT_DIR (and WATCH_USE_POLLING=true on Windows/macOS)
+   cp .env.example .env        # set DATA_DIR (and WATCH_USE_POLLING=true on Windows/macOS)
    ```
 2. Start it: `docker compose up -d`, then open http://localhost:3000.
 3. Create the administrator account with the setup code from `docker compose logs wayfinderr-backend | grep "setup code"`, then **Servers** → **Add server** → **Test**.
 
-Every new `.mkv` in the watch folder is then uploaded. Other ways to install it (built from
+Every new `.mkv` in the watch folder (`rip` in `DATA_DIR`, or the one chosen in **Settings** → *Folders*) is then uploaded. Other ways to install it (built from
 source, local run on Windows without Docker), MakeMKV and Dyadrr in Docker, updates:
 **[Installation](docs/en/installation.md)**.
 

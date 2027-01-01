@@ -24,6 +24,7 @@ const HINTS: Record<string, string> = {
   RIP_ENABLED: tk('Automatic rips of the discs in the downloads'),
   MERGE_ENABLED: tk('Merge of two rips with Dyadrr'),
   PUBLISH_ENABLED: tk('Publishing: Missing and Plan'),
+  DATA_DIR: tk('One folder mounted for everything: the others are chosen in the Folders tab'),
   WATCH_DIR: tk('Watch folder: the new .mkv files'),
   WATCH_USE_POLLING: tk('Reads the folder over and over, for network shares and Docker Desktop'),
   SERIES_WATCH_DIR: tk('Folder of the WEB-DL episodes'),

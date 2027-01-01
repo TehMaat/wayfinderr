@@ -43,6 +43,7 @@ const VARIABLES: Variable[] = [
   { key: 'RIP_ENABLED', group: 'modules', read: (c) => c.RIP.ENABLED },
   { key: 'MERGE_ENABLED', group: 'modules', read: (c) => c.MERGE.ENABLED },
   { key: 'PUBLISH_ENABLED', group: 'modules', read: (c) => c.PUBLISH.ENABLED },
+  { key: 'DATA_DIR', group: 'folders', read: (c) => c.DATA_DIR },
   { key: 'WATCH_DIR', group: 'folders', read: (c) => c.WATCH_DIR },
   { key: 'WATCH_USE_POLLING', group: 'folders', read: (c) => c.WATCH_USE_POLLING },
   { key: 'SERIES_WATCH_DIR', group: 'folders', read: (c) => c.SERIES.WATCH_DIR },
@@ -73,6 +74,9 @@ const VARIABLES: Variable[] = [
   { key: 'FFPROBE_PATH', group: 'other', read: (c) => c.RIP.FFPROBE_PATH },
 ];
 
+/** With DATA_DIR the folders are chosen in the Settings page (issue #284): these are not read. */
+const APART = ['WATCH_DIR', 'SERIES_WATCH_DIR', 'RIP_SOURCE_DIR', 'RIP_WORK_DIR', 'LOCAL_RELEASE_DIR'];
+
 const OFF = ['false', '0', 'no', 'off'];
 
 /** Whether a value of the environment was read as it is written (RIP_ENABLED=True is not: only "true" is). */
@@ -87,7 +91,7 @@ const shown = (value: Value): string => (value === undefined || Number.isNaN(val
 export const composeSettings = (env: NodeJS.ProcessEnv = process.env): ComposeSetting[] => {
   const config = loadConfig(env);
   const defaults = loadConfig({});
-  return VARIABLES.map(({ key, group, read, secret }) => {
+  return VARIABLES.filter(({ key }) => !(config.DATA_DIR && APART.includes(key))).map(({ key, group, read, secret }) => {
     const raw = (env[key] ?? '').trim();
     const value = read(config, env);
     if (secret) return { key, group, value: '', isSet: raw !== '', source: raw !== '' ? 'compose' : 'default' };

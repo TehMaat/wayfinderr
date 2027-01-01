@@ -106,7 +106,7 @@ export function SeriesSettingsPanel() {
     <div className="space-y-4">
       <SettingsSection
         title={t('What arrives')}
-        description={t('The WEB-DL episodes have a folder of their own, SERIES_DIR in the environment. Their name says the series, the episode and the service.')}
+        description={t('The WEB-DL episodes have a folder of their own (the Folders tab). Their name says the series, the episode and the service.')}
         footer={<SaveButtons st={st} />}
       >
         {series && (

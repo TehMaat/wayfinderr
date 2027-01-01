@@ -1,9 +1,10 @@
 import { spawn } from 'child_process';
 import { constants } from 'fs';
-import { access, lstat, mkdir, readdir, stat, statfs } from 'fs/promises';
+import { access, lstat, readdir, stat, statfs } from 'fs/promises';
 import path from 'path';
 import { config } from '../../config/index.js';
 import { DiscType } from './downloads.js';
+import { mkdir } from '../localFiles.js';
 
 /**
  * RAR archives in the downloads folder (scene releases), listed and unpacked

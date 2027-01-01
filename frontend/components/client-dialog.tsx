@@ -317,13 +317,13 @@ export function ClientDialog({
                     {sshFields(true)}
                     <Field
                       label={t('Watch folder on that machine')}
-                      hint={t('The folder Wayfinderr watches (WATCH_DIR), as that machine sees it. It must be on the same disk as the release folder')}
+                      hint={t('The folder Wayfinderr watches (Settings, Folders), as that machine sees it. It must be on the same disk as the release folder')}
                     >
                       <Input name="hostWatchDir" value={form.hostWatchDir} onChange={update} placeholder="/mnt/data/extracted-mkv" required />
                     </Field>
                     <Field
                       label={t('Series folder on that machine')}
-                      hint={t('The folder of the series (SERIES_DIR), as that machine sees it, on the same disk as the release folder. Only to release their episodes locally')}
+                      hint={t('The folder of the series (Settings, Folders), as that machine sees it, on the same disk as the release folder. Only to release their episodes locally')}
                     >
                       <Input name="hostSeriesDir" value={form.hostSeriesDir} onChange={update} placeholder="/mnt/data/series" />
                     </Field>

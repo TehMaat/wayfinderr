@@ -73,4 +73,4 @@ export const seriesService: SeriesService = new SeriesService(
 );
 
 /** The files already in the folder are read too: an episode still found after a restart. Null when off. */
-export const seriesWatcher = config.PUBLISH.ENABLED && !seriesProblem() ? new FileWatcher(config.SERIES.WATCH_DIR, { existing: true }) : null;
+export const seriesWatcher = config.PUBLISH.ENABLED && !seriesProblem() ? new FileWatcher(() => config.SERIES.WATCH_DIR, { existing: true }) : null;

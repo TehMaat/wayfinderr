@@ -19,10 +19,10 @@ For the HTTP API see [API.md](api.md).
 | **Backend** | Node.js 20.19+, Express, `ws`, Prisma | Watches the watch folder, reads the tracks (ffprobe), queues and runs the uploads (SFTP), rips, merges, torrent cleanup, releases; REST API and live events |
 | **Publishing module** (optional) | A `worker_threads` worker in the backend (`modules/publish`) | With `PUBLISH_ENABLED`: the missing films of what was uploaded to a UNIT3D tracker, and the plan of the films to release. The checks (TMDB, the tracker, MDBList) and the searches on Prowlarr run in a thread of their own with its own Prisma client, so the uploads and the API never wait for them; the routes read the results from the database. The plan reads its phases from what Wayfinderr already has: source .torrent files, the clients, the rips, the planned pairs, the uploads ([Missing](usage.md#missing), [Plan](usage.md#plan)) |
 | **Database** | SQLite (Prisma, migrations in `backend/prisma/migrations`) | Servers, uploads, rips, clients, merge pairs, settings, the users. In the `wayfinderr-data` volume |
-| **MakeMKV container** (optional) | jlesage/makemkv + a shell runner | Rips the discs. Shares the watch folder with the backend: the backend writes a job file in `<watch folder>/.wayfinderr`, the runner claims it, runs `makemkvcon` and writes back its progress and result |
-| **Dyadrr container** (optional) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analyzes and merges two rips of a film. Same file-job protocol, in `<watch folder>/.wayfinderr/dyadrr/jobs` ([Dyadrr's CONTAINER.md](https://github.com/TehMaat/dyadrr/blob/main/docs/en/container.md)) |
+| **MakeMKV container** (optional) | jlesage/makemkv + a shell runner | Rips the discs. Shares `/data` with the backend: the backend writes a job file in `/data/.wayfinderr`, the runner claims it, runs `makemkvcon` and writes back its progress and result |
+| **Dyadrr container** (optional) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analyzes and merges two rips of a film. Same file-job protocol, in `/data/.wayfinderr/dyadrr/jobs` ([Dyadrr's CONTAINER.md](https://github.com/TehMaat/dyadrr/blob/main/docs/en/container.md)) |
 
-The backend never calls the two containers over the network: they only share the watch folder, and
+The backend never calls the two containers over the network: they only share `/data` (`DATA_DIR`), and
 each one writes an `alive` file there so the UI can tell whether it is running. The browser only
 talks to the frontend, so a reverse proxy needs a single entry, and the built-in HTTPS sits in the
 frontend container: `server.js` starts `next start` and, with `HTTPS_DOMAIN`, HTTPS in front of it on the app's port.
@@ -94,6 +94,8 @@ backend/
     │                         best.ts, planData.ts, planImport.ts
     └── services/
         ├── fileWatcher.ts    the watch folder
+        ├── folders.ts        where the folders are in DATA_DIR, and the saved paths that follow them
+        ├── localFiles.ts     every change to a file here: never in the downloads nor where films seed
         ├── mediaInfo.ts      ffprobe
         ├── serverManager.ts  server space (ultraApi.ts, sshSpace.ts, serverTypes.ts)
         ├── jobQueue.ts       the upload queue
@@ -190,4 +192,6 @@ Full schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma
 
 - One backend process and SQLite: fine for a home setup and tens of thousands of uploads, not meant
   to scale out.
-- One Dyadrr container per watch folder.
+- One Dyadrr container per `DATA_DIR`.
+- Only `services/localFiles.ts` writes, moves or deletes files on this machine, and never in the
+  downloads or in the seeding folder; a test checks that no other file does.
