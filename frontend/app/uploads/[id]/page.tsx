@@ -20,9 +20,10 @@ import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
 import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn, waitsForName } from '@/components/upload-actions';
 import { uploadsApi } from '@/lib/api';
+import { Dv5Answers, Dv5Problem } from '@/components/publish/dv5-question';
 import { JoinInfo } from '@/components/publish/join-info';
 import { joinStep, joinWarnings } from '@/lib/series';
-import { addTorrentFile, checkTorrent, deleteUpload, holdUpload, joinAgain, notWebDl, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
+import { addTorrentFile, answerDv5, checkTorrent, deleteUpload, holdUpload, joinAgain, notWebDl, removeTorrent, retryUpload, uploadPaused } from '@/lib/actions';
 import {
   aspectLabel,
   audioCodecLabel,
@@ -636,6 +637,7 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
           <p className="min-w-0 flex-1 wrap-break-word text-warning">{upload.holdMessage ? tr(upload.holdMessage) : t('Waits for you')}
             {upload.web?.join?.status === 'JOINING' && <span className="block text-xs">{t('Being joined: {step}', { step: joinStep(upload.web.join) })}</span>}
             <JoinInfo join={upload.web?.join} />
+            <Dv5Problem problem={upload.web?.dv5?.problem ?? ''} />
           </p>
           {upload.web?.signs && (
             <Button size="sm" variant="outline" onClick={() => notWebDl(upload.id)}>
@@ -649,10 +651,14 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
               {t('Try joining again')}
             </Button>
           )}
-          <Button size="sm" variant={upload.web?.toJoin || waitsForName(upload) ? 'outline' : 'default'} onClick={() => uploadPaused(upload.id)}>
-            <UploadIcon />
-            {upload.web?.toJoin ? t('Upload it without DV 8.1') : upload.pack ? t('Upload the pack') : waitsForName(upload) ? t('Upload it to a server instead') : t('Upload it')}
-          </Button>
+          {upload.web?.dv5 ? (
+            <Dv5Answers problem={upload.web.dv5.problem} onAnswer={(wait) => answerDv5(upload.id, wait)} />
+          ) : (
+            <Button size="sm" variant={upload.web?.toJoin || waitsForName(upload) ? 'outline' : 'default'} onClick={() => uploadPaused(upload.id)}>
+              <UploadIcon />
+              {upload.web?.toJoin ? t('Upload it without DV 8.1') : upload.pack ? t('Upload the pack') : waitsForName(upload) ? t('Upload it to a server instead') : t('Upload it')}
+            </Button>
+          )}
         </div>
       )}
 

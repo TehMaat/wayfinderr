@@ -569,6 +569,10 @@ Il pack è sul server con il suo nome, ma nessuno l'ha caricato sul tracker: un 
 - «Il nome dice WEB-DL, ma il file ha i segni di un disco»: vedi [I film da un WEB-DL](usage.md#i-film-da-un-web-dl). **Carica** o **È un rip**.
 - «C'è già un altro WEB-DL di questo film»: elimina uno dei due, o **Carica** lo stesso.
 
+### Un film o un episodio è fermo perché è in Dolby Vision profilo 5
+
+Aspetta una tua risposta, nel suo caricamento o nel Piano: **Aspetta la versione HDR10** o **Pubblica così com'è** ([Due versioni unite per il Dolby Vision 8.1](usage.md#due-versioni-unite-per-il-dolby-vision-81)). Se la prima è spenta, sotto la domanda c'è scritto perché: di solito Dyadrr è spento (`MERGE_ENABLED`).
+
 ### Due versioni non si uniscono per il Dolby Vision 8.1
 
 - «Aspetta l'altra versione»: nella cartella c'è solo una delle due, o sono tutte e due dello stesso tipo (due HDR10, per esempio). Il quadratino dell'episodio dice quale manca. **Vai avanti senza DV 8.1** lo manda così com'è.

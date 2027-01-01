@@ -18,7 +18,7 @@ import { followSource } from '../../services/release/versionSources.js';
 import { SourceTorrentError, sourceTorrents, torrentFileName } from '../../services/sourceTorrents.js';
 import { annotatePlan, AnnotatedBest, annotateUploads, Disc, filmKey } from './best.js';
 import { doviJoins } from './dovi.js';
-import { isToJoin, joinView } from './doviJoins.js';
+import { dv5Question, isToJoin, joinView } from './doviJoins.js';
 import { Group, KIND_LIST, KIND_SAGA } from './gaps.js';
 import {
   FROM_WEB_DL,
@@ -208,6 +208,19 @@ class PlanService extends EventEmitter {
     planWebhook.notify('plan.added', [entry]);
     this.changed();
     return entry;
+  }
+
+  /**
+   * A film to be joined for Dolby Vision 8.1, put in the plan when it is not there (issue #286). Its
+   * files are of who asks (webFilmService.ts), and with one of them here no torrent is searched.
+   */
+  async joinFilm(tmdbId: number, userId?: string): Promise<void> {
+    const there = await this.store.byTmdb(tmdbId);
+    const { id } = there ?? (await this.store.add(await this.movie(tmdbId), { addedById: userId }));
+    const { entry, dvChanged } = await this.store.update(id, { dv: true });
+    if (dvChanged) logger.info({ film: entry.title, dv: entry.dv }, 'Join for Dolby Vision 8.1 of a film of the plan changed');
+    if (!there) planWebhook.notify('plan.added', [entry]);
+    this.changed();
   }
 
   /** The TMDB ids of the films in the plan, without reading the rest (issue #215). */
@@ -761,7 +774,7 @@ class PlanService extends EventEmitter {
     });
     const joins = new Map((await doviJoins.byIds(rows.map((r) => r.joinId ?? r.joinedId))).map((j) => [j.id, joinView(j)]));
     const last = [...rows.filter((r) => LEFT_OUT.includes(r.upload.status)), ...rows.filter((r) => !LEFT_OUT.includes(r.upload.status))];
-    return new Map(last.map((r) => [r.tmdbId!, { ...uploadView(r.upload, (r.upload.server ?? r.upload.localClient)?.name), service: r.service, message: r.upload.status === 'PAUSED' ? r.upload.holdMessage : null, toJoin: r.upload.status === 'PAUSED' && isToJoin(r, r.upload.mediaInfo, wanted.has(r.tmdbId!)), join: joins.get(r.joinId ?? r.joinedId ?? '') ?? null }]));
+    return new Map(last.map((r) => [r.tmdbId!, { ...uploadView(r.upload, (r.upload.server ?? r.upload.localClient)?.name), service: r.service, message: r.upload.status === 'PAUSED' ? r.upload.holdMessage : null, toJoin: r.upload.status === 'PAUSED' && isToJoin(r, r.upload.mediaInfo, wanted.has(r.tmdbId!)), join: joins.get(r.joinId ?? r.joinedId ?? '') ?? null, dv5: dv5Question(r.upload, r.tmdbId, doviJoins.problem()) }]));
   }
 
   /** The films of the plan with everything the page shows. */

@@ -5,6 +5,7 @@ import { releaseManager } from '../../services/release/index.js';
 import { matchMovie, tmdbConfigured } from '../../services/ripper/tmdb.js';
 import { mediaInfoParser } from '../../services/mediaInfo.js';
 import { doviJoins } from './dovi.js';
+import { planService } from './planService.js';
 import { WebFilmService } from './webFilmService.js';
 
 export const webFilms: WebFilmService = new WebFilmService(
@@ -15,5 +16,6 @@ export const webFilms: WebFilmService = new WebFilmService(
     releaseLocally: async (uploadId) => void (await releaseManager.confirmEpisode(uploadId, true)),
     read: (filepath) => mediaInfoParser.parseFile(filepath),
   },
-  doviJoins
+  doviJoins,
+  (tmdbId, userId) => planService.joinFilm(tmdbId, userId)
 );

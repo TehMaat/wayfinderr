@@ -662,6 +662,50 @@ const webFixture = (id) => {
   };
 };
 
+const DV5 = 'It is in Dolby Vision profile 5: where there is no Dolby Vision its colours are wrong. Wait for its HDR10 version, to join the two, or publish it as it is?';
+
+/** A WEB-DL film in Dolby Vision profile 5, that asks what to do (issue #286). */
+const dv5Upload = () => {
+  const filename = 'Vetro Marino_2031.Netflix.mkv';
+  const upload = webFixture('web-1');
+  const media = JSON.parse(webFixture('web-2').mediaInfo);
+  media.videoTracks = [{ index: 0, codec: 'hevc', profile: 'Main 10', width: 3840, height: 2160, frameRate: 24, bitrate: 15_200_000, hdr: 'Dolby Vision P5' }];
+  return {
+    ...upload,
+    id: 'web-4',
+    filename,
+    filepath: `/data/webdl/${filename}`,
+    size: bytes(12.6 * GB),
+    holdMessage: DV5,
+    mediaInfo: JSON.stringify(media),
+    web: { title: 'Vetro Marino', year: 2031, tmdbId: 900918, service: 'Netflix', tag: 'NF', signs: '', toJoin: false, join: null, dv5: { problem: '' } },
+  };
+};
+
+/** For their shots only: that film and a season, asked once for its episodes. */
+export const withDv5 = async (route, url) => {
+  if (route.request().method() !== 'GET') return false;
+  if (url.pathname === '/api/uploads') {
+    const response = await route.fetch();
+    const json = patchResponse(url, await response.json());
+    await route.fulfill({ response, json: { ...json, uploads: [dv5Upload(), ...json.uploads] } });
+    return true;
+  }
+  if (url.pathname === '/api/publish/plan') {
+    const { id, filename, holdMessage, web } = dv5Upload();
+    const upload = { id, filename, status: 'PAUSED', progress: 0, server: null, service: web.service, message: holdMessage, toJoin: false, join: null, dv5: web.dv5 };
+    await route.fulfill({ json: { ...planFixture(), entries: [film('p10', web.title, web.year, 'doing', { webDl: true, best: best('2160p', 'WEB-DL', true), web: upload, createdAt: hours(3) })] } });
+    return true;
+  }
+  if (url.pathname !== '/api/publish/series') return false;
+  const data = doviFixture();
+  const [series] = data.series;
+  const [season] = series.seasons;
+  const asked = season.episodes.map((e) => ({ ...e, state: e.episode < 4 ? 'asked' : 'missing', message: '', join: null, upload: null, ...(e.episode < 4 ? {} : { fileId: null, filename: '', service: '' }) }));
+  await route.fulfill({ json: { ...data, series: [{ ...series, dv: false, seasons: [{ ...season, dv: false, episodes: asked }] }] } });
+  return true;
+};
+
 /** For their shots only: a series and a film joined for Dolby Vision 8.1 (issue #238). */
 export const withJoins = async (route, url) => {
   if (route.request().method() !== 'GET') return false;

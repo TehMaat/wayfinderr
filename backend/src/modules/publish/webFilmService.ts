@@ -5,6 +5,7 @@
  *
  * A film of the plan can be joined for Dolby Vision 8.1 (issue #238): it waits, paused, for its two
  * versions, that Dyadrr makes into one (doviJoins.ts). The joined file is then an upload of its own.
+ * One in Dolby Vision profile 5 that is not to be joined waits too: it is asked what to do (issue #286).
  */
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
@@ -16,7 +17,7 @@ import type { ReleaseAnalysis } from '../../services/release/name.js';
 import { buildWebName, WebName } from '../../services/release/webName.js';
 import { normalizeTitle } from '../../services/ripper/tmdb.js';
 import type { MediaInfo } from '../../types/index.js';
-import { hdrOf, isToJoin, DoviJoins, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
+import { DV5_MESSAGE, Dv5Question, dv5Question, hdrOf, isDv5, isToJoin, DoviJoins, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
 import { parseServices, Service, serviceTag } from './episodeName.js';
 import { FilmName, parseFilmName, strayService } from './filmName.js';
 import { isOpen, PLAN_DOING, PLAN_TODO, PlanError } from './plan.js';
@@ -55,6 +56,8 @@ export interface WebFilmView {
   toJoin: boolean;
   /** Its join: under way, not gone, or the one its file comes from. */
   join: JoinView | null;
+  /** In Dolby Vision profile 5, it is asked whether to wait for its HDR10 version (issue #286). */
+  dv5: Dv5Question | null;
 }
 
 /** S01E02 in a name, also when the rest does not follow the template of the episodes. */
@@ -70,6 +73,8 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
     private identify: (name: { title: string; year: number | null }) => Promise<KnownFilm | null>,
     private uploads: WebFilmUploads,
     private joins: DoviJoins,
+    /** Its film of the plan, put there when it is not, is to be joined for Dolby Vision 8.1. */
+    private planJoin: (tmdbId: number, userId?: string) => Promise<void>,
     private env: NodeJS.ProcessEnv = process.env
   ) {
     super();
@@ -165,6 +170,10 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
       return;
     }
     if (await this.waitsToJoin(film)) return;
+    if (await this.asksDv5(film, next)) {
+      await this.pause(uploadId, DV5_MESSAGE);
+      return;
+    }
     const twin = await this.sameFilm(film, next);
     if (twin) {
       await this.pause(uploadId, `Another WEB-DL of this film is already here: ${twin}`);
@@ -185,13 +194,50 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
     }
   }
 
-  private async sameFilm(film: PublishWebFilm, next: string[]): Promise<string> {
+  /** The other files of a film, but those that came to nothing. */
+  private othersOf(film: PublishWebFilm, next: string[] = []) {
     const same = film.tmdbId ? { tmdbId: film.tmdbId } : { tmdbId: null, title: film.title, year: film.year };
-    const other = await this.prisma.publishWebFilm.findFirst({
+    return this.prisma.publishWebFilm.findMany({
       where: { ...same, uploadId: { notIn: [film.uploadId, ...next] }, upload: { status: { notIn: [...FALLEN, 'MERGED'] } } },
-      include: { upload: { select: { filename: true } } },
+      include: { upload: { select: { filename: true, status: true, mediaInfo: true } } },
     });
-    return other?.upload.filename ?? '';
+  }
+
+  private async sameFilm(film: PublishWebFilm, next: string[]): Promise<string> {
+    return (await this.othersOf(film, next))[0]?.upload.filename ?? '';
+  }
+
+  // In Dolby Vision profile 5, without the join (issue #286)
+
+  /** Whether it is asked what to do with a film: not when another file of it goes already, but for an HDR10 one that waits. */
+  private async asksDv5(film: PublishWebFilm & { upload: { mediaInfo: string | null } }, next: string[]): Promise<boolean> {
+    if (film.joinedId || film.dvAlone || !isDv5(hdrOf(film.upload.mediaInfo)) || (await this.wantsDv(film))) return false;
+    return (await this.othersOf(film, next)).every((o) => o.upload.status === 'PAUSED' && !o.joinedId && videoKind(hdrOf(o.upload.mediaInfo)) === 'hdr');
+  }
+
+  /**
+   * The answer: wait turns on the join of its film of the plan, put there when it is not, and with the
+   * HDR10 version already here the two are sent to Dyadrr; otherwise the film goes where the setting says.
+   */
+  async answerDv5(uploadId: string, wait: unknown, userId?: string): Promise<void> {
+    if (typeof wait !== 'boolean') throw new PlanError('wait must be true or false', 400);
+    const film = await this.pausedFilm(uploadId);
+    const question = dv5Question(film.upload, film.tmdbId, this.joins.problem());
+    if (!question) throw new PlanError('The film does not wait for this answer any more');
+    if (wait) {
+      if (question.problem) throw new PlanError(question.problem);
+      await this.planJoin(film.tmdbId!, userId);
+      logger.info({ uploadId, title: film.title }, 'WEB-DL film in Dolby Vision profile 5: it waits for its HDR10 version');
+      await this.toPlan(film.tmdbId!);
+      await this.dvChanged(film.tmdbId!);
+      return;
+    }
+    await this.prisma.publishWebFilm.update({ where: { uploadId }, data: { dvAlone: true } });
+    await this.prisma.upload.update({ where: { id: uploadId }, data: { holdMessage: null }, select: { id: true } });
+    logger.info({ uploadId, title: film.title }, 'WEB-DL film in Dolby Vision profile 5 published as it is, by hand');
+    // An HDR10 version that waits stays paused
+    await this.decide(uploadId, (await this.othersOf(film)).filter((o) => o.upload.status === 'PAUSED').map((o) => o.uploadId));
+    this.emit('plan');
   }
 
   // Joined for Dolby Vision 8.1 (issue #238)
@@ -338,7 +384,7 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
   }
 
   private async pausedFilm(uploadId: string) {
-    const film = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, include: { upload: { select: { status: true, filepath: true, filename: true, mediaInfo: true } } } });
+    const film = await this.prisma.publishWebFilm.findUnique({ where: { uploadId }, include: { upload: { select: { status: true, filepath: true, filename: true, mediaInfo: true, holdMessage: true } } } });
     if (!film) throw new PlanError('Not a WEB-DL film', 404);
     if (film.upload.status !== 'PAUSED') throw new PlanError(`Upload is ${film.upload.status}, not paused`);
     return film;
@@ -385,7 +431,7 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
 
   /** Those of these uploads that are WEB-DL films. */
   async viewsOf(uploadIds: string[]): Promise<Map<string, WebFilmView>> {
-    const rows = await this.prisma.publishWebFilm.findMany({ where: { uploadId: { in: uploadIds } }, include: { upload: { select: { mediaInfo: true } } } });
+    const rows = await this.prisma.publishWebFilm.findMany({ where: { uploadId: { in: uploadIds } }, include: { upload: { select: { status: true, mediaInfo: true, holdMessage: true } } } });
     if (!rows.length) return new Map();
     const services = this.servicesOf((await this.settings()).SERIES_SERVICES);
     const joins = new Map((await this.joins.byIds(rows.flatMap((r) => [r.joinId, r.joinedId]))).map((j) => [j.id, j]));
@@ -393,7 +439,7 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
     for (const film of rows) {
       const { uploadId, title, year, tmdbId, service, signs } = film;
       const join = joins.get(film.joinId ?? film.joinedId ?? '');
-      views.set(uploadId, { title, year, tmdbId, service, tag: serviceTag(service, services), signs, toJoin: !signs && (await this.toJoin(film)), join: join ? joinView(join) : null });
+      views.set(uploadId, { title, year, tmdbId, service, tag: serviceTag(service, services), signs, toJoin: !signs && (await this.toJoin(film)), join: join ? joinView(join) : null, dv5: dv5Question(film.upload, tmdbId, this.joins.problem()) });
     }
     return views;
   }

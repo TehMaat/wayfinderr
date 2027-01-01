@@ -63,6 +63,23 @@ export const videoKind = (hdr: string): VideoKind => {
   return hdr10 ? 'hdr' : 'other';
 };
 
+/**
+ * A Dolby Vision with nothing else under it (issue #286): where it is not supported the colours are
+ * wrong. Until the joins are turned on or refused, it is asked what to do with it.
+ */
+export const isDv5 = (hdr: string): boolean => /Dolby Vision P5\b/.test(hdr);
+
+/** Why a film in Dolby Vision profile 5 waits (Upload.holdMessage): to know it again. */
+export const DV5_MESSAGE = 'It is in Dolby Vision profile 5: where there is no Dolby Vision its colours are wrong. Wait for its HDR10 version, to join the two, or publish it as it is?';
+
+/** The question on a film in Dolby Vision profile 5; problem: why its HDR10 version cannot be waited for, "" when it can. */
+export interface Dv5Question {
+  problem: string;
+}
+
+export const dv5Question = (upload: { status: string; holdMessage: string | null }, tmdbId: number | null, problem: string): Dv5Question | null =>
+  upload.status === 'PAUSED' && upload.holdMessage === DV5_MESSAGE ? { problem: problem || (tmdbId ? '' : 'The film was not found on TMDB: it cannot be put in the plan') } : null;
+
 /** The HDR of the video of an upload, from what was read of it. */
 export const hdrOf = (mediaInfo: string | null): string => {
   try {

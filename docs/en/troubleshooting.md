@@ -547,6 +547,10 @@ The pack is on the server with its name, but nothing uploaded it to the tracker:
 - "The name says WEB-DL, but the file has the signs of a disc": see [Films from a WEB-DL](usage.md#films-from-a-web-dl). **Upload it** or **It is a rip**.
 - "Another WEB-DL of this film is already here": delete one of the two, or **Upload it** all the same.
 
+### A film or an episode is stopped because it is in Dolby Vision profile 5
+
+It waits for your answer, in its upload or in the plan: **Wait for the HDR10 version** or **Publish it as it is** ([Two versions joined for Dolby Vision 8.1](usage.md#two-versions-joined-for-dolby-vision-81)). When the first one is off, the reason is written under the question: usually Dyadrr is off (`MERGE_ENABLED`).
+
 ### Two versions are not joined for Dolby Vision 8.1
 
 - "Waits for its other version": only one of the two is in the folder, or both are the same kind (two HDR10, for example). The square of the episode says which one is missing. **Go on without DV 8.1** sends it as it is.
