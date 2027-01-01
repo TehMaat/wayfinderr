@@ -3,7 +3,7 @@
 // are those of backend/src/modules/publish/planService.ts.
 import apiClient from './api';
 import type { SearchState } from './publish';
-import type { Join } from './series';
+import type { Dv5Question, Join } from './series';
 
 export type PlanStatus = 'todo' | 'doing' | 'downloaded' | 'done' | 'dropped';
 
@@ -91,7 +91,7 @@ export interface PlanEntry {
   trackerUrl: string;
   merge: PlanMerge | null;
   /** The upload of its WEB-DL, once arrived; message: why it waits. */
-  web: (NonNullable<PlanTorrent['upload']> & { service: string; message: string | null; toJoin: boolean; join: Join | null }) | null;
+  web: (NonNullable<PlanTorrent['upload']> & { service: string; message: string | null; toJoin: boolean; join: Join | null; dv5: Dv5Question | null }) | null;
   suggestedVersion: string;
 }
 

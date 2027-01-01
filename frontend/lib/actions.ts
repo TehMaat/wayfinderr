@@ -79,6 +79,18 @@ export async function joinAgain(id: string) {
   }
 }
 
+/** What to do with a WEB-DL film in Dolby Vision profile 5 (issue #286): its HDR10 version is waited for, or it goes as it is */
+export async function answerDv5(id: string, wait: boolean) {
+  try {
+    await uploadsApi.answerDv5(id, wait);
+    await useAppStore.getState().refreshUpload(id);
+    useAppStore.getState().loadStats().catch(() => undefined);
+    toast.success(wait ? t('It waits for its HDR10 version') : t('It goes on as it is'));
+  } catch (err) {
+    toast.error(t('Not done'), { description: errorMessage(err) });
+  }
+}
+
 /** A paused film that is not a WEB-DL (issue #237) goes on as the file of a rip */
 export async function notWebDl(id: string) {
   try {

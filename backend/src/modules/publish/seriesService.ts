@@ -12,6 +12,8 @@
  * A series, or a season, can be joined for Dolby Vision 8.1 (issue #238): each episode then waits for
  * two files, one with Dolby Vision and one HDR10 or HDR10+, that Dyadrr makes into one (doviJoins.ts).
  * The two are then only the sources (joinId), and the joined file (joinedId) is the episode.
+ * While neither the series nor the season says so, an episode in Dolby Vision profile 5 waits for an
+ * answer (issue #286): it is asked once a season, and the answer is the choice of the season (dv).
  *
  * An episode has its own road: it is an Upload like the films, but it never goes through the merges,
  * the search of a twin or the clean-up of the torrents (index.ts asks isEpisode()).
@@ -28,7 +30,7 @@ import type { ReleaseAnalysis } from '../../services/release/name.js';
 import { buildPackName, buildWebName, WebName } from '../../services/release/webName.js';
 import { missingFileOf, newPackFile, packOf, packText } from '../../services/pack.js';
 import { normalizeTitle } from '../../services/ripper/tmdb.js';
-import { DoviJoins, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
+import { DoviJoins, isDv5, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
 import { episodeCode, parseEpisodeName, parseServices, readable, seriesQueries, serviceTag } from './episodeName.js';
 import { PlanError } from './plan.js';
 import { PublishSettings, readSettings, SERIES_AFTER, SERIES_METHOD, SeriesAfter, SeriesMethod } from './settings.js';
@@ -76,8 +78,8 @@ export interface ShowView {
   posterPath: string;
 }
 
-/** half: one of its two versions is here; joining: Dyadrr is at work on them; unjoined: it could not join them (issue #238). */
-export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'half' | 'joining' | 'unjoined' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
+/** half: one of its two versions is here; joining: Dyadrr is at work on them; unjoined: it could not join them (issue #238); asked: in Dolby Vision profile 5, its season waits for an answer (issue #286). */
+export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'asked' | 'half' | 'joining' | 'unjoined' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
 
 export interface UploadView {
   id: string;
@@ -169,6 +171,9 @@ const isSource = (f: Pick<PublishSeriesFile, 'joinId'>) => Boolean(f.joinId);
 
 /** With the join for Dolby Vision 8.1, whether a file is the episode as it is: joined, 8.1 on its own, or sent on without by hand. */
 const isWhole = (f: Pick<PublishSeriesFile, 'joinedId' | 'dvAlone' | 'hdr'>) => Boolean(f.joinedId) || f.dvAlone || (f.hdr !== null && videoKind(f.hdr) === 'both');
+
+/** Whether a file waits in the folder in Dolby Vision profile 5 alone, for the answer of its season (issue #286). */
+const isAsked = (f: PublishSeriesFile) => !f.uploadId && !isSource(f) && !isWhole(f) && isDv5(f.hdr ?? '');
 
 /** What a series logs when it changes (issue #235). */
 const LOGGED = { ignore: ['id', 'createdAt', 'updatedAt'] };
@@ -354,6 +359,12 @@ export class SeriesService extends EventEmitter implements JoinOwner {
       this.changed();
       return;
     }
+    if (await this.waitsForAnswer(file, series)) {
+      logger.info({ filename: file.filename, series: series.title, episode: episodeCode(file) }, 'Episode in Dolby Vision profile 5: it waits for the answer of its season');
+      await this.season(series, file.season);
+      this.changed();
+      return;
+    }
     if ((await this.goesAs(series, file.season)) === 'pack') {
       await this.season(series, file.season);
       if (!(await this.tryPack(series, file.season))) {
@@ -384,6 +395,36 @@ export class SeriesService extends EventEmitter implements JoinOwner {
       logger.error({ filename: file.filename, error: (error as Error).message }, 'The video of an episode could not be read: it is not known which version it is');
       return null;
     }
+  }
+
+  // In Dolby Vision profile 5, without the join (issue #286)
+
+  /** Whether nobody said if a season is to be joined: then an episode in Dolby Vision profile 5 is asked about. */
+  private async unanswered(series: PublishSeries, season: number): Promise<boolean> {
+    if (series.dv) return false;
+    const own = await this.prisma.publishSeriesSeason.findUnique({ where: { seriesId_season: { seriesId: series.id, season } }, select: { dv: true } });
+    return (own?.dv ?? null) === null;
+  }
+
+  /** Whether a file waits for the answer of its season: in profile 5, or the other version of one that is. */
+  private async waitsForAnswer(file: PublishSeriesFile, series: PublishSeries): Promise<boolean> {
+    if (isWhole(file) || !(await this.unanswered(series, file.season))) return false;
+    await this.hdrOf(file);
+    // One of the episode went or goes already: this one is told as its twin
+    if (await this.sameEpisode(file, series)) return false;
+    if (isAsked(file)) return true;
+    const { files } = await this.ofSeason(series.tmdbId, file.season);
+    return this.anyAsked(files.filter((o) => o.id !== file.id && overlap(o, file)));
+  }
+
+  /** Whether one of these files waits for the answer of its season; those not read yet are read. */
+  private async anyAsked(files: PublishSeriesFile[]): Promise<boolean> {
+    for (const f of files) {
+      if (f.uploadId || isSource(f) || isWhole(f) || !existsSync(f.path)) continue;
+      await this.hdrOf(f);
+      if (isAsked(f)) return true;
+    }
+    return false;
   }
 
   /**
@@ -561,6 +602,7 @@ export class SeriesService extends EventEmitter implements JoinOwner {
     const uploadOf = (f: PublishSeriesFile) => (f.uploadId ? uploads.get(f.uploadId) : undefined);
     if (files.some((f) => isLive(f, uploadOf(f)))) return false;
     const dv = await this.wantsDv(series, season);
+    if (!dv && (await this.unanswered(series, season)) && (await this.anyAsked(files))) return false;
     const waiting = files.filter((f) => !f.uploadId && !isSource(f) && (!dv || isWhole(f)) && existsSync(f.path));
     const fallen = again ? files.filter((f) => f.uploadId && isFallen(f, uploadOf(f)) && existsSync(f.path)) : [];
     if (!waiting.length) return false;
@@ -843,6 +885,9 @@ export class SeriesService extends EventEmitter implements JoinOwner {
         where: { uploadId: null, name: { tmdbId } },
         orderBy: [{ season: 'asc' }, { episode: 'asc' }, { filename: 'asc' }],
       });
+      // Of two versions of an episode not joined the HDR10 one goes, that every player shows right
+      const second = (f: PublishSeriesFile) => Number(isDv5(f.hdr ?? ''));
+      files.sort((a, b) => a.season - b.season || a.episode - b.episode || second(a) - second(b));
       for (const { id, path } of files) {
         // Read again: a pack takes more of them at once
         const file = existsSync(path) ? await this.prisma.publishSeriesFile.findUnique({ where: { id } }) : null;
@@ -1049,10 +1094,11 @@ export class SeriesService extends EventEmitter implements JoinOwner {
             const chosen = chosenMethod(season, row?.method, s.method, settings.SERIES_METHOD);
             const method = chosen === 'pack' && this.wentAlone(inSeason, uploads).length ? 'single' : chosen;
             const dv = row?.dv ?? s.dv;
+            const asked = !dv && (row?.dv ?? null) === null ? inSeason.filter(isAsked) : [];
             const numbers = new Set([...onTmdb.map((e) => e.episode), ...inSeason.flatMap((f) => Array.from({ length: (f.episodeEnd ?? f.episode) - f.episode + 1 }, (_, i) => f.episode + i))]);
             const episodes = [...numbers]
               .sort((a, b) => a - b)
-              .map((episode) => this.episode(episode, onTmdb.find((e) => e.episode === episode), inSeason, { uploads, joins, services, today, method, dv, problem }));
+              .map((episode) => this.episode(episode, onTmdb.find((e) => e.episode === episode), inSeason, { uploads, joins, services, today, method, dv, asked, problem }));
             return {
               season,
               /** Its own choice, null when it follows its series. */
@@ -1093,7 +1139,7 @@ export class SeriesService extends EventEmitter implements JoinOwner {
     const upload = file && uploads.get(file.uploadId!);
     if (upload) return { pack: { ...episodeState(file, upload), files: packOf(upload)?.length ?? 0, upload: uploadView(upload) }, waitsFor: [] };
     if (method !== 'pack') return { pack: null, waitsFor: [] };
-    return { pack: null, waitsFor: episodes.filter((e) => ['missing', 'upcoming', 'gone', 'half', 'joining', 'unjoined'].includes(e.state)).map((e) => e.episode) };
+    return { pack: null, waitsFor: episodes.filter((e) => ['missing', 'upcoming', 'gone', 'asked', 'half', 'joining', 'unjoined'].includes(e.state)).map((e) => e.episode) };
   }
 
   private episode(
@@ -1107,19 +1153,22 @@ export class SeriesService extends EventEmitter implements JoinOwner {
       today: string;
       method: SeriesMethod;
       dv: boolean;
+      /** The files in Dolby Vision profile 5 that wait for the answer of the season. */
+      asked: PublishSeriesFile[];
       problem: string;
     }
   ): EpisodeView {
-    const { uploads, joins, services, today, method, dv, problem } = around;
+    const { uploads, joins, services, today, method, dv, asked, problem } = around;
     const own = files
       .filter((f) => covers(f, episode))
       .map((file) => ({ file, upload: file.uploadId ? uploads.get(file.uploadId) : undefined, join: joins.get(file.joinId ?? file.joinedId ?? '') }))
-      .map((x) => ({ ...x, ...(this.joinState(x.file, x.join, dv, problem) ?? episodeState(x.file, x.upload)) }));
+      .map((x) => ({ ...x, ...(this.joinState(x.file, x.join, dv, problem) ?? this.askedState(x.file, asked) ?? episodeState(x.file, x.upload)) }));
     // More files of an episode: the one that went on counts, not the one that failed
     const ranks: ((state: EpisodeState) => boolean)[] = [
-      (x) => ![...FALLEN, 'paused', 'half', 'unjoined'].includes(x),
+      (x) => ![...FALLEN, 'paused', 'asked', 'half', 'unjoined'].includes(x),
       (x) => x === 'paused',
       (x) => x === 'unjoined',
+      (x) => x === 'asked',
       (x) => x === 'half',
     ];
     const best = ranks.map((rank) => own.find((x) => rank(x.state))).find(Boolean) ?? own[own.length - 1];
@@ -1141,6 +1190,11 @@ export class SeriesService extends EventEmitter implements JoinOwner {
       upload: upload ? uploadView(upload) : null,
       join: best.join ? joinView(best.join) : null,
     };
+  }
+
+  /** The state of a file that waits for the answer of its season, or is the other version of one that does. */
+  private askedState(file: PublishSeriesFile, asked: PublishSeriesFile[]): { state: EpisodeState; message: string } | null {
+    return !file.uploadId && asked.some((a) => overlap(a, file)) ? { state: 'asked', message: '' } : null;
   }
 
   /** Where a file to be joined for Dolby Vision 8.1 stands; null when it goes on as the others. */

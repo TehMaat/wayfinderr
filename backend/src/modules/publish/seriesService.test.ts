@@ -650,6 +650,7 @@ describe('the series of the plan', () => {
 
     it('follows the choice of the season and its change by hand', async () => {
       const series = await add('pause', undefined, false);
+      await service.updateSeason(series.id, 1, { dv: false });
       await arrive(DV);
       await arrive(HDR);
       assert.deepEqual(await uploads(), [`${DV}: PAUSED`, `${HDR}: PAUSED`]);
@@ -660,10 +661,78 @@ describe('the series of the plan', () => {
       const s = (await service.view(TODAY)).series[0];
       assert.deepEqual([s.dv, s.seasons[0].ownDv, s.seasons[0].dv], [false, true, true]);
       await ended({ decision: 'refused', reasons: [{ code: 'DOVI_NOT_ALIGNED', message: 'another edit' }] });
-      await service.updateSeason(series.id, 1, { dv: null });
+      await service.updateSeason(series.id, 1, { dv: false });
       await settled();
       await settled();
       assert.equal((await prisma.upload.findMany()).length, 2);
+    });
+
+    describe('in Dolby Vision profile 5, without the join (issue #286)', () => {
+      const DV2 = 'Il Faro Spento_S01E02_Marea.Netflix.mkv';
+      const states = async () => (await service.view(TODAY)).series[0].seasons[0].episodes.map((e) => e.state);
+      const answer = async (id: string, dv: boolean) => {
+        await service.updateSeason(id, 1, { dv });
+        await settled();
+        await settled();
+      };
+      beforeEach(() => {
+        hdr[DV2] = 'Dolby Vision P5';
+      });
+
+      it('asks once a season, and joins the two versions when told to wait', async () => {
+        const series = await add('upload', undefined, false);
+        await arrive(DV);
+        await arrive(HDR);
+        assert.deepEqual([await uploads(), (await states()).slice(0, 2)], [[], ['asked', 'missing']]);
+        await answer(series.id, true);
+        assert.deepEqual([runner.jobs().length, (await states())[0]], [1, 'joining']);
+        await arrive(DV2);
+        assert.deepEqual([(await states())[1], await uploads()], ['half', []]);
+      });
+
+      it('goes on as it is, the next episodes too', async () => {
+        const series = await add('upload', undefined, false);
+        await arrive(DV);
+        await answer(series.id, false);
+        assert.deepEqual(await uploads(), [`${DV}: QUEUED`]);
+        await arrive(DV2);
+        assert.deepEqual(await uploads(), [`${DV}: QUEUED`, `${DV2}: QUEUED`]);
+        assert.deepEqual((await states()).slice(0, 2), ['working', 'working']);
+      });
+
+      it('sends the HDR10 version of an episode that has both', async () => {
+        await arrive(DV);
+        await arrive(HDR);
+        const series = await add('upload', undefined, false);
+        await settled();
+        assert.deepEqual([await uploads(), (await states())[0]], [[], 'asked']);
+        await answer(series.id, false);
+        assert.deepEqual(await uploads(), [`${DV}: PAUSED`, `${HDR}: QUEUED`]);
+      });
+
+      it('holds the pack until the answer', async () => {
+        season = SEASON.slice(0, 2);
+        const series = await add('upload', 'pack', false);
+        hdr[DV] = 'HDR10';
+        await arrive(DV2);
+        await arrive(DV);
+        const [s] = (await service.view(TODAY)).series[0].seasons;
+        assert.deepEqual([await uploads(), s.waitsFor, s.episodes.map((e) => e.state)], [[], [2], ['waiting', 'asked']]);
+        await service.refresh();
+        assert.deepEqual(await uploads(), []);
+        await answer(series.id, false);
+        assert.deepEqual(await uploads(), ['Il Faro Spento S01: QUEUED']);
+      });
+
+      it('asks nothing of another HDR, nor of an episode that already went', async () => {
+        await add('upload', undefined, false);
+        await arrive(HDR);
+        await arrive(DV);
+        assert.deepEqual(await uploads(), [`${DV}: PAUSED`, `${HDR}: QUEUED`]);
+        hdr[DV2] = 'Dolby Vision P8 + HDR10';
+        await arrive(DV2);
+        assert.deepEqual((await states()).slice(0, 2), ['working', 'working']);
+      });
     });
 
     it('does not start without Dyadrr', async () => {

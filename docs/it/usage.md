@@ -690,6 +690,17 @@ Alcuni file uniti hanno un avviso da guardare: un Dolby Vision che ha solo la lu
 
 **I due file restano** accanto a quello unito. Con `DELETE_AFTER_UPLOAD` si cancellano insieme a lui, quando è sul server; dopo una pubblicazione locale restano.
 
+**Un WEB-DL in Dolby Vision profilo 5, senza l'unione accesa**, non parte da solo: dove il Dolby Vision non c'è ha i colori sbagliati, quindi Wayfinderr si ferma e chiede che cosa farne.
+
+- **Aspetta la versione HDR10** accende l'unione e il file aspetta l'altro. Se quello HDR10 è già in attesa qui, l'unione parte subito. Un film che non è nel Piano ci viene messo;
+- **Pubblica così com'è** lo manda dove dicono le impostazioni, come gli altri.
+
+Di un film si chiede nel suo caricamento e nel Piano. Di una serie si chiede nel Piano, una volta per stagione: la risposta vale anche per gli episodi dopo, e si cambia da … → **Cambia come parte…**. Fino alla risposta aspettano gli episodi in profilo 5, la loro versione HDR10 se arriva intanto, e il pack della stagione; gli altri vanno avanti. Di un episodio che ha tutte e due le versioni, **Pubblica così com'è** manda quella HDR10. Senza Dyadrr, o per un film che non è stato trovato su TMDB, si può solo pubblicare così com'è, e c'è scritto perché.
+
+![Un film in Dolby Vision profilo 5, con le due risposte](../img/screenshot/it/upload-dv5-dark.png)
+
+![Una stagione con tre episodi in Dolby Vision profilo 5: si chiede una volta sola](../img/screenshot/it/publish-plan-series-dv5-dark.png)
+
 ### Le serie nel Piano
 
 La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi da WEB-DL, un episodio alla volta o una stagione alla volta. I file arrivano da soli, da un tuo programma, in una cartella separata (**Episodi WEB-DL**, [Cartelle](#cartelle)); Wayfinderr li riconosce dal nome, li rinomina e li manda.

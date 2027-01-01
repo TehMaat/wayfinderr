@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, composeRoute, creditsByHandRoute, foldersRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withLocalRelease, withReports, withWebFilm } from './fixtures.mjs';
+import { commonBoundsRoute, composeRoute, creditsByHandRoute, foldersRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withDv5, withJoins, withLocalRelease, withReports, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -311,6 +311,9 @@ export const shots = [
   // Two versions joined for Dolby Vision 8.1, of the episodes and of a film (issue #238)
   { name: 'publish-plan-series-dv', path: '/publish/plan?tab=series', viewport: { width: 1440, height: 760 }, route: withJoins },
   { name: 'publish-plan-dv', path: '/publish/plan', viewport: { width: 1440, height: 620 }, route: withJoins },
+  // In Dolby Vision profile 5, what to do with a film and with a season (issue #286)
+  { name: 'upload-dv5', path: '/uploads/web-4', route: withDv5, viewport: { width: 1440, height: 760 } },
+  { name: 'publish-plan-series-dv5', path: '/publish/plan?tab=series', viewport: { width: 1440, height: 560 }, route: withDv5 },
   // The upload of a season pack: its files together (issue #244)
   {
     name: 'upload-pack',

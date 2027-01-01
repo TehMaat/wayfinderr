@@ -4,6 +4,16 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.96.0] - 2027-01-01
+
+### New
+
+- **A WEB-DL in Dolby Vision profile 5 asks before it goes**: where there is no Dolby Vision its colours are wrong. Choose **Wait for the HDR10 version**, which joins the two for Dolby Vision 8.1, or **Publish it as it is**. For a film it is asked in its upload and in the plan, for a series once a season (#286).
+
+### Upgrade notes
+
+- The films and the seasons whose join for Dolby Vision 8.1 is off now stop at a file in profile 5. For a season the answer, **Do not join** included, is kept for its next episodes (#286).
+
 ## [0.95.0] - 2027-01-01
 
 ### New

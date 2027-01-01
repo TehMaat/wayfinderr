@@ -26,8 +26,13 @@ export const METHOD_HINT: Record<SeriesMethod, string> = {
   pack: tk('Waits for every episode of the season, then goes as one release'),
 };
 
-/** half: one of its two versions is here; joining: Dyadrr is at work on them; unjoined: it could not join them (issue #238). */
-export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'half' | 'joining' | 'unjoined' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
+/** half: one of its two versions is here; joining: Dyadrr is at work on them; unjoined: it could not join them (issue #238); asked: in Dolby Vision profile 5, its season waits for an answer (issue #286). */
+export type EpisodeState = 'missing' | 'upcoming' | 'waiting' | 'asked' | 'half' | 'joining' | 'unjoined' | 'paused' | 'working' | 'uploaded' | 'released' | 'skipped' | 'failed' | 'gone';
+
+/** What to do with a film in Dolby Vision profile 5 (issue #286); problem: why its HDR10 version cannot be waited for, "" when it can. */
+export interface Dv5Question {
+  problem: string;
+}
 
 /** The join of two versions for Dolby Vision 8.1 (issue #238), of an episode or of a WEB-DL film. */
 export interface Join {

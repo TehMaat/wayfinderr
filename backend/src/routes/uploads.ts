@@ -10,6 +10,7 @@ import { releaseManager, ReleaseError } from '../services/release/index.js';
 import { mergePairs } from '../services/merge/pairs.js';
 import { HoldError, MANUAL_MESSAGE, manualHolds } from '../services/merge/manual.js';
 import { mergePlans } from '../services/merge/plans.js';
+import { authOf } from '../middleware/security.js';
 import { PlanError } from '../modules/publish/plan.js';
 import { seriesService } from '../modules/publish/series.js';
 import { webFilms } from '../modules/publish/webFilms.js';
@@ -518,9 +519,9 @@ router.get('/:id/torrent/file', async (req: Request, res: Response) => {
   }
 });
 
-const webDl = (work: (req: Request) => Promise<unknown>, what: string) => async (req: Request, res: Response) => {
+const webDl = (work: (req: Request, res: Response) => Promise<unknown>, what: string) => async (req: Request, res: Response) => {
   try {
-    await work(req);
+    await work(req, res);
     res.json(await db.getUploadById(req.params.id));
   } catch (error) {
     if (error instanceof PlanError) {
@@ -548,6 +549,9 @@ router.put('/:id/web', webDl((req) => webFilms.setService(req.params.id, req.bod
 
 // POST the two versions of a film are sent to Dyadrr again, to be joined for Dolby Vision 8.1 (issue #238)
 router.post('/:id/web/join', webDl((req) => webFilms.retryJoin(req.params.id), 'join the film again'));
+
+// POST the answer for a film in Dolby Vision profile 5 (issue #286): { wait } (true: its HDR10 version is waited for, to join the two; false: it goes on as it is)
+router.post('/:id/web/dv5', webDl((req, res) => webFilms.answerDv5(req.params.id, req.body?.wait, authOf(res).user.id), 'answer for the film'));
 
 // DELETE a paused film is not a WEB-DL: it goes on as the file of a rip
 router.delete('/:id/web', webDl((req) => webFilms.notWebDl(req.params.id), 'go on with the file'));

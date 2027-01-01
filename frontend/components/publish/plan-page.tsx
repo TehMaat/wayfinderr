@@ -53,8 +53,10 @@ import { AddFilmDialog, BestBadge, DiscsDialog, SendDialog } from '@/components/
 import { downloadOf, isOpen, planApi, roleOf, yearOf, type PlanEntry, type PlanResult, type PlanStatus, type PlanTorrent } from '@/lib/plan';
 import { type Side } from '@/lib/publish';
 import { versionLabel } from '@/lib/release';
+import { answerDv5 } from '@/lib/actions';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, formatBytes, formatDate, formatSpeed, timeAgo } from '@/lib/utils';
+import { Dv5Answers, Dv5Problem } from '@/components/publish/dv5-question';
 import { JoinInfo } from '@/components/publish/join-info';
 import { joinStep, joinWarnings } from '@/lib/series';
 import { t, tk, tn, tr } from '@/lib/i18n';
@@ -639,9 +641,13 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
           {e.web.message && (
             <p className={cn('flex items-start gap-1.5 text-sm', joinWaits(e.web) ? 'text-muted-foreground' : 'text-warning')}>
               {!joinWaits(e.web) && <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
-              {tr(e.web.message)}
+              <span>
+                {tr(e.web.message)}
+                <Dv5Problem problem={e.web.dv5?.problem ?? ''} />
+              </span>
             </p>
           )}
+          {e.web.dv5 && <Dv5Answers problem={e.web.dv5.problem} onAnswer={(wait) => answerDv5(e.web!.id, wait).then(actions.reload)} />}
           <JoinInfo join={e.web.join} />
           {joinWarnings(e.web.join).map((w) => (
             <p key={w} className="flex items-start gap-1.5 text-sm text-warning">

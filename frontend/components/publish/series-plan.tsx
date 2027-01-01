@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { uploadPaused } from '@/lib/actions';
 import { useIsAdmin } from '@/lib/auth';
+import { Dv5Answers, Dv5Problem } from '@/components/publish/dv5-question';
 import { JoinInfo } from '@/components/publish/join-info';
 import { AFTER_LABEL, episodeCode, joinReason, joinStep, joinWarnings, METHOD_HINT, METHOD_LABEL, SERIES_AFTER, SERIES_METHOD, seriesApi, type Episode, type EpisodeState, type FoundSeries, type PlanSeries, type Season, type SeriesAfter, type SeriesMethod, type SeriesResult, type Show } from '@/lib/series';
 import { useAppStore } from '@/lib/store';
@@ -32,6 +33,7 @@ const LOOK: Record<EpisodeState, { label: string; square: string }> = {
   paused: { label: tk('Waits for you'), square: 'border-warning bg-warning/20 text-warning' },
   waiting: { label: tk('In the folder'), square: 'border-info/50 bg-info/10 text-info' },
   joining: { label: tk('Being joined'), square: 'border-primary/60 border-dashed bg-primary/10 text-primary' },
+  asked: { label: tk('In Dolby Vision 5: what to do?'), square: 'border-warning border-dashed bg-warning/10 text-warning' },
   half: { label: tk('Waits for its other version'), square: 'border-info border-dashed bg-info/5 text-info' },
   unjoined: { label: tk('Not joined'), square: 'border-destructive border-dashed bg-destructive/10 text-destructive' },
   skipped: { label: tk('Skipped'), square: 'border-warning/50 border-dashed bg-warning/5 text-warning' },
@@ -257,11 +259,13 @@ function PackLine({ s, season, reload }: { s: PlanSeries; season: Season; reload
     const list = (state: EpisodeState) => waited.filter((e) => e.state === state);
     const [missing, upcoming, gone] = [list('missing'), list('upcoming'), list('gone')];
     const toJoin = waited.filter((e) => TO_JOIN.includes(e.state));
+    const asked = list('asked');
     const last = upcoming.map((e) => e.airDate).sort().pop();
     const parts = [
       missing.length > 0 && t('not arrived: {list}', { list: missing.map(short).join(', ') }),
       upcoming.length > 0 && (last ? t('not out yet: {list}, the last on {date}', { list: upcoming.map(short).join(', '), date: last }) : t('not out yet: {list}', { list: upcoming.map(short).join(', ') })),
       toJoin.length > 0 && t('to be joined for DV 8.1: {list}', { list: toJoin.map(short).join(', ') }),
+      asked.length > 0 && t('your answer on the Dolby Vision 5: {list}', { list: asked.map(short).join(', ') }),
       gone.length > 0 && t('removed from the history: {list}', { list: gone.map(short).join(', ') }),
     ].filter(Boolean);
     return (
@@ -304,6 +308,25 @@ function PackLine({ s, season, reload }: { s: PlanSeries; season: Season; reload
           </Link>
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** The episodes of a season in Dolby Vision profile 5 (issue #286): asked once, the answer is of the season. */
+function Dv5Line({ s, season, joinDisabled, reload }: { s: PlanSeries; season: Season; joinDisabled: string; reload: () => void }) {
+  const act = useAct(reload);
+  const asked = season.episodes.filter((e) => e.state === 'asked');
+  if (!asked.length) return null;
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm lg:flex-row lg:items-center">
+      <p className="min-w-0 flex-1">
+        <span className="font-medium text-warning">{t('In Dolby Vision profile 5: {list}.', { list: asked.map(short).join(', ') })}</span>{' '}
+        <span className="text-muted-foreground">
+          {t('Where there is no Dolby Vision the colours are wrong. Wait for the HDR10 version of each episode, to join the two, or publish them as they are? The answer holds for the whole season.')}
+        </span>
+        <Dv5Problem problem={joinDisabled} />
+      </p>
+      <Dv5Answers problem={joinDisabled} onAnswer={(wait) => act(() => seriesApi.updateSeason(s.id, season.season, { dv: wait }), t('Not saved'))} />
     </div>
   );
 }
@@ -394,6 +417,7 @@ function SeasonCard({ s, season, byDefault, joinDisabled, reload, onRemove }: { 
         <p className="text-sm text-muted-foreground">{t('No episode has arrived yet: the first one to land in the folder starts on its own.')}</p>
       )}
 
+      {season && <Dv5Line s={s} season={season} joinDisabled={joinDisabled} reload={reload} />}
       {season && (season.pack || season.method === 'pack') && <PackLine s={s} season={season} reload={reload} />}
       {season && season.chosen !== season.method && (
         <p className="text-xs text-muted-foreground">{t('It goes on one by one: some of its episodes already went on their own, so no pack can be made.')}</p>

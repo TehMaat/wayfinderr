@@ -9,6 +9,7 @@ import { PrismaClient } from '@prisma/client';
 import { analyze } from '../../services/release/name.js';
 import { MediaInfo } from '../../types/index.js';
 import { FakeRunner } from './doviRunner.fixture.js';
+import { DV5_MESSAGE } from './doviJoins.js';
 import { PlanStore } from './plan.js';
 import { KnownFilm, WEB_PAUSED_MESSAGE, WebFilmService } from './webFilmService.js';
 
@@ -84,6 +85,11 @@ describe('the WEB-DL films', () => {
         },
       },
       runner.joins,
+      async (tmdbId) => {
+        calls.push(`plan ${tmdbId}`);
+        const entry = (await store.byTmdb(tmdbId)) ?? (await store.add({ ...movie, tmdbId }));
+        await store.update(entry.id, { dv: true });
+      },
       env
     );
   });
@@ -279,7 +285,69 @@ describe('the WEB-DL films', () => {
       const { entry: after } = await store.update(entry.id, { webDl: false });
       assert.deepEqual([after.webDl, after.dv], [false, false]);
       await service.dvChanged(201);
-      assert.deepEqual((await all()).map((u) => u[2]), [`Another WEB-DL of this film is already here: ${HDR}`, WEB_PAUSED_MESSAGE]);
+      assert.deepEqual((await all()).map((u) => u[2]), [DV5_MESSAGE, WEB_PAUSED_MESSAGE]);
+    });
+
+    describe('in Dolby Vision profile 5, without the join (issue #286)', () => {
+      const dv5 = async (id: string) => (await service.viewsOf([id])).get(id)!.dv5;
+      const plan = async () => (await store.list()).map((e) => [e.tmdbId, e.status, e.webDl, e.dv]);
+
+      it('waits and is asked about; told to wait, it goes in the plan and is joined once its HDR10 version arrives', async () => {
+        const id = await lands(DV, 'Dolby Vision P5');
+        assert.deepEqual(await all(), [[DV, 'PAUSED', DV5_MESSAGE]]);
+        assert.deepEqual([await dv5(id), await plan()], [{ problem: '' }, []]);
+        await service.answerDv5(id, true);
+        assert.deepEqual(await plan(), [[201, 'doing', true, true]]);
+        assert.deepEqual(await all(), [[DV, 'PAUSED', 'Only its Dolby Vision version is here: it waits for the HDR10 one']]);
+        assert.equal(await dv5(id), null);
+        await lands(HDR, 'HDR10');
+        assert.equal(runner.jobs().length, 1);
+        await assert.rejects(service.answerDv5(id, false), /does not wait for this answer any more/);
+      });
+
+      it('is joined at once when its HDR10 version is here already', async () => {
+        await store.add(movie);
+        const id = await lands(DV, 'Dolby Vision P5');
+        await lands(HDR, 'HDR10+');
+        assert.deepEqual([(await all()).map((u) => u[1]), runner.jobs()], [['PAUSED', 'PAUSED'], []]);
+        await service.answerDv5(id, true);
+        assert.deepEqual(runner.jobs()[0].slice(1, 3), [`input=series/${HDR}`, `input=series/${DV}`]);
+      });
+
+      it('goes on as it is where the setting says, and leaves alone an HDR10 version that waits', async () => {
+        const id = await lands(DV, 'Dolby Vision P5');
+        await lands(HDR, 'HDR10');
+        env.FILM_WEB_AFTER = 'local';
+        await service.answerDv5(id, false);
+        assert.deepEqual([calls.filter((c) => c !== 'tmdb'), (await all()).map((u) => u[1])], [['local'], ['COMPLETED', 'PAUSED']]);
+        assert.deepEqual(await plan(), []);
+      });
+
+      it('can only go on as it is without Dyadrr, or not found on TMDB', async () => {
+        runner.problem = 'Dyadrr is off: turn it on with MERGE_ENABLED';
+        const id = await lands(DV, 'Dolby Vision P5');
+        assert.deepEqual(await dv5(id), { problem: runner.problem });
+        await assert.rejects(service.answerDv5(id, true), /Dyadrr is off/);
+        await assert.rejects(service.answerDv5(id, 'yes'), /wait must be true or false/);
+        await service.answerDv5(id, false);
+        assert.deepEqual((await all())[0].slice(1), ['QUEUED', null]);
+        runner.problem = '';
+        found = null;
+        const other = await lands('La Costa Lunga_1998.Netflix.mkv', 'Dolby Vision P5');
+        assert.match((await dv5(other))!.problem, /not found on TMDB/);
+        await assert.rejects(service.answerDv5(other, true), /not found on TMDB/);
+      });
+
+      it('is asked about nothing in another HDR, nor when another file of the film went already', async () => {
+        for (const [n, hdr] of ['Dolby Vision P8 + HDR10', 'Dolby Vision P7 + HDR10', 'HDR10', 'HDR10+', ''].entries()) {
+          found = { id: 300 + n, title: `Prova ${n}`, year: 2021 };
+          assert.equal((await prisma.upload.findUniqueOrThrow({ where: { id: await lands(`Prova ${n}_2021.Netflix.mkv`, hdr) } })).status, 'QUEUED', hdr);
+        }
+        found = { id: 302, title: 'Prova 2', year: 2021 };
+        const late = await lands('Prova 2_2021.Netflix_2.mkv', 'Dolby Vision P5');
+        assert.equal(await dv5(late), null);
+        assert.match((await prisma.upload.findUniqueOrThrow({ where: { id: late } })).holdMessage!, /Another WEB-DL of this film/);
+      });
     });
   });
 

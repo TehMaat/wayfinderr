@@ -689,6 +689,17 @@ Some joined files have a warning worth a look: a Dolby Vision that has only the 
 
 **The two files stay** next to the joined one. With `DELETE_AFTER_UPLOAD` they are deleted with it, once it is on the server; after a local release they stay.
 
+**A WEB-DL in Dolby Vision profile 5, with the join off**, does not go on its own: where there is no Dolby Vision its colours are wrong, so Wayfinderr stops and asks what to do with it.
+
+- **Wait for the HDR10 version** turns the join on, and the file waits for the other one. With the HDR10 one already waiting here, they are joined at once. A film that is not in the plan is put there;
+- **Publish it as it is** sends it where the settings say, as the others.
+
+For a film it is asked in its upload and in the plan. For a series it is asked in the plan, once a season: the answer holds for the next episodes too, and is changed from … → **Change how it goes…**. Until the answer the episodes in profile 5 wait, with their HDR10 version if it arrives meanwhile, and so does the season pack; the others go on. Of an episode that has both versions, **Publish it as it is** sends the HDR10 one. Without Dyadrr, or for a film that was not found on TMDB, it can only be published as it is, and the reason is written there.
+
+![A film in Dolby Vision profile 5, with the two answers](../img/screenshot/en/upload-dv5-dark.png)
+
+![A season with three episodes in Dolby Vision profile 5: it is asked only once](../img/screenshot/en/publish-plan-series-dv5-dark.png)
+
 ### Series in the Plan
 
 The **Series** half of the Plan (the switch at the top) follows the series you release from WEB-DL, one episode at a time or a season at a time. The files arrive on their own, from a program of yours, in a folder apart (**WEB-DL episodes**, [Folders](#folders)); Wayfinderr recognises them by name, renames them and sends them.

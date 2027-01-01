@@ -191,6 +191,7 @@ export const uploadsApi = {
   uploadPaused: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/paused/upload`),
   // A WEB-DL film (issue #237): its service, by name or tag, and one that is not a WEB-DL after all
   setWebService: (id: string, service: string) => apiClient.put<Upload>(`/api/uploads/${id}/web`, { service }),
+  answerDv5: (id: string, wait: boolean) => apiClient.post<Upload>(`/api/uploads/${id}/web/dv5`, { wait }),
   joinAgain: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/web/join`),
   notWebDl: (id: string) => apiClient.delete<Upload>(`/api/uploads/${id}/web`),
   deleteHeld: (id: string) => apiClient.post(`/api/uploads/${id}/hold/delete`),
