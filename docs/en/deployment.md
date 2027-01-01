@@ -195,6 +195,8 @@ For automatic ripping add `RIP_ENABLED=true` and `TMDB_API_KEY` to the backend, 
 
 To merge rips with Dyadrr add `MERGE_ENABLED=true` to the backend and the `dyadrr` service with the `ghcr.io/tehmaat/dyadrr` image (0.44.0 or later), `hostname: dyadrr`, `stop_grace_period: 30s`, the same volume and `DYADRR_JOBS_DIR=/data/.wayfinderr/dyadrr/jobs` (see `docker-compose.yml`). Like MakeMKV, it only shares `/data` with the backend.
 
+To release the films on this machine with ITTUP add the `ittup` service with the `ghcr.io/tehmaat/wayfinderr-ittup` image, `stop_grace_period: 30s`, the same `/data` volume and an `ittup-config:/ittup` volume, mounted at the same path in the backend too (see `docker-compose.yml`). It must reach qBittorrent at the address set in the client, and go out to the tracker, TMDB, TheTVDB and the image hosts.
+
 Create the account before the resource is public: take the setup code from `docker logs wayfinderr-backend` and open the app from the Docker host, e.g. through an SSH tunnel (`ssh -L 3000:172.18.0.111:3000 <docker-host>`, then http://localhost:3000), or keep Pangolin's own authentication on the resource until it is done.
 
 ### Nginx
@@ -279,6 +281,9 @@ The volume is named after the compose project (`<folder>_wayfinderr-data`): `doc
 it. Run it from cron for daily copies, and delete the old ones (`find . -name 'wayfinderr-*.db'
 -mtime +30 -delete`).
 
+With the [local release](installation.md#local-release-with-ittup), the keys of ITTUP are in the
+`ittup-config` volume, not in the database: copy it too, or set them again after a restore.
+
 **Restore**, or move to another machine: stop the backend, copy the file back into the volume, start
 it again.
 
@@ -339,7 +344,7 @@ docker compose up -d
 ```
 
 `docker compose up -d` or `restart` alone keep running the images already downloaded. With the
-optional services add `--profile makemkv` / `--profile merge` to both commands (or set
+optional services add `--profile makemkv` / `--profile merge` / `--profile ittup` to both commands (or set
 `COMPOSE_PROFILES` in `.env`), or their images are not updated. With images built from source, `git
 pull` and then `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 Migrations run by themselves when the backend starts. Pin a release with `WAYFINDERR_TAG`.
@@ -357,5 +362,7 @@ Migrations run by themselves when the backend starts. Pin a release with `WAYFIN
   frontend's port is HTTPS only.
 - The certificate's private key is in the
   `wayfinderr-certs` volume (built-in HTTPS): keep it private.
+- The keys of ITTUP (tracker, TMDB, TheTVDB, image hosts) and the password of qBittorrent are in clear in
+  the `ittup-config` volume, as ITTUP wants them: keep it, and its copies, private.
 - Prefer SSH keys to passwords for the servers (`SSH_PRIVATE_KEY_PATH`).
 - Database backups contain the password hash and the session key: keep them private.

@@ -80,10 +80,12 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      # One folder for everything, the same in the three containers: moving a file from one of its
+      # One folder for everything, the same in the containers: moving a file from one of its
       # folders to another is then immediate, never a copy
       - ${DATA_DIR:?Set DATA_DIR in .env, the folder that holds all the others (docs/en/installation.md, One folder for everything)}:/data
       - wayfinderr-data:/app/data
+      # ITTUP's keys and its .torrent archive, apart from the folder above (ittup service below)
+      - ittup-config:/ittup
     restart: unless-stopped
     networks:
       - wayfinderr
@@ -151,8 +153,29 @@ services:
     networks:
       - wayfinderr
 
+  # Optional: ITTUP, which releases the films on this machine: it uploads them to the tracker
+  # and adds their torrent to qBittorrent, with no SSH. Start it with:
+  # docker compose --profile ittup up -d
+  # Its keys are set in Settings, Local release. qBittorrent must see DATA_DIR at /data too
+  ittup:
+    image: ${WAYFINDERR_REGISTRY:-ghcr.io/tehmaat}/wayfinderr-ittup:${WAYFINDERR_TAG:-latest}
+    profiles: ["ittup"]
+    # An upload still running is stopped cleanly on docker stop
+    stop_grace_period: 30s
+    environment:
+      - WAYFINDERR_DATA_DIR=/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ittup-config:/ittup
+      - ${DATA_DIR}:/data
+    restart: unless-stopped
+    networks:
+      - wayfinderr
+
 volumes:
   wayfinderr-data:
+  ittup-config:
   makemkv-config:
   wayfinderr-certs:
 

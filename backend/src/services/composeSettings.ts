@@ -50,6 +50,7 @@ const VARIABLES: Variable[] = [
   { key: 'RIP_SOURCE_DIR', group: 'folders', read: (c) => c.RIP.SOURCE_DIR },
   { key: 'RIP_WORK_DIR', group: 'folders', read: (c) => c.RIP.WORK_DIR },
   { key: 'LOCAL_RELEASE_DIR', group: 'folders', read: (c) => c.MERGE.SEEDING_DIR },
+  { key: 'ITTUP_CONFIG_DIR', group: 'folders', read: (c) => c.ITTUP.CONFIG_DIR },
   { key: 'DATABASE_URL', group: 'folders', read: (c) => c.DATABASE_URL.split('?')[0] },
   { key: 'MAX_CONCURRENT_UPLOADS', group: 'uploads', read: (c) => c.MAX_CONCURRENT_UPLOADS },
   { key: 'DELETE_AFTER_UPLOAD', group: 'uploads', read: (c) => c.DELETE_AFTER_UPLOAD },

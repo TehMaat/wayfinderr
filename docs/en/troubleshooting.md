@@ -396,6 +396,31 @@ output folder.
   needs `tmux` and `bash`, and the command must work in a login shell there. The **Tracker** card
   shows its output.
 
+### A local release with ITTUP does not start
+
+**Test connection** on the client, and **Settings** → *Local release*, say what is missing:
+
+- **"The ITTUP container is not running"**: `docker compose --profile ittup up -d`, or add `ittup` to
+  `COMPOSE_PROFILES`; then `docker compose logs ittup`.
+- **"The volume of ITTUP is not mounted"**: the compose is from before 0.95.0. Take the new one: the
+  backend mounts `ittup-config` too.
+- **"ITTUP lacks some of its keys"**: the tab marks them. TheTVDB's is needed for the films too.
+- **"… has only an API key"**: ITTUP signs in to qBittorrent with a username and a password.
+- **"… does not see /data/seeding"**: qBittorrent does not have the single folder at the same path. Mount
+  it there ([Installation](installation.md#local-release-with-ittup)).
+
+### A film is on the tracker, but "Not seeding"
+
+ITTUP uploaded it, but its torrent is not seeding in qBittorrent. The **Tracker** card says why:
+
+- *not in the download client*: ITTUP could not add it (the lines of its output say so). Download the
+  .torrent from the card and add it to qBittorrent, with `/data/seeding/<name>` as save path, and
+  let it check the file;
+- *does not find the file*: qBittorrent does not see `/data` at the same path;
+- *stopped*: start it in qBittorrent.
+
+Then press **Check again**. Nothing has to be uploaded again.
+
 ## Merge
 
 ### Refused with `CHECKPOINT_CONTRADICTION`, but it is the same film
@@ -537,7 +562,7 @@ The pack is on the server with its name, but nothing uploaded it to the tracker:
 
 ### "… has no series folder: set it in its local release (Clients page)"
 
-A local release moves the file over SSH, on the client's machine: it must know where that machine sees the folder of the WEB-DL. Set **WEB-DL folder on that machine** in the client, on the same disk as the release folder.
+A local release over SSH moves the file on the client's machine: it must know where that machine sees the folder of the WEB-DL. Set **WEB-DL folder on that machine** in the client, on the same disk as the release folder.
 
 ### "…: where its machine sees the merged films is not known"
 

@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip } from '@/components/ui/tooltip';
 import { missingInfo, versionLabel, versionOrigin } from '@/lib/release';
 import type { ReleaseStatus, TorrentClient, Upload } from '@/lib/store';
-import { t } from '@/lib/i18n';
+import { t, tk } from '@/lib/i18n';
 
 export const RELEASE_STATUS: Record<
   ReleaseStatus,
@@ -19,6 +19,14 @@ export const RELEASE_STATUS: Record<
   UNKNOWN: { label: t('Tracker unknown'), variant: 'warning' },
   FAILED: { label: t('Tracker failed'), variant: 'destructive' },
   CANCELLED: { label: t('Tracker stopped'), variant: 'secondary' },
+};
+
+/** Why a file released locally is not seeding from its client */
+export const NOT_SEEDING: Record<'MISSING' | 'NO_FILES' | 'STOPPED' | 'UNKNOWN', string> = {
+  MISSING: tk('On the tracker, but its torrent is not in the download client: add the .torrent there, with the folder of the file as its save path.'),
+  NO_FILES: tk('On the tracker, but the download client does not find the file of its torrent: check that it sees the folder of everything at the same path.'),
+  STOPPED: tk('On the tracker, but its torrent is stopped in the download client: start it there.'),
+  UNKNOWN: tk('On the tracker, but the download client did not say whether it is seeding.'),
 };
 
 export const releaseRunning = (u: Upload) =>
@@ -41,7 +49,21 @@ export const localReleaseClient = (u: Upload, clients: TorrentClient[]) => {
 export function ReleaseBadge({ upload }: { upload: Upload }) {
   if (!upload.releaseStatus) return null;
   const meta = RELEASE_STATUS[upload.releaseStatus];
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+  // On the tracker, but seeded by nobody (issue #285)
+  const seeding = upload.releaseStatus === 'DONE' && upload.releaseSeeding && upload.releaseSeeding !== 'OK' ? NOT_SEEDING[upload.releaseSeeding] : null;
+  return (
+    <>
+      <Badge variant={meta.variant}>{meta.label}</Badge>
+      {seeding && (
+        <Tooltip content={t(seeding)}>
+          <Badge variant="warning">
+            <AlertTriangle />
+            {upload.releaseSeeding === 'UNKNOWN' ? t('Seeding unknown') : t('Not seeding')}
+          </Badge>
+        </Tooltip>
+      )}
+    </>
+  );
 }
 
 /** What could not be found for this upload, as one warning badge */

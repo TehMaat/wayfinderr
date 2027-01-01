@@ -524,6 +524,37 @@ Solo per gli amministratori (altrimenti 403). Dove sono le cartelle, per **Impos
 }
 ```
 
+### Impostazioni della pubblicazione locale
+
+```
+GET /api/system/release
+PUT /api/system/release               { "destination": "local", "ittup": { "ITT_APIKEY": "…" } }
+PUT /api/system/release/ittup.json    { "config": "<the text of an ittup.json>" }
+```
+
+Solo amministratori (403 altrimenti). Dove vanno i film quando sono pronti, e le impostazioni di ITTUP ([Guida all'uso](usage.md#con-ittup)), per **Impostazioni** → *Pubblicazione locale*. Ogni chiamata risponde con lo stesso oggetto.
+
+`destination`: `server` (il predefinito) o `local`; con `local` un film rippato o unito resta `PAUSED` con `releaseStatus` `CONFIRM` finché non si [pubblica](#rinomina-e-caricamento-sul-tracker) o si manda su un server (`POST /api/uploads/:id/paused/upload`); `409` quando nessun client ha `localRelease`. In `ittup` una chiave assente o vuota resta com'è, `null` la toglie. `ittup.json` mette una configurazione di ITTUP fatta altrove al posto di quella di qui; `400` quando non lo è.
+
+**Risposta:** 200 OK
+```json
+{
+  "destination": "local",
+  "clients": [{ "id": "client123", "name": "qBittorrent", "via": "ITTUP" }],
+  "ittup": {
+    "available": true,
+    "seen": 2,
+    "alive": true,
+    "version": "1.14.0",
+    "options": { "ITT_APIKEY": true, "TVDB_APIKEY": false, "IMGBB_KEY": true, "NUMBER_OF_SCREENSHOTS": 4 },
+    "sharedTmdb": true,
+    "missing": ["TVDB_APIKEY"]
+  }
+}
+```
+
+`available`: tutto sta in una cartella sola (`DATA_DIR`) e il volume di ITTUP è montato nel backend. `seen`: i secondi da quando il suo container si è fatto vivo (`null`: mai). `options`: una chiave è solo `true` (impostata) o `false`, mai il suo valore. `missing`: cosa serve ancora; `IMAGE_HOST` sta per la chiave di un host delle immagini qualsiasi. `sharedTmdb`: la chiave TMDB in uso è quella di Wayfinderr.
+
 `PUT` prende le cinque cartelle, `{ "downloads": "downloads", "rip": "media/rip", "webdl": "webdl", "merge": "merge", "seeding": "seeding" }`, e risponde come `GET` più quello che è successo ai percorsi salvati: `moved` (seguono la loro cartella), `left` (il file è ancora nella cartella di prima) e `unknown` (in nessuna cartella). 400 per una cartella che non si può usare, con la sua `key` in `folder`; 409 senza `DATA_DIR`, o mentre è in corso un rip, un merge o un caricamento.
 
 ## Uploads API
@@ -856,7 +887,7 @@ Il file, da scaricare; oppure dimenticarlo (`204`; le copie già nei caricamenti
 
 Un caricamento su un server si rinomina lì come pubblicazione, come fa moverr.py (`NAME.YEAR.{VERSION}.{HYBRID}.{REMUX}.RESOLUTION.{VU}.{DV}.{P#}.{HDR}.AUDIO.SUBS-TAG.mkv`, nella sua cartella), poi il `trackerCommand` del server (Unit3Dup) lo carica sul tracker. Il comando gira via SSH dentro tmux (sessione `wf-<uploadId>`; servono `tmux` e `bash` sul server), così sopravvive a una connessione caduta o a un riavvio di Wayfinderr; la sua uscita si legge da `~/.wayfinderr/<uploadId>.log`. Un comando alla volta per server, tranne quando si rilancia uno il cui .torrent è già fatto (vedi sotto). Solo per i caricamenti `COMPLETED`.
 
-**Pubblicazione locale** (`?local=1` sulla proposta, sull'anteprima e sulla rinomina): un caricamento non ancora su un server (qualsiasi stato tranne `COMPLETED` e `PENDING`, con il suo file locale ancora lì) si pubblica invece sulla macchina di un client di download con `localRelease` (quello del suo torrent d'origine, altrimenti il primo; vedi [Clients API](#clients-api-qbittorrent)). Lì via SSH si fanno gli stessi passi: il file locale, in `hostWatchDir` del client più il suo percorso nella cartella osservata, si sposta nella `releaseDir` del client, poi gira il suo `trackerCommand`. La rinomina prima ferma un caricamento in coda o in corso (`409` se si sta ancora fermando dopo 10 secondi), poi imposta `status` `COMPLETED`, `serverId` `null` e `localClientId`; da lì ogni chiamata funziona senza `?local=1`, su quel client. `409` quando nessun client è impostato per farlo o il file non c'è più; `502` quando lo spostamento fallisce (le due cartelle devono stare sullo stesso disco).
+**Pubblicazione locale** (`?local=1` sulla proposta, sull'anteprima e sulla rinomina): un caricamento non ancora su un server (qualsiasi stato tranne `COMPLETED` e `PENDING`, con il suo file locale ancora lì) si pubblica invece sulla macchina di un client di download con `localRelease` (quello del suo torrent d'origine, altrimenti il primo; vedi [Clients API](#clients-api-qbittorrent)). Con `localVia` `ITTUP` il file si sposta nella cartella del seeding di qui e lo carica il container di ITTUP, senza SSH e senza `trackerCommand`. Con `SSH` si fanno gli stessi passi su quella macchina: il file locale, in `hostWatchDir` del client più il suo percorso nella cartella osservata, si sposta nella `releaseDir` del client, poi gira il suo `trackerCommand`. La rinomina prima ferma un caricamento in coda o in corso (`409` se si sta ancora fermando dopo 10 secondi), poi imposta `status` `COMPLETED`, `serverId` `null` e `localClientId`; da lì ogni chiamata funziona senza `?local=1`, su quel client. `409` quando nessun client è impostato per farlo o il file non c'è più; `502` quando lo spostamento fallisce (le due cartelle devono stare sullo stesso disco).
 
 ### Proposta di rinomina
 
@@ -920,6 +951,14 @@ POST /api/uploads/:id/release/dismiss
 ```
 
 `input` scrive il testo e Invio nel comando (`tmux send-keys`). `stop` manda Ctrl-C (Unit3Dup esce in modo pulito), e la sessione si chiude 10 secondi dopo se c'è ancora; un comando in coda si toglie e basta. `run` rilancia il comando sul file rinominato. Quando un'esecuzione precedente ha già fatto il suo .torrent (il tracker ha risposto con un errore dopo il calcolo degli hash, per esempio HTTP 403 o 404), quel .torrent è ancora in una cartella di tracker dell'archivio (`<archivio>/<TRACKER>/`, quella per cui l'uscita precedente l'aveva calcolato: `'TRK' <name> - 41.2 GB`) e l'uploader lo riusa invece di ricalcolare il file: l'esecuzione va allora in una seconda coda del server, solo per questi ricaricamenti, e non aspetta gli altri comandi (`releaseMessage` lo dice). Senza, o quando il server non si raggiunge per guardare, aspetta nella coda del server come sempre. `dismiss` lascia perdere un `CONFIRM` (il nome per ora non serve).
+
+### Cercare il torrent di una pubblicazione locale
+
+```
+POST /api/uploads/:id/release/seeding
+```
+
+Cerca il torrent di un file pubblicato in locale nel suo client, come fa Wayfinderr quando il tracker lo accetta, e risponde con il caricamento. `releaseSeeding`: `OK`, `MISSING` (non è nel client), `NO_FILES` (c'è, ma il client non trova il suo file), `STOPPED`, `UNKNOWN` (il client non ha risposto), o `null` (mai cercato). `409` quando il caricamento non è stato pubblicato in locale o non ha un .torrent.
 
 ### Il .torrent
 
@@ -992,6 +1031,7 @@ DELETE /api/clients/:id
   "deleteFiles": false,
   "minFreeGB": 20,
   "localRelease": true,
+  "localVia": "SSH",
   "sshHost": "172.19.19.1",
   "sshPort": 22,
   "sshUsername": "root",
@@ -1009,7 +1049,7 @@ DELETE /api/clients/:id
 
 `minFreeGB` (`null` = spento): quando un disco di questa macchina con la cartella osservata, i download o il database ha meno spazio libero, ogni torrent attivo del client (di qualsiasi categoria) va in pausa e riceve l'etichetta `wayfinderr-low-space` in qBittorrent; si controlla ogni 30 secondi e subito dopo un salvataggio. Quando il disco ha il 10% di spazio libero in più (almeno 1 GB in più), ripartono solo i torrent con l'etichetta, così quelli messi in pausa a mano restano in pausa. Ripartono anche quando il valore si svuota, il client si spegne o si cancella. Le risposte hanno anche `spacePausedAt` (impostato durante la pausa) e `spaceMessage` (l'ultima pausa o ripartenza, o perché è fallita).
 
-**Pubblicazione locale** (vedi [Release API](#release-api)): `localRelease` aggiunge la pubblicazione sulla macchina dove gira questo client, raggiunta via SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, vuota = la chiave in `SSH_PRIVATE_KEY_PATH`; una password vuota tiene quella salvata, `"clearSshPassword": true` la toglie, le risposte hanno solo `hasSshPassword`). `hostWatchDir` è la cartella osservata come la vede quella macchina, `hostSeriesDir` quella dei WEB-DL (facoltativa, solo per pubblicare episodi e film WEB-DL; vuota, con `DATA_DIR`: accanto a `hostWatchDir`, quando finisce come la cartella dei rip); `releaseDir`, `releaseTag` e `trackerCommand` funzionano come su un server. Con `localRelease` acceso servono `sshHost`, `sshUsername`, `hostWatchDir` e `releaseDir` (`400`).
+**Pubblicazione locale** (vedi [Release API](#release-api)): `localRelease` aggiunge la pubblicazione sulla macchina dove gira questo client. `localVia` dice come. `ITTUP`: nel suo container, per un client su questa stessa macchina; conta solo `releaseTag`, e al client servono `username` e `password`, o nessun accesso (`400` con la sola `apiKey`). `SSH` (il predefinito): su una macchina raggiunta via SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, vuota = la chiave in `SSH_PRIVATE_KEY_PATH`; una password vuota tiene quella salvata, `"clearSshPassword": true` la toglie, le risposte hanno solo `hasSshPassword`). `hostWatchDir` è la cartella osservata come la vede quella macchina, `hostSeriesDir` quella dei WEB-DL (facoltativa, solo per pubblicare episodi e film WEB-DL; vuota, con `DATA_DIR`: accanto a `hostWatchDir`, quando finisce come la cartella dei rip); `releaseDir`, `releaseTag` e `trackerCommand` funzionano come su un server. Con `SSH` servono `sshHost`, `sshUsername`, `hostWatchDir` e `releaseDir` (`400`).
 
 **Solo ricerca** (issue #85): `"searchOnly": true` è un client di un'altra macchina, solo cercato per il gemello di un file tenuto (vedi [File tenuti per un merge](#file-tenuti-per-un-merge)) e mai modificato: `autoRemove`, `deleteFiles` e `localRelease` si salvano `false` e `minFreeGB` `null`, e la pulizia dei torrent, la pausa per poco spazio, le coppie pianificate e la pubblicazione locale lo lasciano fuori. Con `sshHost` e `sshUsername` (gli stessi campi di sopra) il suo gemello si può recuperare via SSH; `qbitDir` e `sshDir` (tutti e due o nessuno, `400`) fanno corrispondere la sua cartella dei download come la vede qBittorrent, per un qBittorrent in un container, alla stessa cartella via SSH: `"qbitDir": "/downloads", "sshDir": "/srv/torrents"`. **Prova** allora entra anche via SSH e controlla `sshDir` (`"ssh": true` nella risposta).
 

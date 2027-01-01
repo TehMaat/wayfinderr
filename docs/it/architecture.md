@@ -21,9 +21,10 @@ HTTP vedi [API](api.md).
 | **Database** | SQLite (Prisma, migrazioni in `backend/prisma/migrations`) | Server, caricamenti, rip, client, coppie da unire, impostazioni, gli utenti. Nel volume `wayfinderr-data` |
 | **Container di MakeMKV** (facoltativo) | jlesage/makemkv + un runner in shell | Fa il rip dei dischi. Condivide `/data` con il backend: il backend scrive un file di lavoro in `/data/.wayfinderr`, il runner lo prende, lancia `makemkvcon` e riscrive avanzamento e risultato |
 | **Container di Dyadrr** (facoltativo) | [Dyadrr](https://github.com/TehMaat/dyadrr) | Analizza e unisce due rip di un film. Stesso protocollo a file, in `/data/.wayfinderr/dyadrr/jobs` ([container.md di Dyadrr](https://github.com/TehMaat/dyadrr/blob/main/docs/it/container.md)) |
+| **Container di ITTUP** (facoltativo) | [ITTUP](https://pypi.org/project/ittup/) come è pubblicato + un runner in Python (`ittup/runner.py`) | Carica sul tracker un film pubblicato su questa macchina e aggiunge il suo torrent a qBittorrent. Lavori a file dello stesso tipo, in `/data/.wayfinderr/ittup`; le sue chiavi sono nel volume `ittup-config`, che montano solo lui e il backend |
 
-Il backend non chiama mai i due container in rete: condividono solo `/data` (`DATA_DIR`), e
-ciascuno ci scrive un file `alive` perché l'interfaccia sappia se è in funzione. Il browser parla
+Il backend non chiama mai questi container in rete: condividono solo `/data` (`DATA_DIR`), e
+ciascuno ci scrive un file *alive* perché l'interfaccia sappia se è in funzione. Il browser parla
 solo con il frontend, quindi a un reverse proxy basta una voce, e l'HTTPS integrato sta nel
 container del frontend: `server.js` avvia `next start` e, con `HTTPS_DOMAIN`, l'HTTPS davanti a lui
 sulla porta dell'app.
@@ -56,6 +57,9 @@ sulla porta dell'app.
    interrotti da uno stop ripartono all'avvio successivo.
 6. **Dopo**: il torrent d'origine viene riconosciuto e tolto (`services/torrentCleanup.ts`), e il
    file si può pubblicare sul tracker (`services/release`).
+7. **O pubblicato qui** (`services/release/destination.ts`, `thisMachine.ts`, `ittup.ts`): invece di 4 e 5,
+   il file aspetta il suo nome, si sposta nella cartella del seeding e passa al container di ITTUP; poi
+   `seedingCheck.ts` cerca il suo torrent in qBittorrent.
 
 Ogni passo manda un evento sul WebSocket (`upload-started`, `progress`, `upload-completed`,
 `rip-updated`, `merge-pair-progress`…): l'interfaccia si aggiorna senza interrogare il server.
@@ -98,7 +102,7 @@ backend/
     └── services/
         ├── fileWatcher.ts    le cartelle osservate: rip, WEB-DL, film uniti
         ├── folders.ts        dove sono le cartelle in DATA_DIR, e i percorsi salvati che le seguono
-        ├── localFiles.ts     ogni modifica ai file di qui: mai nei download né dove i film sono in seeding
+        ├── localFiles.ts     ogni modifica ai file di qui: mai nei download; dove i film sono in seeding, solo una pubblicazione
         ├── mediaInfo.ts      ffprobe
         ├── serverManager.ts  spazio dei server (ultraApi.ts, sshSpace.ts, serverTypes.ts)
         ├── jobQueue.ts       la coda dei caricamenti
@@ -115,7 +119,8 @@ backend/
         ├── database.ts       query Prisma
         ├── ripper/           scansione dei download, RAR, TMDB, scelta del titolo, lavori MakeMKV, remux, unioni
         ├── merge/            file tenuti, coppie, coppie previste, nomi dei file in coppia, lavori Dyadrr
-        ├── release/          nome della pubblicazione e sua versione, comando del tracker in tmux, uscita e .torrent
+        ├── release/          nome della pubblicazione e sua versione, comando del tracker in tmux o ITTUP nel
+        │                     suo container, uscita e .torrent
         └── logs/             storico dei log su disco, conservazione, log di Dyadrr
 
 frontend/
@@ -128,6 +133,7 @@ frontend/
 └── lib/                      client dell'API, store Zustand, hook del WebSocket, funzioni di supporto
 
 makemkv/                      l'immagine wayfinderr-makemkv: jlesage/makemkv + il runner dei rip
+ittup/                        l'immagine wayfinderr-ittup: ITTUP + il runner della pubblicazione locale
 scripts/                      aiuti per Docker, loghi, diagrammi e screenshot delle docs
 ```
 
@@ -138,7 +144,7 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `Server` | Un server di destinazione: tipo (`ULTRA`, `SEEDBOX`, `SSH`), accesso SSH e chiave dell'host, cartella remota, Ultra-API, tentativi, regola sulle tracce, impostazioni di pubblicazione, spazio libero in cache |
 | `Upload` | Un file: percorso, dimensione, tracce, stato (`PENDING`, `QUEUED`, `UPLOADING`, `COMPLETED`, `FAILED`, `SKIPPED`, `CANCELLED`, `HELD`, `MERGED`), avanzamento, server, torrent d'origine, pubblicazione, motivo per cui è tenuto |
 | `Rip` | Un disco o un archivio nei download: stato (`WAITING` … `DONE`, `NEEDS_ATTENTION`, `FAILED`, `SKIPPED`), titoli letti, il titolo e il film TMDB scelti, avanzamento, il file d'uscita |
-| `TorrentClient` | Un client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale (accesso SSH e chiave dell'host) |
+| `TorrentClient` | Un client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale (con ITTUP, o accesso SSH e chiave dell'host) |
 | `SourceTorrent` | Un .torrent mandato prima che esista il suo caricamento, tenuto per sempre |
 | `MergePair` / `MergePlan` | Due file uniti con Dyadrr (analisi, report, merge), e coppie previste prima che arrivino i loro file |
 | `JobReport` | Il report di ogni lavoro di Dyadrr, analisi, merge o unione: di cosa era, il suo esito, il report intero (JSON); resta quando la sua coppia viene rimossa |
@@ -189,6 +195,9 @@ Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.pr
   comando. Si svuota quando cambiano host o porta, o con **Dimentica** nell'interfaccia.
 - I **segreti** (password SSH, token delle API, password di qBittorrent) stanno nel database e l'API
   non li restituisce mai (`hasSshPassword`, `hasApiToken`…); i log li oscurano.
+- Le **chiavi di ITTUP** stanno solo nel suo volume (`ittup.json`, leggibile dal suo proprietario): l'API
+  dice quali sono impostate, mai il valore, e il runner le toglie dall'uscita di ITTUP prima di scriverla
+  in `/data`.
 - I backup del database contengono l'hash della password e la chiave delle sessioni: tienili
   privati.
 
@@ -196,6 +205,6 @@ Schema completo: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.pr
 
 - Un solo processo backend e SQLite: va bene per un'installazione di casa e decine di migliaia di
   caricamenti, non è fatto per scalare.
-- Un solo container di Dyadrr per `DATA_DIR`.
-- Solo `services/localFiles.ts` scrive, sposta o cancella file su questa macchina, e mai nei download o
-  nella cartella di seeding; un test controlla che nessun altro file lo faccia.
+- Un solo container di Dyadrr e uno solo di ITTUP per `DATA_DIR`.
+- Solo `services/localFiles.ts` scrive, sposta o cancella file su questa macchina, e mai nei download;
+  nella cartella del seeding lo fa solo una pubblicazione, per il suo file. Un test controlla che nessun altro file lo faccia.

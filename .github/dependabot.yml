@@ -18,7 +18,7 @@ updates:
     groups: { actions: { patterns: ["*"], update-types: [minor, patch] } }
     labels: [manutenzione]
   - package-ecosystem: docker
-    directories: [/backend, /frontend, /makemkv]
+    directories: [/backend, /frontend, /makemkv, /ittup]
     schedule: { interval: monthly }
     groups: { docker: { patterns: ["*"], update-types: [minor, patch] } }
     labels: [manutenzione]

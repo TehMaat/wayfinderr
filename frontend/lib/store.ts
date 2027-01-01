@@ -1,14 +1,15 @@
 import { create } from 'zustand';
 import type { ServerType } from './server-types';
 import type { Explanation } from './explain';
-import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi, type FoldersView } from './api';
+import { clientsApi, mergeApi, ripsApi, serversApi, spaceApi, systemApi, uploadsApi, type FoldersView, type ReleaseSettings } from './api';
 import { publishApi, type PublishStatus } from './publish';
 import type { Join } from './series';
 import { mergeUploadList, putUpload } from './upload-list';
 
 // HELD: kept for a merge (MERGE_ENABLED), uploaded only when released by hand
 // MERGED: an input of a merge, done through the merged file
-// PAUSED: an episode of a series of the plan (issue #236) or a WEB-DL film (issue #237), ready, that waits for the user
+// PAUSED: an episode of a series of the plan (issue #236) or a WEB-DL film (issue #237), ready, that waits for the user; or a film that
+// waits for its name, to be released on this machine (issue #285)
 export type UploadStatus = 'PENDING' | 'QUEUED' | 'UPLOADING' | 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'CANCELLED' | 'HELD' | 'MERGED' | 'PAUSED';
 
 // Why a file is held: no Italian audio, a twin of the same film around, or maybe one;
@@ -199,6 +200,8 @@ export interface Upload {
   releaseTorrentName: string | null;
   releaseTorrentPath: string | null;
   releaseTorrentHash: string | null;
+  // Released locally: whether its torrent is in the client after the upload (issue #285); null: not looked for
+  releaseSeeding: 'OK' | 'MISSING' | 'NO_FILES' | 'STOPPED' | 'UNKNOWN' | null;
   tmdbId: number | null; // the film on TMDB the tracker command went on with
   // Held for a merge (status HELD): why, and the twin found
   holdKind: HoldKind | null;
@@ -239,8 +242,10 @@ export interface TorrentClient {
   minFreeGB: number | null;
   spacePausedAt: string | null;
   spaceMessage: string | null;
-  // Local release: files not uploaded yet are moved and sent to the tracker on its machine (SSH)
+  // Local release: files not uploaded yet are moved and sent to the tracker from this machine, with
+  // ITTUP in its container (issue #285) or a command over SSH
   localRelease: boolean;
+  localVia: 'ITTUP' | 'SSH';
   sshHost: string | null;
   sshPort: number;
   sshUsername: string | null;
@@ -713,6 +718,7 @@ interface AppState {
   publishStatus: PublishStatus | null;
   /** Administrators only (issue #284). */
   folders: FoldersView | null;
+  releaseSettings: ReleaseSettings | null; // the release on this machine (issue #285); null: not an administrator
   /** Grows each time the release plan changes on the server: the Plan page reads it again (issue #206) */
   planTick: number;
   bumpPlan: () => void;
@@ -743,6 +749,7 @@ interface AppState {
   loadMergePlans: () => Promise<void>;
   loadMergeStatus: () => Promise<void>;
   loadFolders: () => Promise<void>;
+  loadReleaseSettings: () => Promise<void>;
   loadPublishStatus: () => Promise<void>;
   setPublishStatus: (status: PublishStatus) => void;
   applyMergeProgress: (id: string, phase: string | null, progress: number | null) => void;
@@ -774,6 +781,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mergeStatus: null,
   publishStatus: null,
   folders: null,
+  releaseSettings: null,
   planTick: 0,
   seriesTick: 0,
 
@@ -859,6 +867,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().loadMergePlans(),
       get().loadMergeStatus(),
       get().loadFolders(),
+      get().loadReleaseSettings(),
       get().loadPublishStatus(),
       get().loadDisks(),
       get().loadClients(),
@@ -981,6 +990,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ folders: data });
     } catch {
       // Not an administrator, or unknown: no notice
+    }
+  },
+
+  loadReleaseSettings: async () => {
+    try {
+      const { data } = await systemApi.getRelease();
+      set({ releaseSettings: data });
+    } catch {
+      // Not an administrator, or unknown: no red dot
     }
   },
 

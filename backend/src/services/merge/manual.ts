@@ -12,8 +12,8 @@ import { mergeActive } from './index.js';
  * own: the twin's torrent is not in the client yet, its name says nothing, or the other
  * disc is ripped later.
  *
- * - an upload not on a server yet (PENDING, QUEUED, FAILED, SKIPPED, CANCELLED) is held
- *   at once: taken out of the upload queue first, as Stop does;
+ * - an upload not on a server yet (PENDING, QUEUED, FAILED, SKIPPED, CANCELLED, or a film
+ *   that waits for its name to be released here, issue #285) is held at once: taken out of the upload queue first, as Stop does;
  * - a rip marked "Hold for merge" before it is done: its file is held as it arrives
  *   (see the hold decision in index.ts);
  * - "Hold every new file", a setting: every file that arrives is held, while it is on.
@@ -38,12 +38,13 @@ export const HOLD_ALL_MESSAGE = 'Held by hand: "Hold every new file" is on';
 const HOLD_ALL_KEY = 'merge.holdAll';
 
 /** Why an upload cannot be held now, or null when it can. `allowHeld`: already held is fine (its reason changes). */
-export const holdRefusal = (upload: Pick<Upload, 'status' | 'filename'> & { packFiles?: string | null }, allowHeld = false): string | null => {
+export const holdRefusal = (upload: Pick<Upload, 'status' | 'filename'> & { packFiles?: string | null; releaseStatus?: string | null }, allowHeld = false): string | null => {
   if (upload.packFiles) return `${upload.filename} is a season pack: it cannot be held`;
   if (upload.status === 'HELD') return allowHeld ? null : `${upload.filename} is already held for a merge`;
   if (upload.status === 'UPLOADING') return `${upload.filename} is being uploaded: stop it first`;
   if (upload.status === 'COMPLETED') return `${upload.filename} is already on a server`;
   if (upload.status === 'MERGED') return `${upload.filename} is already merged`;
+  if (upload.status === 'PAUSED' && upload.releaseStatus === 'CONFIRM') return null;
   if (!HOLDABLE.includes(upload.status)) return `${upload.filename} is ${upload.status}: it cannot be held`;
   return null;
 };
@@ -78,6 +79,7 @@ class ManualHolds extends EventEmitter {
       status: 'HELD',
       holdKind: decision.kind,
       holdMessage: decision.message,
+      releaseStatus: null,
       progress: 0,
       progressBytes: 0n,
       error: null,

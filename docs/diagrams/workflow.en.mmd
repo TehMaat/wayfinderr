@@ -28,8 +28,18 @@ flowchart TB
     A["Afterwards<br/><i>remove the torrent, release</i>"]:::opt
     P --> S --> C -.-> A
   end
+  subgraph HERE["3 · Or released on this machine"]
+    direction LR
+    NA["Its name<br/><i>confirmed by you</i>"]
+    SE["Seeding folder<br/><i>moved, same disk</i>"]
+    IT["ITTUP<br/><i>uploads to the tracker, adds the torrent</i>"]
+    SD["Seeding<br/><i>checked in qBittorrent</i>"]:::good
+    NA --> SE --> IT --> SD
+  end
   RIP -- "the MKV" --> CHECK
   CHECK -- "Italian, or merged<br/>(by hand, or at once)" --> UP
+  CHECK -. "if you choose so" .-> HERE
+  class HERE opt
   classDef src fill:#ede9fe,stroke:#8b5cf6,color:#2e1065
   classDef good fill:#e6f4ea,stroke:#2e7d32,color:#1b3a1f
   classDef opt stroke-dasharray:5 4

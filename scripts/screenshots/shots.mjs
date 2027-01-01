@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, composeRoute, creditsByHandRoute, foldersRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withReports, withWebFilm } from './fixtures.mjs';
+import { commonBoundsRoute, composeRoute, creditsByHandRoute, foldersRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withJoins, withLocalRelease, withReports, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -357,6 +357,22 @@ export const shots = [
   },
   { name: 'clients', path: '/clients' },
   {
+    // The client the films are released with on this machine, with ITTUP (issue #285)
+    name: 'client-local-release',
+    path: '/clients',
+    viewport: { width: 1440, height: 1500 },
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Client actions') }).first().click();
+      await page.getByRole('menuitem', { name: tx('Edit') }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.locator('select[name=localVia]').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+    },
+  },
+  // Released on this machine: on the tracker, but not seeding
+  { name: 'upload-local-release', path: '/uploads/local-1', route: withLocalRelease, viewport: { width: 1440, height: 1100 } },
+  {
     // A client of another machine, only searched for twins (issue #85)
     name: 'client-search-only',
     path: '/clients',
@@ -455,6 +471,16 @@ export const shots = [
     prepare: async (page, tx) => {
       await page.getByRole('heading', { name: tx('Rip exclusions') }).waitFor();
       await page.waitForTimeout(600);
+    },
+  },
+  {
+    // Where the films go, and ITTUP (issue #285)
+    name: 'settings-release',
+    path: '/settings?tab=release',
+    viewport: { width: 1440, height: 1560 },
+    prepare: async (page, tx) => {
+      await page.getByRole('heading', { name: tx('Where the films go') }).waitFor();
+      await page.waitForTimeout(400);
     },
   },
   {

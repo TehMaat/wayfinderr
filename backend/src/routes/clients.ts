@@ -52,6 +52,7 @@ const parseClientBody = (body: Record<string, unknown>) => {
     if (trimmed !== '') data[field] = trimmed;
     else if (!SECRET_FIELDS.has(field)) data[field] = null; // e.g. clear the category
   }
+  if (body.localVia === 'ITTUP' || body.localVia === 'SSH') data.localVia = body.localVia;
   // Explicit removal of a stored secret
   if (body.clearPassword === true) data.password = null;
   if (body.clearApiKey === true) data.apiKey = null;
@@ -84,6 +85,10 @@ const validPort = (value: unknown) => value === undefined || (Number.isInteger(v
 /** What a client set for local release still lacks (null: complete, or local release off) */
 const localReleaseError = (client: Record<string, unknown>) => {
   if (client.localRelease !== true) return null;
+  // With ITTUP (issue #285) the folders are the ones of Wayfinderr; it signs in to qBittorrent by itself
+  if (client.localVia === 'ITTUP') {
+    return !client.username && client.apiKey ? 'Local release with ITTUP needs the username and the password of qBittorrent: an API key is not enough for it' : null;
+  }
   const missing = [
     !client.sshHost && 'SSH host',
     !client.sshUsername && 'SSH username',
@@ -220,7 +225,7 @@ router.post('/:id/test', async (req: Request, res: Response) => {
       }
     }
     logger.info({ clientId: client.id, name: client.name, version, completedTorrents: torrents.length }, 'Client test passed');
-    res.json({ ok: true, version, completedTorrents: torrents.length, localRelease: client.localRelease, searchOnly: client.searchOnly, ssh });
+    res.json({ ok: true, version, completedTorrents: torrents.length, localRelease: client.localRelease, localVia: client.localVia, searchOnly: client.searchOnly, ssh });
   } catch (error) {
     logger.warn({ clientId: client.id, name: client.name, step: 'qbittorrent', err: describeError(error) }, 'Client test failed');
     res.status(502).json({ error: `qBittorrent: ${describeError(error)}` });

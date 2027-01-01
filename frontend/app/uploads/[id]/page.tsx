@@ -18,7 +18,7 @@ import { DeleteInputsDialog } from '@/components/merge-delete-inputs-dialog';
 import { DownloadButton } from '@/components/file-download';
 import { ReleaseCard } from '@/components/release-card';
 import { StatusBadge } from '@/components/status-badge';
-import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn } from '@/components/upload-actions';
+import { StopUploadDialog, canDelete, canHold, canRetry, canStop, useMergeOn, waitsForName } from '@/components/upload-actions';
 import { uploadsApi } from '@/lib/api';
 import { JoinInfo } from '@/components/publish/join-info';
 import { joinStep, joinWarnings } from '@/lib/series';
@@ -649,9 +649,9 @@ export default function UploadDetailPage({ params }: { params: Promise<{ id: str
               {t('Try joining again')}
             </Button>
           )}
-          <Button size="sm" variant={upload.web?.toJoin ? 'outline' : 'default'} onClick={() => uploadPaused(upload.id)}>
+          <Button size="sm" variant={upload.web?.toJoin || waitsForName(upload) ? 'outline' : 'default'} onClick={() => uploadPaused(upload.id)}>
             <UploadIcon />
-            {upload.web?.toJoin ? t('Upload it without DV 8.1') : upload.pack ? t('Upload the pack') : t('Upload it')}
+            {upload.web?.toJoin ? t('Upload it without DV 8.1') : upload.pack ? t('Upload the pack') : waitsForName(upload) ? t('Upload it to a server instead') : t('Upload it')}
           </Button>
         </div>
       )}

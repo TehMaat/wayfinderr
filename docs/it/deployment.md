@@ -195,6 +195,8 @@ Per il rip automatico aggiungi `RIP_ENABLED=true` e `TMDB_API_KEY` al backend, e
 
 Per unire i rip con Dyadrr aggiungi `MERGE_ENABLED=true` al backend e il servizio `dyadrr` con l'immagine `ghcr.io/tehmaat/dyadrr` (0.44.0 o più nuova), `hostname: dyadrr`, `stop_grace_period: 30s`, lo stesso volume e `DYADRR_JOBS_DIR=/data/.wayfinderr/dyadrr/jobs` (vedi `docker-compose.yml`). Come MakeMKV, condivide con il backend solo `/data`.
 
+Per pubblicare i film su questa macchina con ITTUP aggiungi il servizio `ittup` con l'immagine `ghcr.io/tehmaat/wayfinderr-ittup`, `stop_grace_period: 30s`, lo stesso volume `/data` e un volume `ittup-config:/ittup`, montato allo stesso percorso anche nel backend (vedi `docker-compose.yml`). Deve raggiungere qBittorrent all'indirizzo impostato nel client, e uscire verso il tracker, TMDB, TheTVDB e gli host delle immagini.
+
 Crea l'account prima che la risorsa sia pubblica: prendi il codice di configurazione da `docker logs wayfinderr-backend` e apri l'app dall'host Docker, per esempio con un tunnel SSH (`ssh -L 3000:172.18.0.111:3000 <host-docker>`, poi http://localhost:3000), o tieni l'autenticazione di Pangolin sulla risorsa finché non hai finito.
 
 ### Nginx
@@ -280,6 +282,9 @@ Il volume prende il nome del progetto compose (`<cartella>_wayfinderr-data`): `d
 mostra. Lancialo da cron per avere copie quotidiane, e cancella le vecchie (`find . -name
 'wayfinderr-*.db' -mtime +30 -delete`).
 
+Con la [pubblicazione locale](installation.md#pubblicazione-locale-con-ittup) le chiavi di ITTUP stanno nel
+volume `ittup-config`, non nel database: copia anche quello, o reimpostale dopo un ripristino.
+
 **Ripristino**, o passaggio a un'altra macchina: ferma il backend, ricopia il file nel volume,
 riavvialo.
 
@@ -341,7 +346,7 @@ docker compose up -d
 ```
 
 `docker compose up -d` o `restart` da soli continuano a usare le immagini già scaricate. Con i
-servizi facoltativi aggiungi `--profile makemkv` / `--profile merge` a tutti e due i comandi (o
+servizi facoltativi aggiungi `--profile makemkv` / `--profile merge` / `--profile ittup` a tutti e due i comandi (o
 imposta `COMPOSE_PROFILES` in `.env`), altrimenti le loro immagini non si aggiornano. Con le
 immagini costruite dal sorgente, `git pull` e poi `docker compose -f docker-compose.yml -f
 docker-compose.build.yml up -d --build`. Le migrazioni partono da sole quando si avvia il backend.
@@ -361,6 +366,8 @@ Per restare su una versione usa `WAYFINDERR_TAG`.
   l'[HTTPS integrato](#https-integrato) la porta del frontend è solo HTTPS.
 - La chiave privata del certificato sta nel volume `wayfinderr-certs` (HTTPS integrato): tienila
   privata.
+- Le chiavi di ITTUP (tracker, TMDB, TheTVDB, host delle immagini) e la password di qBittorrent sono in
+  chiaro nel volume `ittup-config`, come le vuole ITTUP: tieni privati il volume e le sue copie.
 - Per i server preferisci le chiavi SSH alle password (`SSH_PRIVATE_KEY_PATH`).
 - I backup del database contengono l'hash della password e la chiave delle sessioni: tienili
   privati.

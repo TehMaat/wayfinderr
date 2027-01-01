@@ -102,6 +102,10 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     SERIES: {
       WATCH_DIR: seriesDir,
     },
+    // Its configuration and its .torrent archive: a volume of its own, for the keys (issue #285)
+    ITTUP: {
+      CONFIG_DIR: path.resolve((env.ITTUP_CONFIG_DIR || '').trim() || '/ittup'),
+    },
     LOGS: {
       DIR: path.resolve(env.LOG_DIR || path.join(dataDir(databaseUrl), 'logs')),
       RETENTION_DAYS: wholeNumber(env.LOG_RETENTION_DAYS, 30),

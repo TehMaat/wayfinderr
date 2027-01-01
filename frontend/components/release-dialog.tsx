@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/input';
+import { localReleaseClient } from '@/components/release-badge';
 import { dismissRelease } from '@/lib/actions';
 import { releaseApi, uploadsApi } from '@/lib/api';
 import { useAppStore, type ReleaseAnalysis, type ReleaseFlags, type ReleasePreview, type ReleaseProposal, type Upload } from '@/lib/store';
@@ -209,6 +210,8 @@ export function ReleaseDialog({
     : proposal?.hasTrackerCommand
       ? t('Rename & upload')
       : t('Rename');
+  // On this machine with ITTUP (issue #285)
+  const here = useAppStore((s) => localReleaseClient(upload, s.clients)?.localVia === 'ITTUP');
   const episode = proposal?.episode ?? null;
   const versionMissing = !episode && versionChoice === CHOOSE;
   const canConfirm = Boolean(preview && !preview.error) && !pending && !busy && !versionMissing;
@@ -226,7 +229,7 @@ export function ReleaseDialog({
           <DialogDescription>
             {local ? (
               <>
-                {t('Instead of uploading it, the file is moved on')}{' '}{proposal?.target.name ?? t('the download client')}{t('\'s machine into its own folder')}{proposal?.hasTrackerCommand ? t(', then the tracker command uploads it and seeds it there') : ''}.
+                {here ? t('The file is moved into its own folder in the seeding folder') : <>{t('Instead of uploading it, the file is moved on')}{' '}{proposal?.target.name ?? t('the download client')}{t('\'s machine into its own folder')}</>}{here ? t(', then ITTUP uploads it to the tracker and adds it to {name}', { name: proposal?.target.name ?? 'qBittorrent' }) : proposal?.hasTrackerCommand ? t(', then the tracker command uploads it and seeds it there') : ''}.
                 {(upload.status === 'QUEUED' || upload.status === 'UPLOADING') && t(' Its upload stops.')}
               </>
             ) : (
@@ -497,7 +500,7 @@ export function ReleaseDialog({
               {proposal.hasTrackerCommand ? t('Move the file and upload it to the tracker?') : t('Move the file?')}
             </p>
           )}
-          {upload.releaseStatus === 'CONFIRM' && (
+          {upload.releaseStatus === 'CONFIRM' && !local && (
             <Button
               variant="ghost"
               onClick={async () => {

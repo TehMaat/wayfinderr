@@ -158,8 +158,12 @@ export const rebaseDatabase = async (
     return Object.keys(out).length ? (out as Partial<T>) : null;
   };
 
-  for (const { id, filepath, packFiles } of await tx.upload.findMany({ select: { id: true, filepath: true, packFiles: true } })) {
+  for (const { id, filepath, packFiles, localClientId, remotePath } of await tx.upload.findMany({
+    select: { id: true, filepath: true, packFiles: true, localClientId: true, remotePath: true },
+  })) {
     const data: Prisma.UploadUpdateInput = { ...changes({ filepath }) };
+    // Released here with ITTUP (issue #285), it seeds in our folder; over SSH, it is a path of that machine
+    if (localClientId && remotePath && before.seeding && isWithin(before.seeding, remotePath)) Object.assign(data, changes({ remotePath }));
     const pack = packOf({ packFiles });
     if (pack) {
       const files = pack.map((file) => ({ ...file, path: follow(file.path) ?? file.path }));

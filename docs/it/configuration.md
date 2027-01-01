@@ -21,12 +21,12 @@ rifai la build; solo le sue [impostazioni HTTPS](#frontend-https) si leggono all
 
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
-| `DATA_DIR` | – (`./data` in `.env.example`) | **Obbligatoria.** Cartella dell'host che contiene tutte le altre, montata come `/data` nel backend, in MakeMKV e in Dyadrr. Quale cartella è quale si sceglie in **Impostazioni** → *Cartelle* ([Guida all'uso](usage.md#cartelle)) |
+| `DATA_DIR` | – (`./data` in `.env.example`) | **Obbligatoria.** Cartella dell'host che contiene tutte le altre, montata come `/data` nel backend, in MakeMKV, in Dyadrr e in ITTUP. Quale cartella è quale si sceglie in **Impostazioni** → *Cartelle* ([Guida all'uso](usage.md#cartelle)) |
 | `WAYFINDERR_TAG` | `latest` | Versione delle immagini: `latest` (ultimo commit su `main`), una release come `0.32.1`, o `sha-<commit>` |
 | `WAYFINDERR_REGISTRY` | `ghcr.io/tehmaat` | Da dove arrivano le immagini di Wayfinderr (il registry di un fork, un mirror) |
 | `DYADRR_TAG` | `latest` | Versione dell'immagine di Dyadrr: `latest`, una release come `0.21.0`, o `sha-<commit>` |
 | `DYADRR_REGISTRY` | `ghcr.io/tehmaat` | Da dove arriva l'immagine di Dyadrr |
-| `COMPOSE_PROFILES` | – | Servizi facoltativi avviati da un semplice `docker compose up -d`: `makemkv`, `merge`, o tutti e due (`makemkv,merge`) |
+| `COMPOSE_PROFILES` | – | Servizi facoltativi avviati da un semplice `docker compose up -d`: `makemkv`, `merge` e `ittup`, separati da virgole (`makemkv,merge,ittup`) |
 | `HTTPS_DOMAIN` | – | Il dominio dell'app, passato al frontend: la sua porta parla HTTPS con il certificato copiato a mano ([Frontend (HTTPS)](#frontend-https)). Vuota: HTTP semplice |
 
 ### Mount separati
@@ -196,6 +196,18 @@ osservata.
 | `WAYFINDERR_CACHE_MB` | `1024` | Cache di lettura di un rip |
 | `WAYFINDERR_POLL_SECONDS` | `3` | Ogni quanto il runner cerca lavori nuovi |
 
+## Container di ITTUP
+
+Il servizio `ittup`: [ITTUP](https://pypi.org/project/ittup/) come è pubblicato, più il runner della
+[pubblicazione locale](usage.md#con-ittup). Le sue chiavi si impostano in **Impostazioni** →
+*Pubblicazione locale*, non qui.
+
+| Variabile | Predefinito | Descrizione |
+|---|---|---|
+| `ITTUP_CONFIG_DIR` | `/ittup` | Nel **backend**: dove vede il volume di ITTUP (`ittup-config`), con dentro `ittup_config/ittup.json`. *Fissa nel compose*, allo stesso percorso nei due container |
+| `WAYFINDERR_DATA_DIR` | `/data` | La cartella unica, come la vede ITTUP: lo stesso percorso che nel backend e in qBittorrent. *Fissa nel compose* |
+| `WAYFINDERR_POLL_SECONDS` | `1` | Ogni quanto il runner cerca lavori nuovi |
+
 ## Nell'interfaccia web
 
 | Dove | Cosa |
@@ -204,6 +216,7 @@ osservata.
 | **Client** | Client qBittorrent: accesso alla WebUI, categoria, regole di rimozione, pausa con poco spazio, pubblicazione locale; un client di un'altra macchina ha il ruolo *solo ricerca*: solo cercato per i gemelli, con un accesso SSH e la sua cartella dei download per recuperarli ([Guida](usage.md#merge-con-dyadrr)) |
 | **Impostazioni** → *Rip* | Percorsi mai passati al rip, cartelle mai cercate, "i download arrivano completi" |
 | **Impostazioni** → *Merge* | Le scelte di Dyadrr (fisse o chieste ogni volta), cosa succede ai due file dopo un merge, il file unito caricato a mano (il predefinito) o subito |
+| **Impostazioni** → *Pubblicazione locale* (amministratori) | Dove va un film rippato o unito quando è pronto, le chiavi di ITTUP (tracker, TMDB, TheTVDB, host delle immagini), screenshot, categorie ed etichetta in qBittorrent ([Guida all'uso](usage.md#con-ittup)) |
 | **Impostazioni** → *Compose* (amministratori) | Niente da cambiare: le variabili che si impostano solo qui, con il valore in uso ([Guida all'uso](usage.md#variabili-del-compose)) |
 | **Utenti** (amministratori) | Gli utenti: aggiungi, nuova password, attiva/disattiva, rendi o togli amministratore, uscita da tutti i dispositivi, nuova chiave API, elimina ([Guida](usage.md#utenti)) |
 | **Accesso** (amministratori) | Durata della sessione e rinnovo durante l'uso, accesso con OIDC e la sua **Prova** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: vince il compose) |

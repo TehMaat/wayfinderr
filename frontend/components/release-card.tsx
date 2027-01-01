@@ -8,10 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import { ReleaseDialog } from '@/components/release-dialog';
-import { canRelease, localReleaseClient, RELEASE_STATUS, releaseRunning } from '@/components/release-badge';
+import { canRelease, localReleaseClient, NOT_SEEDING, RELEASE_STATUS, releaseRunning } from '@/components/release-badge';
 import { UploadVersionDialog } from '@/components/upload-actions';
 import { versionLabel, versionOrigin } from '@/lib/release';
-import { addReleaseTorrent, answerRelease, linkRelease, runRelease, stopRelease } from '@/lib/actions';
+import { addReleaseTorrent, answerRelease, checkReleaseSeeding, linkRelease, runRelease, stopRelease } from '@/lib/actions';
 import { releaseApi } from '@/lib/api';
 import { useAppStore, type ReleasePrompt, type TorrentClient, type Upload } from '@/lib/store';
 import { formatDate, formatDuration } from '@/lib/utils';
@@ -169,11 +169,17 @@ function LocalReleaseCard({ upload, client }: { upload: Upload; client: TorrentC
         <CardTitle className="flex items-center gap-2">
           <Tags className="h-4 w-4 text-muted-foreground" />
           {t('Tracker')}</CardTitle>
-        <Badge variant="secondary">{t('Not uploaded')}</Badge>
+        {upload.releaseStatus === 'CONFIRM' ? <Badge variant="warning">{t('Name to confirm')}</Badge> : <Badge variant="secondary">{t('Not uploaded')}</Badge>}
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
+          {client.localVia === 'ITTUP' ? (
+            t('The file is moved into the seeding folder, then ITTUP uploads it to the tracker and adds it to {name}.', { name: client.name })
+          ) : (
+            <>
           {t('Release it from')}{' '}{client.name} {' '}{t('instead of uploading it: the file is moved into its own folder on that machine')}{client.trackerCommand ? t(', then the tracker command uploads it and seeds it there') : ''}.
+            </>
+          )}
           {stops && t(' Its upload stops.')}
         </p>
         <VersionLine upload={upload} />
@@ -225,7 +231,8 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
   const running = releaseRunning(upload);
   const live = upload.releaseStatus === 'RUNNING' || upload.releaseStatus === 'NEEDS_INPUT';
   const prompt = upload.releaseStatus === 'NEEDS_INPUT' ? parsePrompt(upload.releasePrompt) : null;
-  const hasCommand = Boolean(upload.pack ? server?.packCommand : server?.trackerCommand);
+  const here = Boolean(server && 'localVia' in server && server.localVia === 'ITTUP');
+  const hasCommand = here || Boolean(upload.pack ? server?.packCommand : server?.trackerCommand);
   const canRerun = hasCommand && Boolean(upload.releaseName) && !running && upload.releaseStatus !== 'CONFIRM';
   const duration =
     upload.releaseStartedAt && upload.releaseCompletedAt
@@ -268,6 +275,15 @@ export function ReleaseCard({ upload }: { upload: Upload }) {
         {!upload.releaseName && <VersionLine upload={upload} />}
 
         {(upload.releaseStatus === 'DONE' || upload.releaseTorrentHash) && <TrackerTorrent upload={upload} />}
+
+        {upload.releaseStatus === 'DONE' && upload.releaseSeeding && upload.releaseSeeding !== 'OK' && (
+          <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="flex-1">{t(NOT_SEEDING[upload.releaseSeeding])}</span>
+            <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => run(() => checkReleaseSeeding(upload.id))}>
+              {t('Check again')}</Button>
+          </div>
+        )}
 
         {live && <PromptBox upload={upload} prompt={prompt} />}
 

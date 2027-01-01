@@ -18,7 +18,7 @@ const LABELS: Record<FolderKey, { label: string; hint: string }> = {
   rip: { label: tk('Rips'), hint: tk('The watch folder: the .mkv files made from the discs') },
   webdl: { label: tk('WEB-DL'), hint: tk('Where the WEB-DL films and the episodes of the series arrive') },
   merge: { label: tk('Merged films'), hint: tk('Where Dyadrr writes the films it merges. The two files stay where they are') },
-  seeding: { label: tk('Seeding'), hint: tk('Where the films released on this machine seed. Nothing in it is ever changed or deleted') },
+  seeding: { label: tk('Seeding'), hint: tk('Where the films released on this machine seed. A release puts its file here; what is already here is never deleted on its own') },
 };
 
 const valuesOf = (view: FoldersView) => Object.fromEntries(view.folders.map((f) => [f.key, f.value])) as Record<FolderKey, string>;

@@ -9,6 +9,7 @@ flowchart LR
     W["/data<br/><i>downloads, rip, webdl, merge, seeding</i><br/>+ .wayfinderr/ job files"]
     MK["MakeMKV container<br/><i>optional · rips the discs</i><br/>GUI on port 5800"]:::opt
     DY["Dyadrr container<br/><i>optional · merges</i><br/>two rips of a film"]:::opt
+    IT["ITTUP container<br/><i>optional · release on this machine</i><br/>its keys in a volume of their own"]:::opt
   end
   subgraph NET["On the network"]
     S["Upload servers<br/><i>Ultra.cc, seedboxes, SSH servers</i><br/>SFTP · space via API or SSH"]
@@ -33,6 +34,9 @@ flowchart LR
   K -- "watches rip, webdl and merge" --> W
   MK <-- "jobs" --> W
   DY <-- "jobs" --> W
+  IT <-- "jobs" --> W
+  IT -- "uploads the release" --> UT
+  IT -- "adds the torrent" --> Q
   K -- "SFTP upload" --> S
   K -- "HTTP APIs" --> Q
   K -- "HTTP APIs" --> T

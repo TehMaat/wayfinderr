@@ -1,8 +1,9 @@
 /**
  * The only place Wayfinderr changes files on this machine from (issue #284). With one folder
  * mounted for everything, Docker no longer keeps the downloads and the films being seeded read
- * only: here nothing in them is written, moved or deleted, whoever asks. The one exception is
- * <downloads>/.wayfinderr, where archives are unpacked when the folders are mounted apart.
+ * only: here nothing in them is written, moved or deleted, whoever asks. The exceptions are two:
+ * <downloads>/.wayfinderr, where archives are unpacked when the folders are mounted apart, and
+ * `releaseFiles`, with which a release moves its own film into the seeding folder (issue #285).
  *
  * localFiles.test.ts checks that no other file takes these functions from `fs`.
  */
@@ -90,6 +91,36 @@ export const makeFolder = async (root: string, dir: string, owner: { uid: number
     await fs.mkdir(current);
     await fs.chown(current, owner.uid, owner.gid).catch(() => undefined);
   }
+};
+/**
+ * For a release on this machine only (release/thisMachine.ts, issue #285): a film goes into the
+ * seeding folder, and there it may be renamed again or take the place of another one the user said
+ * to replace. Nowhere else is anything allowed that is not above: the downloads stay as they are.
+ */
+const checkRelease = (...files: string[]) => {
+  for (const file of files) if (readOnlyFolderOf(file) !== 'seeding') check(file);
+};
+export const releaseFiles = {
+  rename: async (from: string, to: string): Promise<void> => {
+    checkRelease(from, to);
+    await fs.rename(from, to);
+  },
+  unlink: async (file: string): Promise<void> => {
+    checkRelease(file);
+    await fs.unlink(file);
+  },
+  /** Only an empty one. */
+  rmdir: async (dir: string): Promise<void> => {
+    checkRelease(dir);
+    await fs.rmdir(dir);
+  },
+  /** Of whoever owns the folder it is made in. */
+  mkdir: async (dir: string): Promise<void> => {
+    checkRelease(dir);
+    await fs.mkdir(dir);
+    const { uid, gid } = await fs.stat(path.dirname(dir));
+    await fs.chown(dir, uid, gid).catch(() => undefined);
+  },
 };
 export const chmod = async (file: string, mode: number): Promise<void> => {
   check(file);

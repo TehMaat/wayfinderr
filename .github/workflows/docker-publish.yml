@@ -4,6 +4,7 @@ name: Docker images
 #   ghcr.io/<owner>/wayfinderr-backend
 #   ghcr.io/<owner>/wayfinderr-frontend
 #   ghcr.io/<owner>/wayfinderr-makemkv   (jlesage/makemkv + the rip runner)
+#   ghcr.io/<owner>/wayfinderr-ittup     (ITTUP as published + the runner of the local releases)
 # Tags: latest (main), sha-<commit>, and 1.2.3 / 1.2 for git tags like v1.2.3.
 # Every tag is multi-platform (linux/amd64 and linux/arm64): each platform is
 # built on a native runner and pushed by digest, then the merge job joins the
@@ -35,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, frontend, makemkv]
+        service: [backend, frontend, makemkv, ittup]
         arch: [amd64, arm64]
         include:
           - arch: amd64
@@ -111,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [backend, frontend, makemkv]
+        service: [backend, frontend, makemkv, ittup]
 
     steps:
       - name: Image name (registry names must be lowercase)

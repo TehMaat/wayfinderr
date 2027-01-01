@@ -27,6 +27,7 @@ import spaceRoutes from './routes/space.js';
 import ripRoutes from './routes/rips.js';
 import { ripper } from './services/ripper/index.js';
 import systemRoutes, { setFolderSwap } from './routes/system.js';
+import localReleaseRoutes from './routes/localRelease.js';
 import clientRoutes from './routes/clients.js';
 import releaseRoutes from './routes/release.js';
 import mergeRoutes from './routes/merge.js';
@@ -42,6 +43,7 @@ import logRoutes from './routes/logs.js';
 import { logs } from './services/logs/index.js';
 import { sourceTorrents } from './services/sourceTorrents.js';
 import { releaseManager } from './services/release/index.js';
+import { filmReady } from './services/release/destination.js';
 import { releaseVersionOf } from './services/release/versionSources.js';
 import type { MediaInfo } from './types/index.js';
 import { mergeActive } from './services/merge/index.js';
@@ -108,6 +110,7 @@ app.use('/api/uploads/:id/release', releaseRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/space', spaceRoutes);
 app.use('/api/rips', ripRoutes);
+app.use('/api/system/release', localReleaseRoutes);
 app.use('/api/system', systemRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/merge', mergeRoutes);
@@ -451,15 +454,14 @@ const holdForMerge = async (uploadId: string, byHandOnly = false): Promise<boole
   return true;
 };
 
-const enqueue = async (uploadId: string, filepath: string) => {
-  await jobQueue.enqueueUpload({ uploadId, filepath });
-  broadcast({ type: 'upload-queued', uploadId, queueSize: jobQueue.getQueueSize() });
-};
+// A film ready to go (issue #285): in the upload queue, or waiting for its name to be released here
+filmReady.on('queued', ({ uploadId }) => broadcast({ type: 'upload-queued', uploadId, queueSize: jobQueue.getQueueSize() }));
+filmReady.on('paused', ({ uploadId }) => broadcast({ type: 'upload-paused', uploadId }));
 
 /** A film that is not a WEB-DL after all (issue #237): where the file of a rip goes. */
 const goOn = async (uploadId: string, filepath: string) => {
   try {
-    if (!(await holdForMerge(uploadId))) await enqueue(uploadId, filepath);
+    if (!(await holdForMerge(uploadId))) await filmReady.send(uploadId, filepath);
   } catch (error) {
     logger.error({ uploadId, error }, 'Failed to go on with a file');
     await db.updateUpload(uploadId, { status: 'FAILED', error: (error as Error).message }).catch(() => undefined);
@@ -562,7 +564,7 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
       // Merging on: a file without Italian audio, or one with a twin around, waits for a merge
       return;
     }
-    await enqueue(upload.id, event.filepath);
+    await filmReady.send(upload.id, event.filepath);
   } catch (error) {
     logger.error({ event, error }, 'Failed to process detected file');
     if (uploadId) {

@@ -4,6 +4,20 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.95.0] - 2027-01-01
+
+### New
+
+- **Release on this machine with ITTUP, without SSH**: ITTUP runs in a container of its own (profile `ittup`), uploads the film or the season pack to the tracker and adds the torrent to your qBittorrent. Its output, its questions and its stop are in the **Tracker** card, as on a server (#285).
+- **Settings** → *Local release*: the keys of ITTUP, or the import of an `ittup.json`, and where a ripped or merged film goes once ready, to a server or released here once you confirm its name (#285).
+- After a local release Wayfinderr checks that the torrent is seeding, and says so when it is not (#285).
+
+### Upgrade notes
+
+- Nothing changes by itself: the films still go to the servers, and a local release over SSH keeps working as it is set (#285).
+- To use ITTUP take the new `docker-compose.yml`, with the `ittup` service and the `ittup-config` volume, mount `DATA_DIR` at `/data` in qBittorrent too, and choose *ITTUP in its container* in the client. It needs `DATA_DIR`, the keys of the tracker, TMDB, TheTVDB and an image host, and the username and password of qBittorrent (#285).
+- The keys of ITTUP are in the `ittup-config` volume, not in the database: add it to your backups (#285).
+
 ## [0.94.0] - 2027-01-01
 
 ### New

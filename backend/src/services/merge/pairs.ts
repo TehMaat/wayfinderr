@@ -861,8 +861,8 @@ class MergePairs extends EventEmitter {
         // Dyadrr never overwrites (OUTPUT_EXISTS): the file already there goes, as confirmed
         await rm(file, { force: true });
         // A merged file held until uploaded by hand (#172, merged again #173): its record goes with
-        // it, the new merged file gets its own when it is picked up
-        if (upload?.status === 'HELD') await db.deleteUpload(upload.id);
+        // it, the new merged file gets its own when it is picked up. The same for one that waits for its name (#285)
+        if (upload?.status === 'HELD' || upload?.status === 'PAUSED') await db.deleteUpload(upload.id);
         logger.info({ pairId: id, file, heldUpload: upload?.status === 'HELD' ? upload.id : undefined }, 'Existing file deleted before the merge');
       }
     }

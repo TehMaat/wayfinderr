@@ -213,6 +213,18 @@ export class QbitClient {
     return typeof free === 'number' && free >= 0 ? free : null;
   }
 
+  /** Whether qBittorrent sees a folder (5.0 and later); null when it cannot say */
+  async hasDirectory(dir: string): Promise<boolean | null> {
+    try {
+      await this.request({ method: 'GET', url: '/api/v2/app/getDirectoryContent', params: { dirPath: dir } });
+      return true;
+    } catch (error) {
+      // An older one does not know the question, and answers 404 too
+      if (axios.isAxiosError(error) && error.response?.status === 404 && /directory does not exist/i.test(String(error.response.data))) return false;
+      return null;
+    }
+  }
+
   async deleteTorrent(hash: string, deleteFiles: boolean): Promise<void> {
     // Never pass "all" or a list: exactly one hash
     if (!/^[0-9a-f]{40}$|^[0-9a-f]{64}$/i.test(hash)) {

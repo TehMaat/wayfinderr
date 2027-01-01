@@ -416,6 +416,31 @@ come cartella di uscita.
   locale) deve avere `tmux` e `bash`, e il comando deve funzionare lì in una shell di login. La
   scheda **Tracker** mostra la sua uscita.
 
+### Una pubblicazione locale con ITTUP non parte
+
+**Prova il collegamento** sul client, e **Impostazioni** → *Pubblicazione locale*, dicono cosa manca:
+
+- **«Il container di ITTUP non è in funzione»**: `docker compose --profile ittup up -d`, o aggiungi
+  `ittup` a `COMPOSE_PROFILES`; poi `docker compose logs ittup`.
+- **«Il volume di ITTUP non è montato»**: il compose è di prima della 0.95.0. Prendi quello nuovo: anche
+  il backend monta `ittup-config`.
+- **«A ITTUP mancano alcune chiavi»**: la scheda le segna. Quella di TheTVDB serve anche per i film.
+- **«… ha solo una chiave API»**: ITTUP entra in qBittorrent con nome utente e password.
+- **«… non vede /data/seeding»**: qBittorrent non ha la cartella unica allo stesso percorso. Montala lì
+  ([Installazione](installation.md#pubblicazione-locale-con-ittup)).
+
+### Un film è sul tracker, ma «Non in seeding»
+
+ITTUP l'ha caricato, ma il suo torrent non è in seeding in qBittorrent. La scheda **Tracker** dice perché:
+
+- *non è nel client di download*: ITTUP non è riuscito ad aggiungerlo (lo dicono le righe della sua
+  uscita). Scarica il .torrent dalla scheda e aggiungilo a qBittorrent, con `/data/seeding/<nome>` come
+  percorso di salvataggio, e lasciagli controllare il file;
+- *non trova il file*: qBittorrent non vede `/data` allo stesso percorso;
+- *è fermo*: avvialo in qBittorrent.
+
+Poi premi **Controlla di nuovo**. Non c'è niente da ricaricare.
+
 ## Merge
 
 ### Rifiutata con `CHECKPOINT_CONTRADICTION`, ma è lo stesso film

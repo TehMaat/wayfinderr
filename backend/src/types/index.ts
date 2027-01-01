@@ -133,6 +133,7 @@ export interface Config {
   LOGS: LogsConfig;
   PUBLISH: PublishConfig;
   SERIES: SeriesConfig;
+  ITTUP: { CONFIG_DIR: string }; // the volume of ITTUP, at the same path in its container (issue #285)
 }
 
 /** The publishing module (issue #205): the missing films, moved here from bookrr */

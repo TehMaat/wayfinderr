@@ -71,6 +71,9 @@ router.post('/stop', handle((req) => releaseManager.stop(req.params.id), 'Failed
 // POST link a release made before: its file on the server, its .torrent, its media info from there
 router.post('/link', handle((req) => releaseManager.link(req.params.id), 'Failed to link the release'));
 
+// POST look again for the torrent of a local release in its client (issue #285)
+router.post('/seeding', handle((req) => releaseManager.checkSeeding(req.params.id), 'Failed to look for the torrent'));
+
 // GET the .torrent the tracker gave back
 router.get('/torrent', async (req: Request, res: Response) => {
   try {

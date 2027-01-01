@@ -21,12 +21,12 @@ its [HTTPS settings](#frontend-https) are read at start.
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATA_DIR` | – (`./data` in `.env.example`) | **Required.** Host folder that holds all the others, mounted as `/data` in the backend, MakeMKV and Dyadrr. Which folder is which is chosen in **Settings** → *Folders* ([User guide](usage.md#folders)) |
+| `DATA_DIR` | – (`./data` in `.env.example`) | **Required.** Host folder that holds all the others, mounted as `/data` in the backend, MakeMKV, Dyadrr and ITTUP. Which folder is which is chosen in **Settings** → *Folders* ([User guide](usage.md#folders)) |
 | `WAYFINDERR_TAG` | `latest` | Image version: `latest` (last commit on `main`), a release like `0.32.1`, or `sha-<commit>` |
 | `WAYFINDERR_REGISTRY` | `ghcr.io/tehmaat` | Where the Wayfinderr images come from (a fork's registry, a mirror) |
 | `DYADRR_TAG` | `latest` | Dyadrr image version: `latest`, a release like `0.21.0`, or `sha-<commit>` |
 | `DYADRR_REGISTRY` | `ghcr.io/tehmaat` | Where the Dyadrr image comes from |
-| `COMPOSE_PROFILES` | – | Optional services started by plain `docker compose up -d`: `makemkv`, `merge`, or both (`makemkv,merge`) |
+| `COMPOSE_PROFILES` | – | Optional services started by plain `docker compose up -d`: `makemkv`, `merge` and `ittup`, separated by commas (`makemkv,merge,ittup`) |
 | `HTTPS_DOMAIN` | – | The app's domain, passed to the frontend: its port speaks HTTPS with the certificate copied in ([Frontend (HTTPS)](#frontend-https)). Empty: plain HTTP |
 
 ### Separate mounts
@@ -194,6 +194,17 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | `WAYFINDERR_CACHE_MB` | `1024` | Read cache of a rip |
 | `WAYFINDERR_POLL_SECONDS` | `3` | How often the runner looks for new jobs |
 
+## ITTUP container
+
+The `ittup` service: [ITTUP](https://pypi.org/project/ittup/) as published, plus the runner of the
+[local release](usage.md#with-ittup). Its keys are set in **Settings** → *Local release*, not here.
+
+| Variable | Default | Description |
+|---|---|---|
+| `ITTUP_CONFIG_DIR` | `/ittup` | In the **backend**: where it sees ITTUP's volume (`ittup-config`), with `ittup_config/ittup.json` in it. *Fixed in compose*, at the same path in the two containers |
+| `WAYFINDERR_DATA_DIR` | `/data` | The single folder, as ITTUP sees it: the same path as in the backend and in qBittorrent. *Fixed in compose* |
+| `WAYFINDERR_POLL_SECONDS` | `1` | How often the runner looks for new jobs |
+
 ## In the web UI
 
 | Where | What |
@@ -202,6 +213,7 @@ documentation; set `USER_ID`/`GROUP_ID` to the owner of the watch folder.
 | **Clients** | qBittorrent clients: WebUI login, category, removal rules, low-space pause, local release; a client of another machine has the role *search only*: only searched for twins, with an SSH login and its downloads folder to fetch them ([User guide](usage.md#merge-with-dyadrr)) |
 | **Settings** → *Rips* | Paths never ripped, folders never searched, "downloads arrive complete" |
 | **Settings** → *Merge* | Dyadrr's choices (fixed or asked each time), what happens to the two files after a merge, the merged file uploaded by hand (the default) or at once |
+| **Settings** → *Local release* (administrators) | Where a ripped or merged film goes once ready, ITTUP's keys (tracker, TMDB, TheTVDB, image hosts), screenshots, categories and tag in qBittorrent ([User guide](usage.md#with-ittup)) |
 | **Settings** → *Compose* (administrators) | Nothing to change: the variables set only here, with the value in use ([User guide](usage.md#variables-of-the-compose)) |
 | **Users** (administrators) | The users: add, new password, enable/disable, make or remove administrator, sign out everywhere, new API key, delete ([User guide](usage.md#users)) |
 | **Access** (administrators) | Session duration and renewal while in use, sign-in with OIDC and its **Test** (`SESSION_TTL`, `SESSION_SLIDING`, `OIDC_*`, `PUBLIC_URL`: compose wins) |
