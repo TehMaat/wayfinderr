@@ -127,7 +127,9 @@ function ClientCard({ client, onEdit }: { client: TorrentClient; onEdit: () => v
               {client.minFreeGB ? t('Pauses all torrents below {minFreeGB} GB free', { minFreeGB: client.minFreeGB }) : t('No disk space check')}
             </Detail>
             <Detail icon={HardDriveDownload}>
-              {client.localRelease
+              {client.localRelease && client.localVia === 'ITTUP'
+                ? t('Local release with ITTUP, into the seeding folder')
+                : client.localRelease
                 ? t('Local release into {releaseDir} ({sshUsername}@{sshHost})', { releaseDir: client.releaseDir, sshUsername: client.sshUsername, sshHost: client.sshHost })
                 : t('No local release')}
             </Detail>

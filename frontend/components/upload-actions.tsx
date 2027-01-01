@@ -29,10 +29,12 @@ export const canDelete = (u: Upload) =>
 export const isHeld = (u: Upload) => u.status === 'HELD';
 /** An episode ready that waits for the user (issue #236) */
 export const isPaused = (u: Upload) => u.status === 'PAUSED';
+/** A film that waits for its name, to be released on this machine (issue #285) */
+export const waitsForName = (u: Upload) => u.status === 'PAUSED' && u.releaseStatus === 'CONFIRM';
 export const canStop = (u: Upload) => u.status === 'QUEUED' || u.status === 'UPLOADING';
 // Held for a merge by hand: not on a server yet nor being sent there (a queued one is taken out of the queue)
 const HOLDABLE = ['PENDING', 'QUEUED', 'FAILED', 'SKIPPED', 'CANCELLED'];
-export const canHold = (u: Upload) => HOLDABLE.includes(u.status) && !u.pack;
+export const canHold = (u: Upload) => (HOLDABLE.includes(u.status) || waitsForName(u)) && !u.pack;
 /** Merging is on: files can be held for a merge */
 export const useMergeOn = () => useAppStore((s) => Boolean(s.mergeStatus?.enabled && s.mergeStatus.languageSupported));
 
@@ -157,7 +159,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
           {isPaused(upload) && (
             <DropdownMenuItem onSelect={() => uploadPaused(upload.id)}>
               <UploadIcon />
-              {t('Upload it')}</DropdownMenuItem>
+              {waitsForName(upload) ? t('Upload it to a server instead') : t('Upload it')}</DropdownMenuItem>
           )}
           {canRetry(upload) && (
             <DropdownMenuItem onSelect={() => retryUpload(upload.id)}>
@@ -188,7 +190,7 @@ export function UploadActions({ upload, onDeleted }: { upload: Upload; onDeleted
           {localClient && (
             <DropdownMenuItem onSelect={() => setLocalOpen(true)}>
               <HardDriveDownload />
-              {t('Release locally on')}{' '}{localClient.name}…
+              {localClient.localVia === 'ITTUP' ? t('Release locally…') : <>{t('Release locally on')}{' '}{localClient.name}…</>}
             </DropdownMenuItem>
           )}
           {isHeld(upload) && (

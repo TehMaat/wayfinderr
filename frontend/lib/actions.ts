@@ -49,7 +49,9 @@ export async function uploadHeld(id: string) {
     await uploadsApi.uploadHeld(id);
     await useAppStore.getState().refreshUpload(id);
     useAppStore.getState().loadStats().catch(() => undefined);
-    toast.success(t('Upload queued'));
+    // Released on this machine by default (issue #285): it now waits for its name, as the event says
+    const upload = useAppStore.getState().uploads.find((u) => u.id === id);
+    if (upload?.status !== 'PAUSED') toast.success(t('Upload queued'));
   } catch (err) {
     toast.error(t('Upload failed'), { description: errorMessage(err) });
   }
@@ -346,7 +348,7 @@ export async function testClient(id: string) {
     toast.success(t('{name} is working', { name }), {
       id: pending,
       description: `qBittorrent ${data.version} · ${data.completedTorrents} finished torrents in scope${
-        data.localRelease ? t(' · local release: SSH and folders OK') : ''
+        data.localRelease ? t(' · local release OK') : ''
       }${data.ssh ? t(' · twin fetch: SSH and folder OK') : ''}`,
     });
   } catch (err) {
@@ -471,6 +473,18 @@ export async function linkRelease(id: string) {
     toast.success(t('Release linked'), { id: pending, description: data.releaseMessage ?? undefined });
   } catch (err) {
     toast.error(t('Link failed'), { id: pending, description: errorMessage(err) });
+  } finally {
+    await useAppStore.getState().refreshUpload(id);
+  }
+}
+
+/** Looks again for the torrent of a local release in its client (issue #285) */
+export async function checkReleaseSeeding(id: string) {
+  try {
+    const { data } = await releaseApi.seeding(id);
+    if (data.releaseSeeding === 'OK') toast.success(t('It is seeding'));
+  } catch (err) {
+    toast.error(t('Could not look for the torrent'), { description: errorMessage(err) });
   } finally {
     await useAppStore.getState().refreshUpload(id);
   }

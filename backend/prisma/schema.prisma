@@ -127,6 +127,10 @@ model Upload {
   releaseTorrentHash   String?  // v1 info hash
   releaseTorrentData   Bytes?   // the file itself (left out of the list and the details)
 
+  // Released locally: whether its torrent is in the client after the upload (see release/seedingCheck.ts)
+  // null (not looked for) | OK | MISSING | NO_FILES | STOPPED | UNKNOWN
+  releaseSeeding       String?
+
   // The film on TMDB, as printed by the tracker command (found on its own or typed in, see release/output.ts)
   tmdbId               Int?
 
@@ -170,10 +174,12 @@ model TorrentClient {
   spacePausedAt        DateTime? // Set while its torrents are paused for low space
   spaceMessage         String?   // Last pause/resume, or why it failed
 
-  // Local release (see release/index.ts): a file not uploaded yet is moved over SSH on the
-  // machine this client runs on into releaseDir/<name>/<name>.mkv, then trackerCommand
-  // (e.g. ITTUP) uploads it to the tracker and seeds it here
+  // Local release (see release/index.ts): a file not uploaded yet is released from this machine and
+  // seeded by this client. localVia ITTUP (issue #285): moved into the seeding folder, then uploaded
+  // by ITTUP in its container; only releaseTag below is used. SSH: moved over SSH on the machine this
+  // client runs on into releaseDir/<name>/<name>.mkv, then uploaded by trackerCommand
   localRelease         Boolean  @default(false)
+  localVia             String   @default("SSH")  // ITTUP | SSH
   sshHost              String?
   sshPort              Int      @default(22)
   sshUsername          String?

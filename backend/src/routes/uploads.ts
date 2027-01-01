@@ -15,6 +15,7 @@ import { seriesService } from '../modules/publish/series.js';
 import { webFilms } from '../modules/publish/webFilms.js';
 import type { WebFilmView } from '../modules/publish/webFilmService.js';
 import { packOf } from '../services/pack.js';
+import { filmReady, waitsForName } from '../services/release/destination.js';
 import { parseVersion } from '../services/release/version.js';
 import { withReleaseVersion } from '../services/release/versionSources.js';
 import { attachmentHeader } from '../services/merge/reportName.js';
@@ -534,7 +535,12 @@ const webDl = (work: (req: Request) => Promise<unknown>, what: string) => async 
 // POST upload an episode of the plan (issue #236) or a WEB-DL film (issue #237) that is paused; released on this machine instead: /release?local=1
 router.post(
   '/:id/paused/upload',
-  webDl(async ({ params: { id } }) => ((await webFilms.isWebFilm(id)) ? webFilms.upload(id) : seriesService.upload(id)), 'upload the paused file')
+  webDl(async ({ params: { id } }) => {
+    // A film that waits for its name to be released here (issue #285)
+    const upload = await db.getUploadById(id);
+    if (upload && waitsForName(upload) && !(await webFilms.isWebFilm(id)) && !(await seriesService.isEpisode(id))) return filmReady.uploadPaused(upload);
+    return (await webFilms.isWebFilm(id)) ? webFilms.upload(id) : seriesService.upload(id);
+  }, 'upload the paused file')
 );
 
 // PUT the service of a WEB-DL film: { service } (a name or a tag of the table)
@@ -581,7 +587,8 @@ router.post('/:id/hold/upload', async (req: Request, res: Response) => {
     // Its twin on another machine is no longer needed: a copy running stops (issue #85)
     await twinFetcher.cancel(upload.id);
     await db.updateUpload(upload.id, { holdKind: null, holdMessage: null, holdTwin: null });
-    await jobQueue.enqueueUpload({ uploadId: upload.id, filepath: upload.filepath });
+    // Where the films go (issue #285): on a server, or released here once its name is confirmed
+    await filmReady.send(upload.id, upload.filepath);
     res.json(await db.getUploadById(upload.id));
   } catch (error) {
     logger.error(error, 'Failed to upload a held file');

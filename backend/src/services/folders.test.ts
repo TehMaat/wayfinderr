@@ -243,6 +243,19 @@ describe('with a database', () => {
     assert.equal((await settings()).folder_rip, 'rip2');
   });
 
+  it('a film released here follows the seeding folder, one released over SSH keeps the path of its machine (issue #285)', async () => {
+    const folders = new Folders(prisma, {});
+    await folders.load();
+    const client = await prisma.torrentClient.create({ data: { name: 'qBittorrent', url: 'http://192.0.2.1:8080' } });
+    const released = (remotePath: string) => upload(path.join(root, 'rip/A.mkv'), { localClientId: client.id, remotePath });
+    const here = await released(path.join(root, 'seeding/A/A.mkv'));
+    const far = await released('/mnt/host/seeding/B/B.mkv');
+    await folders.change({ ...NAMES, seeding: 'media/seeding' });
+    const pathOf = async (id: string) => (await prisma.upload.findUniqueOrThrow({ where: { id } })).remotePath;
+    assert.equal(await pathOf(here.id), path.join(root, 'media/seeding/A/A.mkv'));
+    assert.equal(await pathOf(far.id), '/mnt/host/seeding/B/B.mkv');
+  });
+
   it('a file where a folder should be, or a root not mounted, is refused and nothing is saved', async () => {
     const folders = new Folders(prisma, {});
     await folders.load();

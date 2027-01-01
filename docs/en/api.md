@@ -523,6 +523,37 @@ Administrators only (403 otherwise). Where the folders are, for **Settings** →
 }
 ```
 
+### Local Release Settings
+
+```
+GET /api/system/release
+PUT /api/system/release               { "destination": "local", "ittup": { "ITT_APIKEY": "…" } }
+PUT /api/system/release/ittup.json    { "config": "<the text of an ittup.json>" }
+```
+
+Administrators only (403 otherwise). Where the films go once ready, and ITTUP's settings ([User guide](usage.md#with-ittup)), for **Settings** → *Local release*. Every call answers with the same object.
+
+`destination`: `server` (the default) or `local`; with `local` a ripped or merged film is `PAUSED` with `releaseStatus` `CONFIRM` until it is [released](#rename-and-upload-to-the-tracker) or sent to a server (`POST /api/uploads/:id/paused/upload`); `409` when no client has `localRelease`. In `ittup` a key left out or blank stays as it is, `null` removes it. `ittup.json` puts a configuration of ITTUP from elsewhere in place of the one here; `400` when it is not one.
+
+**Response:** 200 OK
+```json
+{
+  "destination": "local",
+  "clients": [{ "id": "client123", "name": "qBittorrent", "via": "ITTUP" }],
+  "ittup": {
+    "available": true,
+    "seen": 2,
+    "alive": true,
+    "version": "1.14.0",
+    "options": { "ITT_APIKEY": true, "TVDB_APIKEY": false, "IMGBB_KEY": true, "NUMBER_OF_SCREENSHOTS": 4 },
+    "sharedTmdb": true,
+    "missing": ["TVDB_APIKEY"]
+  }
+}
+```
+
+`available`: everything is in one folder (`DATA_DIR`) and ITTUP's volume is mounted in the backend. `seen`: seconds since its container last showed up (`null`: never). `options`: a key is only `true` (set) or `false`, never its value. `missing`: what is still needed; `IMAGE_HOST` stands for the key of any image host. `sharedTmdb`: the TMDB key in use is Wayfinderr's own.
+
 `PUT` takes the five folders, `{ "downloads": "downloads", "rip": "media/rip", "webdl": "webdl", "merge": "merge", "seeding": "seeding" }`, and answers like `GET` plus what happened to the saved paths: `moved` (they follow their folder), `left` (their file is still in the folder of before) and `unknown` (in none of the folders). 400 for a folder that cannot be used, with its `key` in `folder`; 409 without `DATA_DIR`, or while a rip, a merge or an upload is running.
 
 ## Uploads API
@@ -856,7 +887,7 @@ The file, as a download; or forget it (`204`; the copies already in the uploads 
 
 An upload on a server is renamed there as a release, the way moverr.py does (`NAME.YEAR.{VERSION}.{HYBRID}.{REMUX}.RESOLUTION.{VU}.{DV}.{P#}.{HDR}.AUDIO.SUBS-TAG.mkv`, in its own folder), then the server's `trackerCommand` (Unit3Dup) uploads it to the tracker. The command runs over SSH inside tmux (`wf-<uploadId>` session; needs `tmux` and `bash` on the server), so it survives a dropped connection or a restart of Wayfinderr; its output is read from `~/.wayfinderr/<uploadId>.log`. One command at a time per server, except a run again whose .torrent is already made (see below). Only for `COMPLETED` uploads.
 
-**Local release** (`?local=1` on the proposal, the preview and the rename): an upload not on a server yet (any status but `COMPLETED` and `PENDING`, its local file still there) is released on the machine of a download client with `localRelease` instead (the one of its source torrent, else the first; see [Clients API](#clients-api-qbittorrent)). The same steps run there over SSH: the local file, at the client's `hostWatchDir` plus its path in the watch folder, is moved into the client's `releaseDir`, then its `trackerCommand` runs. The rename stops a queued or running upload first (`409` if it is still stopping after 10 seconds), then sets `status` `COMPLETED`, `serverId` `null` and `localClientId`; from then on every call works without `?local=1`, on that client. `409` when no client is set up for it or the file is gone; `502` when the move fails (the two folders must be on the same disk).
+**Local release** (`?local=1` on the proposal, the preview and the rename): an upload not on a server yet (any status but `COMPLETED` and `PENDING`, its local file still there) is released on the machine of a download client with `localRelease` instead (the one of its source torrent, else the first; see [Clients API](#clients-api-qbittorrent)). With `localVia` `ITTUP` the file is moved into the seeding folder here and ITTUP's container uploads it, with no SSH and no `trackerCommand`. With `SSH` the same steps run on that machine: the local file, at the client's `hostWatchDir` plus its path in the watch folder, is moved into the client's `releaseDir`, then its `trackerCommand` runs. The rename stops a queued or running upload first (`409` if it is still stopping after 10 seconds), then sets `status` `COMPLETED`, `serverId` `null` and `localClientId`; from then on every call works without `?local=1`, on that client. `409` when no client is set up for it or the file is gone; `502` when the move fails (the two folders must be on the same disk).
 
 ### Rename Proposal
 
@@ -920,6 +951,14 @@ POST /api/uploads/:id/release/dismiss
 ```
 
 `input` types the text and Enter into the command (`tmux send-keys`). `stop` sends Ctrl-C (Unit3Dup quits cleanly), and the session is killed 10 seconds later if still there; a queued command is just dropped. `run` runs the command again on the renamed file. When an earlier run already made its .torrent (the tracker answered with an error after the hashing, e.g. HTTP 403 or 404), that .torrent is still in a tracker folder of the archive (`<archive>/<TRACKER>/`, the one the earlier output hashed it for: `'TRK' <name> - 41.2 GB`) and the uploader uses it again instead of hashing the file: the run then goes into a second queue of the server, for these re-uploads only, and does not wait for the other commands (`releaseMessage` says so). Without it, or when the server cannot be reached to look, it waits in the server's queue as usual. `dismiss` drops a `CONFIRM` (the name is not wanted now).
+
+### Look for the Torrent of a Local Release
+
+```
+POST /api/uploads/:id/release/seeding
+```
+
+Looks for the torrent of a file released locally in its client, as Wayfinderr does once the tracker accepts it, and answers with the upload. `releaseSeeding`: `OK`, `MISSING` (not in the client), `NO_FILES` (there, but the client does not find its file), `STOPPED`, `UNKNOWN` (the client did not answer), or `null` (never looked for). `409` when the upload was not released locally or has no .torrent.
 
 ### The .torrent
 
@@ -992,6 +1031,7 @@ DELETE /api/clients/:id
   "deleteFiles": false,
   "minFreeGB": 20,
   "localRelease": true,
+  "localVia": "SSH",
   "sshHost": "172.19.19.1",
   "sshPort": 22,
   "sshUsername": "root",
@@ -1009,7 +1049,7 @@ DELETE /api/clients/:id
 
 `minFreeGB` (`null` = off): when a disk of this machine holding the watch folder, the downloads or the database has less free space, every running torrent of the client (any category) is paused and tagged `wayfinderr-low-space` in qBittorrent; checked every 30 seconds and right after a save. Once the disk has 10% more free space than that (at least 1 GB more), only the tagged torrents are resumed, so torrents paused by hand stay paused. They are resumed too when the value is cleared, the client is disabled or deleted. Responses also carry `spacePausedAt` (set while paused) and `spaceMessage` (the last pause/resume, or why it failed).
 
-**Local release** (see [Release API](#release-api)): `localRelease` adds the release on the machine this client runs on, reached over SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, blank = the key in `SSH_PRIVATE_KEY_PATH`; a blank password keeps the stored one, `"clearSshPassword": true` removes it, responses only carry `hasSshPassword`). `hostWatchDir` is the watch folder as that machine sees it, `hostSeriesDir` the WEB-DL folder (optional, only to release episodes and WEB-DL films; blank, with `DATA_DIR`: next to `hostWatchDir`, when that ends as the folder of the rips); `releaseDir`, `releaseTag` and `trackerCommand` work as on a server. With `localRelease` on, `sshHost`, `sshUsername`, `hostWatchDir` and `releaseDir` are required (`400`).
+**Local release** (see [Release API](#release-api)): `localRelease` adds the release on the machine this client runs on. `localVia` says how. `ITTUP`: in its container, for a client on this same machine; only `releaseTag` counts, and the client needs `username` and `password`, or no login (`400` with only an `apiKey`). `SSH` (the default): on a machine reached over SSH (`sshHost`, `sshPort`, `sshUsername`, `sshPassword`, blank = the key in `SSH_PRIVATE_KEY_PATH`; a blank password keeps the stored one, `"clearSshPassword": true` removes it, responses only carry `hasSshPassword`). `hostWatchDir` is the watch folder as that machine sees it, `hostSeriesDir` the WEB-DL folder (optional, only to release episodes and WEB-DL films; blank, with `DATA_DIR`: next to `hostWatchDir`, when that ends as the folder of the rips); `releaseDir`, `releaseTag` and `trackerCommand` work as on a server. With `SSH`, `sshHost`, `sshUsername`, `hostWatchDir` and `releaseDir` are required (`400`).
 
 **Search only** (issue #85): `"searchOnly": true` is a client of another machine, only searched for the twin of a held file (see [Files Held for a Merge](#files-held-for-a-merge)) and never changed: `autoRemove`, `deleteFiles` and `localRelease` are stored `false` and `minFreeGB` `null`, and the torrent cleanup, the low-space pause, the planned pairs and the local release leave it out. With `sshHost` and `sshUsername` (same fields as above) its twin can be fetched over SSH; `qbitDir` and `sshDir` (both or none, `400`) map its downloads folder as qBittorrent sees it, for a qBittorrent in a container, to the same folder over SSH: `"qbitDir": "/downloads", "sshDir": "/srv/torrents"`. **Test** then also logs in over SSH and checks `sshDir` (`"ssh": true` in the response).
 

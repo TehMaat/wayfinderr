@@ -45,7 +45,7 @@ const TMDB_CONCURRENCY = 4;
 // Rips of a download still to finish: its torrent must stay
 const RIP_UNFINISHED = new Set(['WAITING', 'QUEUED', 'UNPACKING', 'SCANNING', 'RIPPING', 'JOINING', 'NEEDS_ATTENTION']);
 // HELD: kept for a merge (services/merge), its torrent may still be needed
-const UPLOAD_UNFINISHED = ['PENDING', 'QUEUED', 'UPLOADING', 'HELD'];
+const UPLOAD_UNFINISHED = ['PENDING', 'QUEUED', 'UPLOADING', 'HELD', 'PAUSED'];
 // A source .torrent given by hand: once the upload is on a server, or kept for (or done by) a merge
 const TORRENT_FILE_STATUSES = ['COMPLETED', 'HELD', 'MERGED'];
 

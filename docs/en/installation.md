@@ -71,12 +71,34 @@ updates. `./scripts/setup.sh`, `./scripts/start.sh` and `./scripts/stop.sh` wrap
 |---|---|---|---|
 | `makemkv` | `makemkv` | `docker compose --profile makemkv up -d` | MakeMKV ([jlesage/makemkv](https://github.com/jlesage/docker-makemkv), web GUI on port 5800) plus the runner of the [automatic rips](usage.md#automatic-ripping) |
 | `merge` | `dyadrr` | `docker compose --profile merge up -d` | [Dyadrr](https://github.com/TehMaat/dyadrr), for [merging](usage.md#merge-with-dyadrr) two rips of a film |
+| `ittup` | `ittup` | `docker compose --profile ittup up -d` | [ITTUP](https://pypi.org/project/ittup/), for [releasing the films on this machine](#local-release-with-ittup) |
 
-Or set `COMPOSE_PROFILES=makemkv,merge` in `.env`, and plain `docker compose up -d` starts them too.
+Or set `COMPOSE_PROFILES=makemkv,merge,ittup` in `.env` (those you want), and plain `docker compose up -d`
+starts them too.
 To rip a physical disc with the MakeMKV container (Linux host with an optical drive), uncomment the
 `devices` section of the `makemkv` service. Set its `USER_ID`/`GROUP_ID` to the owner of `DATA_DIR`.
 For the rips you start by hand in MakeMKV's own GUI, choose `/data/rip` as the output folder there:
 `/output` is no longer a folder of the host.
+
+### Local release with ITTUP
+
+To upload the films to the tracker and seed them from this machine, without SSH:
+
+1. Set `DATA_DIR`: with a compose of before 0.93.0, [go over to it](#one-folder-for-everything) first.
+2. Start the container: `docker compose --profile ittup up -d`.
+3. Mount `DATA_DIR` in qBittorrent at `/data`, the path Wayfinderr and ITTUP have: ITTUP tells qBittorrent
+   where the file is, and qBittorrent looks for it there. In the compose of qBittorrent:
+
+   ```yaml
+   volumes:
+     - /mnt/data:/data   # the DATA_DIR of Wayfinderr
+   ```
+
+   With qBittorrent installed on the Linux host, a link does the same: `sudo ln -s /mnt/data /data`.
+4. Set its keys in **Settings** → *Local release*, and turn it on in the client
+   ([User guide](usage.md#with-ittup)).
+
+Its keys and its .torrent files are in the `ittup-config` volume.
 
 ### Update
 
@@ -113,7 +135,8 @@ merged before stay with the rips, and so does a WEB-DL film already there. Befor
 compose file, move what is in `merge` into the folder of the rips: there it has no mount of its own.
 
 The downloads and the films being seeded are no longer mounted read-only, since the compose does not know
-their names: Wayfinderr itself refuses to change or delete anything in them.
+their names: Wayfinderr itself refuses to change or delete anything in them, and only adds the films it
+releases here to the ones being seeded.
 
 ## B. Docker Compose, built from source
 
@@ -203,6 +226,7 @@ The [`Docker images`](../../.github/workflows/docker-publish.yml) workflow build
 | `ghcr.io/tehmaat/wayfinderr-backend` | `latest`, `sha-<commit>`, `1.2.3` / `1.2` for git tags `v1.2.3` |
 | `ghcr.io/tehmaat/wayfinderr-frontend` | same |
 | `ghcr.io/tehmaat/wayfinderr-makemkv` | same (jlesage/makemkv + the rip runner) |
+| `ghcr.io/tehmaat/wayfinderr-ittup` | same (ITTUP from PyPI + its runner) |
 
 **Private packages.** New packages on GitHub are private. To pull a private image, log in once with
 a [personal access token (classic)](https://github.com/settings/tokens/new?scopes=read:packages) with

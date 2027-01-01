@@ -1556,6 +1556,7 @@ class Ripper extends EventEmitter {
    */
   async ripAgainBlocked(upload: Upload | null): Promise<string | null> {
     if (!upload) return null;
+    if (upload.status === 'PAUSED') return 'The film waits for its name to be confirmed: release it, or upload it, first';
     if (UPLOAD_RUNNING.includes(upload.status)) return 'The film is still being uploaded: wait for the upload to end, or stop it';
     if (upload.status !== 'HELD') return null;
     if (!this.heldRipAgain) return 'The film is held for a merge: upload it or delete it first';

@@ -74,12 +74,33 @@ comandi.
 |---|---|---|---|
 | `makemkv` | `makemkv` | `docker compose --profile makemkv up -d` | MakeMKV ([jlesage/makemkv](https://github.com/jlesage/docker-makemkv), interfaccia web sulla porta 5800) più il runner dei [rip automatici](usage.md#rip-automatico) |
 | `merge` | `dyadrr` | `docker compose --profile merge up -d` | [Dyadrr](https://github.com/TehMaat/dyadrr), per [unire](usage.md#merge-con-dyadrr) due rip di un film |
+| `ittup` | `ittup` | `docker compose --profile ittup up -d` | [ITTUP](https://pypi.org/project/ittup/), per [pubblicare i film su questa macchina](#pubblicazione-locale-con-ittup) |
 
-Oppure imposta `COMPOSE_PROFILES=makemkv,merge` in `.env`, e basta `docker compose up -d` per
-avviare anche loro. Per fare il rip di un disco fisico con il container di MakeMKV (host Linux con
+Oppure imposta `COMPOSE_PROFILES=makemkv,merge,ittup` in `.env` (quelli che vuoi), e basta `docker
+compose up -d` per avviare anche loro. Per fare il rip di un disco fisico con il container di MakeMKV (host Linux con
 un lettore ottico), togli il commento alla sezione `devices` del servizio `makemkv`. Imposta i suoi
 `USER_ID`/`GROUP_ID` sul proprietario di `DATA_DIR`. Per i rip che avvii a mano nell'interfaccia di
 MakeMKV, lì scegli `/data/rip` come cartella di uscita: `/output` non è più una cartella dell'host.
+
+### Pubblicazione locale con ITTUP
+
+Per caricare i film sul tracker e tenerli in seeding da questa macchina, senza SSH:
+
+1. Imposta `DATA_DIR`: con un compose di prima della 0.93.0, prima [passa a quella](#una-cartella-per-tutto).
+2. Avvia il container: `docker compose --profile ittup up -d`.
+3. Monta `DATA_DIR` in qBittorrent in `/data`, il percorso che hanno Wayfinderr e ITTUP: ITTUP dice a
+   qBittorrent dov'è il file, e qBittorrent lo cerca lì. Nel compose di qBittorrent:
+
+   ```yaml
+   volumes:
+     - /mnt/data:/data   # la DATA_DIR di Wayfinderr
+   ```
+
+   Con qBittorrent installato sull'host Linux basta un link: `sudo ln -s /mnt/data /data`.
+4. Imposta le sue chiavi in **Impostazioni** → *Pubblicazione locale*, e accendila nel client
+   ([Guida all'uso](usage.md#con-ittup)).
+
+Le sue chiavi e i suoi .torrent stanno nel volume `ittup-config`.
 
 ### Aggiornare
 
@@ -208,6 +229,7 @@ Il workflow [`Docker images`](../../.github/workflows/docker-publish.yml) le cos
 | `ghcr.io/tehmaat/wayfinderr-backend` | `latest`, `sha-<commit>`, `1.2.3` / `1.2` per i tag git `v1.2.3` |
 | `ghcr.io/tehmaat/wayfinderr-frontend` | gli stessi |
 | `ghcr.io/tehmaat/wayfinderr-makemkv` | gli stessi (jlesage/makemkv + il runner dei rip) |
+| `ghcr.io/tehmaat/wayfinderr-ittup` | gli stessi (ITTUP da PyPI + il suo runner) |
 
 **Pacchetti privati.** Su GitHub i pacchetti nuovi sono privati. Per scaricare un'immagine privata,
 accedi una volta con un [personal access token (classic)](https://github.com/settings/tokens/new?scopes=read:packages)

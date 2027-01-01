@@ -378,13 +378,46 @@ What the file name says (`…Extended.Cut…`, `…Directors.Cut…`) is only of
 
 ## Release locally
 
-With room on this machine, a file can be released from the qBittorrent client here instead of being uploaded to a server: the same rename and tracker command as on a server (the **Tracker** card), run over SSH on the machine qBittorrent runs on.
+With room on this machine, a film can be released from the qBittorrent here instead of being uploaded to a server: it gets its release name, goes into the seeding folder, is uploaded to the tracker and seeds here. There are two ways, chosen in the client (**Clients** → edit the client → **Local release** → **How**):
+
+- **ITTUP in its container**: everything is set in Wayfinderr, with no SSH and nothing to install on the machine. For a qBittorrent on this same machine.
+- **A command over SSH**: the same as on a server, with an uploader of yours on the machine qBittorrent runs on.
+
+### With ITTUP
+
+[ITTUP](https://pypi.org/project/ittup/) is the program that takes the screenshots, makes the .torrent, uploads it to the tracker and adds it to qBittorrent. Wayfinderr runs the published one, unchanged, in a container of its own.
+
+1. Start its container: `docker compose --profile ittup up -d` ([Installation](installation.md#local-release-with-ittup)). It needs the single folder, `DATA_DIR`
+2. qBittorrent must see that folder at the same path as Wayfinderr, `/data`: with qBittorrent in Docker, add `- /mnt/data:/data` to its volumes (with your `DATA_DIR`)
+3. **Settings** → *Local release* (administrators): the API key and the PID of the tracker, the keys of TMDB and TheTVDB (ITTUP signs in there for every upload, the films too) and the key of at least one image host. Or **Import ittup.json…**, if you already use ITTUP elsewhere (it takes the place of what is set here)
+4. **Clients** → edit the client → **Local release** on, **How**: *ITTUP in its container*, and the release tag. ITTUP signs in to qBittorrent by itself, with the address, the username and the password of the client: an API key is not enough
+5. **Test connection** also checks the container, the keys and that qBittorrent sees the seeding folder
+
+![The settings of the local release, with ITTUP running](../img/screenshot/en/settings-release-dark.png)
+
+The keys are kept in a volume of their own, `ittup-config`, never in `/data`, in the database or in the logs; they are not shown again. A field left blank keeps its key.
+
+**Where the films go.** In the same tab, **When a film is ready** says where a ripped or merged film goes: to the server with the most free space (the default), or released on this machine. In the second case it waits for its release name to be confirmed (**Release locally…**), and **Upload it to a server instead** sends it the other way. The WEB-DL films and the series have a choice of their own, in their tabs; those with a complete name start by themselves.
+
+ITTUP works on one file at a time; the others wait in a queue. Its output, its questions (a duplicate, a film it does not recognise) and its **Stop** are in the **Tracker** card, as on a server.
+
+**Is it seeding?** After the upload Wayfinderr looks for the torrent in qBittorrent. If it is not there, is stopped or does not find its file, the upload says *Not seeding* and what to do; **Check again** looks once more.
+
+![A film on the tracker whose torrent is not in the client](../img/screenshot/en/upload-local-release-dark.png)
+
+### Over SSH
+
+The same rename and tracker command as on a server (the **Tracker** card), run over SSH on the machine qBittorrent runs on.
 
 1. On that machine: an SSH login, `tmux`, and the tracker upload command set up to seed in this qBittorrent. The command gives qBittorrent the folder of the file as it sees it, so qBittorrent must see the release folder at the same path: with qBittorrent in Docker, mount it there too (e.g. `- /mnt/data/downloads/releases:/mnt/data/downloads/releases`); if the uploader can put every release in one fixed folder (`SHARED_QBIT_PATH` in Unit3Dup-style uploaders), turn that off (`no_path`)
-2. **Clients** → edit the client → **Local release** on: SSH host (from Docker, the host's address on the Docker network) and login, the **watch folder** as that machine sees it (e.g. `/mnt/data/rip` for a container's `/data/rip`), the **WEB-DL folder** to release the episodes of the plan and the WEB-DL films there too (blank: next to the watch folder, as it is here; the merged films are looked for there too, so the watch folder must end as its name in **Settings** → *Folders*), the **release folder** (e.g. `/mnt/data/downloads/releases`, a folder qBittorrent sees too), the release tag and the tracker command (e.g. `uploader -u {path}`). The watch folder and the release folder must be on the same disk: the file is moved, not copied
+2. **Clients** → edit the client → **Local release** on, **How**: *A command over SSH*: SSH host (from Docker, the host's address on the Docker network) and login, the **watch folder** as that machine sees it (e.g. `/mnt/data/rip` for a container's `/data/rip`), the **WEB-DL folder** to release the episodes of the plan and the WEB-DL films there too (blank: next to the watch folder, as it is here; the merged films are looked for there too, so the watch folder must end as its name in **Settings** → *Folders*), the **release folder** (e.g. `/mnt/data/downloads/releases`, a folder qBittorrent sees too), the release tag and the tracker command (e.g. `uploader -u {path}`). The watch folder and the release folder must be on the same disk: the file is moved, not copied
 3. **Test connection** also checks the SSH login, both folders, tmux and the command
 
-Then **Release locally…** shows in the menu of an upload not on a server yet (queued, uploading, failed, skipped or stopped) and in its **Tracker** card: the upload stops, the file is moved into `<release folder>/<name>/<name>.mkv` on that machine and the tracker command uploads it and seeds it there. The upload then counts as completed (on the client, "qBittorrent (local)"), and its source torrent is cleaned up as after an upload (for a merged file, the source torrents of its two files). The torrent of a release, local or on a server, seeds for good: the torrent cleanup never takes it for a source torrent and never removes it, not even by hand. To merge a film released locally later (a better video arriving), mount the release folder with `SEEDING_DIR`.
+### A release made here
+
+**Release locally…** shows in the menu of an upload not on a server yet (queued, uploading, waiting, failed, skipped or stopped) and in its **Tracker** card: the upload stops, the file is moved into `<seeding folder>/<name>/<name>.mkv` (over SSH, the release folder of the client) and uploaded to the tracker from there. The upload then counts as completed (on the client, "qBittorrent (local)"), and its source torrent is cleaned up as after an upload (for a merged file, the source torrents of its two files).
+
+The torrent of a release, local or on a server, seeds for good: the torrent cleanup never takes it for a source torrent and never removes it, not even by hand. A film released locally can still be merged later, when a better video arrives; without `DATA_DIR`, mount the release folder with `SEEDING_DIR`.
 
 ## Merge with Dyadrr
 
@@ -677,7 +710,7 @@ The **Series** half of the Plan (the switch at the top) follows the series you r
 - it is one upload, with its files listed on its page: they go one after the other into a folder of the pack, and no file is deleted (`DELETE_AFTER_UPLOAD`) before all of them are on the server. Stopped halfway, what was sent is removed from the server;
 - if one episode has no Italian audio or subtitles the whole pack is skipped, and says which. Put a new file of that episode in the folder and the pack is made again;
 - its name has the season alone, `La.Costa.Lunga.S02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`, and each file its own with the episode. When the episodes are not all alike (one in 720p, one with other audio) the name is asked, with what differs;
-- it needs its own tracker command, **Tracker command for the season packs**, in the server and in the client of the local release: `{path}` is the folder. With Unit3Dup it is `-f {path}`; its `-u` would upload the files of a folder one by one. Without it the pack is only renamed.
+- it needs its own tracker command, **Tracker command for the season packs**, in the server and in the client of the local release: `{path}` is the folder. With Unit3Dup it is `-f {path}`; its `-u` would upload the files of a folder one by one. Without it the pack is only renamed. [With ITTUP](#with-ittup) there is nothing to set.
 
 A season some of whose episodes already went on their own goes on that way, and cannot become a pack. The specials (season 0) go one by one unless you say otherwise for them. A pack cannot be held for a merge.
 
@@ -686,7 +719,7 @@ A season some of whose episodes already went on their own goes on that way, and 
 **When an episode or a pack is ready.** Each file is read as any other: without Italian audio or subtitles it is skipped, and the card says so. Then, as the settings say or as you choose for the series (the … of its card):
 
 - **Upload to the servers**: into the upload queue, to the server with more free space;
-- **Release locally**: into the release folder of the client on this machine ([Release locally](#release-locally)); the client needs its *Series folder* set, on the **Clients** page. If it does not work the episode waits, with the reason;
+- **Release locally**: into the release folder of the client on this machine ([Release locally](#release-locally)); over SSH the client needs its *WEB-DL folder* set, on the **Clients** page. If it does not work the episode waits, with the reason;
 - **Wait for me**: it stays paused (*Waits for you* in **Uploads** and in the plan) until **Upload it** (**Upload the pack**) or **Release locally…**.
 
 **The release name** comes from its template, for example `La.Costa.Lunga.S02E03.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: the service from the table, the rest read from the file. On a server with the release after each upload, and for a local release, the name is not asked: the tracker command starts at once. When something is missing (a service not in the table, a file without a readable track) it is asked, as for the films. To look at every name first, choose *Wait for me*, or leave that option of the server off.
@@ -761,7 +794,7 @@ If the [Plan webhook](#plan-webhook) calls ListO already, empty its address: wit
 
 ## Settings
 
-**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on; **Folders** and **Compose** ([below](#folders)) for administrators. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
+**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on; **Local release** ([where the films go and ITTUP](#with-ittup)), **Folders** and **Compose** ([below](#folders)) for administrators. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
 
 ![The Settings page, on the Rips tab](../img/screenshot/en/settings-rips-dark.png)
 
@@ -779,9 +812,9 @@ If the [Plan webhook](#plan-webhook) calls ListO already, empty its address: wit
 
 They must be on the same disk, none inside another. A folder can be deeper (`media/rip`), and one that is missing is created. Changing a folder does not move its files: rename it on the disk first, then here. The uploads, the rips and the pairs follow it; a file still in the folder of before stays there and is read from there. Nothing can be changed while a rip, a merge or an upload is running. With another downloads folder the discs already in it are listed but not ripped, as the first time.
 
-Wayfinderr never writes, moves or deletes anything in the downloads and in the seeding folder.
+Wayfinderr never writes, moves or deletes anything in the downloads. Into the seeding folder it only moves the files it [releases here with ITTUP](#with-ittup); what is already there stays, unless you confirm to replace a release with the same name.
 
-The download client of a [local release](#release-locally) has its own paths, as its machine sees them: if you rename the watch folder or the one of the WEB-DL, change them there too.
+The download client of a [local release over SSH](#over-ssh) has its own paths, as its machine sees them: if you rename the watch folder or the one of the WEB-DL, change them there too.
 
 With a compose from before 0.93.0, which mounts each folder on its own, the page only shows them, and the merged films go with the rips. After going over to `DATA_DIR`, it asks to confirm them, and nothing runs until then ([Installation](installation.md#one-folder-for-everything)).
 

@@ -378,13 +378,46 @@ Quello che dice il nome del file (`…Extended.Cut…`, `…Directors.Cut…`) v
 
 ## Pubblicazione locale
 
-Con spazio su questa macchina, un file si può pubblicare dal client qBittorrent di qui invece di caricarlo su un server: la stessa rinomina e lo stesso comando del tracker che su un server (la scheda **Tracker**), lanciati via SSH sulla macchina dove gira qBittorrent.
+Con spazio su questa macchina, un film si può pubblicare dal qBittorrent di qui invece di caricarlo su un server: prende il suo nome di release, va nella cartella del seeding, si carica sul tracker e resta in seeding qui. I modi sono due, e si scelgono nel client (**Client** → modifica il client → **Pubblicazione locale** → **Come**):
+
+- **ITTUP nel suo container**: si imposta tutto in Wayfinderr, senza SSH e senza installare niente sulla macchina. Per un qBittorrent su questa stessa macchina.
+- **Un comando via SSH**: come su un server, con un tuo uploader sulla macchina dove gira qBittorrent.
+
+### Con ITTUP
+
+[ITTUP](https://pypi.org/project/ittup/) è il programma che fa gli screenshot, crea il .torrent, lo carica sul tracker e lo aggiunge a qBittorrent. Wayfinderr usa quello pubblicato, senza modifiche, in un container suo.
+
+1. Avvia il suo container: `docker compose --profile ittup up -d` ([Installazione](installation.md#pubblicazione-locale-con-ittup)). Serve la cartella unica, `DATA_DIR`
+2. qBittorrent deve vedere quella cartella allo stesso percorso di Wayfinderr, `/data`: con qBittorrent in Docker, aggiungi `- /mnt/data:/data` ai suoi volumi (con la tua `DATA_DIR`)
+3. **Impostazioni** → *Pubblicazione locale* (amministratori): la chiave API e il PID del tracker, le chiavi di TMDB e di TheTVDB (ITTUP ci entra a ogni caricamento, anche per i film) e la chiave di almeno un host delle immagini. Oppure **Importa ittup.json…**, se usi già ITTUP altrove (prende il posto di quello che è impostato qui)
+4. **Client** → modifica il client → **Pubblicazione locale** acceso, **Come**: *ITTUP nel suo container*, e il tag della release. ITTUP entra in qBittorrent da solo, con l'indirizzo, il nome utente e la password del client: la chiave API non basta
+5. **Prova il collegamento** controlla anche il container, le chiavi e che qBittorrent veda la cartella del seeding
+
+![Le impostazioni della pubblicazione locale, con ITTUP in funzione](../img/screenshot/it/settings-release-dark.png)
+
+Le chiavi stanno in un volume a parte, `ittup-config`, mai in `/data`, nel database o nei log; non si rivedono più. Un campo lasciato vuoto tiene la sua chiave.
+
+**Dove vanno i film.** Nella stessa scheda, **Quando un film è pronto** dice dove va un film rippato o unito: sul server con più spazio libero (come prima), o pubblicato su questa macchina. In questo caso aspetta la conferma del nome della release (**Pubblica in locale…**), e **Caricalo su un server** lo manda dall'altra parte. I film WEB-DL e le serie hanno una scelta loro, nelle loro schede; quelli con il nome completo partono da soli.
+
+ITTUP lavora su un file alla volta; gli altri aspettano in coda. La sua uscita, le sue domande (un doppione, un film che non riconosce) e il suo **Ferma** sono nella scheda **Tracker**, come su un server.
+
+**È in seeding?** Dopo il caricamento Wayfinderr cerca il torrent in qBittorrent. Se non c'è, è fermo o non trova il suo file, il caricamento dice *Non in seeding* e cosa fare; **Controlla di nuovo** guarda un'altra volta.
+
+![Un film sul tracker il cui torrent non è nel client](../img/screenshot/it/upload-local-release-dark.png)
+
+### Via SSH
+
+La stessa rinomina e lo stesso comando del tracker che su un server (la scheda **Tracker**), lanciati via SSH sulla macchina dove gira qBittorrent.
 
 1. Su quella macchina: un accesso SSH, `tmux`, e il comando di upload del tracker impostato per fare il seeding in questo qBittorrent. Il comando passa a qBittorrent la cartella del file come la vede lui, quindi qBittorrent deve vedere la cartella di pubblicazione allo stesso percorso: con qBittorrent in Docker, montala anche lì (per esempio `- /mnt/data/downloads/releases:/mnt/data/downloads/releases`); se l'uploader può mettere tutte le pubblicazioni in una cartella fissa (`SHARED_QBIT_PATH` negli uploader in stile Unit3Dup), spegnilo (`no_path`)
-2. **Client** → modifica il client → **Pubblicazione locale** acceso: host SSH (da Docker, l'indirizzo dell'host sulla rete Docker) e accesso, la **cartella osservata** come la vede quella macchina (per esempio `/mnt/data/rip` per la `/data/rip` di un container), la **cartella dei WEB-DL** se vuoi pubblicare lì anche gli episodi del Piano e i film WEB-DL (vuota: accanto alla cartella osservata, come qui; lì si cercano anche i film uniti, quindi la cartella osservata deve finire come il suo nome in **Impostazioni** → *Cartelle*), la **cartella di pubblicazione** (per esempio `/mnt/data/downloads/releases`, una cartella che vede anche qBittorrent), il tag della release e il comando del tracker (per esempio `uploader -u {path}`). La cartella osservata e quella di pubblicazione devono stare sullo stesso disco: il file si sposta, non si copia
+2. **Client** → modifica il client → **Pubblicazione locale** acceso, **Come**: *Un comando via SSH*: host SSH (da Docker, l'indirizzo dell'host sulla rete Docker) e accesso, la **cartella osservata** come la vede quella macchina (per esempio `/mnt/data/rip` per la `/data/rip` di un container), la **cartella dei WEB-DL** se vuoi pubblicare lì anche gli episodi del Piano e i film WEB-DL (vuota: accanto alla cartella osservata, come qui; lì si cercano anche i film uniti, quindi la cartella osservata deve finire come il suo nome in **Impostazioni** → *Cartelle*), la **cartella di pubblicazione** (per esempio `/mnt/data/downloads/releases`, una cartella che vede anche qBittorrent), il tag della release e il comando del tracker (per esempio `uploader -u {path}`). La cartella osservata e quella di pubblicazione devono stare sullo stesso disco: il file si sposta, non si copia
 3. **Prova il collegamento** controlla anche l'accesso SSH, le due cartelle, tmux e il comando
 
-Poi **Pubblica in locale…** compare nel menu di un caricamento che non è ancora su un server (in coda, in caricamento, fallito, saltato o fermato) e nella sua scheda **Tracker**: il caricamento si ferma, il file si sposta in `<cartella di pubblicazione>/<nome>/<nome>.mkv` su quella macchina e il comando del tracker lo carica e ne fa il seeding lì. Il caricamento conta allora come completato (sul client, "qBittorrent (local)"), e il suo torrent d'origine si pulisce come dopo un caricamento (per un file unito, i torrent d'origine dei suoi due file). Il torrent di una pubblicazione, locale o su un server, resta in seeding per sempre: la pulizia dei torrent non lo prende mai per un torrent d'origine e non lo toglie mai, neanche a mano. Per unire più tardi un film pubblicato in locale (arriva un video migliore), monta la cartella di pubblicazione con `SEEDING_DIR`.
+### Una pubblicazione fatta qui
+
+**Pubblica in locale…** compare nel menu di un caricamento che non è ancora su un server (in coda, in caricamento, in attesa, fallito, saltato o fermato) e nella sua scheda **Tracker**: il caricamento si ferma, il file si sposta in `<cartella del seeding>/<nome>/<nome>.mkv` (via SSH, la cartella di pubblicazione del client) e da lì si carica sul tracker. Il caricamento conta allora come completato (sul client, "qBittorrent (locale)"), e il suo torrent d'origine si pulisce come dopo un caricamento (per un file unito, i torrent d'origine dei suoi due file).
+
+Il torrent di una pubblicazione, locale o su un server, resta in seeding per sempre: la pulizia dei torrent non lo prende mai per un torrent d'origine e non lo toglie mai, neanche a mano. Un film pubblicato in locale si può ancora unire più tardi, quando arriva un video migliore; senza `DATA_DIR`, monta la cartella di pubblicazione con `SEEDING_DIR`.
 
 ## Merge con Dyadrr
 
@@ -678,7 +711,7 @@ La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblic
 - è un solo caricamento, con i suoi file elencati nella sua pagina: vanno uno dopo l'altro nella cartella del pack, e nessun file si cancella (`DELETE_AFTER_UPLOAD`) prima che siano tutti sul server. Se lo fermi a metà, quello che era già arrivato si toglie dal server;
 - se un episodio non ha audio o sottotitoli italiani si salta tutto il pack, che dice quale. Metti nella cartella un file nuovo di quell'episodio e il pack si rifà;
 - il nome ha solo la stagione, `La.Costa.Lunga.S02.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`, e ogni file il suo con l'episodio. Quando gli episodi non sono tutti uguali (uno in 720p, uno con un altro audio) il nome si chiede, con quello che cambia;
-- gli serve un comando del tracker tutto suo, **Comando del tracker per i pack di stagione**, nel server e nel client della pubblicazione locale: `{path}` è la cartella. Con Unit3Dup è `-f {path}`; il suo `-u` caricherebbe uno per uno i file della cartella. Senza, il pack viene solo rinominato.
+- gli serve un comando del tracker tutto suo, **Comando del tracker per i pack di stagione**, nel server e nel client della pubblicazione locale: `{path}` è la cartella. Con Unit3Dup è `-f {path}`; il suo `-u` caricherebbe uno per uno i file della cartella. Senza, il pack viene solo rinominato. [Con ITTUP](#con-ittup) non c'è niente da impostare.
 
 Una stagione di cui alcuni episodi sono già partiti da soli va avanti così, e non può diventare un pack. Gli speciali (stagione 0) vanno uno per uno, se per loro non dici altro. Un pack non si può trattenere per un merge.
 
@@ -687,7 +720,7 @@ Una stagione di cui alcuni episodi sono già partiti da soli va avanti così, e 
 **Quando un episodio o un pack è pronto.** Ogni file si legge come gli altri: senza audio o sottotitoli italiani si salta, e la scheda lo dice. Poi, come dicono le impostazioni o come scegli per la serie (il … della sua scheda):
 
 - **Carica sui server**: nella coda dei caricamenti, sul server con più spazio libero;
-- **Pubblica in locale**: nella cartella di pubblicazione del client su questa macchina ([Pubblicazione locale](#pubblicazione-locale)); al client serve la sua *Cartella delle serie*, nella pagina **Client**. Se non riesce l'episodio aspetta, con il motivo;
+- **Pubblica in locale**: nella cartella di pubblicazione del client su questa macchina ([Pubblicazione locale](#pubblicazione-locale)); via SSH al client serve la sua *cartella dei WEB-DL*, nella pagina **Client**. Se non riesce l'episodio aspetta, con il motivo;
 - **Aspetta me**: resta in attesa (*Aspetta te* in **Caricamenti** e nel Piano) finché non premi **Carica** (**Carica il pack**) o lo pubblichi in locale.
 
 **Il nome di release** viene dal suo modello, per esempio `La.Costa.Lunga.S02E03.1080p.NF.WEB-DL.DDP5.1.ITA.ENG.H.264-TAG`: il servizio dalla tabella, il resto letto dal file. Su un server con la release dopo ogni caricamento, e per la pubblicazione locale, il nome non si chiede: il comando del tracker parte subito. Quando manca qualcosa (un servizio che non è in tabella, un file con una traccia illeggibile) si chiede, come per i film. Per guardare prima ogni nome scegli *Aspetta me*, o lascia spenta quell'opzione del server.
@@ -762,7 +795,7 @@ Se il [Webhook del Piano](#webhook-del-piano) chiama già ListO, svuota il suo i
 
 ## Impostazioni
 
-**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi; **Cartelle** e **Compose** ([qui sotto](#cartelle)) per gli amministratori. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
+**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi; **Pubblicazione locale** ([dove vanno i film e ITTUP](#con-ittup)), **Cartelle** e **Compose** ([qui sotto](#cartelle)) per gli amministratori. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
 
 ![La pagina Impostazioni, sulla scheda Rip](../img/screenshot/it/settings-rips-dark.png)
 
@@ -780,9 +813,9 @@ Se il [Webhook del Piano](#webhook-del-piano) chiama già ListO, svuota il suo i
 
 Devono stare sullo stesso disco, nessuna dentro un'altra. Una cartella può essere più in fondo (`media/rip`), e se manca viene creata. Cambiare una cartella non sposta i file: prima rinominala sul disco, poi qui. I caricamenti, i rip e le coppie la seguono; un file rimasto nella cartella di prima resta lì e si legge da lì. Non si cambia niente mentre è in corso un rip, un merge o un caricamento. Con un'altra cartella dei download, i dischi che ci sono già si elencano ma non si rippano, come la prima volta.
 
-Nei download e nella cartella di seeding Wayfinderr non scrive, non sposta e non cancella mai niente.
+Nei download Wayfinderr non scrive, non sposta e non cancella mai niente. Nella cartella del seeding sposta solo i file che [pubblica qui con ITTUP](#con-ittup); quello che c'è già resta, a meno che tu non confermi di sostituire una pubblicazione con lo stesso nome.
 
-Il client di download di una [pubblicazione locale](#pubblicazione-locale) ha i suoi percorsi, come li vede la sua macchina: se rinomini la cartella osservata o quella dei WEB-DL, cambiali anche lì.
+Il client di download di una [pubblicazione locale via SSH](#via-ssh) ha i suoi percorsi, come li vede la sua macchina: se rinomini la cartella osservata o quella dei WEB-DL, cambiali anche lì.
 
 Con un compose di prima della 0.93.0, che monta ogni cartella per conto suo, la pagina le mostra soltanto, e i film uniti vanno con i rip. Dopo il passaggio a `DATA_DIR` chiede di confermarle, e fino ad allora è tutto fermo ([Installazione](installation.md#una-cartella-per-tutto)).
 

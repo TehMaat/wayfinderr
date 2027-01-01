@@ -245,6 +245,8 @@ export const releaseApi = {
   run: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/release/run`),
   answer: (id: string, text: string) => apiClient.post(`/api/uploads/${id}/release/input`, { text }, { timeout: 30000 }),
   stop: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/release/stop`, null, { timeout: 30000 }),
+  // Looks again for the torrent of a local release in its client
+  seeding: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/release/seeding`, null, { timeout: 60000 }),
   dismiss: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/release/dismiss`),
   // Looks for the file and its .torrent on the server, then probes it there
   link: (id: string) => apiClient.post<Upload>(`/api/uploads/${id}/release/link`, null, { timeout: 180000 }),
@@ -415,7 +417,27 @@ export interface FoldersView {
   available: string[]; // the folders there, to choose from
 }
 
+/** The release on this machine (issue #285): of a key, only whether it is set. */
+export interface ReleaseSettings {
+  destination: 'server' | 'local';
+  clients: { id: string; name: string; via: 'ITTUP' | 'SSH' }[];
+  ittup: {
+    available: boolean; // its volume is mounted, and everything is in one folder
+    seen: number | null;
+    alive: boolean;
+    version: string;
+    options: Record<string, boolean | string | number>;
+    sharedTmdb: boolean; // the TMDB key is the one of Wayfinderr
+    missing: string[]; // the keys still to set; IMAGE_HOST: any of the image hosts
+    error?: string;
+  };
+}
+
 export const systemApi = {
+  getRelease: () => apiClient.get<ReleaseSettings>('/api/system/release'),
+  setRelease: (data: { destination?: ReleaseSettings['destination']; ittup?: Record<string, string | boolean | null> }) =>
+    apiClient.put<ReleaseSettings>('/api/system/release', data),
+  importIttup: (config: string) => apiClient.put<ReleaseSettings>('/api/system/release/ittup.json', { config }),
   getFolders: () => apiClient.get<FoldersView>('/api/system/folders'),
   setFolders: (folders: Record<FolderKey, string>) =>
     apiClient.put<FoldersView & { moved: number; left: number; unknown: number }>('/api/system/folders', folders, { timeout: 120_000 }),

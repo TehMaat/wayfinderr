@@ -16,3 +16,8 @@ services:
     image: wayfinderr-makemkv:local
     build:
       context: ./makemkv
+
+  ittup:
+    image: wayfinderr-ittup:local
+    build:
+      context: ./ittup

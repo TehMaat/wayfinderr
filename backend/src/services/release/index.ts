@@ -15,9 +15,12 @@
  * Releases made before, or by hand, are linked to their file and .torrent by link().
  *
  * Local release: a file not uploaded yet can be released on the machine of a download
- * client instead (localRelease). The same two steps run there over SSH: the file is
- * moved from the watch folder (hostWatchDir, as that machine sees it) into the client's
- * releaseDir, then its trackerCommand (ITTUP) uploads it and seeds it from that client.
+ * client instead (localRelease), in the same two steps. With ITTUP (localVia ITTUP, issue
+ * #285) that is this machine: the file moves on the disk into the seeding folder, then ITTUP
+ * uploads it in its own container (ittup.ts), with no SSH and no tmux. Over SSH (localVia SSH)
+ * it is moved from the watch folder (hostWatchDir, as that machine sees it) into the client's
+ * releaseDir, then its trackerCommand uploads it and seeds it from that client. Either way the
+ * torrent is then looked for in the client: uploaded with nobody seeding it, it is said.
  */
 import { EventEmitter } from 'events';
 import { existsSync } from 'fs';
@@ -29,8 +32,11 @@ import { Server, TorrentClient, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../database.js';
+import { getQbitClient } from '../qbittorrent.js';
 import { FRAME_ARGS, framesOf, fromProbe, mayBeHdr10plus, mediaInfoParser, ProbeData } from '../mediaInfo.js';
 import { jobQueue } from '../jobQueue.js';
+import { readOnlyFolderOf } from '../localFiles.js';
+import { isWithin } from '../paths.js';
 import { missingFileOf, PackFile, packOf, packText } from '../pack.js';
 import { remoteDirOf, sftpCall, SshLogin, uploadManager } from '../uploadManager.js';
 import { parseReleaseName } from '../ripper/releaseName.js';
@@ -39,6 +45,9 @@ import { releaseVersionOf } from './versionSources.js';
 import { MediaInfo } from '../../types/index.js';
 import { analyze, buildReleaseName, isAutoHybrid, ReleaseAnalysis, ReleaseFlags, validateFlags, VERSIONS } from './name.js';
 import { cleanName, packFileName, WebName, webNameProblem } from './webName.js';
+import { answerJob, cancelJob, clearJob, hasJob, describeIttupProblem, jobAlive, jobLog, prepareIttup, submitJob } from './ittup.js';
+import { seedingOf, SeedingState } from './seedingCheck.js';
+import { connectHere } from './thisMachine.js';
 import { appendOutput, detectPrompt, exitCode, EXIT_MARKER, hashedFor, parseOutcome, Prompt, tmdbIdOf, withoutMarker } from './output.js';
 import { parseTorrent, TorrentFile, trackerHost } from './torrentFile.js';
 
@@ -63,6 +72,9 @@ const ARCHIVE_LINE = /\[\*\.torrent Archive\]\s*'([^'\n]+)'/;
 // The tracker that accepted the upload: [RESPONSE]-> 'ITT'.....TORRENT UPLOADED
 const ACCEPTED_BY = /\[RESPONSE\]->\s*'([^'\n]+)'\.{2,}/;
 
+// The queue of ITTUP on this machine, one for every client: it reads its configuration when it starts
+const HERE = 'ittup';
+
 const ACTIVE = ['QUEUED', 'RUNNING', 'NEEDS_INPUT'];
 // Wrapper scripts and their logs, relative to the SSH home (where SFTP and exec start)
 const WORK_DIR = '.wayfinderr';
@@ -85,13 +97,36 @@ export type ReleaseTarget = Pick<
   'id' | 'name' | 'sshHost' | 'sshPort' | 'sshUsername' | 'sshPassword' | 'sshPath' | 'releaseDir' | 'releaseTag' | 'trackerCommand' | 'packCommand'
 > & {
   local: boolean;
+  here?: boolean; // local, on this machine: no SSH, ITTUP in its container (issue #285)
   seriesPath?: string | null; // local: the folder of the series as that machine sees it (issue #236)
 };
 
 const serverTarget = (server: Server): ReleaseTarget => ({ ...server, local: false });
 
-/** A client's machine as a release target; its SSH login and folders must be set */
+/** This machine as a release target: the folders are the ones of Wayfinderr, the program is ITTUP (issue #285) */
+const hereTarget = (client: TorrentClient): ReleaseTarget => {
+  if (!config.DATA_DIR) throw new ReleaseError('Releasing with ITTUP needs one folder for everything (DATA_DIR in the compose)');
+  return {
+    id: client.id,
+    name: client.name,
+    sshHost: '',
+    sshPort: 0,
+    sshUsername: '',
+    sshPassword: null,
+    sshPath: config.WATCH_DIR,
+    releaseDir: config.MERGE.SEEDING_DIR,
+    releaseTag: client.releaseTag,
+    // What the runner runs, only to be read: there is no shell in between
+    trackerCommand: 'ittup -u {path}',
+    packCommand: 'ittup -f {path}',
+    local: true,
+    here: true,
+  };
+};
+
+/** A client's machine as a release target; over SSH, its login and folders must be set */
 export const localTarget = (client: TorrentClient): ReleaseTarget => {
+  if (client.localVia === 'ITTUP') return hereTarget(client);
   const missing = [
     !client.sshHost && 'SSH host',
     !client.sshUsername && 'SSH username',
@@ -164,6 +199,7 @@ export interface Preview {
 interface Run {
   uploadId: string;
   serverId: string; // where it runs: the server, or the client of a local release
+  here: boolean; // in ITTUP's container instead of a tmux session over SSH
   session: string;
   logPath: string;
   scriptPath: string;
@@ -236,6 +272,12 @@ const commandOf = (upload: Pick<Upload, 'packFiles'>, server: Pick<ReleaseTarget
 
 /** A file of this machine as the client's machine sees it */
 const localPathOf = (filepath: string, server: ReleaseTarget) => {
+  if (server.here) {
+    const from = readOnlyFolderOf(filepath);
+    if (from) throw new ReleaseError(`The file is in the ${from} folder, where nothing is moved: ${filepath}`);
+    if (!isWithin(config.DATA_DIR, filepath)) throw new ReleaseError(`The file is not in ${config.DATA_DIR}: ${filepath}`);
+    return filepath;
+  }
   const series = config.SERIES.WATCH_DIR;
   if (series && hostPathOf(filepath, series, '/')) {
     const seriesPath = server.seriesPath || hostDirOf(series, server.sshPath);
@@ -259,6 +301,11 @@ const remotePathOf = (upload: Upload, server: ReleaseTarget) => {
   if (server.local && !upload.localClientId) {
     const hostPath = localPathOf(upload.filepath, server);
     return packOf(upload) ? path.posix.dirname(hostPath) : hostPath;
+  }
+  // Released over SSH before its client went over to ITTUP: the path of the other machine, whose
+  // release folder is the seeding one
+  if (server.here && upload.remotePath && !isWithin(config.DATA_DIR, upload.remotePath)) {
+    return path.posix.join(releaseDirOf(server), ...upload.remotePath.split('/').slice(packOf(upload) ? -1 : -2));
   }
   return upload.remotePath ?? path.posix.join(remoteDirOf(server), upload.filename);
 };
@@ -554,7 +601,8 @@ class ReleaseManager extends EventEmitter {
     });
   }
 
-  private async connect(server: SshLogin) {
+  private async connect(server: SshLogin & { here?: boolean }) {
+    if (server.here) return connectHere(config.ITTUP.CONFIG_DIR);
     const ssh = await uploadManager.connect(server);
     try {
       const sftp = await sftpCall<SFTPWrapper>((cb) => ssh.sftp(cb));
@@ -844,6 +892,9 @@ class ReleaseManager extends EventEmitter {
     }
     const { filename, folder, episode, pack, error: invalid } = await this.name(upload, server, flags);
     if (invalid) throw new ReleaseError(invalid, 400);
+    // Before the file is moved: once it is, it would wait there for something to be set up
+    const problem = server.here ? await this.problemHere(server) : null;
+    if (problem) throw new ReleaseError(problem);
 
     const { ssh, sftp, home } = await this.connect(server);
     // The version confirmed is the upload's own from now on (it settles a disagreement)
@@ -861,9 +912,11 @@ class ReleaseManager extends EventEmitter {
           .catch(() => false);
       if (!(await exists(source))) {
         throw new ReleaseError(
-          moving
-            ? `${server.name} does not see the file at ${source}: check the watch folder of its local release`
-            : `The file is no longer on the server: ${source}`
+          server.here
+            ? `The file is no longer here: ${source}`
+            : moving
+              ? `${server.name} does not see the file at ${source}: check the watch folder of its local release`
+              : `The file is no longer on the server: ${source}`
         );
       }
 
@@ -887,6 +940,7 @@ class ReleaseManager extends EventEmitter {
         await sftpCall((cb) => sftp.rename(source, target, cb)).catch((error: Error) => {
           // A rename only moves within one disk
           if (!moving) throw error;
+          if (server.here) throw new ReleaseError(`Cannot move the file into the seeding folder: ${error.message}`, 502);
           throw new ReleaseError(`Cannot move the file on ${server.name} (the watch and release folders must be on the same disk): ${error.message}`, 502);
         });
         logger.info({ uploadId, source, target, on: server.name }, 'Renamed on the server');
@@ -914,15 +968,17 @@ class ReleaseManager extends EventEmitter {
             progressBytes: upload.size,
             error: null,
             completedAt: new Date(),
+            holdMessage: null,
           }
         : {}),
+      releaseSeeding: null,
       remotePath: target,
       ...(pack ? { packFiles: packText(pack) } : {}),
       remoteFound: true,
       version,
       releaseName: filename,
       releaseStatus: hasCommand ? 'QUEUED' : 'RENAMED',
-      releaseMessage: hasCommand ? null : `${server.local ? `Moved on ${server.name}` : 'Renamed on the server'}${noPackCommand}`,
+      releaseMessage: hasCommand ? null : `${server.here ? 'Moved into the seeding folder' : server.local ? `Moved on ${server.name}` : 'Renamed on the server'}${noPackCommand}`,
       releaseLog: null,
       releasePrompt: null,
       releaseOffset: 0,
@@ -930,7 +986,7 @@ class ReleaseManager extends EventEmitter {
       releaseCompletedAt: hasCommand ? null : new Date(),
     });
     if (moving) this.emit('released-locally', { uploadId });
-    if (hasCommand) this.enqueue(updated.id, server.id);
+    if (hasCommand) this.enqueue(updated.id, server);
     return updated;
   }
 
@@ -947,7 +1003,7 @@ class ReleaseManager extends EventEmitter {
       if (await exists(from)) continue;
       throw new ReleaseError(
         moving
-          ? `${server.name} does not see ${from}: check the series folder of its local release`
+          ? server.here ? `The file is no longer here: ${from}` : `${server.name} does not see ${from}: check the series folder of its local release`
           : `The file is no longer on the server: ${from}`
       );
     }
@@ -973,6 +1029,7 @@ class ReleaseManager extends EventEmitter {
           );
         }
         if (!moving) throw error;
+        if (server.here) throw new ReleaseError(`Cannot move the file into the seeding folder: ${(error as Error).message}`, 502);
         throw new ReleaseError(
           `Cannot move the file on ${server.name} (the series and release folders must be on the same disk): ${(error as Error).message}`,
           502
@@ -1046,20 +1103,24 @@ class ReleaseManager extends EventEmitter {
       if (packOf(upload)) throw new ReleaseError(`${server.name} has no tracker command for the packs`);
       throw new ReleaseError(`${server.name} has no tracker command`);
     }
-    const made = await this.madeTorrentOrNull(upload, server);
+    const problem = server.here ? await this.problemHere(server) : null;
+    if (problem) throw new ReleaseError(problem);
+    // ITTUP does one file at a time here: no queue beside the other
+    const made = server.here ? null : await this.madeTorrentOrNull(upload, server);
     if (made) logger.info({ uploadId, torrent: made.path }, 'Re-upload with the .torrent made before');
     const updated = await this.update(uploadId, {
       releaseStatus: 'QUEUED',
       releaseMessage: made
         ? `Its .torrent is already made (${made.tracker}): uploaded again without waiting for the queue of ${server.name}`
         : null,
+      releaseSeeding: null,
       releaseLog: null,
       releasePrompt: null,
       releaseOffset: 0,
       releaseStartedAt: null,
       releaseCompletedAt: null,
     });
-    this.enqueue(uploadId, server.id, Boolean(made));
+    this.enqueue(uploadId, server, Boolean(made));
     return updated;
   }
 
@@ -1069,6 +1130,11 @@ class ReleaseManager extends EventEmitter {
    */
   async testLocal(client: TorrentClient): Promise<void> {
     const server = localTarget(client);
+    if (server.here) {
+      const problem = await describeIttupProblem(client);
+      if (problem) throw new ReleaseError(problem, 502);
+      return;
+    }
     const { ssh, sftp, home } = await this.connect(server);
     try {
       const absolute = (p: string) => (path.posix.isAbsolute(p) ? p : path.posix.join(home, p));
@@ -1092,6 +1158,29 @@ class ReleaseManager extends EventEmitter {
     }
   }
 
+  private async problemHere(server: ReleaseTarget): Promise<string | null> {
+    const client = await db.getTorrentClientById(server.id);
+    return client ? describeIttupProblem(client) : 'The client of this release no longer exists';
+  }
+
+  /**
+   * Whether the torrent of a local release is in its client, once more: the .torrent may have been
+   * added by hand since
+   */
+  async checkSeeding(uploadId: string): Promise<Upload> {
+    const upload = await db.getUploadById(uploadId);
+    if (!upload) throw new ReleaseError('Upload not found', 404);
+    if (!upload.localClientId || !upload.releaseTorrentHash) throw new ReleaseError('Only a file released locally, with its .torrent, can be looked for');
+    if (this.isActive(upload)) throw new ReleaseError('The tracker upload of this file is still running');
+    const releaseSeeding = await this.seeding(upload.localClientId, upload.releaseTorrentHash, 1);
+    return this.update(uploadId, { releaseSeeding, releaseStatus: upload.releaseStatus }, null, true);
+  }
+
+  private async seeding(clientId: string, hash: string, attempts?: number): Promise<SeedingState> {
+    const client = await db.getTorrentClientById(clientId);
+    return client ? seedingOf(getQbitClient(client), hash, attempts) : 'UNKNOWN';
+  }
+
   /** Types an answer to the command's question (then Enter) */
   async answer(uploadId: string, text: string): Promise<void> {
     const run = this.runs.get(uploadId);
@@ -1110,6 +1199,10 @@ class ReleaseManager extends EventEmitter {
   }
 
   private async sendKeys(run: Run, text: string) {
+    if (run.here) {
+      await answerJob(run.uploadId, text);
+      return;
+    }
     const ssh = run.ssh!;
     if (text) {
       const typed = await exec(ssh, `tmux send-keys -t ${run.session} -l -- ${shellQuote(text)}`);
@@ -1128,7 +1221,9 @@ class ReleaseManager extends EventEmitter {
       return this.update(uploadId, { releaseStatus: 'CANCELLED', releaseMessage: 'Stopped before it started', releaseCompletedAt: new Date() });
     }
     run.stopping = true;
-    if (run.ssh) {
+    if (run.here) {
+      await cancelJob(uploadId);
+    } else if (run.ssh) {
       await exec(run.ssh, `tmux send-keys -t ${run.session} C-c`).catch(() => undefined);
       setTimeout(() => {
         if (this.runs.get(uploadId) === run && run.ssh) {
@@ -1164,6 +1259,7 @@ class ReleaseManager extends EventEmitter {
     // A file uploaded again (rip again) starts over from its new copy
     await this.update(uploadId, {
       ...torrentFields(null),
+      releaseSeeding: null,
       remoteFound: null,
       releaseStatus: server.releaseAuto && !episode ? 'CONFIRM' : null,
       releaseName: null,
@@ -1184,13 +1280,14 @@ class ReleaseManager extends EventEmitter {
   }
 
   /** In the queue of the server, or (reupload) in the one of the re-uploads with their .torrent made */
-  private enqueue(uploadId: string, serverId: string, reupload = false) {
+  private enqueue(uploadId: string, server: Pick<ReleaseTarget, 'id' | 'here'>, reupload = false) {
     const chains = reupload ? this.reuploads : this.chains;
-    const previous = chains.get(serverId) ?? Promise.resolve();
+    const queue = server.here ? HERE : server.id;
+    const previous = chains.get(queue) ?? Promise.resolve();
     const next = previous
       .then(() => (this.stopped ? undefined : this.start(uploadId)))
       .catch((error) => logger.error({ uploadId, error }, 'Tracker command failed'));
-    chains.set(serverId, next);
+    chains.set(queue, next);
   }
 
   /** Writes the wrapper script and starts it in a detached tmux session, then follows it */
@@ -1210,6 +1307,11 @@ class ReleaseManager extends EventEmitter {
     if (!server || !template || !upload.remotePath) {
       const lacks = packOf(upload) ? `${server?.name} has no tracker command for the packs` : `${server?.name} has no tracker command`;
       await fail(server ? lacks : 'The server no longer exists');
+      return;
+    }
+
+    if (server.here) {
+      await this.startHere(upload, server, fail);
       return;
     }
 
@@ -1261,11 +1363,44 @@ class ReleaseManager extends EventEmitter {
     await this.follow(run);
   }
 
-  private newRun(upload: Upload, tmdbId: number | null): Run {
+  /** The same with ITTUP in its container: a job for its runner instead of a tmux session */
+  private async startHere(upload: Upload, server: ReleaseTarget, fail: (message: string) => Promise<unknown>): Promise<void> {
+    const uploadId = upload.id;
+    try {
+      // One left from just before a restart of Wayfinderr is followed: a second one would upload it twice
+      if (await hasJob(uploadId)) {
+        logger.info({ uploadId }, 'Its ITTUP job is already there: followed');
+      } else {
+        const problem = await this.problemHere(server);
+        if (problem) {
+          await fail(problem);
+          return;
+        }
+        await prepareIttup((await db.getTorrentClientById(server.id))!);
+        const target = remotePathOf(upload, server);
+        await submitJob(uploadId, target, Boolean(packOf(upload)));
+        logger.info({ uploadId, path: target }, 'ITTUP started');
+      }
+    } catch (error) {
+      await clearJob(uploadId).catch(() => undefined);
+      await fail((error as Error).message);
+      return;
+    }
+    const filmId = await this.filmIdOf(upload);
+    await this.update(uploadId, { releaseStatus: 'RUNNING', releaseStartedAt: new Date(), releaseOffset: 0, releaseLog: '' });
+    const run = this.newRun(upload, filmId, true);
+    const { ssh, sftp } = await this.connect(server);
+    this.attach(run, ssh, sftp);
+    await this.follow(run);
+  }
+
+  private newRun(upload: Upload, tmdbId: number | null, here = false): Run {
     const run: Run = {
       uploadId: upload.id,
       serverId: (upload.localClientId ?? upload.serverId)!,
+      here,
       ...runPaths(upload.id),
+      ...(here ? { logPath: jobLog(upload.id) } : {}),
       ssh: null,
       sftp: null,
       offset: upload.releaseOffset,
@@ -1319,8 +1454,8 @@ class ReleaseManager extends EventEmitter {
           }
           // Gone without its exit line: killed (stop, or the server restarted)
           if (++polls % SESSION_CHECK_EVERY === 0 || run.stopping) {
-            const alive = await exec(run.ssh!, `tmux has-session -t ${run.session}`);
-            if (alive.code !== 0) {
+            const alive = run.here ? await jobAlive(run.uploadId) : (await exec(run.ssh!, `tmux has-session -t ${run.session}`)).code === 0;
+            if (!alive) {
               await this.read(run);
               const late = exitCode(run.log);
               await this.finish(run, late ?? -1);
@@ -1342,7 +1477,9 @@ class ReleaseManager extends EventEmitter {
             await this.update(run.uploadId, {
               releaseStatus: 'UNKNOWN',
               releasePrompt: null,
-              releaseMessage: `Lost the connection to the server: the command may still be running there (tmux session ${run.session})`,
+              releaseMessage: run.here
+                ? 'The output of ITTUP can no longer be read: it may still be running'
+                : `Lost the connection to the server: the command may still be running there (tmux session ${run.session})`,
               releaseCompletedAt: new Date(),
             });
             this.runs.delete(run.uploadId);
@@ -1444,6 +1581,7 @@ class ReleaseManager extends EventEmitter {
     // Accepted by the tracker: where the file is now (the command may have moved it), then
     // the .torrent it gave back, from the ITTUP/Unit3Dup archive
     let torrent = {};
+    let seeding: SeedingState | null = null;
     if (outcome.status === 'DONE') {
       await this.checkRemotePath(run);
       const found = await this.collectTorrent(run, log).catch((error: Error) => {
@@ -1452,10 +1590,18 @@ class ReleaseManager extends EventEmitter {
       });
       torrent = torrentFields(found);
       if (!found) outcome.message += ' (its .torrent was not found in the uploader’s .torrent archive)';
+      // Released locally: seeded from its client, or it is said
+      const localClientId = (await db.getUploadById(run.uploadId))?.localClientId;
+      if (found && localClientId) {
+        seeding = await this.seeding(localClientId, found.infoHash);
+        if (seeding !== 'OK') logger.warn({ uploadId: run.uploadId, hash: found.infoHash, seeding }, 'Uploaded to the tracker, but not seeding');
+      }
     }
 
     // The wrapper script, its log and its session (kept with tmux's remain-on-exit) are no longer needed
-    if (run.ssh && run.sftp) {
+    if (run.here) {
+      await clearJob(run.uploadId).catch((error: Error) => logger.warn({ uploadId: run.uploadId, error: error.message }, 'The files of an ITTUP job could not be removed'));
+    } else if (run.ssh && run.sftp) {
       await exec(run.ssh, `tmux kill-session -t ${run.session} 2>/dev/null`).catch(() => undefined);
       for (const file of [run.scriptPath, run.logPath]) {
         await sftpCall((cb) => run.sftp!.unlink(file, cb)).catch(() => undefined);
@@ -1471,6 +1617,7 @@ class ReleaseManager extends EventEmitter {
     this.emit('release-output', { uploadId: run.uploadId, log });
     await this.update(run.uploadId, {
       ...torrent,
+      releaseSeeding: seeding,
       ...(tmdbId ? { tmdbId } : {}),
       releaseStatus: outcome.status,
       releaseMessage: outcome.message,
@@ -1493,10 +1640,14 @@ class ReleaseManager extends EventEmitter {
           await this.update(upload.id, { releaseStatus: 'FAILED', releaseMessage: 'The server no longer exists' });
           continue;
         }
-        const run = this.newRun(upload, await this.filmIdOf(upload));
+        const here = (await this.targetOfUpload(upload).catch(() => null))?.here ?? false;
+        const run = this.newRun(upload, await this.filmIdOf(upload), here);
         run.tmdbAnswered = true; // already asked before the restart, maybe answered
         logger.info({ uploadId: upload.id }, 'Following the tracker command again');
-        this.chains.set(targetId, this.follow(run).catch(() => undefined));
+        const queue = here ? HERE : targetId;
+        const others = this.chains.get(queue);
+        const followed = this.follow(run).catch(() => undefined);
+        this.chains.set(queue, others ? Promise.all([others, followed]).then(() => undefined) : followed);
       }
     }
     // Released before the TMDB id was kept: read it from their output
@@ -1511,8 +1662,8 @@ class ReleaseManager extends EventEmitter {
         const target = await this.targetOfUpload(upload).catch(() => null);
         const targetId = upload.localClientId ?? upload.serverId;
         if (!targetId || this.stopped) continue;
-        const made = target && commandOf(upload, target) ? await this.madeTorrentOrNull(upload, target) : null;
-        this.enqueue(upload.id, targetId, Boolean(made));
+        const made = target && !target.here && commandOf(upload, target) ? await this.madeTorrentOrNull(upload, target) : null;
+        this.enqueue(upload.id, target ?? { id: targetId }, Boolean(made));
       }
     })();
   }

@@ -563,6 +563,64 @@ const packFixture = () => {
   };
 };
 
+/** The local release (issue #285): set up, with the films released here. */
+const releaseFixture = () => ({
+  destination: 'local',
+  clients: [{ id: 'demo', name: 'qBittorrent', via: 'ITTUP' }],
+  ittup: {
+    available: true,
+    seen: 3,
+    alive: true,
+    version: '1.14.0',
+    options: {
+      ...Object.fromEntries(['ITT_APIKEY', 'ITT_PID', 'TMDB_APIKEY', 'TVDB_APIKEY', 'PTSCREENS_KEY', 'IMGBB_KEY'].map((key) => [key, true])),
+      ...Object.fromEntries(['LENSDUMP_KEY', 'FREE_IMAGE_KEY', 'ONLYIMAGE_KEY', 'PASSIMA_KEY', 'IMARIDE_KEY'].map((key) => [key, false])),
+      NUMBER_OF_SCREENSHOTS: 4,
+      ANON: false,
+      CATEGORY_MOVIE: 'movie',
+      CATEGORY_TV: 'tv',
+      TAG: 'ADDED TORRENTS',
+    },
+    sharedTmdb: false,
+    missing: [],
+  },
+});
+
+const LOCAL_NAME = 'La.Cava.Grigia.2018.1080p.BluRay.AC3.ITA-DEMO';
+/** A film released on this machine with ITTUP: on the tracker, but its torrent is not in the client. */
+const localReleaseFixture = () => ({
+  ...packFixture(),
+  id: 'local-1',
+  filename: 'La Cava Grigia (2018).mkv',
+  filepath: '/data/rip/La Cava Grigia (2018).mkv',
+  size: bytes(18.2 * GB),
+  serverId: null,
+  server: null,
+  localClientId: 'demo',
+  localClient: { id: 'demo', name: 'qBittorrent' },
+  remotePath: `/data/seeding/${LOCAL_NAME}/${LOCAL_NAME}.mkv`,
+  releaseName: `${LOCAL_NAME}.mkv`,
+  releaseMessage: 'ITT: TORRENT UPLOADED SUCCESSFULLY.',
+  releaseSeeding: 'MISSING',
+  releaseTracker: 'ITT',
+  releaseTorrentName: `${LOCAL_NAME}.mkv.torrent`,
+  releaseLog: [
+    "'TMDB TITLE'..... La Cava Grigia",
+    "'TMDB ID'........ 900917",
+    '[GENERATING IMAGES..] [HD ON]',
+    '[STARTING IMAGE UPLOAD..]',
+    'Done.',
+    "[RESPONSE]-> 'ITT'.....TORRENT UPLOADED SUCCESSFULLY.",
+    'Sending VIDEO torrents to the QBITTORRENT client ... Please wait',
+    '<> qbittorrent failed to add the torrent',
+    "Tracker 'ITT' Done.",
+  ].join('\n'),
+  tmdbId: 900917,
+  series: false,
+  pack: null,
+  localFile: true,
+});
+
 /** The uploads of two WEB-DL films (issue #237): one in doubt, and one on its server whose service is asked. */
 const webFixture = (id) => {
   const doubt = id === 'web-1';
@@ -661,6 +719,14 @@ export const withReports = async (route, url) => {
 };
 
 /** For their shots only: the list of the uploads with one of them, so its page finds it. */
+export const withLocalRelease = async (route, url) => {
+  if (url.pathname !== '/api/uploads' || route.request().method() !== 'GET') return false;
+  const response = await route.fetch();
+  const json = patchResponse(url, await response.json());
+  await route.fulfill({ response, json: { ...json, uploads: [localReleaseFixture(), ...json.uploads] } });
+  return true;
+};
+
 export const withWebFilm = (id) => async (route, url) => {
   if (url.pathname !== '/api/uploads' || route.request().method() !== 'GET') return false;
   const response = await route.fetch();
@@ -703,6 +769,9 @@ export const fixedResponse = (url, method) => {
   }
   if (url.pathname === '/api/publish/web-films/try') return { film: { title: 'Il Faro Spento', year: 2021, service: 'Amazon', tag: 'AMZN', suffix: '' }, error: '' };
   if (method !== 'GET') return undefined;
+  // ITTUP in its container (issue #285): the demo has none
+  if (url.pathname === '/api/system/release') return releaseFixture();
+  if (url.pathname === '/api/uploads/local-1') return localReleaseFixture();
   const web = /^\/api\/uploads\/(web-\d)(\/release)?$/.exec(url.pathname);
   if (web) return web[2] ? webProposal() : webFixture(web[1]);
   // The demo has no tracker, TMDB or Prowlarr to check with: the module looks set up

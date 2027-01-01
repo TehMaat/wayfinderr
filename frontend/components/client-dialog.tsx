@@ -31,6 +31,7 @@ const emptyForm = (client?: TorrentClient) => ({
   deleteFiles: client?.deleteFiles ?? false,
   minFreeGB: client?.minFreeGB != null ? String(client.minFreeGB) : '',
   localRelease: client?.localRelease ?? false,
+  localVia: client?.localRelease ? client.localVia : 'ITTUP',
   sshHost: client?.sshHost ?? '',
   sshPort: String(client?.sshPort ?? 22),
   sshUsername: client?.sshUsername ?? '',
@@ -100,6 +101,7 @@ export function ClientDialog({
         await clientsApi.createClient(data);
       }
       await useAppStore.getState().loadClients();
+      useAppStore.getState().loadReleaseSettings();
       toast.success(isEdit ? t('Client updated') : t('Client added'), { description: form.name });
       onOpenChange(false);
     } catch (err) {
@@ -305,7 +307,7 @@ export function ClientDialog({
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t('Local release')}</p>
                 <Field
                   label={t('Release on this client\'s machine')}
-                  hint={t('Adds Release locally to files not uploaded yet: over SSH, the file is moved from the watch folder into its own folder in the release folder, then the tracker command uploads it and seeds it from this client')}
+                  hint={t('Adds Release locally to files not uploaded yet: the file is moved into the seeding folder, then uploaded to the tracker and seeded from this client')}
                 >
                   <Select name="localRelease" value={String(form.localRelease)} onChange={updateFlag}>
                     <option value="false">{t('Off')}</option>
@@ -313,6 +315,26 @@ export function ClientDialog({
                   </Select>
                 </Field>
                 {form.localRelease && (
+                  <Field
+                    label={t('How')}
+                    hint={
+                      form.localVia === 'ITTUP'
+                        ? t('Its keys are in Settings, Local release. qBittorrent must see the folder of everything at the same path, and have a username and a password (or no login): an API key is not enough for ITTUP')
+                        : t('The file is moved and the tracker command run over SSH on the machine qBittorrent runs on')
+                    }
+                  >
+                    <Select name="localVia" value={form.localVia} onChange={update}>
+                      <option value="ITTUP">{t('ITTUP in its container (no SSH)')}</option>
+                      <option value="SSH">{t('A command over SSH')}</option>
+                    </Select>
+                  </Field>
+                )}
+                {form.localRelease && form.localVia === 'ITTUP' && (
+                  <Field label={t('Release tag')} hint={t('-TAG at the end')}>
+                    <Input name="releaseTag" value={form.releaseTag} onChange={update} placeholder={t('None')} />
+                  </Field>
+                )}
+                {form.localRelease && form.localVia === 'SSH' && (
                   <>
                     {sshFields(true)}
                     <Field

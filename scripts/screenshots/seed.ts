@@ -755,14 +755,10 @@ async function main() {
       category: 'rip',
       autoRemove: true,
       minFreeGB: 50,
+      // With ITTUP in its container (issue #285)
       localRelease: true,
-      sshHost: 'downloads.example.invalid',
-      sshUsername: 'demo',
-      hostWatchDir: '/mnt/data/extracted-mkv',
-      releaseDir: '/mnt/data/downloads/releases',
+      localVia: 'ITTUP',
       releaseTag: '-DEMO',
-      trackerCommand: 'release-tool -u {path}',
-      packCommand: 'release-tool -f {path}',
     },
   });
 
