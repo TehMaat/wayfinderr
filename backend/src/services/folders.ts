@@ -20,11 +20,11 @@ import { makeFolder, mkdir, rename } from './localFiles.js';
 import { packOf, packText } from './pack.js';
 import { isWithin } from './paths.js';
 
-export const FOLDER_KEYS = ['downloads', 'rip', 'webdl', 'seeding'] as const;
+export const FOLDER_KEYS = ['downloads', 'rip', 'webdl', 'merge', 'seeding'] as const;
 export type FolderKey = (typeof FOLDER_KEYS)[number];
 /** Relative to DATA_DIR, with /. */
 export type FolderNames = Record<FolderKey, string>;
-/** Whole paths; '' for one that is not mounted. */
+/** Whole paths; '' for one that is not mounted (merge: mounted apart, the merged films are with the rips). */
 export type FolderPaths = Record<FolderKey, string>;
 
 const USED_KEY = 'folders_in_use';
@@ -61,7 +61,16 @@ export const cleanName = (value: unknown, root: string, folder: FolderKey): stri
   return parts.join('/');
 };
 
-/** The four names, each one apart from the others. */
+/** The merge folder of an installation from before it was one of its own (0.93.0): a name none of the others has. */
+const freeMergeName = (names: Omit<FolderNames, 'merge'>, root: string): string => {
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? DEFAULT_FOLDERS.merge : `${DEFAULT_FOLDERS.merge}-${n}`;
+    const dir = path.join(root, name);
+    if (Object.values(names).every((other) => !isWithin(dir, path.join(root, other)) && !isWithin(path.join(root, other), dir))) return name;
+  }
+};
+
+/** The names, each one apart from the others. */
 export const cleanNames = (values: Partial<Record<FolderKey, unknown>>, root: string): FolderNames => {
   const names = {} as FolderNames;
   for (const key of FOLDER_KEYS) names[key] = cleanName(values[key], root, key);
@@ -79,6 +88,7 @@ export const currentPaths = (from: Config = config): FolderPaths => ({
   downloads: from.RIP.SOURCE_DIR,
   rip: from.WATCH_DIR,
   webdl: from.SERIES.WATCH_DIR,
+  merge: from.MERGE.OUTPUT_DIR,
   seeding: from.MERGE.SEEDING_DIR,
 });
 
@@ -86,10 +96,12 @@ const applyPaths = (paths: FolderPaths) => {
   config.RIP.SOURCE_DIR = paths.downloads;
   config.WATCH_DIR = paths.rip;
   config.SERIES.WATCH_DIR = paths.webdl;
+  config.MERGE.OUTPUT_DIR = paths.merge;
   config.MERGE.SEEDING_DIR = paths.seeding;
 };
 
-const samePaths = (a: FolderPaths, b: FolderPaths) => FOLDER_KEYS.every((key) => a[key] === b[key]);
+/** Whether nothing saved has to follow: one that was not there had nothing in it. */
+const samePaths = (before: FolderPaths, after: FolderPaths) => FOLDER_KEYS.every((key) => !before[key] || before[key] === after[key]);
 
 /**
  * Where a saved path is now: the same place in the new folder, or null when it stays as it is.
@@ -105,10 +117,12 @@ export const rebasePath = (
     FOLDER_KEYS.filter((key) => paths[key] && isWithin(paths[key], file)).sort((a, b) => paths[b].length - paths[a].length)[0];
   const key = inside(before);
   if (!key) return { to: null, known: inside(after) !== undefined, left: false };
-  if (!after[key] || after[key] === before[key]) return { to: null, known: true, left: false };
+  // Back to the folders mounted apart: the merged films are with the rips again
+  const folder = after[key] || (key === 'merge' ? after.rip : '');
+  if (!folder || folder === before[key]) return { to: null, known: true, left: false };
   // Never guessed: a file that is still where it was is read from there
   if (exists(file)) return { to: null, known: true, left: true };
-  return { to: path.join(after[key], path.relative(before[key], file)), known: true, left: false };
+  return { to: path.join(folder, path.relative(before[key], file)), known: true, left: false };
 };
 
 /** Every path in the database follows the folders, all or none. */
@@ -192,6 +206,7 @@ export const pathsBefore = (env: NodeJS.ProcessEnv = process.env): FolderPaths =
   downloads: env.RIP_SOURCE_DIR || '/downloads',
   rip: env.WATCH_DIR || '/makemkv-output',
   webdl: (env.SERIES_WATCH_DIR || '').trim() || '/series',
+  merge: '',
   seeding: (env.LOCAL_RELEASE_DIR || '').trim() || '/seeding',
 });
 
@@ -230,20 +245,26 @@ export class Folders {
     const { names, used } = await this.saved();
     const chosen = Object.keys(names).length > 0;
     const before = used ?? ((await this.hasPaths()) ? (root ? pathsBefore(this.env) : currentPaths()) : null);
+    const added: Partial<FolderNames> = {};
     if (root) {
-      applyPaths(pathsOf({ ...DEFAULT_FOLDERS, ...names }, root));
+      const all: FolderNames = { ...DEFAULT_FOLDERS, ...names };
+      if (chosen && !names.merge) {
+        const { merge: _merge, ...others } = all;
+        all.merge = added.merge = freeMergeName(others, root);
+      }
+      applyPaths(pathsOf(all, root));
       if (!existsSync(root)) {
         logger.error({ root }, `DATA_DIR ${root} is not there: mount the folder that holds all the others`);
       } else if (!chosen && before && !samePaths(before, currentPaths())) {
         this.waiting = true;
         logger.warn({ root }, 'DATA_DIR is set: choose where the folders are (Settings, Folders). Nothing runs until then');
         return;
-      } else if (!chosen) {
-        // A new installation: the default ones, made if missing
-        for (const dir of Object.values(currentPaths())) await this.make(dir).catch((error) => logger.error({ dir, error: errorCode(error) }, `Folder ${dir} cannot be created`));
+      } else if (!chosen || added.merge) {
+        // A new installation: the default ones, made if missing; one of 0.93.0: the one of the merges
+        for (const dir of chosen ? [config.MERGE.OUTPUT_DIR] : Object.values(currentPaths())) await this.make(dir).catch((error) => logger.error({ dir, error: errorCode(error) }, `Folder ${dir} cannot be created`));
       }
     }
-    await this.use(before, {});
+    await this.use(before, added);
   }
 
   /** Writes down the folders in use, and takes the saved paths along when they are not the ones of before. */
@@ -281,7 +302,7 @@ export class Folders {
     const info = await stat(dir);
     if (!info.isDirectory()) throw new FoldersError(`${name} is not a folder`, 400, key);
     if (info.dev !== (await stat(root)).dev) throw new FoldersError(`${name} is on another disk: every folder must be on the one of ${root}`, 400, key);
-    const writes = key === 'rip' || key === 'webdl';
+    const writes = key === 'rip' || key === 'webdl' || key === 'merge';
     await access(dir, constants.R_OK).catch((error) => {
       throw new FoldersError(`${name} cannot be read (${errorCode(error)})`, 400, key);
     });
@@ -357,6 +378,8 @@ export class Folders {
   async view() {
     const root = config.DATA_DIR;
     const paths = currentPaths();
+    // Mounted apart, the merged films are with the rips
+    if (!root) paths.merge ||= paths.rip;
     const nameOf = (dir: string) => (root ? path.relative(root, dir).split(path.sep).join('/') : dir);
     return {
       root,

@@ -4,6 +4,20 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.94.0] - 2027-01-01
+
+### New
+
+- **Merged films in their own folder**: Dyadrr writes the film it merges, and its temporary files, in `merge`, a new folder of **Settings** → *Folders*. The two files of a pair stay where they are (#284).
+- **WEB-DL films in the folder of the WEB-DL**, with the episodes: Wayfinderr tells them apart by their name. Those put in the folder of the rips are still taken (#284).
+- **Local release** of a film in one of these two folders: with `DATA_DIR`, its folder is looked for next to the watch folder of the client, so nothing more has to be set (#284).
+
+### Upgrade notes
+
+- With `DATA_DIR` the `merge` folder is made at the first start, with nothing to confirm (`merge-2` if the name is taken). The films already merged stay where they are (#284).
+- With a compose from before 0.93.0, which mounts each folder on its own, the merged films are still written with the rips (#284).
+- For a local release, the watch folder of the client must end with the name of the **Rips** folder (`/mnt/data/rip` for `rip`), or the merged films are not found on its machine (#284).
+
 ## [0.93.0] - 2027-01-01
 
 ### New

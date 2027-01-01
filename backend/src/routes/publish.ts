@@ -96,7 +96,7 @@ router.put('/settings', requireAdmin, async (req: Request, res: Response) => {
     await publish.reload();
     if ('LISTO_URL' in changes) listo.touch();
     // Files whose name was not understood may be now (issue #236)
-    if ('SERIES_FILE_NAME' in changes || 'SERIES_SERVICES' in changes) {
+    if (['SERIES_FILE_NAME', 'SERIES_SERVICES', 'FILM_WEB_FILE_NAME'].some((key) => key in changes)) {
       void seriesService.readAgain().catch((error) => logger.error({ error: (error as Error).message }, 'Failed to read the episodes again'));
     }
     // Episodes that wait for a pack may go on their own now, or the other way round (issue #244)

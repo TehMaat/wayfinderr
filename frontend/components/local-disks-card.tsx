@@ -27,7 +27,7 @@ import { t } from '@/lib/i18n';
 // The folders the backend lists (diskUsage.ts), by key
 const FOLDER_LABELS: Record<string, string> = {
   watch: t('Watch folder'),
-  series: t('Series folder'),
+  series: t('WEB-DL folder'),
   downloads: t('Downloads'),
   data: t('Database'),
   logs: t('Logs'),

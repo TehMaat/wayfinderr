@@ -86,7 +86,7 @@ export function DeleteHeldDialog({
       title={t('Delete the file?')}
       description={
         <>
-          <span className="font-medium text-foreground">{upload.filename}</span> {' '}{t('is deleted from the watch folder and removed from the list. It is not uploaded, and it cannot be merged any more.')}{pairs > 0 && (pairs === 1 ? t(' Its pair is removed too.') : t(' Its {pairs} pairs are removed too.', { pairs }))}
+          <span className="font-medium text-foreground">{upload.filename}</span> {' '}{t('is deleted from this machine and removed from the list. It is not uploaded, and it cannot be merged any more.')}{pairs > 0 && (pairs === 1 ? t(' Its pair is removed too.') : t(' Its {pairs} pairs are removed too.', { pairs }))}
         </>
       }
       confirmLabel={t('Delete')}

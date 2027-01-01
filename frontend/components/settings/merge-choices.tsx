@@ -163,7 +163,7 @@ export function MergeChoicesPanel() {
             <div>
               <p className="text-sm font-medium">{t('The merged file')}</p>
               <p className="text-xs text-muted-foreground">
-                {t('Once it is verified and the watch folder picks it up.')}</p>
+                {t('Once it is verified and picked up.')}</p>
             </div>
             <ChoiceButtons
               ask={false}

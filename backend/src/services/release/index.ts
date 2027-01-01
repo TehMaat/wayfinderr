@@ -123,6 +123,17 @@ export const hostPathOf = (filepath: string, watchDir: string, hostWatchDir: str
   return path.posix.join(hostWatchDir.replace(/\\/g, '/'), ...relative.split(path.sep));
 };
 
+/**
+ * Another folder of DATA_DIR on that machine (issue #284): next to the watch folder, which it sees
+ * as hostWatchDir. Null when the two do not end the same: its folders are not laid out like here.
+ */
+export const hostDirOf = (dir: string, hostWatchDir: string, root = config.DATA_DIR, watchDir = config.WATCH_DIR): string | null => {
+  if (!root) return null;
+  const nameOf = (folder: string) => path.relative(root, folder).split(path.sep).join('/');
+  const host = hostWatchDir.replace(/\\/g, '/').replace(/\/+$/, '');
+  return host.endsWith(`/${nameOf(watchDir)}`) ? path.posix.join(host.slice(0, -nameOf(watchDir).length), nameOf(dir)) : null;
+};
+
 export interface Proposal {
   analysis: ReleaseAnalysis;
   defaults: ReleaseFlags;
@@ -227,8 +238,16 @@ const commandOf = (upload: Pick<Upload, 'packFiles'>, server: Pick<ReleaseTarget
 const localPathOf = (filepath: string, server: ReleaseTarget) => {
   const series = config.SERIES.WATCH_DIR;
   if (series && hostPathOf(filepath, series, '/')) {
-    if (!server.seriesPath) throw new ReleaseError(`${server.name} has no series folder: set it in its local release (Clients page)`);
-    return hostPathOf(filepath, series, server.seriesPath)!;
+    const seriesPath = server.seriesPath || hostDirOf(series, server.sshPath);
+    if (!seriesPath) throw new ReleaseError(`${server.name} has no series folder: set it in its local release (Clients page)`);
+    return hostPathOf(filepath, series, seriesPath)!;
+  }
+  const merged = config.MERGE.OUTPUT_DIR;
+  if (merged && hostPathOf(filepath, merged, '/')) {
+    const mergePath = hostDirOf(merged, server.sshPath);
+    const rips = path.relative(config.DATA_DIR, config.WATCH_DIR).split(path.sep).join('/');
+    if (!mergePath) throw new ReleaseError(`${server.name}: where its machine sees the merged films is not known, its watch folder should end with /${rips} (Clients page)`);
+    return hostPathOf(filepath, merged, mergePath)!;
   }
   const hostPath = hostPathOf(filepath, config.WATCH_DIR, server.sshPath);
   if (!hostPath) throw new ReleaseError(`Only files in the watch folder can be released locally: ${filepath}`);

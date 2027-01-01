@@ -140,7 +140,7 @@ export interface PublishConfig {
   ENABLED: boolean;
 }
 
-/** The episodes of the series, WEB-DL only (issue #236): needs the publishing module */
+/** The folder the WEB-DL files arrive in, episodes (issue #236) and films (issue #284): needs the publishing module */
 export interface SeriesConfig {
   WATCH_DIR: string; // where they arrive, '' when off
 }
@@ -159,6 +159,7 @@ export interface MergeConfig {
   ENABLED: boolean;
   VIDEO_CHECK: 'off' | 'diagnose' | 'merge'; // MERGE_VIDEO_CHECK: Dyadrr's video check until the GUI changes it
   JOBS_DIR: string; // shared with the Dyadrr runner: in the watch folder, or in DATA_DIR/.wayfinderr
+  OUTPUT_DIR: string; // where the merged films are written (DATA_DIR, issue #284); '' next to the rips, in the watch folder
   SEEDING_DIR: string; // the release folder of a local release, read only ('' when not mounted)
   FOLDERS: { name: string; dir: string }[]; // mounted in the Dyadrr container as /data/<name>, '' as /data itself
 }

@@ -34,8 +34,8 @@ frontend container: `server.js` starts `next start` and, with `HTTPS_DOMAIN`, HT
   <img src="../img/diagrams/workflow.en-light.svg" alt="How a film goes through Wayfinderr">
 </picture>
 
-1. **Detection** (`services/fileWatcher.ts`): chokidar watches the watch folder, subfolders
-   included; a file counts once its size has been stable for 30 seconds. A rescan every 30 seconds
+1. **Detection** (`services/fileWatcher.ts`): chokidar watches the folders of the rips, of the WEB-DL
+   (films and episodes, told by their name) and of the merged films, subfolders included; a file counts once its size has been stable for 30 seconds. A rescan every 30 seconds
    catches what the watcher misses (Docker Desktop, network shares).
 2. **Media info** (`services/mediaInfo.ts`): ffprobe reads every video, audio and subtitle track;
    the upload records whether there is Italian audio or subtitles.
@@ -93,7 +93,7 @@ backend/
     │                         plan: plan.ts, planService.ts (main thread), finder.ts, prowlarr.ts,
     │                         best.ts, planData.ts, planImport.ts
     └── services/
-        ├── fileWatcher.ts    the watch folder
+        ├── fileWatcher.ts    the folders watched: rips, WEB-DL, merged films
         ├── folders.ts        where the folders are in DATA_DIR, and the saved paths that follow them
         ├── localFiles.ts     every change to a file here: never in the downloads nor where films seed
         ├── mediaInfo.ts      ffprobe
@@ -143,7 +143,7 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | The missing parts: the result of each series, saga and collection (JSON, as in bookrr), the choices on them, the lists followed on MDBList, each as a list of films or of series (`mediatype`) |
 | `PublishPlanEntry` / `PublishPlanTorrent` | The plan: a film to release (TMDB id, status, version, note, its id in bookrr) and its .torrent files, by position (1 video, 2 Italian), each a `SourceTorrent` by info hash; its pair is a `MergePlan` |
 | `PublishSeries` / `PublishSeriesSeason` | The series of the plan (TMDB id, one by one or in packs, what its episodes do once ready) and the episodes of each season on TMDB (JSON), with its own choice between the two and whether its versions are joined for Dolby Vision 8.1 |
-| `PublishSeriesName` / `PublishSeriesFile` | The titles read in the file names, each tied to its TMDB series or ignored, and the files of the series folder: episode, service, their `Upload` once started; the files of a season pack share one, which lists them in `packFiles` (JSON) |
+| `PublishSeriesName` / `PublishSeriesFile` | The titles read in the file names, each tied to its TMDB series or ignored, and the files of the WEB-DL folder that are episodes: episode, service, their `Upload` once started; the files of a season pack share one, which lists them in `packFiles` (JSON) |
 | `PublishWebFilm` | The films that arrived as a WEB-DL, each with its `Upload`: title, year and TMDB id, the service of the file name, the signs of a disc found in the file |
 | `PublishDoviJoin` | Two versions joined into one with Dolby Vision 8.1 (`dyadrr dovi`), of an episode or of a WEB-DL film: the two files, the joined one, how far it is, why it did not go, Dyadrr's warnings |
 | `PublishBestResolution` / `PublishDiscSearch` | The best version found on Prowlarr of each film, and the last search of the full discs of a film |

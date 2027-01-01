@@ -29,7 +29,7 @@ const filmName = (pair: MergePair) => fileName(pair.outputPath ?? pair.fileB);
 /** The merged file's upload (held until uploaded by hand, #172), or that the watch folder has not picked it up yet */
 function UploadCell({ pair }: { pair: MergePair }) {
   const upload = useAppStore((s) => (pair.outputUploadId ? s.uploads.find((u) => u.id === pair.outputUploadId) : undefined));
-  if (!upload) return <span className="text-xs text-muted-foreground">{t('Waiting for the watch folder')}</span>;
+  if (!upload) return <span className="text-xs text-muted-foreground">{t('Waiting to be picked up')}</span>;
   return (
     <Link href={`/uploads/${upload.id}`} className="inline-flex" title={upload.filename} onClick={(e) => e.stopPropagation()}>
       <StatusBadge status={upload.status} />

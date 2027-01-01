@@ -15,8 +15,9 @@ import { t, tk, tn } from '@/lib/i18n';
 
 const LABELS: Record<FolderKey, { label: string; hint: string }> = {
   downloads: { label: tk('Downloads'), hint: tk('Where the full discs and the archives arrive. Nothing in it is ever changed or deleted') },
-  rip: { label: tk('Rips'), hint: tk('The watch folder: the .mkv files made from the discs, the merged ones and the WEB-DL films') },
-  webdl: { label: tk('WEB-DL episodes'), hint: tk('Where the episodes of the series arrive') },
+  rip: { label: tk('Rips'), hint: tk('The watch folder: the .mkv files made from the discs') },
+  webdl: { label: tk('WEB-DL'), hint: tk('Where the WEB-DL films and the episodes of the series arrive') },
+  merge: { label: tk('Merged films'), hint: tk('Where Dyadrr writes the films it merges. The two files stay where they are') },
   seeding: { label: tk('Seeding'), hint: tk('Where the films released on this machine seed. Nothing in it is ever changed or deleted') },
 };
 

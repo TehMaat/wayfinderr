@@ -651,7 +651,7 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
           ))}
         </>
       )}
-      {!inWork && open && e.webDl && <p className="text-sm text-muted-foreground">{e.dv ? t('It starts on its own when its two versions, one with Dolby Vision and one HDR10, arrive in the watch folder.') : t('It starts on its own when its WEB-DL arrives in the watch folder.')}</p>}
+      {!inWork && open && e.webDl && <p className="text-sm text-muted-foreground">{e.dv ? t('It starts on its own when its two versions, one with Dolby Vision and one HDR10, arrive in the WEB-DL folder.') : t('It starts on its own when its WEB-DL arrives in the WEB-DL folder.')}</p>}
 
       {!inWork && open && e.torrents.length > 0 && (
         <div className="space-y-1.5">
@@ -861,7 +861,7 @@ export function PlanPage() {
         title={t('Plan')}
         description={
           side === 'series'
-            ? t('The series you follow in WEB-DL. Each episode that arrives in the series folder is read, renamed with its template and uploaded, released here or kept for you, as you chose.')
+            ? t('The series you follow in WEB-DL. Each episode that arrives in the WEB-DL folder is read, renamed with its template and uploaded, released here or kept for you, as you chose.')
             : t(
           'The films you want to release. For each the best version that exists (Prowlarr), the .torrent files of the source and their download; then the rip, the merge and the upload, until your release is on the tracker.'
         )
@@ -899,7 +899,7 @@ export function PlanPage() {
             >
               {sd === 'films' ? t('Films') : t('Series')}
               <span className="text-xs tabular">{sd === 'films' ? counts.open : (series.data?.series.length ?? 0)}</span>
-              {found > 0 && !active && <span className="h-2 w-2 rounded-full bg-info" title={t('Found in the series folder ({n})', { n: found })} />}
+              {found > 0 && !active && <span className="h-2 w-2 rounded-full bg-info" title={t('Found in the WEB-DL folder ({n})', { n: found })} />}
             </button>
           );
         })}

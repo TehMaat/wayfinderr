@@ -278,8 +278,9 @@ Ora il compose monta una sola cartella (`DATA_DIR`) e Wayfinderr aveva dei file 
 
 ### Un file non viene preso
 
-- Dev'essere un `.mkv` dentro la cartella osservata (sottocartelle comprese) e la sua dimensione
-  dev'essere ferma da 30 secondi: MakeMKV potrebbe ancora scriverlo.
+- Dev'essere un `.mkv` dentro la cartella dei rip o, per un WEB-DL, nella sua (sottocartelle comprese), e
+  la sua dimensione dev'essere ferma da 30 secondi: MakeMKV potrebbe ancora scriverlo. In `merge` si
+  prendono solo i film uniti da Dyadrr.
 - Docker Desktop (Windows/macOS) e le condivisioni di rete non passano gli eventi sui file: imposta
   `WATCH_USE_POLLING=true`. La nuova scansione ogni 30 secondi prende i file comunque, entro un
   minuto o due.
@@ -558,7 +559,11 @@ Il pack è sul server con il suo nome, ma nessuno l'ha caricato sul tracker: un 
 
 ### «… non ha una cartella delle serie: impostala nella sua pubblicazione locale (pagina Client)»
 
-La pubblicazione locale sposta il file via SSH, sulla macchina del client: deve sapere dove quella macchina vede la cartella delle serie. Imposta **Cartella delle serie su quella macchina** nel client, sullo stesso disco della cartella di pubblicazione.
+La pubblicazione locale sposta il file via SSH, sulla macchina del client: deve sapere dove quella macchina vede la cartella dei WEB-DL. Imposta **Cartella dei WEB-DL su quella macchina** nel client, sullo stesso disco della cartella di pubblicazione.
+
+### «…: non si sa dove la sua macchina vede i film uniti»
+
+I film uniti si cercano accanto alla cartella osservata, come su questa macchina: con `rip` e `merge` in **Impostazioni** → *Cartelle* e `/mnt/data/rip` come **Cartella osservata su quella macchina**, in `/mnt/data/merge`. Quella del client deve finire con il nome della cartella **Rip**.
 
 ### Un film resta in lavorazione anche se il download è completo
 

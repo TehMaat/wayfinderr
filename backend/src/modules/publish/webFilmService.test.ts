@@ -105,6 +105,15 @@ describe('the WEB-DL films', () => {
     assert.equal(await service.tmdbIdOf(film.id), 201);
   });
 
+  it('are told from the episodes by their name, in the folder they share', async () => {
+    for (const name of ['Il Faro Spento_2021.Netflix.mkv', 'Il Faro Spento_2021.Amazon_1.mkv', 'Il Faro Spento_2021.Gruppo.mkv']) assert.equal(await service.namesFilm(name), true, name);
+    for (const name of ['Il Faro Spento_S01E01_Nebbia.Netflix.mkv', 'Il Faro Spento (2021).mkv', 'Il Faro Spento_2021.1080p.mkv']) assert.equal(await service.namesFilm(name), false, name);
+    // A template without the year would read an episode written badly too
+    env.FILM_WEB_FILE_NAME = '{titolo}.{servizio}';
+    assert.equal(await service.namesFilm('Il Faro Spento.Netflix.mkv'), true);
+    assert.equal(await service.namesFilm('Il Faro Spento - S01E01.Netflix.mkv'), false);
+  });
+
   it('leave the rips alone', async () => {
     for (const [name, m] of [['Il Faro Spento (2021).mkv', media()], ['Il Faro Spento.Amazon.mkv', media()], ['Il Faro Spento_2021.Gruppo.mkv', DISC]] as const) {
       const file = await arrive(name, m);

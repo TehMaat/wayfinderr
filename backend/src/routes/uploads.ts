@@ -33,16 +33,16 @@ import { FetchError, twinFetcher } from '../services/merge/twinFetch.js';
 import { ripper } from '../services/ripper/index.js';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
-import { rm } from '../services/localFiles.js';
+import { ownFolderOf, rm } from '../services/localFiles.js';
 
 const router = Router();
 
-// The folders an upload's file is downloaded from (issue #142): the watch folder, and the archives
+// The folders an upload's file is downloaded from (issue #142): the ones the files arrive in, and the archives
 // unpacked next to the downloads; never the release folder of a local release (it has its .torrent)
 const downloadRoots = () => [
   config.WATCH_DIR,
   path.join(config.RIP.SOURCE_DIR, '.wayfinderr', 'unpack'),
-  ...(config.SERIES.WATCH_DIR ? [config.SERIES.WATCH_DIR] : []),
+  ...[config.SERIES.WATCH_DIR, config.MERGE.OUTPUT_DIR].filter(Boolean),
 ];
 const downloadExcluded = () => [config.MERGE.SEEDING_DIR];
 
@@ -605,12 +605,11 @@ router.post('/:id/hold/delete', async (req: Request, res: Response) => {
       res.status(409).json({ error: 'Dyadrr is analyzing this file in a pair: stop it first' });
       return;
     }
-    // Only a file of the watch folder: one unpacked next to the downloads is deleted
-    // by the ripper once its record is gone
-    const relative = path.relative(config.WATCH_DIR, upload.filepath);
+    // Only a file of the folders they arrive in: one unpacked next to the downloads is
+    // deleted by the ripper once its record is gone
     // A copy of its twin running stops, what it wrote goes (issue #85)
     await twinFetcher.cancel(upload.id);
-    if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+    if (ownFolderOf(upload.filepath)) {
       await rm(upload.filepath, { force: true });
     }
     await db.deleteUpload(upload.id);

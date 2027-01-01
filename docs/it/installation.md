@@ -44,8 +44,9 @@ Wayfinderr usa queste cartelle, e crea quelle che mancano; i nomi si cambiano in
 ```
 DATA_DIR/
 ├── downloads/    full disc e archivi RAR, dal client torrent
-├── rip/          i file .mkv: la cartella osservata
-├── webdl/        gli episodi WEB-DL delle serie
+├── rip/          gli .mkv fatti dai dischi: la cartella osservata
+├── webdl/        i film e gli episodi WEB-DL
+├── merge/        i film uniti da Dyadrr
 ├── seeding/      i film pubblicati su questa macchina
 └── .wayfinderr/  lavori e file temporanei (sempre questo nome)
 ```
@@ -108,6 +109,11 @@ I caricamenti, i rip e le coppie già in Wayfinderr seguono le cartelle. Un perc
 in nessuna resta com'è, e il log dice quanti sono. La cartella `.wayfinderr` rimasta nella cartella
 osservata e nei download si può cancellare quando non c'è niente in estrazione. Per tornare indietro
 rimetti il compose di prima: tornano anche i percorsi.
+
+Con la 0.94.0 i film che unisce Dyadrr vanno in una cartella tutta loro, `merge`. Un'installazione già su
+`DATA_DIR` la riceve al primo avvio, senza niente da confermare (`merge-2` se il nome è preso); i film
+uniti prima restano con i rip, e così un film WEB-DL che è già lì. Prima di tornare al compose di prima
+sposta quello che c'è in `merge` nella cartella dei rip: lì non ha un mount suo.
 
 I download e i film in seeding non sono più montati in sola lettura, perché il compose non ne conosce i
 nomi: è Wayfinderr che si rifiuta di modificarci o cancellarci qualcosa.

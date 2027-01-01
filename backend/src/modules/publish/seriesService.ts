@@ -61,6 +61,8 @@ export interface SeriesUploads {
   enqueue(uploadId: string, filepath: string): Promise<void>;
   /** Moves it into the release folder of the client on this machine, with the name of the template. */
   releaseLocally(uploadId: string): Promise<void>;
+  /** Takes a file that is no episode when it is a WEB-DL film (issue #284); false when it is not one either. */
+  film(event: FileDetectedEvent): Promise<boolean>;
   /** The HDR of the video of a file: "Dolby Vision P5", "HDR10+", "" none. */
   hdrOf(filepath: string): Promise<string>;
 }
@@ -265,6 +267,7 @@ export class SeriesService extends EventEmitter implements JoinOwner {
     const known = await this.prisma.publishSeriesFile.findUnique({ where: { path: event.filepath } });
     // Made by Dyadrr here, not arrived: it is taken once its join ended (take)
     if (!known && (await this.joins.isOutput(event.filepath))) return;
+    if (!known && !(await this.reads(event.filename)) && (await this.uploads.film(event))) return;
     if (known && known.size === size) {
       // Read before: only one that still waits goes on (its series was added with Wayfinderr stopped)
       if (!known.uploadId) await this.advance(known);
@@ -274,6 +277,12 @@ export class SeriesService extends EventEmitter implements JoinOwner {
     if (known) await this.prisma.publishSeriesFile.delete({ where: { id: known.id } });
     const file = await this.prisma.publishSeriesFile.create({ data: { path: event.filepath, filename: event.filename, size } });
     await this.read(file);
+  }
+
+  /** Whether a name follows the template of the episodes. */
+  private async reads(filename: string): Promise<boolean> {
+    const s = await this.settings();
+    return parseEpisodeName(filename, s.SERIES_FILE_NAME, parseServices(s.SERIES_SERVICES)) !== null;
   }
 
   /** Reads the name of a file with the template, finds its series, and lets it go on. */
@@ -747,12 +756,16 @@ export class SeriesService extends EventEmitter implements JoinOwner {
     );
   }
 
-  /** Reads again the names that did not follow the template, once it changed. */
+  /** Reads again the names that did not follow the template, once it or the one of the films changed. */
   readAgain(): Promise<void> {
     return this.inTurn(async () => {
       for (const file of await this.prisma.publishSeriesFile.findMany({ where: { nameKey: null, uploadId: null } })) {
-        if (existsSync(file.path)) await this.read(file);
-        else await this.prisma.publishSeriesFile.delete({ where: { id: file.id } });
+        const gone = !existsSync(file.path);
+        // A film, now that the template of the films reads it
+        if (gone || (!(await this.reads(file.filename)) && (await this.uploads.film({ filepath: file.path, filename: file.filename })))) {
+          await this.prisma.publishSeriesFile.delete({ where: { id: file.id } });
+          this.changed();
+        } else await this.read(file);
       }
     });
   }

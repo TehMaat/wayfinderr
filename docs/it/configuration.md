@@ -39,7 +39,7 @@ le cartelle allora si vedono soltanto. Per passare a `DATA_DIR`:
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Cartella dell'host con i `.mkv` (la cartella osservata), montata come `/makemkv-output` nel backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
-| `SERIES_DIR` | `./series` | Cartella dell'host dove arrivano gli episodi WEB-DL delle [serie del Piano](usage.md#le-serie-nel-piano), montata come `/series` nel backend, `/data/series` in Dyadrr. Separata dalla cartella osservata: nessuna delle due dentro l'altra |
+| `SERIES_DIR` | `./series` | Cartella dell'host dove arrivano i [film](usage.md#i-film-da-un-web-dl) WEB-DL e gli episodi delle [serie del Piano](usage.md#le-serie-nel-piano), montata come `/series` nel backend, `/data/series` in Dyadrr. Separata dalla cartella osservata: nessuna delle due dentro l'altra |
 | `DOWNLOADS_DIR` | `./downloads` | Cartella dell'host con i download (dischi, archivi RAR): in sola lettura nel backend (`/downloads`, tranne la sua cartella `.wayfinderr` dove si estraggono gli archivi), in MakeMKV (`/storage`) e in Dyadrr (`/data/downloads`) |
 | `SEEDING_DIR` | `./seeding` | Cartella dell'host dove sono in seeding i film pubblicati in locale (la **cartella di pubblicazione** del client di download su questa macchina, pagina **Client**): in sola lettura nel backend (`/seeding`) e in Dyadrr (`/data/seeding`), così un film pubblicato in locale si può ancora unire dove è in seeding. Wayfinderr lì non scrive e non cancella mai |
 
@@ -48,8 +48,8 @@ le cartelle allora si vedono soltanto. Per passare a `DATA_DIR`:
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `DATA_DIR` | – | La cartella che contiene tutte le altre, come la vede il backend. Con questa, `WATCH_DIR`, `SERIES_WATCH_DIR`, `RIP_SOURCE_DIR`, `RIP_WORK_DIR` e `LOCAL_RELEASE_DIR` non si leggono: le cartelle si scelgono in **Impostazioni** → *Cartelle*, e i lavori stanno in `<DATA_DIR>/.wayfinderr`. *Fissa nel compose* (`/data`) |
-| `WATCH_DIR` | `/makemkv-output` | Senza `DATA_DIR`: cartella osservata per i `.mkv` nuovi, sottocartelle comprese |
-| `SERIES_WATCH_DIR` | – | Senza `DATA_DIR`: cartella osservata per gli episodi delle serie del Piano, con `PUBLISH_ENABLED`; vuota: nessuna |
+| `WATCH_DIR` | `/makemkv-output` | Senza `DATA_DIR`: cartella osservata per i `.mkv` nuovi, sottocartelle comprese. Ci si scrivono anche i film uniti |
+| `SERIES_WATCH_DIR` | – | Senza `DATA_DIR`: cartella osservata per i film WEB-DL e gli episodi delle serie del Piano, con `PUBLISH_ENABLED`; vuota: nessuna |
 | `WATCH_USE_POLLING` | `false` | Controlla la cartella a intervalli invece di usare gli eventi sui file: serve su Docker Desktop (Windows/macOS) e sulle condivisioni di rete |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | File SQLite, relativo a `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fissa nel compose*: `/app/data`, il volume `wayfinderr-data` |
 | `PORT` | `3001` | Porta del backend. *Fissa nel compose* (non pubblicata) |

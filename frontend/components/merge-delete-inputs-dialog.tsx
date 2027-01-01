@@ -15,7 +15,7 @@ import { t } from '@/lib/i18n';
 const WHY: Partial<Record<MergeInputState, string>> = {
   deleted: t('Already deleted'),
   seeding: t('A film released locally seeds from it: never deleted'),
-  downloads: t('Not in the watch folder: the downloads belong to the torrent client'),
+  downloads: t('In the downloads: they belong to the torrent client'),
   removed: t('Its upload was removed from the history'),
   moved: t('Its upload is another file now'),
 };
@@ -89,7 +89,7 @@ export function DeleteInputsDialog({
         <DialogHeader>
           <DialogTitle>{t('Delete the files of the merge?')}</DialogTitle>
           <DialogDescription>
-            {t('The files ticked are deleted from the watch folder. The merged file stays, and so does a copy already on a server.')}
+            {t('The files ticked are deleted from this machine. The merged file stays, and so does a copy already on a server.')}
           </DialogDescription>
         </DialogHeader>
         {!inputs ? (
@@ -112,7 +112,7 @@ export function DeleteInputsDialog({
                     <span className="min-w-0 space-y-0.5">
                       <span className={`block break-all text-sm font-medium ${can ? '' : 'text-muted-foreground'}`}>{input.filename}</span>
                       {input.state === 'missing' && (
-                        <span className="block text-xs text-muted-foreground">{t('Already gone from the watch folder: only recorded as deleted')}</span>
+                        <span className="block text-xs text-muted-foreground">{t('Already gone: only recorded as deleted')}</span>
                       )}
                       {can && input.uploadStatus === 'COMPLETED' && (
                         <span className="block text-xs text-muted-foreground">{t('Already on a server: only the copy here goes')}</span>

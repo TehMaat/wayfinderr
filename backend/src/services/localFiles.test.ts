@@ -5,18 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { config } from '../config/index.js';
-import { chmod, copyFile, createWriteStream, mkdir, readOnlyFolderOf, rename, rm, unlink, writeFile } from './localFiles.js';
+import { chmod, copyFile, createWriteStream, mkdir, ownFolderOf, readOnlyFolderOf, rename, rm, unlink, writeFile } from './localFiles.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wayfinderr-files-'));
 const at = (...parts: string[]) => path.join(dir, ...parts);
-const saved = { watch: config.WATCH_DIR, series: config.SERIES.WATCH_DIR, source: config.RIP.SOURCE_DIR, work: config.RIP.WORK_DIR, seeding: config.MERGE.SEEDING_DIR };
+const saved = { watch: config.WATCH_DIR, series: config.SERIES.WATCH_DIR, source: config.RIP.SOURCE_DIR, work: config.RIP.WORK_DIR, merge: config.MERGE.OUTPUT_DIR, seeding: config.MERGE.SEEDING_DIR };
 
 before(() => {
-  for (const name of ['rip', 'webdl', 'downloads/Film', 'seeding/Film', '.wayfinderr']) fs.mkdirSync(at(name), { recursive: true });
+  for (const name of ['rip', 'webdl', 'merge', 'downloads/Film', 'seeding/Film', '.wayfinderr']) fs.mkdirSync(at(name), { recursive: true });
   config.WATCH_DIR = at('rip');
   config.SERIES.WATCH_DIR = at('webdl');
   config.RIP.SOURCE_DIR = at('downloads');
   config.RIP.WORK_DIR = at('.wayfinderr');
+  config.MERGE.OUTPUT_DIR = at('merge');
   config.MERGE.SEEDING_DIR = at('seeding');
 });
 after(() => {
@@ -24,6 +25,7 @@ after(() => {
   config.SERIES.WATCH_DIR = saved.series;
   config.RIP.SOURCE_DIR = saved.source;
   config.RIP.WORK_DIR = saved.work;
+  config.MERGE.OUTPUT_DIR = saved.merge;
   config.MERGE.SEEDING_DIR = saved.seeding;
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -69,6 +71,17 @@ test('the innermost folder decides: a watch folder inside the downloads is still
   assert.equal(readOnlyFolderOf(at('downloads', 'rips', 'Film.mkv')), null);
   assert.equal(readOnlyFolderOf(at('downloads', 'Film', 'Film.mkv')), 'downloads');
   config.WATCH_DIR = at('rip');
+});
+
+test('the folder a file arrived in or was made in', () => {
+  assert.equal(ownFolderOf(at('rip', 'a', 'Film.mkv')), at('rip'));
+  assert.equal(ownFolderOf(at('webdl', 'Film.mkv')), at('webdl'));
+  assert.equal(ownFolderOf(at('merge', 'Film.mkv')), at('merge'));
+  for (const file of [at('merge'), at('merge-2', 'Film.mkv'), at('downloads', 'Film.mkv'), at('seeding', 'Film.mkv')]) assert.equal(ownFolderOf(file), null);
+  // With the rips, when the folders are mounted apart
+  config.MERGE.OUTPUT_DIR = '';
+  assert.equal(ownFolderOf(path.resolve('Film.mkv')), null);
+  config.MERGE.OUTPUT_DIR = at('merge');
 });
 
 test('no other file of the backend changes files by itself', () => {

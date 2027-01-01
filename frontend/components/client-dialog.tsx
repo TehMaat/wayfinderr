@@ -322,8 +322,8 @@ export function ClientDialog({
                       <Input name="hostWatchDir" value={form.hostWatchDir} onChange={update} placeholder="/mnt/data/extracted-mkv" required />
                     </Field>
                     <Field
-                      label={t('Series folder on that machine')}
-                      hint={t('The folder of the series (Settings, Folders), as that machine sees it, on the same disk as the release folder. Only to release their episodes locally')}
+                      label={t('WEB-DL folder on that machine')}
+                      hint={t('The WEB-DL folder (Settings, Folders), as that machine sees it, on the same disk as the release folder. Only to release episodes and WEB-DL films locally; blank: next to the watch folder, as it is here')}
                     >
                       <Input name="hostSeriesDir" value={form.hostSeriesDir} onChange={update} placeholder="/mnt/data/series" />
                     </Field>

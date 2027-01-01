@@ -9,7 +9,7 @@ import { Upload } from '@prisma/client';
 import { config } from './config/index.js';
 import logger from './config/logger.js';
 import { db } from './services/database.js';
-import { FileDetectedEvent, fileWatcher } from './services/fileWatcher.js';
+import { FileDetectedEvent, fileWatcher, mergeWatcher } from './services/fileWatcher.js';
 import { mediaInfoParser } from './services/mediaInfo.js';
 import { jobQueue } from './services/jobQueue.js';
 import { uploadManager } from './services/uploadManager.js';
@@ -35,7 +35,7 @@ import { publish } from './modules/publish/service.js';
 import { listo } from './modules/publish/listo.js';
 import { planService } from './modules/publish/planService.js';
 import { doviJoins } from './modules/publish/dovi.js';
-import { seriesProblem, seriesService, seriesWatcher } from './modules/publish/series.js';
+import { onFilm, seriesProblem, seriesService, seriesWatcher } from './modules/publish/series.js';
 import { webFilms } from './modules/publish/webFilms.js';
 import sourceTorrentRoutes from './routes/sourceTorrents.js';
 import logRoutes from './routes/logs.js';
@@ -616,6 +616,15 @@ const resumeRippedAgain = async () => {
 fileWatcher.on('file-detected', (event: FileDetectedEvent) => processFile(event));
 seriesWatcher?.on('file-detected', (event: FileDetectedEvent) => seriesService.arrived(event));
 seriesWatcher?.on('error', (error) => logger.error(error, 'File watcher error'));
+// A WEB-DL film in the same folder goes the way of the films (issue #284)
+onFilm((event) => void processFile(event));
+// The merge folder is Dyadrr's: whatever else is put there is left alone
+mergeWatcher.on('file-detected', async (event: FileDetectedEvent) => {
+  const pair = await mergePairs.isMergeOutput(event.filepath).catch((error) => logger.error({ ...event, error }, 'Failed to look for the pair of a merged file'));
+  if (pair) await processFile(event);
+  else if (pair === null) logger.info(event, 'A file in the merge folder is not a merged film: left alone');
+});
+mergeWatcher.on('error', (error) => logger.error(error, 'File watcher error'));
 ripper.on('file-ready', ({ uploadId, filepath, filename }) => processFile({ filepath, filename }, uploadId));
 // The rip of a planned merge is named after what it brings: "<film> ITA" or "<film> 2160p" (issue #112)
 ripper.setFileLabel(async (rip, file) =>
@@ -638,6 +647,7 @@ const shutdown = async (signal: string) => {
     // Close file watcher and the rip loop (a running rip goes on in the MakeMKV container)
     await fileWatcher.stop();
     await seriesWatcher?.stop();
+    await mergeWatcher.stop();
     seriesService.stop();
     doviJoins.stop();
     ripper.stop();
@@ -704,6 +714,7 @@ const startWork = async () => {
 
   // Start file watcher
   fileWatcher.start();
+  if (config.MERGE.OUTPUT_DIR) mergeWatcher.start();
 
   // Rip film discs from the downloads folder (RIP_ENABLED)
   ripper.start();
@@ -739,7 +750,9 @@ setFolderSwap(async (change) => {
     return;
   }
   if (twinFetcher.active) throw new FoldersError('A file is being copied into the watch folder: change the folders once it is done', 409);
-  await ripper.whileStill(() => fileWatcher.restart(() => (seriesWatcher ? seriesWatcher.restart(change) : change())));
+  // Each one stops, the folders change once, and all start again
+  const watchers = [fileWatcher, mergeWatcher, ...(seriesWatcher ? [seriesWatcher] : [])];
+  await ripper.whileStill(() => watchers.reduce((swap, watcher) => () => watcher.restart(swap), change)());
 }, startWork);
 
 // Start server

@@ -4,8 +4,9 @@
  */
 import path from 'path';
 import { config } from '../../config/index.js';
+import logger from '../../config/logger.js';
 import { db } from '../../services/database.js';
-import { FileWatcher } from '../../services/fileWatcher.js';
+import { type FileDetectedEvent, webdlWatcher } from '../../services/fileWatcher.js';
 import { jobQueue } from '../../services/jobQueue.js';
 import { mediaInfoParser } from '../../services/mediaInfo.js';
 import { packOf, packText, readPackFile } from '../../services/pack.js';
@@ -15,6 +16,7 @@ import { doviJoins } from './dovi.js';
 import { PlanError } from './plan.js';
 import { SeriesService } from './seriesService.js';
 import { TmdbClient } from './tmdb.js';
+import { webFilms } from './webFilms.js';
 
 const NO_KEY = 'A TMDB key is needed (TMDB_API_KEY) to add series';
 
@@ -32,6 +34,20 @@ export const seriesProblem = () => folderProblem(config.SERIES.WATCH_DIR, config
 
 /** Why series cannot be added, "" when they can. */
 export const seriesDisabled = () => (config.RIP.TMDB_API_KEY ? '' : NO_KEY);
+
+/** What takes a WEB-DL film found in the folder of the episodes (index.ts): the same road as the other films. */
+let takeFilm: ((event: FileDetectedEvent) => void) | null = null;
+export const onFilm = (take: (event: FileDetectedEvent) => void) => {
+  takeFilm = take;
+};
+
+const filmInFolder = async (event: FileDetectedEvent): Promise<boolean> => {
+  if (!takeFilm || !(await webFilms.namesFilm(event.filename))) return false;
+  // There before Wayfinderr started: handled already, or to leave alone, as in the folder of the rips
+  if (!event.existing) takeFilm(event);
+  else if (!(await db.getUploadByPath(event.filepath))) logger.info({ filepath: event.filepath }, 'WEB-DL film there before Wayfinderr started: left alone');
+  return true;
+};
 
 export const seriesService: SeriesService = new SeriesService(
   db.client,
@@ -67,10 +83,11 @@ export const seriesService: SeriesService = new SeriesService(
     },
     enqueue: (uploadId, filepath) => jobQueue.enqueueUpload({ uploadId, filepath }),
     releaseLocally: async (uploadId) => void (await releaseManager.confirmEpisode(uploadId, true)),
+    film: (event) => filmInFolder(event),
     hdrOf: async (filepath) => (await mediaInfoParser.parseFile(filepath)).videoTracks?.[0]?.hdr ?? '',
   },
   doviJoins
 );
 
-/** The files already in the folder are read too: an episode still found after a restart. Null when off. */
-export const seriesWatcher = config.PUBLISH.ENABLED && !seriesProblem() ? new FileWatcher(() => config.SERIES.WATCH_DIR, { existing: true }) : null;
+/** Null when off. */
+export const seriesWatcher = config.PUBLISH.ENABLED && !seriesProblem() ? webdlWatcher : null;

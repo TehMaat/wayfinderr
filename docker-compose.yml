@@ -11,8 +11,8 @@ services:
       - NODE_ENV=production
       - PORT=3001
       - DATABASE_URL=file:/app/data/wayfinderr.db
-      # The one folder mounted below: the downloads, the rips, the WEB-DL episodes and the films
-      # being seeded are in it, where Settings, Folders says
+      # The one folder mounted below: the downloads, the rips, the WEB-DL files, the merged films and
+      # the ones being seeded are in it, where Settings, Folders says
       - DATA_DIR=/data
       - WATCH_USE_POLLING=${WATCH_USE_POLLING:-false}
       - MAX_CONCURRENT_UPLOADS=${MAX_CONCURRENT_UPLOADS:-2}

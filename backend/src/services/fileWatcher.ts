@@ -8,6 +8,8 @@ import { config } from '../config/index.js';
 export interface FileDetectedEvent {
   filepath: string;
   filename: string;
+  /** With options.existing: it was there at the start already. */
+  existing?: boolean;
 }
 
 interface ScannedFile {
@@ -36,6 +38,8 @@ export class FileWatcher extends EventEmitter {
   // Files found by the rescan, waiting until they stop changing
   private pending: Map<string, ScannedFile & { since: number }> = new Map();
   private baselineDone = false;
+  // With options.existing: the files there at the first whole scan
+  private atStart: Set<string> | null = null;
   private rescanTimer: NodeJS.Timeout | null = null;
   private stopped = false;
   // Goes up at every start: a rescan begun before a restart counts for nothing
@@ -66,6 +70,7 @@ export class FileWatcher extends EventEmitter {
       if (this.watchDir !== before) {
         this.known.clear();
         this.pending.clear();
+        this.atStart = null;
         this.baselineDone = this.options.existing === true;
       }
       if (running) this.start();
@@ -138,11 +143,12 @@ export class FileWatcher extends EventEmitter {
 
     logger[this.options.existing ? 'debug' : 'info']({ filepath }, 'New MKV file detected');
     const filename = path.basename(filepath);
-    this.emit('file-detected', { filepath, filename } as FileDetectedEvent);
+    const existing = this.options.existing && this.atStart?.delete(key);
+    this.emit('file-detected', { filepath, filename, ...(existing ? { existing } : {}) } as FileDetectedEvent);
   }
 
   /**
-   * A file Wayfinderr is about to rename in the watch folder (the inputs of a merge): the
+   * A file Wayfinderr is about to rename in the folder watched (the inputs of a merge): the
    * new path is already handled, so the watcher and the rescan do not take it for a new file.
    */
   moved(from: string, to: string): void {
@@ -184,6 +190,8 @@ export class FileWatcher extends EventEmitter {
       return;
     }
 
+    if (this.options.existing && !this.atStart && complete) this.atStart = new Set([...found.keys()].filter((key) => !this.known.has(key)));
+
     const now = Date.now();
     for (const [key, file] of found) {
       if (this.known.has(key)) {
@@ -192,6 +200,8 @@ export class FileWatcher extends EventEmitter {
       }
       const prev = this.pending.get(key);
       if (!prev || prev.size !== file.size || prev.mtimeMs !== file.mtimeMs) {
+        // Still being written: it is arriving now, not there from before
+        if (prev) this.atStart?.delete(key);
         this.pending.set(key, { ...file, since: now });
       } else if (now - prev.since >= RESCAN_STABILITY_MS) {
         if (!this.options.existing) logger.warn({ filepath: file.filepath }, 'MKV file found by the folder rescan, missed by the watcher');
@@ -252,3 +262,10 @@ export class FileWatcher extends EventEmitter {
 }
 
 export const fileWatcher = new FileWatcher(() => config.WATCH_DIR);
+/**
+ * The WEB-DL files, episodes (issue #236) and films (issue #284), with the publishing module
+ * (modules/publish/series.ts). The ones already there are read too: an episode still found after a restart.
+ */
+export const webdlWatcher = new FileWatcher(() => config.SERIES.WATCH_DIR, { existing: true });
+/** The films Dyadrr merges, in a folder of their own (issue #284); never started when they are with the rips. */
+export const mergeWatcher = new FileWatcher(() => config.MERGE.OUTPUT_DIR);

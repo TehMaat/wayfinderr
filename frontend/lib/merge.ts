@@ -95,12 +95,12 @@ export const INPUTS_AFTER: { value: MergeInputsAfter; label: string; hint: strin
   {
     value: 'keep',
     label: t('Keep them (delete them later)'),
-    hint: t('The two files stay in the watch folder once the merged file is verified: delete them later.'),
+    hint: t('The two files stay where they are once the merged file is verified: delete them later.'),
   },
   {
     value: 'delete',
     label: t('Delete them'),
-    hint: t('Once the merged file is verified, the two files in the watch folder are deleted. The downloads are never deleted.'),
+    hint: t('Once the merged file is verified, the two files are deleted. One in the downloads or being seeded never is.'),
   },
 ];
 
@@ -113,7 +113,7 @@ export const MERGED_UPLOAD: { value: MergeMergedUpload; label: string; hint: str
   {
     value: 'auto',
     label: t('Upload it at once'),
-    hint: t('The merged file goes to the upload queue as soon as the watch folder picks it up.'),
+    hint: t('The merged file goes to the upload queue as soon as it is picked up.'),
   },
 ];
 

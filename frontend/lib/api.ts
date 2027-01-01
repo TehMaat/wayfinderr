@@ -407,7 +407,7 @@ export interface ComposeSetting {
 }
 
 /** Where the folders are (issue #284): in `root` (DATA_DIR), relative to it; whole paths when root is ''. */
-export type FolderKey = 'downloads' | 'rip' | 'webdl' | 'seeding';
+export type FolderKey = 'downloads' | 'rip' | 'webdl' | 'merge' | 'seeding';
 export interface FoldersView {
   root: string;
   pending: boolean; // to be confirmed: nothing runs until then

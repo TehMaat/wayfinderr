@@ -1192,8 +1192,8 @@ export const foldersRoute = async (route, url) => {
     json: {
       root: '/data',
       pending: false,
-      folders: [folder('downloads', 'torrents'), folder('rip', 'media/rip'), folder('webdl', 'webdl'), folder('seeding', 'seeding')],
-      available: ['media', 'media/rip', 'seeding', 'torrents', 'webdl'],
+      folders: [folder('downloads', 'torrents'), folder('rip', 'media/rip'), folder('webdl', 'webdl'), folder('merge', 'merge'), folder('seeding', 'seeding')],
+      available: ['media', 'media/rip', 'merge', 'seeding', 'torrents', 'webdl'],
     },
   });
   return true;
