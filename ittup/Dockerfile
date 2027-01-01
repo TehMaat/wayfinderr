@@ -2,7 +2,7 @@
 # uploads to the tracker the Wayfinderr backend writes in the shared work folder (issue #285).
 # ITTUP is the package as published, unchanged. Pinned: the backend reads what it prints
 # (backend/src/services/release/output.ts); bump it on purpose
-FROM python:3.13-slim-trixie
+FROM python:3.15-slim-trixie
 
 ARG ITTUP_VERSION=1.14.0
 
