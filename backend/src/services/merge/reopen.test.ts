@@ -17,6 +17,7 @@ import { ripper } from '../ripper/index.js';
 const watch = config.WATCH_DIR;
 const merge = { ...config.MERGE };
 const language = config.RIP.LANGUAGE;
+const jobsDir = dyadrr.jobsDir;
 
 /** A merged pair in memory, its watch folder a temporary one, merging on */
 const setUp = (over: { pair?: Partial<MergePair>; uploads?: (fileA: string, fileB: string) => Partial<Upload>[]; settings?: Record<string, string> } = {}) => {
@@ -24,6 +25,8 @@ const setUp = (over: { pair?: Partial<MergePair>; uploads?: (fileA: string, file
   (config as { WATCH_DIR: string }).WATCH_DIR = dir;
   (config.MERGE as { ENABLED: boolean }).ENABLED = true;
   (config.RIP as { LANGUAGE: string }).LANGUAGE = 'it';
+  // The analysis a merge expects is written next to the jobs: here, not in the folder of the app
+  (dyadrr as { jobsDir: string }).jobsDir = path.join(dir, '.wayfinderr', 'dyadrr', 'jobs');
   const fileA = path.join(dir, 'Il Faro sul Delta (1987) 2160p.mkv');
   const fileB = path.join(dir, 'Il Faro sul Delta (1987) ITA.mkv');
   const outputPath = path.join(dir, 'Il Faro sul Delta (1987).mkv');
@@ -87,6 +90,7 @@ const setUp = (over: { pair?: Partial<MergePair>; uploads?: (fileA: string, file
     (config as { WATCH_DIR: string }).WATCH_DIR = watch;
     Object.assign(config.MERGE, merge);
     (config.RIP as { LANGUAGE: string }).LANGUAGE = language;
+    (dyadrr as { jobsDir: string }).jobsDir = jobsDir;
     rmSync(dir, { recursive: true, force: true });
   };
   return { fileA, fileB, outputPath, pair: () => pair, uploads, updates, held, jobs, done };
