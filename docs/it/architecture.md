@@ -35,8 +35,8 @@ sulla porta dell'app.
   <img src="../img/diagrams/workflow.it-light.svg" alt="Come passa un film in Wayfinderr">
 </picture>
 
-1. **Rilevamento** (`services/fileWatcher.ts`): chokidar osserva la cartella, sottocartelle
-   comprese; un file conta quando la sua dimensione è ferma da 30 secondi. Una nuova scansione ogni
+1. **Rilevamento** (`services/fileWatcher.ts`): chokidar osserva le cartelle dei rip, dei WEB-DL
+   (film ed episodi, distinti dal nome) e dei film uniti, sottocartelle comprese; un file conta quando la sua dimensione è ferma da 30 secondi. Una nuova scansione ogni
    30 secondi prende quello che l'osservatore perde (Docker Desktop, condivisioni di rete).
 2. **Tracce** (`services/mediaInfo.ts`): ffprobe legge ogni traccia video, audio e di sottotitoli;
    il caricamento registra se ci sono audio o sottotitoli italiani.
@@ -96,7 +96,7 @@ backend/
     │                         plan.ts, planService.ts (thread principale), finder.ts, prowlarr.ts,
     │                         best.ts, planData.ts, planImport.ts
     └── services/
-        ├── fileWatcher.ts    la cartella osservata
+        ├── fileWatcher.ts    le cartelle osservate: rip, WEB-DL, film uniti
         ├── folders.ts        dove sono le cartelle in DATA_DIR, e i percorsi salvati che le seguono
         ├── localFiles.ts     ogni modifica ai file di qui: mai nei download né dove i film sono in seeding
         ├── mediaInfo.ts      ffprobe
@@ -146,7 +146,7 @@ scripts/                      aiuti per Docker, loghi, diagrammi e screenshot de
 | `PublishGapGroup` / `PublishGapMark` / `PublishGapList` | I mancanti: il risultato di ogni serie, saga e collezione (JSON, come in bookrr), le scelte fatte, le liste seguite su MDBList, ognuna come lista di film o di serie (`mediatype`) |
 | `PublishPlanEntry` / `PublishPlanTorrent` | Il piano: un film da pubblicare (id TMDB, stato, versione, nota, il suo id in bookrr) e i suoi .torrent, per posizione (1 video, 2 italiano), ognuno un `SourceTorrent` dall'info hash; la sua coppia è un `MergePlan` |
 | `PublishSeries` / `PublishSeriesSeason` | Le serie del Piano (id TMDB, uno per uno o in pack, cosa fanno i loro episodi quando sono pronti) e gli episodi di ogni stagione su TMDB (JSON), con la sua scelta tra i due modi e se le sue versioni si uniscono per il Dolby Vision 8.1 |
-| `PublishSeriesName` / `PublishSeriesFile` | I titoli letti nei nomi dei file, ognuno legato alla sua serie TMDB o ignorato, e i file della cartella delle serie: episodio, servizio, il loro `Upload` una volta partiti; i file di un pack di stagione ne hanno uno solo, che li elenca in `packFiles` (JSON) |
+| `PublishSeriesName` / `PublishSeriesFile` | I titoli letti nei nomi dei file, ognuno legato alla sua serie TMDB o ignorato, e i file della cartella dei WEB-DL che sono episodi: episodio, servizio, il loro `Upload` una volta partiti; i file di un pack di stagione ne hanno uno solo, che li elenca in `packFiles` (JSON) |
 | `PublishWebFilm` | I film arrivati come WEB-DL, ognuno con il suo `Upload`: titolo, anno e id TMDB, il servizio nel nome del file, i segni di un disco trovati nel file |
 | `PublishDoviJoin` | Due versioni unite in una con Dolby Vision 8.1 (`dyadrr dovi`), di un episodio o di un film WEB-DL: i due file, quello unito, a che punto è, perché non è andata, gli avvisi di Dyadrr |
 | `PublishBestResolution` / `PublishDiscSearch` | La versione migliore trovata su Prowlarr di ogni film, e l'ultima ricerca dei dischi completi di un film |

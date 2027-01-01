@@ -10,19 +10,19 @@ import { config, loadConfig } from '../config/index.js';
 import { cleanNames, currentPaths, Folders, FoldersError, rebasePath, type FolderPaths } from './folders.js';
 import { packOf, packText } from './pack.js';
 
-const NAMES = { downloads: 'downloads', rip: 'rip', webdl: 'webdl', seeding: 'seeding' };
-const BEFORE: FolderPaths = { downloads: '/downloads', rip: '/makemkv-output', webdl: '/series', seeding: '/seeding' };
+const NAMES = { downloads: 'downloads', rip: 'rip', webdl: 'webdl', merge: 'merge', seeding: 'seeding' };
+const BEFORE: FolderPaths = { downloads: '/downloads', rip: '/makemkv-output', webdl: '/series', merge: '', seeding: '/seeding' };
 
 test('DATA_DIR gives every folder, whatever the variables of the single ones say', () => {
   const c = loadConfig({ DATA_DIR: '/data', WATCH_DIR: '/makemkv-output', RIP_SOURCE_DIR: '/downloads', SERIES_WATCH_DIR: '/series' });
-  assert.deepEqual(currentPaths(c), { downloads: '/data/downloads', rip: '/data/rip', webdl: '/data/webdl', seeding: '/data/seeding' });
+  assert.deepEqual(currentPaths(c), { downloads: '/data/downloads', rip: '/data/rip', webdl: '/data/webdl', merge: '/data/merge', seeding: '/data/seeding' });
   assert.equal(c.RIP.WORK_DIR, '/data/.wayfinderr');
   assert.equal(c.MERGE.JOBS_DIR, '/data/.wayfinderr/dyadrr/jobs');
   assert.deepEqual(c.MERGE.FOLDERS, [{ name: '', dir: '/data' }]);
   // Without, as before
   const apart = loadConfig({ SERIES_WATCH_DIR: '/series' });
   assert.equal(apart.DATA_DIR, '');
-  assert.deepEqual(currentPaths(apart), { downloads: '/downloads', rip: '/makemkv-output', webdl: '/series', seeding: '' });
+  assert.deepEqual(currentPaths(apart), { downloads: '/downloads', rip: '/makemkv-output', webdl: '/series', merge: '', seeding: '' });
   assert.equal(apart.MERGE.JOBS_DIR, '/makemkv-output/.wayfinderr/dyadrr/jobs');
 });
 
@@ -43,7 +43,7 @@ test('the names: in DATA_DIR, apart from each other, not hidden', () => {
 });
 
 test('a saved path: to the new folder, left where its file still is, unknown in none', () => {
-  const to = { downloads: '/data/downloads', rip: '/data/rip', webdl: '/data/webdl', seeding: '/data/seeding' };
+  const to = { downloads: '/data/downloads', rip: '/data/rip', webdl: '/data/webdl', merge: '/data/merge', seeding: '/data/seeding' };
   const gone = () => false;
   assert.deepEqual(rebasePath('/makemkv-output/A/A.mkv', BEFORE, to, gone), { to: '/data/rip/A/A.mkv', known: true, left: false });
   assert.deepEqual(rebasePath('/makemkv-output/A.mkv', BEFORE, to, () => true), { to: null, known: true, left: true });
@@ -53,6 +53,8 @@ test('a saved path: to the new folder, left where its file still is, unknown in 
   assert.equal(rebasePath('/makemkv-output/series/E.mkv', { ...BEFORE, webdl: '/makemkv-output/series' }, to, gone).to, '/data/webdl/E.mkv');
   // Not mounted after the change
   assert.equal(rebasePath('/series/E.mkv', BEFORE, { ...to, webdl: '' }, gone).to, null);
+  // Back to the folders mounted apart: the merged films are with the rips
+  assert.equal(rebasePath('/data/merge/M.mkv', to, BEFORE, gone).to, '/makemkv-output/M.mkv');
 });
 
 describe('with a database', () => {
@@ -67,6 +69,7 @@ describe('with a database', () => {
     config.RIP.SOURCE_DIR = paths.downloads;
     config.WATCH_DIR = paths.rip;
     config.SERIES.WATCH_DIR = paths.webdl;
+    config.MERGE.OUTPUT_DIR = paths.merge;
     config.MERGE.SEEDING_DIR = paths.seeding;
   };
   const inRoot = (names: Partial<typeof NAMES> = {}): FolderPaths =>
@@ -133,7 +136,7 @@ describe('with a database', () => {
     assert.equal(fs.existsSync(path.join(root, 'rip')), false);
     assert.equal((await folders.view()).pending, true);
 
-    const names = { downloads: 'torrents', rip: 'media/MakeMKV', webdl: 'media/Serie', seeding: 'seeding' };
+    const names = { downloads: 'torrents', rip: 'media/MakeMKV', webdl: 'media/Serie', merge: 'media/merge', seeding: 'seeding' };
     const result = await folders.change(names);
     assert.equal(folders.pending, false);
     assert.deepEqual(result.unknown, ['/elsewhere/Altro.mkv']);
@@ -166,6 +169,31 @@ describe('with a database', () => {
     assert.equal((await prisma.upload.findUniqueOrThrow({ where: { id: film.id } })).filepath, film.filepath);
   });
 
+  it('an installation of 0.93.0, without the merge folder: it gets one and nothing stops', async () => {
+    const old = { ...inRoot({ rip: 'merge', webdl: 'merge-2/webdl' }), merge: undefined };
+    for (const [key, value] of Object.entries({ folder_downloads: 'downloads', folder_rip: 'merge', folder_webdl: 'merge-2/webdl', folder_seeding: 'seeding', folders_in_use: JSON.stringify(old) })) {
+      await prisma.setting.create({ data: { key, value } });
+    }
+    const film = await upload(path.join(root, 'merge', 'Unito.mkv'), { status: 'HELD' });
+    const folders = new Folders(prisma, {});
+    await folders.load();
+    assert.equal(folders.pending, false);
+    // A name none of the others has, kept from now on
+    assert.equal(config.MERGE.OUTPUT_DIR, path.join(root, 'merge-3'));
+    assert.equal(fs.statSync(config.MERGE.OUTPUT_DIR).isDirectory(), true);
+    assert.equal((await settings()).folder_merge, 'merge-3');
+    assert.equal((await prisma.upload.findUniqueOrThrow({ where: { id: film.id } })).filepath, film.filepath);
+
+    // And one whose folders were never changed: the default ones, with nothing to confirm
+    await prisma.setting.deleteMany();
+    await prisma.setting.create({ data: { key: 'folders_in_use', value: JSON.stringify({ ...inRoot(), merge: undefined }) } });
+    const plain = new Folders(prisma, {});
+    await plain.load();
+    assert.equal(plain.pending, false);
+    assert.deepEqual(currentPaths(), inRoot());
+    assert.equal(fs.existsSync(path.join(root, 'merge')), true);
+  });
+
   it('without DATA_DIR nothing changes: the folders are written down, not chosen here', async () => {
     config.DATA_DIR = '';
     set(BEFORE);
@@ -175,6 +203,8 @@ describe('with a database', () => {
     assert.equal(folders.pending, false);
     assert.equal((await prisma.upload.findUniqueOrThrow({ where: { id: film.id } })).filepath, film.filepath);
     assert.deepEqual(Object.keys(await settings()), ['folders_in_use']);
+    // The merged films are with the rips, and the page says so
+    assert.equal((await folders.view()).folders.find((f) => f.key === 'merge')?.value, '/makemkv-output');
     await assert.rejects(folders.change(NAMES), (e: FoldersError) => e.status === 409 && /set DATA_DIR/.test(e.message));
   });
 

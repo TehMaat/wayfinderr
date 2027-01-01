@@ -5,7 +5,7 @@ import { MergePair, Upload } from '@prisma/client';
 import { config } from '../../config/index.js';
 import logger from '../../config/logger.js';
 import { db } from '../database.js';
-import { fileWatcher } from '../fileWatcher.js';
+import { fileWatcher, mergeWatcher, webdlWatcher } from '../fileWatcher.js';
 import { mkvNames } from '../torrentCleanup.js';
 import { describeMiss, isSeedingPath, lookupUploadFile, UploadFile } from '../seeding.js';
 import { filmByName } from '../filmLookup.js';
@@ -19,7 +19,7 @@ import { InputFile, InputNameTaken, orderMoves, pairLabels, planInputTargets, si
 import { MediaInfo } from '../../types/index.js';
 import { analyzedMarks, changedInputs, HandMarks, marksPending } from './marks.js';
 import { mergeTracks, parseTrackSelection, TRACKS_SINCE, TrackSelection } from './tracks.js';
-import { mkdir, rename, rm, writeFile } from '../localFiles.js';
+import { mkdir, ownFolderOf, rename, rm, writeFile } from '../localFiles.js';
 
 export type { HandMarks } from './marks.js';
 export { progressPercent, versionAtLeast };
@@ -101,19 +101,16 @@ export const RIPPED_AGAIN = 'RIPPED_AGAIN';
 /** A pair still to act on: not being analyzed or merged, not merged. A held file deleted takes it along. */
 export const pairToForget = (status: string): boolean => !ACTIVE.includes(status) && status !== 'MERGED';
 
-/** Whether a path is inside the watch folder (not the folder itself). */
-const inWatchDir = (file: string): boolean => {
-  const relative = path.relative(config.WATCH_DIR, file);
-  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
-};
+/** Whether a file is in a folder Wayfinderr works in (the rips, the WEB-DL ones, the merged ones). */
+const isOurs = (file: string): boolean => ownFolderOf(file) !== null;
 
 /**
  * Where one of the two files of a merged pair stands, for deleting it (issue #144):
- * - present: in the watch folder, still the upload's own file: it can be deleted;
+ * - present: in a folder Wayfinderr works in, still the upload's own file: it can be deleted;
  * - deleted: Wayfinderr deleted it (after the merge, or by hand);
- * - missing: its path is in the watch folder, but no file is there any more;
+ * - missing: its path is in one of them, but no file is there any more;
  * - seeding: read where a film released locally seeds: never deleted;
- * - downloads: outside the watch folder (the downloads belong to the torrent client);
+ * - downloads: outside them (the downloads belong to the torrent client);
  * - removed: its upload was removed from the history;
  * - moved: the upload's file is somewhere else now, or the path is the merged file's.
  */
@@ -125,9 +122,9 @@ export const REOPENABLE_STATES: InputFileState[] = ['present', 'seeding', 'downl
 export const INPUT_STATE_TEXT: Record<InputFileState, string> = {
   present: 'it can be deleted',
   deleted: 'already deleted',
-  missing: 'already gone from the watch folder',
+  missing: 'already gone',
   seeding: 'a film released locally seeds from it',
-  downloads: 'it is not in the watch folder (the downloads belong to the torrent client)',
+  downloads: 'it is in the downloads, which belong to the torrent client',
   removed: 'its upload was removed from the history',
   moved: 'its upload is another file now',
 };
@@ -142,16 +139,16 @@ export const inputFileState = (input: {
 }): InputFileState => {
   if (input.deletedAt) return 'deleted';
   if (isSeedingPath(input.file, input.seedingDir)) return 'seeding';
-  if (!inWatchDir(input.file)) return 'downloads';
+  if (!isOurs(input.file)) return 'downloads';
   if (!input.upload) return 'removed';
   const same = (a: string, b: string) => path.resolve(a) === path.resolve(b);
   if (!same(input.upload.filepath, input.file) || (input.outputPath && same(input.outputPath, input.file))) return 'moved';
   return input.exists ? 'present' : 'missing';
 };
 
-/** Where a pair's file is, from its path alone: only one in the watch folder can be deleted. */
+/** Where a pair's file is, from its path alone: only one in a folder Wayfinderr works in ('watch') can be deleted. */
 const fileWhere = (file: string): 'watch' | 'seeding' | 'elsewhere' =>
-  isSeedingPath(file) ? 'seeding' : inWatchDir(file) ? 'watch' : 'elsewhere';
+  isSeedingPath(file) ? 'seeding' : isOurs(file) ? 'watch' : 'elsewhere';
 
 /** A file name given by hand, without .mkv: what is left once made safe for a file system ("" when nothing). */
 const cleanName = (name: string): string => safeFileName(name.trim().replace(/\.mkv$/i, '')).trim();
@@ -348,7 +345,7 @@ export type PublicPair = ReturnType<typeof publicPair>;
 /** A file with the merged file's name is already there: the GUI asks before replacing it. */
 export class OutputExistsError extends MergeError {
   constructor(public fileName: string, public existsLocally: boolean, public existsOnServer: boolean) {
-    super(`${fileName} is already ${existsLocally ? 'in the watch folder' : 'on a server'}`);
+    super(`${fileName} is already ${existsLocally ? 'on this machine' : 'on a server'}`);
   }
 }
 
@@ -721,9 +718,9 @@ class MergePairs extends EventEmitter {
     return { film, targets };
   }
 
-  /** A file of a pair can be renamed: its upload's own file, in the watch folder (not where it seeds, not in the downloads). */
+  /** A file of a pair can be renamed: its upload's own file, in a folder Wayfinderr works in (not where it seeds, not in the downloads). */
   private renamable(upload: Upload, file: string): boolean {
-    return !upload.localClientId && path.resolve(file) === path.resolve(upload.filepath) && inWatchDir(file);
+    return !upload.localClientId && path.resolve(file) === path.resolve(upload.filepath) && isOurs(file);
   }
 
   /**
@@ -755,7 +752,7 @@ class MergePairs extends EventEmitter {
   private async renameInput(side: { upload: Upload; file: string }, to: string, final = to): Promise<boolean> {
     const from = side.file;
     try {
-      fileWatcher.moved(from, final);
+      for (const watcher of [fileWatcher, webdlWatcher, mergeWatcher]) watcher.moved(from, final);
       await rename(from, to);
     } catch (error) {
       logger.warn({ uploadId: side.upload.id, from, to, error: (error as Error).message }, `Merge input not renamed: ${path.basename(from)}`);
@@ -805,17 +802,22 @@ class MergePairs extends EventEmitter {
   private outputPath(pair: MergePair, name: string): string {
     const base = safeFileName(name.trim().replace(/\.mkv$/i, '')).trim();
     if (!base || base.startsWith('.')) throw new MergeError('Give the merged file a name', 400);
-    const outputPath = path.join(config.WATCH_DIR, `${base}.mkv`);
-    if ([pair.fileA, pair.fileB].some((file) => path.resolve(file) === path.resolve(outputPath))) {
+    const outputPath = path.join(config.MERGE.OUTPUT_DIR || config.WATCH_DIR, `${base}.mkv`);
+    if (this.placesOf(outputPath).some((place) => [pair.fileA, pair.fileB].some((file) => path.resolve(file) === path.resolve(place)))) {
       throw new MergeError('The merged file must not have the name of one of the two files', 400);
     }
     return outputPath;
   }
 
-  // A file with the merged file's name: in the watch folder, or uploaded to a server before
+  /** Where a file with the merged file's name may be: in the merge folder, and with the rips, where the merged ones were before (#284). */
+  private placesOf(outputPath: string): string[] {
+    return [...new Set([outputPath, path.join(config.WATCH_DIR, path.basename(outputPath))])];
+  }
+
+  // A file with the merged file's name: on this machine, or uploaded to a server before
   private async existing(outputPath: string) {
     return {
-      existsLocally: existsSync(outputPath),
+      existsLocally: this.placesOf(outputPath).some((place) => existsSync(place)),
       existsOnServer: await db.isUploadFileNameUsed(path.basename(outputPath)),
     };
   }
@@ -851,16 +853,18 @@ class MergePairs extends EventEmitter {
       throw new OutputExistsError(path.basename(outputPath), existsLocally, existsOnServer);
     }
     if (existsLocally) {
-      const upload = await db.getUploadByPath(outputPath);
-      if (upload && ['PENDING', 'QUEUED', 'UPLOADING'].includes(upload.status)) {
+      const there = await Promise.all(this.placesOf(outputPath).filter((file) => existsSync(file)).map(async (file) => ({ file, upload: await db.getUploadByPath(file) })));
+      if (there.some(({ upload }) => upload && ['PENDING', 'QUEUED', 'UPLOADING'].includes(upload.status))) {
         throw new MergeError(`${path.basename(outputPath)} is being uploaded: stop it first`);
       }
-      // Dyadrr never overwrites (OUTPUT_EXISTS): the file already there goes, as confirmed
-      await rm(outputPath, { force: true });
-      // A merged file held until uploaded by hand (#172, merged again #173): its record goes with
-      // it, the new merged file gets its own when the watch folder picks it up
-      if (upload?.status === 'HELD') await db.deleteUpload(upload.id);
-      logger.info({ pairId: id, outputPath, heldUpload: upload?.status === 'HELD' ? upload.id : undefined }, 'Existing file deleted before the merge');
+      for (const { file, upload } of there) {
+        // Dyadrr never overwrites (OUTPUT_EXISTS): the file already there goes, as confirmed
+        await rm(file, { force: true });
+        // A merged file held until uploaded by hand (#172, merged again #173): its record goes with
+        // it, the new merged file gets its own when it is picked up
+        if (upload?.status === 'HELD') await db.deleteUpload(upload.id);
+        logger.info({ pairId: id, file, heldUpload: upload?.status === 'HELD' ? upload.id : undefined }, 'Existing file deleted before the merge');
+      }
     }
 
     this.lastProgress.delete(id);

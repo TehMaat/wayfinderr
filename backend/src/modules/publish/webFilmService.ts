@@ -1,6 +1,6 @@
 /**
- * The films that arrive ready as a WEB-DL (issue #237), in the folder of the ripped ones: told by
- * their name, checked on the file, tied to their film of the plan, then uploaded, released on this
+ * The films that arrive ready as a WEB-DL (issue #237), in the folder of the episodes (#284) or in the
+ * one of the ripped ones: told by their name, checked on the file, tied to their film of the plan, then uploaded, released on this
  * machine or paused as the setting says. No twin is looked for and no source torrent is removed.
  *
  * A film of the plan can be joined for Dolby Vision 8.1 (issue #238): it waits, paused, for its two
@@ -57,6 +57,9 @@ export interface WebFilmView {
   join: JoinView | null;
 }
 
+/** S01E02 in a name, also when the rest does not follow the template of the episodes. */
+const EPISODE_CODE = /(?<![\p{L}\p{N}])S\d{1,3}[ ._]?E\d{1,4}/iu;
+
 /** Why an upload of a film to be joined is paused: to know it again. */
 const JOINING_MESSAGE = 'Being joined for Dolby Vision 8.1 with ';
 
@@ -87,7 +90,14 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
     }
   }
 
-  /** Whether a new file of the watch folder is a WEB-DL film: then it is kept as one. */
+  /** Whether a file of the WEB-DL folder is a film by its name alone: one with SxxExx is an episode written otherwise. */
+  async namesFilm(filename: string): Promise<boolean> {
+    if (EPISODE_CODE.test(filename)) return false;
+    const s = await this.settings();
+    return parseFilmName(filename, s.FILM_WEB_FILE_NAME, this.servicesOf(s.SERIES_SERVICES)) !== null;
+  }
+
+  /** Whether a new file is a WEB-DL film: then it is kept as one. */
   async recognize(uploadId: string, filename: string, media: MediaInfo): Promise<boolean> {
     // The joined file: its name is not the one of the template (a restart in the middle)
     if ((await this.prisma.publishWebFilm.count({ where: { uploadId, joinedId: { not: null } } })) > 0) return true;

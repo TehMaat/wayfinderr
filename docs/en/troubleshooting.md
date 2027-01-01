@@ -265,8 +265,9 @@ The compose now mounts one folder (`DATA_DIR`) and Wayfinderr had files from bef
 
 ### A file is not picked up
 
-- It must be a `.mkv` inside the watch folder (subfolders included) and its size must have been
-  stable for 30 seconds: MakeMKV may still be writing it.
+- It must be a `.mkv` inside the folder of the rips or, for a WEB-DL, in its own (subfolders included),
+  and its size must have been stable for 30 seconds: MakeMKV may still be writing it. In `merge` only
+  the films Dyadrr merges are picked up.
 - Docker Desktop (Windows/macOS) and network shares do not forward file events: set
   `WATCH_USE_POLLING=true`. The rescan every 30 seconds picks files up anyway, within a minute or two.
 - Check in **Settings** → *Folders* that the **Rips** folder is the one the files arrive in:
@@ -536,7 +537,11 @@ The pack is on the server with its name, but nothing uploaded it to the tracker:
 
 ### "… has no series folder: set it in its local release (Clients page)"
 
-A local release moves the file over SSH, on the client's machine: it must know where that machine sees the folder of the series. Set **Series folder on that machine** in the client, on the same disk as the release folder.
+A local release moves the file over SSH, on the client's machine: it must know where that machine sees the folder of the WEB-DL. Set **WEB-DL folder on that machine** in the client, on the same disk as the release folder.
+
+### "…: where its machine sees the merged films is not known"
+
+The merged films are looked for next to the watch folder, as on this machine: with `rip` and `merge` in **Settings** → *Folders* and `/mnt/data/rip` as **Watch folder on that machine**, in `/mnt/data/merge`. The one in the client must end with the name of the **Rips** folder.
 
 ### A film stays in progress though its download is complete
 

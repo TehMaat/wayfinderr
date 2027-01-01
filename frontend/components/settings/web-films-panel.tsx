@@ -76,7 +76,7 @@ export function WebFilmsPanel() {
     <div className="space-y-4">
       <SettingsSection
         title={t('What arrives')}
-        description={t('The WEB-DL films arrive in the watch folder, with the ripped ones: a name written like this tells them apart. A file with the signs of a disc (MakeMKV, TrueHD, DTS, PGS) waits for you.')}
+        description={t('The WEB-DL films arrive in the WEB-DL folder, with the episodes, or in the one of the rips: a name written like this tells them apart. A file with the signs of a disc (MakeMKV, TrueHD, DTS, PGS) waits for you.')}
         footer={<SaveButtons st={st} />}
       >
         <Fields fields={ARRIVES} st={st} />

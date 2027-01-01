@@ -19,6 +19,7 @@ export const readOnlyFolderOf = (file: string): ReadOnlyFolder | null => {
   const folders: { dir: string; readOnly: ReadOnlyFolder | null }[] = [
     { dir: config.WATCH_DIR, readOnly: null },
     { dir: config.SERIES.WATCH_DIR, readOnly: null },
+    { dir: config.MERGE.OUTPUT_DIR, readOnly: null },
     { dir: config.RIP.WORK_DIR, readOnly: null },
     { dir: path.join(config.RIP.SOURCE_DIR, '.wayfinderr'), readOnly: null },
     { dir: config.RIP.SOURCE_DIR, readOnly: 'downloads' },
@@ -30,6 +31,17 @@ export const readOnlyFolderOf = (file: string): ReadOnlyFolder | null => {
     if (!best || path.resolve(folder.dir).length > path.resolve(best.dir).length) best = folder;
   }
   return best?.readOnly ?? null;
+};
+
+/**
+ * The folder the films and the episodes arrive or are made in that a file is in (the rips, the
+ * WEB-DL ones, the merged ones), null when it is in none of them: in the downloads, or seeding.
+ */
+export const ownFolderOf = (file: string): string | null => {
+  const inside = [config.WATCH_DIR, config.SERIES.WATCH_DIR, config.MERGE.OUTPUT_DIR].filter(
+    (dir) => dir && isWithin(dir, file) && path.resolve(dir) !== path.resolve(file)
+  );
+  return inside.sort((a, b) => path.resolve(b).length - path.resolve(a).length)[0] ?? null;
 };
 
 export class ReadOnlyFolderError extends Error {}

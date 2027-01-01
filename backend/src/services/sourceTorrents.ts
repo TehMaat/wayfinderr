@@ -3,6 +3,7 @@ import path from 'path';
 import { SourceTorrent, Upload } from '@prisma/client';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
+import { ownFolderOf } from './localFiles.js';
 import { db } from './database.js';
 import { parseTorrent, TorrentFile, torrentTrackers } from './release/torrentFile.js';
 import { parseVersion } from './release/version.js';
@@ -56,10 +57,10 @@ export const parseTmdbId = (value: unknown): number | null => {
 };
 
 /**
- * The entry a file sits in at the top of the watch folder: its folder, or the file itself
- * when it is right in the watch folder. Null outside the watch folder.
+ * The entry a file sits in at the top of the folder it arrived in (the rips, the WEB-DL ones, the
+ * merged ones): its folder, or the file itself when it is right there. Null outside them.
  */
-export const watchTopLevel = (filepath: string, watchDir = config.WATCH_DIR): string | null => {
+export const watchTopLevel = (filepath: string, watchDir = ownFolderOf(filepath) ?? config.WATCH_DIR): string | null => {
   const relative = path.relative(watchDir, filepath);
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;
   return relative.split(/[\\/]+/)[0] || null;
@@ -81,10 +82,11 @@ export const uploadsOfDownload = async (name: string): Promise<Upload[]> => {
     const upload = rip.outputFile ? await db.getUploadByPath(rip.outputFile) : null;
     if (upload) out.push(upload);
   }
-  const inWatch = path.join(config.WATCH_DIR, name);
-  for (const upload of await db.getUploadsByPathPrefix(inWatch)) {
-    // That folder, or that very file (with or without .mkv): not "Dune.2021.Extended" for "Dune.2021"
-    if ((await downloadNamesOf(upload)).includes(name)) out.push(upload);
+  for (const dir of [config.WATCH_DIR, config.SERIES.WATCH_DIR, config.MERGE.OUTPUT_DIR].filter(Boolean)) {
+    for (const upload of await db.getUploadsByPathPrefix(path.join(dir, name))) {
+      // That folder, or that very file (with or without .mkv): not "Dune.2021.Extended" for "Dune.2021"
+      if ((await downloadNamesOf(upload)).includes(name)) out.push(upload);
+    }
   }
   return out;
 };

@@ -1,6 +1,6 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { MergePair, Upload } from '@prisma/client';
@@ -153,7 +153,7 @@ test('a merged pair whose file is gone is not analyzed again (#173)', async () =
   const u = setUp();
   try {
     rmSync(u.fileB);
-    await assert.rejects(mergePairs.analyze('p'), /cannot be analyzed again: already gone from the watch folder/);
+    await assert.rejects(mergePairs.analyze('p'), /cannot be analyzed again: already gone/);
     assert.equal(u.pair().status, 'MERGED');
   } finally {
     u.done();
@@ -371,5 +371,44 @@ test('a merge with the tracks chosen by hand (#253): checked, passed to Dyadrr, 
     await assert.rejects(mergePairs.merge('p', { outputName: 'Il Faro sul Delta (1987)', tracks: { donor: [1] } }), /Dyadrr 0\.41\.0 or later/);
   } finally {
     u.done();
+  }
+});
+
+test('the merged film goes in its own folder, and takes the place of one left with the rips (#284)', async () => {
+  const outputName = 'Il Faro sul Delta (1987)';
+  const t = setUp({ pair: { status: 'ELIGIBLE' }, uploads: heldUploads });
+  try {
+    const merged = path.join(path.dirname(t.fileA), '..', `${path.basename(path.dirname(t.fileA))}-merge`);
+    mkdirSync(merged);
+    (config.MERGE as { OUTPUT_DIR: string }).OUTPUT_DIR = merged;
+    (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
+    try {
+      // Merged when there was no folder for it: with the rips
+      writeFileSync(t.outputPath, 'prima');
+      await assert.rejects(mergePairs.merge('p', { outputName }), /is already on this machine/);
+      assert.equal(existsSync(t.outputPath), true);
+      await mergePairs.merge('p', { outputName, replaceExisting: true });
+      assert.equal(existsSync(t.outputPath), false);
+      assert.equal(t.pair().outputPath, path.join(merged, `${outputName}.mkv`));
+      assert.equal(t.jobs[0]!.output, t.pair().outputPath);
+      // The two files stay where they are
+      assert.deepEqual([t.pair().fileA, t.pair().fileB, existsSync(t.fileA), existsSync(t.fileB)], [t.fileA, t.fileB, true, true]);
+    } finally {
+      rmSync(merged, { recursive: true, force: true });
+    }
+  } finally {
+    t.done();
+  }
+});
+
+test('the merged film never has the name of one of its files, in either folder (#284)', async () => {
+  const t = setUp({ pair: { status: 'ELIGIBLE' }, uploads: heldUploads });
+  try {
+    (config.MERGE as { OUTPUT_DIR: string }).OUTPUT_DIR = path.join(path.dirname(t.fileA), 'altrove');
+    (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
+    await assert.rejects(mergePairs.merge('p', { outputName: path.basename(t.fileA) }), /must not have the name of one of the two files/);
+    assert.equal(t.jobs.length, 0);
+  } finally {
+    t.done();
   }
 });

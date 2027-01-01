@@ -41,6 +41,8 @@ describe('the series of the plan', () => {
   let season: Episode[];
   let hdr: Record<string, string | Error>;
   let runner: FakeRunner;
+  let films: string[];
+  let filmName: RegExp;
 
   before(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wayfinderr-series-'));
@@ -83,6 +85,11 @@ describe('the series of the plan', () => {
           if (localError) throw new Error(localError);
           await prisma.upload.update({ where: { id: uploadId }, data: { status: 'COMPLETED' } });
         },
+        async film({ filepath, filename, existing }) {
+          if (!filmName.test(filename)) return false;
+          films.push(`${path.basename(filepath)}${existing ? ' (existing)' : ''}`);
+          return true;
+        },
         async hdrOf(filepath) {
           const of = hdr[path.basename(filepath)] ?? '';
           if (of instanceof Error) throw of;
@@ -94,6 +101,8 @@ describe('the series of the plan', () => {
     );
 
   beforeEach(async () => {
+    films = [];
+    filmName = /_\d{4}\./;
     folder = fs.mkdtempSync(path.join(dir, 'series-'));
     calls = [];
     env = {};
@@ -207,6 +216,21 @@ describe('the series of the plan', () => {
     await service.readAgain();
     const view = await service.view(TODAY);
     assert.deepEqual([view.unread.length, view.found.length], [1, 1]);
+  });
+
+  it('hands over the films of the same folder, also once their template reads them (#284)', async () => {
+    await arrive('La Diga_2021.Netflix.mkv');
+    assert.deepEqual(films, ['La Diga_2021.Netflix.mkv']);
+    assert.equal(await prisma.publishSeriesFile.count(), 0);
+    // An episode is never asked about, a name nobody reads is shown
+    await arrive('Il Faro Spento_S01E01_Nebbia.Netflix.mkv');
+    await arrive('Netflix - La Diga 2021.mkv');
+    assert.equal(films.length, 1);
+    assert.equal((await service.view(TODAY)).unread.length, 1);
+    filmName = /^Netflix - /;
+    await service.readAgain();
+    assert.deepEqual(films.slice(1), ['Netflix - La Diga 2021.mkv']);
+    assert.equal((await service.view(TODAY)).unread.length, 0);
   });
 
   it('pauses a second file of an episode already on its way', async () => {

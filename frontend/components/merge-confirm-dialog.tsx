@@ -214,9 +214,9 @@ export function MergeConfirmDialog({
                 <span className="text-sm text-muted-foreground">{t('.mkv')}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {t('In the watch folder, next to')}{' '}{fileName(pair.fileA)} {' '}{t('and')}{' '}{fileName(pair.fileB)}.{' '}
+                {t('It goes in the folder of the merged films (Settings, Folders).')}{' '}
                 {inputsAfter === 'delete'
-                  ? t('Once verified, those two files are deleted (the ones in the watch folder).')
+                  ? t('Once verified, those two files are deleted (never one in the downloads or being seeded).')
                   : t('Those two files are kept: delete them later.')}
               </p>
             </div>
@@ -227,9 +227,9 @@ export function MergeConfirmDialog({
                 <span>
                   <span className="font-medium">{existing.fileName}</span> {' '}{t('is already')}{' '}
                   {existing.existsLocally && existing.existsOnServer
-                    ? t('in the watch folder and on a server')
+                    ? t('on this machine and on a server')
                     : existing.existsLocally
-                      ? t('in the watch folder')
+                      ? t('on this machine')
                       : t('on a server')}
                   {t('. Replace it (')}{existing.existsLocally ? t('the local file is deleted') : ''}
                   {existing.existsLocally && existing.existsOnServer ? ', ' : ''}

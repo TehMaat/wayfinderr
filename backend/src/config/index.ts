@@ -30,7 +30,7 @@ export const videoCheck = (value: string | undefined): 'off' | 'diagnose' | 'mer
 };
 
 /** The folders in DATA_DIR until the Settings page changes them (issue #284, services/folders.ts). */
-export const DEFAULT_FOLDERS = { downloads: 'downloads', rip: 'rip', webdl: 'webdl', seeding: 'seeding' } as const;
+export const DEFAULT_FOLDERS = { downloads: 'downloads', rip: 'rip', webdl: 'webdl', merge: 'merge', seeding: 'seeding' } as const;
 
 /** The configuration of an environment: with an empty one, the defaults. */
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
@@ -39,7 +39,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const root = (env.DATA_DIR || '').trim() ? path.resolve((env.DATA_DIR || '').trim()) : '';
   const watchDir = root ? path.join(root, DEFAULT_FOLDERS.rip) : env.WATCH_DIR || '/makemkv-output';
   const sourceDir = root ? path.join(root, DEFAULT_FOLDERS.downloads) : env.RIP_SOURCE_DIR || '/downloads';
-  // The folder the episodes of the series arrive in (issue #236), apart from the films' one
+  // The folder the WEB-DL episodes and films arrive in (issues #236, #284), apart from the rips' one
   const seriesDir = root ? path.join(root, DEFAULT_FOLDERS.webdl) : (env.SERIES_WATCH_DIR || '').trim();
   // The release folder of a local release, mounted read only (empty: not mounted)
   const seedingDir = root ? path.join(root, DEFAULT_FOLDERS.seeding) : (env.LOCAL_RELEASE_DIR || '').trim();
@@ -81,6 +81,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       // Fixed by Dyadrr's file job protocol: /data/watch/.wayfinderr/dyadrr/jobs in its container,
       // or DYADRR_JOBS_DIR (/data/.wayfinderr/dyadrr/jobs) with one folder for everything
       JOBS_DIR: path.join(root || watchDir, '.wayfinderr', 'dyadrr', 'jobs'),
+      OUTPUT_DIR: root ? path.join(root, DEFAULT_FOLDERS.merge) : '',
       // The folders the dyadrr service mounts as /data/<name> (docker-compose.yml)
       // Files released locally, still seeding: read where they are, never written
       SEEDING_DIR: seedingDir,

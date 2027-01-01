@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TorrentClient } from '@prisma/client';
-import { hostPathOf, localTarget, ReleaseError } from './index.js';
+import { hostDirOf, hostPathOf, localTarget, ReleaseError } from './index.js';
 
 test('a file of the watch folder, as the client machine sees it', () => {
   assert.equal(hostPathOf('/makemkv-output/Film.mkv', '/makemkv-output', '/mnt/data/extracted-mkv'), '/mnt/data/extracted-mkv/Film.mkv');
@@ -14,6 +14,14 @@ test('a file of the watch folder, as the client machine sees it', () => {
   // Outside the watch folder, or the folder itself
   assert.equal(hostPathOf('/downloads/Film.mkv', '/makemkv-output', '/x'), null);
   assert.equal(hostPathOf('/makemkv-output', '/makemkv-output', '/x'), null);
+});
+
+test('the merged films on the client machine: next to its watch folder (#284)', () => {
+  assert.equal(hostDirOf('/data/merge', '/mnt/disco/rip', '/data', '/data/rip'), '/mnt/disco/merge');
+  assert.equal(hostDirOf('/data/media/uniti', '/mnt/disco/media/MakeMKV/', '/data', '/data/media/MakeMKV'), '/mnt/disco/media/uniti');
+  // Not laid out like here, or the folders are mounted apart: never guessed
+  assert.equal(hostDirOf('/data/merge', '/mnt/disco/extracted-rip', '/data', '/data/rip'), null);
+  assert.equal(hostDirOf('/data/merge', '/mnt/disco/rip', '', '/makemkv-output'), null);
 });
 
 const client = (fields: Partial<TorrentClient>) =>

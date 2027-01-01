@@ -536,7 +536,7 @@ export function AddSeriesDialog({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('Add a series to the plan')}</DialogTitle>
-          <DialogDescription>{t('From then on its episodes that arrive in the series folder are renamed and sent, one by one or a season at a time.')}</DialogDescription>
+          <DialogDescription>{t('From then on its episodes that arrive in the WEB-DL folder are renamed and sent, one by one or a season at a time.')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -689,7 +689,7 @@ export function SeriesPlan({ state, adding, onAdding }: { state: ReturnType<type
           <div>
             <h2 className="flex items-center gap-2 text-sm font-semibold">
               <FolderInput className="h-4 w-4 text-info" />
-              {t('Found in the series folder ({n})', { n: data.found.length })}
+              {t('Found in the WEB-DL folder ({n})', { n: data.found.length })}
             </h2>
             <p className="text-xs text-muted-foreground">{t('Their files stay as they are until you add the series.')}</p>
           </div>
@@ -763,7 +763,7 @@ export function SeriesPlan({ state, adding, onAdding }: { state: ReturnType<type
           <EmptyState
             icon={ListChecks}
             title={t('No series in the plan')}
-            description={t('Add a series: its WEB-DL episodes are then renamed and sent as they arrive in the series folder.')}
+            description={t('Add a series: its WEB-DL episodes are then renamed and sent as they arrive in the WEB-DL folder.')}
             action={
               <Button size="sm" onClick={() => onAdding(true)} disabled={Boolean(data.disabled)}>
                 <Plus />

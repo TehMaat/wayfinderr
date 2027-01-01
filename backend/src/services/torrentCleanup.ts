@@ -4,6 +4,7 @@ import path from 'path';
 import { TorrentClient, Upload } from '@prisma/client';
 import logger from '../config/logger.js';
 import { config } from '../config/index.js';
+import { ownFolderOf } from './localFiles.js';
 import { db } from './database.js';
 import { describeError, getQbitClient, QbitTorrent } from './qbittorrent.js';
 import { parseTorrent, TorrentFile, torrentTrackers, trackerHost } from './release/torrentFile.js';
@@ -97,9 +98,9 @@ export const mapLimit = async <T, R>(items: T[], limit: number, fn: (item: T) =>
   return results;
 };
 
-/** The MKV name and the folders it sits in (inside the watch folder) */
+/** The MKV name and the folders it sits in (inside the one it arrived in) */
 export const mkvNames = (filepath: string): MatchName[] => {
-  const relativeDir = path.relative(config.WATCH_DIR, path.dirname(filepath));
+  const relativeDir = path.relative(ownFolderOf(filepath) ?? config.WATCH_DIR, path.dirname(filepath));
   const folders = relativeDir && !relativeDir.startsWith('..') && !path.isAbsolute(relativeDir) ? splitPath(relativeDir) : [];
   return [path.basename(filepath), ...folders.reverse()]
     .map(parseName)
@@ -123,10 +124,10 @@ export const scoreAgainst = (
   return best;
 };
 
-/** First .mkv in the watch folder, or in the work folder, written in the last ACTIVITY_WINDOW_MS (a rip still running) */
+/** First .mkv in the watch folder, in the merge one or in the work folder, written in the last ACTIVITY_WINDOW_MS (a rip still running) */
 const recentMkvActivity = async (): Promise<string | null> => {
   // The rips in progress are written in the work folder: in the watch folder, or next to it (DATA_DIR)
-  const dirs = isWithin(config.WATCH_DIR, config.RIP.WORK_DIR) ? [config.WATCH_DIR] : [config.WATCH_DIR, config.RIP.WORK_DIR];
+  const dirs = [config.WATCH_DIR, ...[config.MERGE.OUTPUT_DIR, config.RIP.WORK_DIR].filter((dir) => dir && !isWithin(config.WATCH_DIR, dir))];
   const now = Date.now();
   for (const dir of dirs) {
     try {

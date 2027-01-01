@@ -38,7 +38,7 @@ is, with these variables, until the next major version; the folders are then onl
 | Variable | Default | Description |
 |---|---|---|
 | `MAKEMKV_OUTPUT_DIR` | `./makemkv-output` | Host folder with the `.mkv` files (the watch folder), mounted as `/makemkv-output` in the backend, `/output` in MakeMKV, `/data/watch` in Dyadrr |
-| `SERIES_DIR` | `./series` | Host folder where the WEB-DL episodes of the [series of the plan](usage.md#series-in-the-plan) arrive, mounted as `/series` in the backend, `/data/series` in Dyadrr. Apart from the watch folder: neither inside the other |
+| `SERIES_DIR` | `./series` | Host folder where the WEB-DL [films](usage.md#films-from-a-web-dl) and the episodes of the [series of the plan](usage.md#series-in-the-plan) arrive, mounted as `/series` in the backend, `/data/series` in Dyadrr. Apart from the watch folder: neither inside the other |
 | `DOWNLOADS_DIR` | `./downloads` | Host folder with the downloads (discs, RAR archives): read-only in the backend (`/downloads`, but for its `.wayfinderr` folder where archives are unpacked), MakeMKV (`/storage`) and Dyadrr (`/data/downloads`) |
 | `SEEDING_DIR` | `./seeding` | Host folder where the films released locally seed (the **release folder** of the download client on this machine, **Clients** page): read-only in the backend (`/seeding`) and Dyadrr (`/data/seeding`), so a film released locally can still be merged where it seeds. Wayfinderr never writes or deletes there |
 
@@ -47,8 +47,8 @@ is, with these variables, until the next major version; the folders are then onl
 | Variable | Default | Description |
 |---|---|---|
 | `DATA_DIR` | – | The folder that holds all the others, as the backend sees it. With it, `WATCH_DIR`, `SERIES_WATCH_DIR`, `RIP_SOURCE_DIR`, `RIP_WORK_DIR` and `LOCAL_RELEASE_DIR` are not read: the folders are chosen in **Settings** → *Folders*, and the jobs are in `<DATA_DIR>/.wayfinderr`. *Fixed in compose* (`/data`) |
-| `WATCH_DIR` | `/makemkv-output` | Without `DATA_DIR`: folder watched for new `.mkv` files, subfolders included |
-| `SERIES_WATCH_DIR` | – | Without `DATA_DIR`: folder watched for the episodes of the series of the plan, with `PUBLISH_ENABLED`; empty: none |
+| `WATCH_DIR` | `/makemkv-output` | Without `DATA_DIR`: folder watched for new `.mkv` files, subfolders included. The merged films are written there too |
+| `SERIES_WATCH_DIR` | – | Without `DATA_DIR`: folder watched for the WEB-DL films and the episodes of the series of the plan, with `PUBLISH_ENABLED`; empty: none |
 | `WATCH_USE_POLLING` | `false` | Poll the folder instead of using file events: needed on Docker Desktop (Windows/macOS) and network shares |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | SQLite file, relative to `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fixed in compose*: `/app/data`, the `wayfinderr-data` volume |
 | `PORT` | `3001` | Backend port. *Fixed in compose* (not published) |

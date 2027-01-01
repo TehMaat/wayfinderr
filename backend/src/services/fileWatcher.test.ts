@@ -39,3 +39,28 @@ test('restart: the files of the old folder are let go, the ones already in the n
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('with the files already there: each one says so, but not one still being written', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wayfinderr-watcher-'));
+  for (const name of ['prima', 'in arrivo']) fs.writeFileSync(path.join(root, `${name}.mkv`), 'x');
+  const watcher = new FileWatcher(root, { existing: true });
+  const found: string[] = [];
+  watcher.on('file-detected', ({ filename, existing }) => found.push(`${filename}: ${existing === true}`));
+  // The scans, without waiting for the files to be still
+  const inner = watcher as unknown as { rescan(): Promise<void>; pending: Map<string, { since: number }> };
+  const later = async () => {
+    for (const file of inner.pending.values()) file.since = 0;
+    await inner.rescan();
+  };
+  try {
+    await inner.rescan();
+    fs.appendFileSync(path.join(root, 'in arrivo.mkv'), 'y');
+    await inner.rescan();
+    fs.writeFileSync(path.join(root, 'dopo.mkv'), 'x');
+    await inner.rescan();
+    await later();
+    assert.deepEqual(found.sort(), ['dopo.mkv: false', 'in arrivo.mkv: false', 'prima.mkv: true']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

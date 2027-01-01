@@ -42,8 +42,9 @@ Wayfinderr uses these folders, made if missing; **Settings** → *Folders* chang
 ```
 DATA_DIR/
 ├── downloads/    full discs and RAR archives, from the torrent client
-├── rip/          the .mkv files: the watch folder
-├── webdl/        the WEB-DL episodes of the series
+├── rip/          the .mkv files made from the discs: the watch folder
+├── webdl/        the WEB-DL films and episodes
+├── merge/        the films merged by Dyadrr
 ├── seeding/      the films released on this machine
 └── .wayfinderr/  jobs and temporary files (always this name)
 ```
@@ -105,6 +106,11 @@ The uploads, the rips and the pairs already in Wayfinderr follow the folders. A 
 none of them stays as it is, and the log counts them. The `.wayfinderr` folder left in the watch folder
 and in the downloads can be deleted once nothing is being unpacked. To go back, put the old compose file
 back: the paths return too.
+
+With 0.94.0 the films Dyadrr merges go in a folder of their own, `merge`. An installation already on
+`DATA_DIR` gets it at the first start, with nothing to confirm (`merge-2` if the name is taken); the films
+merged before stay with the rips, and so does a WEB-DL film already there. Before going back to the old
+compose file, move what is in `merge` into the folder of the rips: there it has no mount of its own.
 
 The downloads and the films being seeded are no longer mounted read-only, since the compose does not know
 their names: Wayfinderr itself refuses to change or delete anything in them.
