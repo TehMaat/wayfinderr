@@ -36,6 +36,7 @@ function Write-Settings {
     'LISTEN_HOST=127.0.0.1',
     'PORT=3001',
     'MERGE_ENABLED=true',
+    'RIP_ENABLED=true',
     '# Asked when the administrator is created, at the first opening',
     "WAYFINDERR_SETUP_CODE=$code"
   # Without a BOM, which Node.js would take for a part of the first name
@@ -55,6 +56,8 @@ try {
     if (Test-Path "$home_\.env") {
       if ([IO.File]::ReadAllText("$home_\.env") -notmatch '(?m)^DATA_DIR="?([^"\r\n]+)') { throw "DATA_DIR is missing from $home_\.env" }
       $DataDir = $Matches[1].Trim().Replace('/', '\')
+      # The settings of 0.98.0, without the rips
+      if ([IO.File]::ReadAllText("$home_\.env") -notmatch '(?m)^\s*RIP_ENABLED=') { [IO.File]::AppendAllText("$home_\.env", "`r`nRIP_ENABLED=true`r`n") }
     } else {
       if (-not $DataDir) { throw 'No folder for the films' }
       Write-Settings

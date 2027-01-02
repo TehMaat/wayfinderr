@@ -504,10 +504,11 @@ export const shots = [
     },
   },
   {
-    // The rip exclusions on the Settings page (issue #223)
+    // The keys of the rips, with MakeMKV on a Windows PC (issue #198), and the exclusions (issue #223)
     name: 'settings-rips',
     path: '/settings?tab=rips',
     prepare: async (page, tx) => {
+      await page.getByLabel(tx('MakeMKV key')).waitFor();
       await page.getByRole('heading', { name: tx('Rip exclusions') }).waitFor();
       await page.waitForTimeout(600);
     },

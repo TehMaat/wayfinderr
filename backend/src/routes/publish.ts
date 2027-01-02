@@ -4,6 +4,7 @@
  * thread (modules/publish/service.ts); the plan of releases (issue #206) is in planService.ts.
  */
 import express, { NextFunction, Request, Response, Router } from 'express';
+import { config } from '../config/index.js';
 import logger from '../config/logger.js';
 import { authOf, requireAdmin } from '../middleware/security.js';
 import { db } from '../services/database.js';
@@ -81,7 +82,7 @@ router.use('/listo', listoRoutes);
 
 router.get('/settings', requireAdmin, async (req: Request, res: Response) => {
   try {
-    res.json({ settings: await settingsView(db.client), tmdb: Boolean(process.env.TMDB_API_KEY?.trim()) });
+    res.json({ settings: await settingsView(db.client), tmdb: Boolean(config.RIP.TMDB_API_KEY) });
   } catch (error) {
     fail(res, error, 'read the publishing settings');
   }

@@ -783,6 +783,12 @@ class Ripper extends EventEmitter {
    * if that is still unsure; the others get a fresh reason. TMDB is asked outside
    * the rip loop's lock, and when it does not answer the pass is tried again later.
    */
+  /** A TMDB key was given in the Settings page (issue #198): the rips waiting for one are looked up now. */
+  tmdbKeyGiven() {
+    if (this.identifyTimer) clearTimeout(this.identifyTimer);
+    if (this.timer) this.identifyAgain();
+  }
+
   private async identifyAgain() {
     this.identifyTimer = null;
     // Only rips nobody chose a film or title for, as they are when written (a Skip or Choose meanwhile wins)
@@ -1798,6 +1804,8 @@ class Ripper extends EventEmitter {
     return {
       enabled: config.RIP.ENABLED,
       runnerAlive: config.RIP.ENABLED ? await runnerAlive() : false,
+      // MakeMKV installed on this machine instead of its container (issue #198)
+      runnerLocal: Boolean(config.RIP.MAKEMKVCON_PATH),
       tmdbConfigured: tmdbConfigured(),
       language: config.RIP.LANGUAGE,
       minLength: config.RIP.MIN_LENGTH,

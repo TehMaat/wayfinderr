@@ -178,6 +178,7 @@ export interface RipConfig {
   TMDB_API_KEY?: string;
   TMDB_LANGUAGE: string; // language of the title used for the file name
   TMDB_API_URL: string;
+  MAKEMKVCON_PATH?: string; // MakeMKV on this machine (Windows service); unset: in its container
   UNRAR_PATH: string; // unrar command, for the RAR archives in the downloads
   // Rip without MakeMKV (see services/ripper/remux.ts)
   MKVMERGE_PATH: string; // Blu-ray

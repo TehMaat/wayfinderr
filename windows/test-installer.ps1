@@ -45,6 +45,7 @@ foreach ($tool in 'dyadrr\tools\ffmpeg.exe', 'tools\ffmpeg.exe') {
   Assert ($LASTEXITCODE -eq 0) "${tool}: $line"
 }
 Assert ([bool]((& "$env:ProgramFiles\Wayfinderr\tools\ffmpeg.exe" -hide_banner -demuxers) -match 'dvdvideo')) 'ffmpeg reads the DVDs'
+Assert ([bool]((& "$env:ProgramFiles\Wayfinderr\tools\unrar.exe") -match 'UNRAR 7')) 'unrar starts'
 Assert ([bool]((& "$env:ProgramFiles\Wayfinderr\tools\mkvmerge.exe" --version) -match 'mkvmerge v')) 'mkvmerge starts'
 
 # An update: the settings and the films stay, and the database of another version is copied first

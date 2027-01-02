@@ -69,6 +69,9 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       TMDB_LANGUAGE: env.TMDB_LANGUAGE || 'it-IT',
       TMDB_API_URL: env.TMDB_API_URL || 'https://api.themoviedb.org/3',
       UNRAR_PATH: env.UNRAR_PATH || 'unrar',
+      // MakeMKV on this machine, without its container (issue #198): makemkvcon, or auto. Only the Windows
+      // service sets it: the jobs change MakeMKV's settings in the registry of the account it runs as
+      MAKEMKVCON_PATH: (env.MAKEMKVCON_PATH || '').trim() || undefined,
       // Rip without MakeMKV (remux): Blu-ray with mkvmerge (ISOs extracted with 7-Zip), DVD with ffmpeg
       MKVMERGE_PATH: env.MKVMERGE_PATH || 'mkvmerge',
       SEVENZIP_PATH: env.SEVENZIP_PATH || '7zz',

@@ -1087,7 +1087,7 @@ GET /api/rips
 ```json
 {
   "status": {
-    "enabled": true, "runnerAlive": true, "tmdbConfigured": true, "language": "it", "minLength": 2700, "exclusions": ["Serie TV/"], "ignoredFolders": ["torrents"], "arriveComplete": true,
+    "enabled": true, "runnerAlive": true, "runnerLocal": false, "tmdbConfigured": true, "language": "it", "minLength": 2700, "exclusions": ["Serie TV/"], "ignoredFolders": ["torrents"], "arriveComplete": true,
     "unpack": {
       "unrar": true,
       "disks": [{ "disk": "watch", "freeBytes": 412316860416 }, { "disk": "downloads", "freeBytes": 1288490188800 }],
@@ -1256,6 +1256,27 @@ Each field is optional: one left out is kept as it is.
 `patterns` replaces the exclusion rules (also listed in `status.exclusions`). A disc whose path in the downloads folder contains a rule is not ripped: it is created as `SKIPPED` with the reason `Excluded by the rule “…”`. Case doesn't matter and `*` matches any text. Saving skips the `WAITING`, `QUEUED` and `NEEDS_ATTENTION` rips a new rule matches, and puts back to `WAITING` the rips a rule skipped that no rule matches any more; rips skipped by hand are left alone. Rules are trimmed, blanks and duplicates dropped; at most 100, of 200 characters each.
 
 **Response:** 200 OK: `{ "exclusions": ["Serie TV/", "S0*E"], "ignoredFolders": ["torrents"], "arriveComplete": true, "removed": 3, "skipped": 2, "restored": 0 }`. 400 when `patterns` or `folders` is not an array of strings, is too long or holds an invalid folder, or `arriveComplete` is not a boolean.
+
+### Keys
+
+```
+GET /api/rips/keys
+PUT /api/rips/keys
+```
+
+```json
+{ "tmdb": { "isSet": true, "fromEnv": false }, "makemkv": { "isSet": true, "installed": true } }
+```
+
+```json
+{ "makemkv": "T-…" }
+```
+
+The keys of TMDB and MakeMKV given in the Settings page, for administrators only: only whether they are set is read. `tmdb.fromEnv`: given with `TMDB_API_KEY`, and then not changed here. `makemkv` is `null` when MakeMKV runs in its container; otherwise `installed` says whether it was found on this PC.
+
+`PUT` changes only the keys given; an empty one is removed.
+
+**Response:** 200 OK, as `GET`. 400 when a key does not have the right form, or TMDB's comes from `TMDB_API_KEY`.
 
 ### Download folders
 

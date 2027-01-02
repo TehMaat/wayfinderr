@@ -103,7 +103,7 @@ function SetupStrip({ status }: { status: RipperStatus }) {
           {t('MakeMKV runner online')}</Chip>
       ) : (
         <Chip icon={Cpu} tone="error">
-          {t('MakeMKV runner offline')}<span className="opacity-80">{t('· The wayfinderr-makemkv container is not running')}</span>
+          {status.runnerLocal ? t('MakeMKV not found') : t('MakeMKV runner offline')}<span className="opacity-80">{status.runnerLocal ? t('· Install it on this PC') : t('· The wayfinderr-makemkv container is not running')}</span>
         </Chip>
       )}
       {status.tmdbConfigured ? (
@@ -111,7 +111,7 @@ function SetupStrip({ status }: { status: RipperStatus }) {
           {t('TMDB configured')}</Chip>
       ) : (
         <Chip icon={Clapperboard} tone="warning">
-          {t('TMDB not configured')}<span className="opacity-80">{t('· set TMDB_API_KEY')}</span>
+          {t('TMDB not configured')}<span className="opacity-80">{t('· Settings, Rips')}</span>
         </Chip>
       )}
       <Tooltip content="Audio and subtitle tracks kept in the rip">

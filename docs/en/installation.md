@@ -197,8 +197,10 @@ For 64-bit Windows 11 (or Windows Server 2022 and later), without Docker, git or
 3. At the end the installer shows the setup code and opens http://localhost:3000:
    [create the account](#create-the-account).
 
-It also installs Dyadrr, ffmpeg, MKVToolNix and 7-Zip, used by Wayfinderr only. Automatic ripping with
-MakeMKV is not there yet on Windows ([#198](https://github.com/TehMaat/wayfinderr/issues/198)).
+4. To rip discs, install [MakeMKV](https://www.makemkv.com/download/) (before or after, it is the same) and
+   write its key and TMDB's in **Settings** → *Rips*. MakeMKV is not included because it is proprietary.
+
+It also installs Dyadrr, ffmpeg, MKVToolNix, 7-Zip and unrar, used by Wayfinderr only.
 
 - **It starts with Windows**, even when nobody signs in: the three services `WayfinderrBackend`,
   `WayfinderrFrontend` and `WayfinderrDyadrr`, each with an account of its own without administrator rights.

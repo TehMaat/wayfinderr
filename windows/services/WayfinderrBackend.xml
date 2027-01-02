@@ -8,6 +8,8 @@
   <env name="NODE_ENV" value="production"/>
   <env name="PATH" value="%BASE%\..\tools;%PATH%"/>
   <env name="SEVENZIP_PATH" value="7z"/>
+  <!-- MakeMKV where it installs itself, also when it comes after Wayfinderr -->
+  <env name="MAKEMKVCON_PATH" value="auto"/>
   <startmode>Automatic</startmode>
   <!-- Ctrl+C, then this long to close what is under way -->
   <stoptimeout>40 sec</stoptimeout>

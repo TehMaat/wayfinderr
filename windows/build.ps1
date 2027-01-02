@@ -27,6 +27,15 @@ function Copy-Into([string]$From, [string]$To) {
   Copy-Item $From $target -Recurse -Force
 }
 
+# unrar is published for Windows without a version in its address: built from its sources instead
+function Build-Project([string]$Project) {
+  $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+  $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+  $major = [int](& $vswhere -latest -property installationVersion).Split('.')[0]
+  $toolset = @{ 16 = 'v142'; 17 = 'v143'; 18 = 'v145' }[$major]
+  & $msbuild $Project /nologo /verbosity:minimal /m /p:Configuration=Release /p:Platform=x64 "/p:PlatformToolset=$toolset" /p:WindowsTargetPlatformVersion=10.0
+}
+
 try {
   foreach ($name in $components.downloads.Keys) {
     $part = $components.downloads[$name]
@@ -36,7 +45,9 @@ try {
     $sha = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($sha -ne $part.sha256) { throw "$($part.url): SHA-256 $sha, expected $($part.sha256)" }
     $unpacked = Join-Path $temp "unpacked-$name"
-    if (-not $part.files.ContainsKey('')) { & $sevenZip x $file "-o$unpacked" -y | Out-Null }
+    if ($part.url.EndsWith('.tar.gz')) { New-Item -ItemType Directory $unpacked | Out-Null; tar -xzf $file -C $unpacked }
+    elseif (-not $part.files.ContainsKey('')) { & $sevenZip x $file "-o$unpacked" -y | Out-Null }
+    if ($part.build) { Build-Project (Get-ChildItem $unpacked -Recurse -File -Filter $part.build | Select-Object -First 1).FullName }
     foreach ($wanted in $part.files.Keys) {
       $source = $wanted -eq '' ? $file : (Get-ChildItem $unpacked -Recurse -File -Filter $wanted | Select-Object -First 1)?.FullName
       if (-not $source) { throw "$($part.url): $wanted is missing" }

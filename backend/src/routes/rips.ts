@@ -2,6 +2,9 @@ import { Request, Response, Router } from 'express';
 import { Rip } from '@prisma/client';
 import { db } from '../services/database.js';
 import { ripper } from '../services/ripper/index.js';
+import { KeyError, ripKeys, setRipKeys } from '../services/ripper/keys.js';
+import { publish } from '../modules/publish/service.js';
+import { requireAdmin } from '../middleware/security.js';
 import { normalizeExclusions, normalizeFolder, normalizeFolders } from '../services/ripper/exclusions.js';
 import { parseReleaseName } from '../services/ripper/releaseName.js';
 import { searchMovies } from '../services/ripper/tmdb.js';
@@ -104,6 +107,34 @@ router.get('/folders', async (req: Request, res: Response) => {
     res.json({ path: relative, folders: await ripper.folders(relative) });
   } catch (error) {
     fail(res, error, 'Failed to list the folder');
+  }
+});
+
+// The keys of TMDB and of MakeMKV (issue #198): only whether they are set. Administrators
+router.get('/keys', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    res.json(await ripKeys());
+  } catch (error) {
+    logger.error(error, 'Failed to read the keys of the rips');
+    res.status(500).json({ error: 'Failed to read the keys of the rips' });
+  }
+});
+
+router.put('/keys', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { tmdb, makemkv } = req.body ?? {};
+    const keys = await setRipKeys({ tmdb, makemkv });
+    logger.info({ tmdb: tmdb !== undefined, makemkv: makemkv !== undefined }, 'Keys of the rips changed');
+    if (tmdb !== undefined) {
+      if (tmdb) ripper.tmdbKeyGiven();
+      // The checks of the missing films use it too
+      publish.reload().catch((error) => logger.error(error, 'Publishing module failed to start again'));
+    }
+    res.json(keys);
+  } catch (error) {
+    if (error instanceof KeyError) return res.status(400).json({ error: error.message });
+    logger.error(error, 'Failed to save the keys of the rips');
+    res.status(500).json({ error: 'Failed to save the keys of the rips' });
   }
 });
 

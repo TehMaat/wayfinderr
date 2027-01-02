@@ -26,6 +26,8 @@ import uploadRoutes from './routes/uploads.js';
 import spaceRoutes from './routes/space.js';
 import ripRoutes from './routes/rips.js';
 import { ripper } from './services/ripper/index.js';
+import { loadRipKeys, makemkvKey } from './services/ripper/keys.js';
+import { LocalRunner } from './services/ripper/localRunner.js';
 import systemRoutes, { setFolderSwap } from './routes/system.js';
 import localReleaseRoutes from './routes/localRelease.js';
 import clientRoutes from './routes/clients.js';
@@ -679,6 +681,9 @@ fileWatcher.on('error', (error) => {
   logger.error(error, 'File watcher error');
 });
 
+// MakeMKV on this machine (MAKEMKVCON_PATH, issue #198): its jobs run here instead of in the container
+const localRunner = new LocalRunner({ key: makemkvKey });
+
 // Graceful shutdown
 const shutdown = async (signal: string) => {
   logger.info({ signal }, 'Received shutdown signal');
@@ -694,6 +699,7 @@ const shutdown = async (signal: string) => {
     seriesService.stop();
     doviJoins.stop();
     ripper.stop();
+    await localRunner.stop();
     // A running analysis goes on in the Dyadrr container, followed again at the next start
     mergePairs.stop();
 
@@ -762,6 +768,7 @@ const startWork = async () => {
 
   // Rip film discs from the downloads folder (RIP_ENABLED)
   ripper.start();
+  if (config.RIP.ENABLED && config.RIP.MAKEMKVCON_PATH) localRunner.start();
 
   // Follow the Dyadrr jobs of the merge pairs (also when merging was turned off since)
   mergePairs.start();
@@ -810,6 +817,8 @@ const startServer = async () => {
 
     // Where the folders are, and the saved paths with them (issue #284)
     await folders.load();
+    // The keys given in the Settings page (issue #198)
+    await loadRipKeys();
     if (!folders.pending) await startWork();
 
     // Fetching the HTTPS certificate from Pangolin's host was removed (issue #105)

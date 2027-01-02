@@ -98,7 +98,7 @@ Vedi [Rip automatico](usage.md#rip-automatico). Serve il servizio `makemkv`.
 | `RIP_QUIET_MINUTES` | `10` | Un download è completo quando dentro non cambia niente per questo tempo |
 | `RIP_MIN_LENGTH` | `2700` | Secondi: i titoli più corti non sono mai il film |
 | `RIP_LANGUAGE` | `it` | Lingua tenuta sempre (ISO 639-1), oltre a quella originale del film. Il merge vuole `it` |
-| `TMDB_API_KEY` | – | Chiave API di themoviedb.org (v3) o token di accesso in lettura. Senza, ogni rip aspetta una scelta, e i torrent si riconoscono solo dai nomi nella stessa lingua |
+| `TMDB_API_KEY` | – | Chiave API di themoviedb.org (v3) o token di accesso in lettura. Vuota, si imposta in **Impostazioni** → *Rip*. Senza, ogni rip aspetta una scelta, e i torrent si riconoscono solo dai nomi nella stessa lingua |
 | `TMDB_LANGUAGE` | `it-IT` | Lingua del titolo usato per il nome del file |
 | `TMDB_API_URL` | `https://api.themoviedb.org/3` | Indirizzo dell'API di TMDB (un proxy, i test) |
 
@@ -109,6 +109,7 @@ Ci sono tutti nell'immagine Docker; in locale installali, oppure indica dove sta
 | Variabile | Predefinito | Descrizione |
 |---|---|---|
 | `UNRAR_PATH` | `unrar` | unrar, per gli archivi RAR (Windows: `C:/Program Files/WinRAR/UnRAR.exe`) |
+| `MAKEMKVCON_PATH` | – | Solo per il servizio di Windows, che lo imposta da sé: `makemkvcon` di MakeMKV installato su questo PC, al posto del container; `auto` lo cerca dove si installa. Cambia le impostazioni di MakeMKV dell'utente con cui gira Wayfinderr |
 | `MKVMERGE_PATH` | `mkvmerge` | mkvmerge (MKVToolNix): rip di un Blu-ray senza MakeMKV, unione dei dischi |
 | `SEVENZIP_PATH` | `7zz` | 7-Zip: legge una ISO senza MakeMKV |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg 7+ con l'ingresso `dvdvideo`: rip di un DVD senza MakeMKV |

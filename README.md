@@ -64,7 +64,7 @@ More in the [User guide](docs/en/usage.md).
 
 ## Quick start
 
-**On Windows**, without Docker: download `Wayfinderr-Setup.exe` from the [latest release](https://github.com/TehMaat/wayfinderr/releases/latest) and open it ([how it works](docs/en/installation.md#d-windows-with-the-installer)). With Docker:
+**On Windows**, without Docker: download `Wayfinderr-Setup.exe` from the [latest release](https://github.com/TehMaat/wayfinderr/releases/latest) and open it ([how it works](docs/en/installation.md#d-windows-with-the-installer)); to rip discs, install [MakeMKV](https://www.makemkv.com/download/) too. With Docker:
 
 1. Get the Compose file and set the folder that holds your downloads and your films:
    ```bash

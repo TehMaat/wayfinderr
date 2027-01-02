@@ -4,6 +4,13 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.99.0] - 2027-01-02
+
+### New
+
+- **Automatic ripping on Windows, without Docker**: with the installer, Wayfinderr rips the downloaded discs with the MakeMKV installed on the PC. Install MakeMKV whenever you like: the waiting rips start by themselves. `unrar` is now in the installer, for the discs in RAR archives (#198).
+- **Settings** → *Rips*: the TMDB key, for who does not set `TMDB_API_KEY`, and on Windows the MakeMKV key (#198).
+
 ## [0.98.0] - 2027-01-02
 
 ### New
