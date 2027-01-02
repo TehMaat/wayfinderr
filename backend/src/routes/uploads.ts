@@ -13,6 +13,7 @@ import { mergePlans } from '../services/merge/plans.js';
 import { authOf } from '../middleware/security.js';
 import { PlanError } from '../modules/publish/plan.js';
 import { seriesService } from '../modules/publish/series.js';
+import { discDv } from '../modules/publish/discDv.js';
 import { webFilms } from '../modules/publish/webFilms.js';
 import type { WebFilmView } from '../modules/publish/webFilmService.js';
 import { packOf } from '../services/pack.js';
@@ -626,6 +627,7 @@ router.post('/:id/hold/delete', async (req: Request, res: Response) => {
     await db.deleteUpload(upload.id);
     // A file of a planned pair: its side waits for a file again
     await mergePlans.forgetUpload(upload.id);
+    await discDv.forgetUpload(upload.id);
     // Its pairs still to act on (refused, failed, stopped, ready) go with it
     const pairsRemoved = await mergePairs.forgetUpload(upload.id);
     logger.info({ uploadId: upload.id, filepath: upload.filepath, pairsRemoved }, 'Held file deleted');
@@ -658,6 +660,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
       return;
     }
     await db.deleteUpload(upload.id);
+    await discDv.forgetUpload(upload.id);
     res.json({ ok: true });
   } catch (error) {
     logger.error(error, 'Failed to delete upload');

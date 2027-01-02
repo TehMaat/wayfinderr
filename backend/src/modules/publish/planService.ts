@@ -17,6 +17,7 @@ import { describeError, getQbitClient } from '../../services/qbittorrent.js';
 import { followSource } from '../../services/release/versionSources.js';
 import { SourceTorrentError, sourceTorrents, torrentFileName } from '../../services/sourceTorrents.js';
 import { annotatePlan, AnnotatedBest, annotateUploads, Disc, filmKey } from './best.js';
+import { discDv } from './discDv.js';
 import { doviJoins } from './dovi.js';
 import { dv5Question, isToJoin, joinView } from './doviJoins.js';
 import { Group, KIND_LIST, KIND_SAGA } from './gaps.js';
@@ -277,8 +278,8 @@ class PlanService extends EventEmitter {
     return '';
   }
 
-  async update(id: string, input: { status?: unknown; note?: unknown; version?: unknown; webDl?: unknown; dv?: unknown }) {
-    const change: { status?: string; note?: string; version?: string | null; webDl?: boolean; dv?: boolean } = {};
+  async update(id: string, input: { status?: unknown; note?: unknown; version?: unknown; webDl?: unknown; dv?: unknown; discDv?: unknown }) {
+    const change: { status?: string; note?: string; version?: string | null; webDl?: boolean; dv?: boolean; discDv?: boolean } = {};
     if (input.status !== undefined) change.status = String(input.status);
     if (input.note !== undefined) change.note = typeof input.note === 'string' ? input.note : '';
     if (input.version !== undefined) {
@@ -294,13 +295,20 @@ class PlanService extends EventEmitter {
       if (input.dv && doviJoins.problem()) throw new PlanError(doviJoins.problem());
       change.dv = input.dv;
     }
-    const { entry, versionChanged, dvChanged } = await this.store.update(id, change);
+    if (input.discDv !== undefined) {
+      if (typeof input.discDv !== 'boolean') throw new PlanError('discDv must be true or false', 400);
+      if (input.discDv && input.dv) throw new PlanError('Choose one: two WEB-DL, or a disc and a WEB-DL', 400);
+      if (input.discDv && doviJoins.problem()) throw new PlanError(doviJoins.problem());
+      change.discDv = input.discDv;
+    }
+    const { entry, versionChanged, dvChanged, discDvChanged } = await this.store.update(id, change);
     if (versionChanged) await this.followVersion(entry);
     // Its files that wait follow it (webFilmService.ts)
     if (dvChanged) {
       logger.info({ film: entry.title, dv: entry.dv }, 'Join for Dolby Vision 8.1 of a film of the plan changed');
-      this.emit('dv', { tmdbId: entry.tmdbId });
     }
+    if (discDvChanged) logger.info({ film: entry.title, discDv: entry.discDv }, 'Dolby Vision of a WEB-DL for the disc of a film of the plan changed');
+    if (dvChanged || discDvChanged) this.emit('dv', { tmdbId: entry.tmdbId, disc: discDvChanged });
     this.changed();
     return entry;
   }
@@ -313,7 +321,8 @@ class PlanService extends EventEmitter {
     if (entry.version === null) return;
     const version = entry.version;
     const web = await db.client.publishWebFilm.findMany({ where: { tmdbId: entry.tmdbId }, select: { uploadId: true } });
-    await followSource(web.map((w) => w.uploadId), version, `plan film ${entry.id}`);
+    const joined = await db.client.publishDvPair.findMany({ where: { tmdbId: entry.tmdbId }, select: { outputUploadId: true } });
+    await followSource([...web.map((w) => w.uploadId), ...joined.map((j) => j.outputUploadId)], version, `plan film ${entry.id}`);
     for (const t of entry.torrents) {
       const st = await db.getSourceTorrent(t.infoHash);
       if (!st || st.version === version) continue;
@@ -335,6 +344,8 @@ class PlanService extends EventEmitter {
     await this.dropMergePlan(entry);
     await this.store.remove(id);
     this.mergeErrors.delete(id);
+    // What waited for the Dolby Vision of a WEB-DL (issue #272) goes on
+    if (entry.discDv) this.emit('dv', { tmdbId: entry.tmdbId, disc: true });
     this.changed();
   }
 
@@ -795,6 +806,7 @@ class PlanService extends EventEmitter {
     const site = settings.UNIT3D_URL.replace(/\/+$/, '');
     const linked = await linkedTo(db.client, entries);
     const mine = this.mine(tracker, entries.map((e) => e.tmdbId));
+    const discs = await discDv.viewsOf(entries.filter((e) => e.discDv).map((e) => e.tmdbId));
     const items = [];
     for (const e of entries) {
       const torrents = e.torrents.map((t) => this.torrentView(t, linked, clientNames));
@@ -809,6 +821,7 @@ class PlanService extends EventEmitter {
         others: others.get(e.tmdbId) ?? [],
         trackerUrl: site ? `${site}/torrents?${new URLSearchParams({ tmdbId: String(e.tmdbId) })}` : '',
         web: web.get(e.tmdbId) ?? null,
+        disc: discs.get(e.tmdbId) ?? null,
         merge: e.torrents.length === 2 || e.mergePlanId ? this.mergeView(e, linked) : null,
         suggestedVersion: suggestedVersion(e, [...torrents.map((t) => t.name), ...(b?.name ? [b.name] : [])].filter(Boolean)),
       });
@@ -819,6 +832,8 @@ class PlanService extends EventEmitter {
       searchEnabled: this.searchDisabledReason() === '',
       searchDisabledReason: this.searchDisabledReason(),
       mergeEnabled: mergeActive(),
+      // Why no Dolby Vision can be joined, "" when it can
+      joinDisabled: doviJoins.problem(),
       search: publish.status().search,
       tracker: { readAt: tracker.readAt, error: tracker.error, errorAt: tracker.errorAt, uploads: tracker.uploads.length },
       downloads: { readAt: this.downloadsAt?.toISOString() ?? null, problems: this.downloadProblems },

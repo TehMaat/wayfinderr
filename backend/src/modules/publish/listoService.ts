@@ -448,8 +448,13 @@ export class ListoService {
     const leftOut = (w: (typeof web)[number]) => ['MERGED', 'SKIPPED'].includes(w.upload.status);
     const webOf = new Map([...web.filter(leftOut), ...web.filter((w) => !leftOut(w))].map((w) => [w.tmdbId!, w.uploadId]));
 
+    const pairs = await this.prisma.publishDvPair.findMany({ where: { tmdbId: { not: null }, outputUploadId: { not: null } }, select: { tmdbId: true, outputUploadId: true }, orderBy: { createdAt: 'asc' } });
+    const joined = new Map(pairs.map((p) => [p.tmdbId!, p.outputUploadId!]));
+
     /** The file of a film: the WEB-DL that arrived, the merged one, or the one of its .torrent. */
     const fileOf = (f: PlanEntryWithTorrents): string | null => {
+      // With the Dolby Vision of a WEB-DL (issue #272): the joined file, else the disc's, never the WEB-DL
+      if (f.discDv && (joined.get(f.tmdbId) || f.torrents.length === 0)) return joined.get(f.tmdbId) ?? null;
       if (f.webDl || f.torrents.length === 0) return webOf.get(f.tmdbId) ?? null;
       if (f.torrents.length < MAX_PLAN_TORRENTS && !f.mergePlanId) return linked.uploads.get(f.torrents[0].infoHash)?.id ?? null;
       const pairId = f.mergePlanId ? linked.mergePlans.get(f.mergePlanId)?.pairId : null;

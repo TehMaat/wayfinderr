@@ -720,6 +720,39 @@ export const withJoins = async (route, url) => {
   return true;
 };
 
+/** For their shots only: the Dolby Vision of a WEB-DL into the UHD of a disc (issue #272), on the Merge page and in the plan. */
+export const withDiscDv = async (route, url) => {
+  if (route.request().method() !== 'GET') return false;
+  const at = (status, extra = {}) => ({ status, phase: null, progress: null, code: '', message: '', warnings: [], since: null, job: 'dovi-job', ...extra });
+  const joining = at('JOINING', { phase: 'inject', progress: 42, since: ago(21) });
+  const refused = at('REFUSED', { code: 'DOVI_FRAMING_DIFFERS', message: 'The two videos have different black bars' });
+  const file = (id, filename, hdr, size, status = 'HELD', hasItalianAudio = true) => ({ id, filename, hdr, size: bytes(size * GB), status, hasItalianAudio });
+  const FARO = [file('d1', 'Il Faro Spento (2021).mkv', 'HDR10', 61.8), file('w1', 'Il Faro Spento_2021.Amazon.mkv', 'Dolby Vision P5', 17.9, 'PAUSED')];
+  const BAIA = [file('d2', 'La Baia Sommersa (2020).mkv', 'HDR10+', 54.2), file('w2', 'La Baia Sommersa_2020.Faro Play.mkv', 'Dolby Vision P8 + HDR10', 19.3, 'PAUSED')];
+  const MOLO = file('d3', 'Il Molo Sud (2019).mkv', 'HDR10', 58.6);
+  const side = (f) => ({ uploadId: f.id, filename: f.filename, status: f.status });
+  const pair = (id, title, [base, dv], join, h) => ({ id, title, tmdbId: null, base: side(base), dv: side(dv), join, output: null, createdAt: hours(h) });
+  const json = {
+    '/api/merge/dv': () => [pair('dv1', 'Il Faro Spento (2021)', FARO, joining, 1), pair('dv2', 'La Baia Sommersa (2020)', BAIA, refused, 5)],
+    '/api/merge/dv/candidates': () => ({ video: [MOLO, BAIA[0]], dv: [file('w3', 'Il Molo Sud_2019.Netflix.mkv', 'Dolby Vision P5', 15.4, 'PAUSED'), BAIA[1]], problem: '' }),
+    '/api/publish/plan': () => {
+      const entry = (id, title, year, h, disc) =>
+        film(id, title, year, 'doing', { discDv: true, best: best('2160p', 'Full Disc', true), createdAt: hours(h), disc: { base: null, dv: null, pairId: null, join: null, output: null, ...disc } });
+      return {
+        ...planFixture(),
+        entries: [
+          entry('p20', 'Il Molo Sud', 2019, 1, { base: MOLO }),
+          entry('p21', 'Il Faro Spento', 2021, 2, { base: FARO[0], dv: FARO[1], pairId: 'dv1', join: joining }),
+          entry('p22', 'La Baia Sommersa', 2020, 3, { base: BAIA[0], dv: BAIA[1], pairId: 'dv2', join: refused }),
+        ],
+      };
+    },
+  }[url.pathname];
+  if (!json) return false;
+  await route.fulfill({ json: json() });
+  return true;
+};
+
 const reportRow = (job, command, decision, files, h, code = '') => ({ job, command, decision, code, files, pairId: command === 'dovi' ? null : 'demo', dyadrr: '0.43.0', createdAt: hours(h) });
 const REPORTS = [
   reportRow('r1', 'dovi', 'eligible', ['Vetro Marino_2031.Netflix_1.mkv', 'Vetro Marino_2031.Netflix_2.mkv'], 2),

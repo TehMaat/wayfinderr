@@ -272,6 +272,11 @@ export const useRealtime = () => {
             if (message.status === 'ERROR') toast.error(t('Planned pair not created'), { description: t('See why on the Merge page') });
             break;
 
+          // A disc and a WEB-DL joined for Dolby Vision 8.1 (issue #272)
+          case 'dv-pairs':
+            await store.loadDvPairs();
+            break;
+
           // The publishing module: its check started, moved on or ended (issue #205)
           case 'publish-status':
             store.setPublishStatus(message.status as PublishStatus);

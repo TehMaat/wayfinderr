@@ -63,6 +63,9 @@ export const videoKind = (hdr: string): VideoKind => {
   return hdr10 ? 'hdr' : 'other';
 };
 
+/** Whether Dyadrr can take the Dolby Vision of a file: in profile 5 or 8 only. */
+export const givesDv = (hdr: string): boolean => /Dolby Vision P[58]\b/.test(hdr);
+
 /**
  * A Dolby Vision with nothing else under it (issue #286): where it is not supported the colours are
  * wrong. Until the joins are turned on or refused, it is asked what to do with it.
@@ -197,10 +200,20 @@ export class DoviJoins extends EventEmitter {
 
   /**
    * Sends two versions to Dyadrr. name: the one of the joined file, without the suffix that kept the
-   * two apart. The files are only read.
+   * two apart; dir: its folder, else the one of the base. ready: done with the join before it is sent.
+   * The files are only read.
    */
-  async begin(base: string, dv: string, name: string): Promise<PublishDoviJoin> {
-    const join = await this.prisma.publishDoviJoin.create({ data: { basePath: base, dvPath: dv, outputPath: await this.freeName(path.dirname(base), name) } });
+  async begin(base: string, dv: string, name: string, dir = path.dirname(base), ready?: (join: PublishDoviJoin) => Promise<unknown>): Promise<PublishDoviJoin> {
+    const join = await this.prisma.publishDoviJoin.create({ data: { basePath: base, dvPath: dv, outputPath: await this.freeName(dir, name) } });
+    this.sending.add(join.id);
+    try {
+      await ready?.(join);
+    } catch (error) {
+      await this.prisma.publishDoviJoin.delete({ where: { id: join.id } });
+      throw error;
+    } finally {
+      this.sending.delete(join.id);
+    }
     return this.submit(join);
   }
 

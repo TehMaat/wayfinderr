@@ -35,6 +35,7 @@ import publishRoutes, { IMPORT_PATHS } from './routes/publish.js';
 import { publish } from './modules/publish/service.js';
 import { listo } from './modules/publish/listo.js';
 import { planService } from './modules/publish/planService.js';
+import { discDv } from './modules/publish/discDv.js';
 import { doviJoins } from './modules/publish/dovi.js';
 import { onFilm, seriesProblem, seriesService, seriesWatcher } from './modules/publish/series.js';
 import { webFilms } from './modules/publish/webFilms.js';
@@ -106,6 +107,14 @@ app.use('/api', (req, res, next) => {
 app.use('/api/users', userRoutes);
 app.use('/api/access', accessRoutes);
 app.use('/api/servers', serverRoutes);
+// A file being joined for Dolby Vision 8.1 (issue #272) stays as it is until Dyadrr is done; one already published is only read
+app.use('/api/uploads/:id', (req, res, next) => {
+  if (req.method === 'GET') return next();
+  discDv
+    .holds(req.params.id)
+    .then((held) => (held ? void res.status(409).json({ error: 'The file is being joined for Dolby Vision 8.1: wait for it to end, or stop it on the Merge page' }) : next()))
+    .catch(next);
+});
 app.use('/api/uploads/:id/release', releaseRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/space', spaceRoutes);
@@ -294,9 +303,22 @@ webFilms.on('plan', () => broadcast({ type: 'publish-plan' }));
 webFilms.on('paused', ({ uploadId }) => broadcast({ type: 'upload-paused', uploadId }));
 webFilms.on('detected', (event) => broadcast({ type: 'upload-detected', ...event }));
 webFilms.on('skipped', ({ uploadId }) => broadcast({ type: 'upload-skipped', uploadId }));
-planService.on('dv', ({ tmdbId }) =>
-  webFilms.dvChanged(tmdbId).catch((error) => logger.error({ tmdbId, error: (error as Error).message }, 'Failed to change how a film is joined'))
+planService.on('dv', ({ tmdbId, disc }) =>
+  (disc ? discDv.planChanged(tmdbId) : Promise.resolve())
+    .then(() => webFilms.dvChanged(tmdbId))
+    .catch((error) => logger.error({ tmdbId, error: (error as Error).message }, 'Failed to change how a film is joined'))
 );
+// The Dolby Vision of a WEB-DL into the UHD of a disc (issue #272)
+webFilms.on('for-disc', ({ tmdbId }) =>
+  discDv.match(tmdbId).catch((error) => logger.error({ tmdbId, error: (error as Error).message }, 'Failed to join a disc and a WEB-DL'))
+);
+discDv.on('changed', () => {
+  broadcast({ type: 'dv-pairs' });
+  broadcast({ type: 'publish-plan' });
+});
+discDv.on('held', ({ uploadId }) => broadcast({ type: 'upload-held', uploadId, kind: 'DV' }));
+discDv.on('detected', (event) => broadcast({ type: 'upload-detected', ...event }));
+discDv.on('go-on', ({ uploadId, filepath }) => void goOn(uploadId, filepath));
 webFilms.on('rip', ({ uploadId, filepath }) => void goOn(uploadId, filepath));
 seriesService.on('changed', () => broadcast({ type: 'publish-series' }));
 seriesService.on('detected', (event) => broadcast({ type: 'upload-detected', ...event }));
@@ -392,8 +414,10 @@ ripper.on('rip-progress', ({ ripId, progress, status }) => broadcast({ type: 'ri
 // A held file ripped again (issue #184): it stays held, without its file until the rip is done
 ripper.on('upload-ripped-again', ({ uploadId }) => broadcast({ type: 'upload-ripped-again', uploadId }));
 ripper.setHeldRipAgain({
-  blocked: (upload) => mergePairs.ripAgainBlocked(upload.id),
+  blocked: async (upload) =>
+    (await discDv.busy(upload.id)) ? 'The held file is being joined for Dolby Vision 8.1: wait for it to end, or stop it' : mergePairs.ripAgainBlocked(upload.id),
   start: async (upload, filmChanged) => {
+    await discDv.forgetUpload(upload.id);
     await mergePairs.ripAgain(upload, filmChanged);
     // Another film (issue #189): its side of a planned pair waits for a file again
     if (filmChanged) await mergePlans.forgetUpload(upload.id);
@@ -414,13 +438,23 @@ const handHold = async (upload: Upload): Promise<{ decision: HoldDecision; planI
   return null;
 };
 
+/** Whether a file waits for the Dolby Vision of a WEB-DL, as its film of the plan says (issue #272). */
+const waitsForDv = (uploadId: string): Promise<boolean> =>
+  discDv.arrived(uploadId).catch((error: Error) => {
+    logger.error({ uploadId, error: error.message }, 'Cannot tell whether a film waits for a Dolby Vision');
+    return false;
+  });
+
+/** A merged file: held until uploaded by hand, or for a Dolby Vision. */
+const holdMerged = async (uploadId: string): Promise<boolean> => (await waitsForDv(uploadId)) || mergePairs.holdMergedFile(uploadId);
+
 /**
  * With merging on, holds the upload instead of queueing it: when it was decided by hand
  * (handHold), else when it has no Italian audio or a twin of the same film is around
  * (services/merge/hold.ts). `byHandOnly`: only the first of the two. True when held.
  */
 const holdForMerge = async (uploadId: string, byHandOnly = false): Promise<boolean> => {
-  if (!mergeActive()) return false;
+  if (!mergeActive()) return byHandOnly ? false : waitsForDv(uploadId);
   const upload = await db.getUploadById(uploadId);
   if (!upload) return false;
   // Held by hand while its media info was read
@@ -429,6 +463,8 @@ const holdForMerge = async (uploadId: string, byHandOnly = false): Promise<boole
     logger.error({ uploadId, error }, 'Hold by hand check failed');
     return null;
   });
+  // The film of a disc that takes the Dolby Vision of a WEB-DL (issue #272): that WEB-DL is no twin
+  if (!byHand && !byHandOnly && (await waitsForDv(uploadId))) return true;
   const hold: HoldDecision | null =
     byHand?.decision ??
     (byHandOnly ? null : await checkHold(upload).catch((error: Error) => {
@@ -461,7 +497,9 @@ filmReady.on('paused', ({ uploadId }) => broadcast({ type: 'upload-paused', uplo
 /** A film that is not a WEB-DL after all (issue #237): where the file of a rip goes. */
 const goOn = async (uploadId: string, filepath: string) => {
   try {
-    if (!(await holdForMerge(uploadId))) await filmReady.send(uploadId, filepath);
+    const upload = await db.getUploadById(uploadId);
+    const merged = upload && (await mergePairs.isMergeOutput(upload.filepath));
+    if (!(await (merged ? holdMerged(uploadId) : holdForMerge(uploadId)))) await filmReady.send(uploadId, filepath);
   } catch (error) {
     logger.error({ uploadId, error }, 'Failed to go on with a file');
     await db.updateUpload(uploadId, { status: 'FAILED', error: (error as Error).message }).catch(() => undefined);
@@ -557,7 +595,7 @@ const processFile = async (event: FileDetectedEvent, existingUploadId?: string) 
     const mergedFrom = await mergePairs.isMergeOutput(event.filepath);
     if (mergedFrom) {
       await mergePairs.setOutputUpload(mergedFrom.id, upload.id);
-      if (await mergePairs.holdMergedFile(upload.id)) return;
+      if (await holdMerged(upload.id)) return;
     } else if (existingUploadId === undefined && (await webFilmArrived(upload.id, mediaInfo))) {
       return;
     } else if (await holdForMerge(upload.id)) {
@@ -597,6 +635,7 @@ const fileRippedAgain = async (uploadId: string, event: FileDetectedEvent) => {
     broadcast({ type: 'upload-ripped-again', uploadId });
     const pairs = await mergePairs.fileRippedAgain(uploadId);
     if (pairs > 0) logger.info({ uploadId, pairs }, 'Pairs of a held file ripped again analyzed again');
+    await discDv.backAgain(uploadId);
   } catch (error) {
     // Still held and waiting: the next start tries again (resumeRippedAgain)
     logger.error({ uploadId, event, error }, 'Failed to take back the file ripped again');
@@ -622,6 +661,8 @@ seriesWatcher?.on('error', (error) => logger.error(error, 'File watcher error'))
 onFilm((event) => void processFile(event));
 // The merge folder is Dyadrr's: whatever else is put there is left alone
 mergeWatcher.on('file-detected', async (event: FileDetectedEvent) => {
+  // Joined for Dolby Vision 8.1 (issue #272): it is taken once its join ended
+  if (await doviJoins.isOutput(event.filepath).catch(() => false)) return;
   const pair = await mergePairs.isMergeOutput(event.filepath).catch((error) => logger.error({ ...event, error }, 'Failed to look for the pair of a merged file'));
   if (pair) await processFile(event);
   else if (pair === null) logger.info(event, 'A file in the merge folder is not a merged film: left alone');
@@ -702,7 +743,8 @@ const startWork = async () => {
   await seriesService.resumePending();
   for (const upload of await db.getUploadsByStatus('PENDING')) {
     if (!upload.mediaInfo) continue;
-    if (await mergePairs.isMergeOutput(upload.filepath)) await mergePairs.holdMergedFile(upload.id);
+    if (await discDv.goOn(upload.id)) continue;
+    if (await mergePairs.isMergeOutput(upload.filepath)) await holdMerged(upload.id);
     else if (!(await webFilmArrived(upload.id, JSON.parse(upload.mediaInfo) as MediaInfo))) await holdForMerge(upload.id);
   }
 

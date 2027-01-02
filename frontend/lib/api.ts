@@ -3,7 +3,7 @@ import { useAuthStore, type AuthUser, type OidcProvider, type Role } from './aut
 import type { DyadrrReport, HandMarks, JobCommand, JobReportRow } from './dyadrr';
 import type { LogPage, LogQuery, LogsInfo } from './logs';
 import type { MergeTracks, TrackPicks } from './merge-tracks';
-import type { MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipAgainChoice, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
+import type { DvCandidates, DvPair, MergeCandidate, MergeChoiceSettings, MergeInputNames, MergeInputNow, MergeInputsAfter, MergeMergedUpload, MergeVideoCheck, MergePair, MergePlan, MergePlanCandidates, MergeStatus, ReleaseFlags, ReleasePreview, ReleaseProposal, Rip, RipAgainChoice, RipperStatus, SourceTorrent, TmdbMovie, TwinFetch, TwinPlan, Upload } from './store';
 import { lang, tr } from '@/lib/i18n';
 
 // Same-origin requests: the frontend server proxies /api to the backend.
@@ -349,6 +349,13 @@ export const mergeApi = {
   }) => apiClient.post<MergePlan>('/api/merge/plans', body, { timeout: 90000 }),
   pairPlan: (id: string) => apiClient.post<MergePlan>(`/api/merge/plans/${id}/pair`, null, { timeout: 60000 }),
   removePlan: (id: string) => apiClient.delete(`/api/merge/plans/${id}`),
+  // The Dolby Vision of a WEB-DL into the UHD of a disc (issue #272)
+  listDvPairs: () => apiClient.get<DvPair[]>('/api/merge/dv'),
+  dvCandidates: () => apiClient.get<DvCandidates>('/api/merge/dv/candidates'),
+  createDvPair: (videoId: string, dvId: string) => apiClient.post<DvPair>('/api/merge/dv', { videoId, dvId }, { timeout: 60000 }),
+  retryDvPair: (id: string) => apiClient.post<DvPair>(`/api/merge/dv/${id}/retry`, null, { timeout: 60000 }),
+  stopDvPair: (id: string) => apiClient.post<DvPair>(`/api/merge/dv/${id}/stop`),
+  removeDvPair: (id: string) => apiClient.delete(`/api/merge/dv/${id}`),
   listCandidates: () => apiClient.get<MergeCandidate[]>('/api/merge/candidates'),
   listPairs: () => apiClient.get<MergePair[]>('/api/merge/pairs'),
   getPair: (id: string) => apiClient.get<MergePair>(`/api/merge/pairs/${id}`),

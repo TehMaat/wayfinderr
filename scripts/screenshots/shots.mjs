@@ -8,7 +8,7 @@
  * A new page or dialog in the UI gets its shot here, and its place in the docs.
  */
 
-import { commonBoundsRoute, composeRoute, creditsByHandRoute, foldersRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withDv5, withJoins, withLocalRelease, withReports, withWebFilm } from './fixtures.mjs';
+import { commonBoundsRoute, composeRoute, creditsByHandRoute, foldersRoute, framesRoute, markCreditsRoute, rippingAgainRoute, savedMarksRefusedRoute, savedMarksRoute, twinRoute, unrecognizedEndingRoute, unusedMarksRoute, withDiscDv, withDv5, withJoins, withLocalRelease, withReports, withWebFilm } from './fixtures.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text that starts with the given one (a button whose label goes on, e.g. "Rename…"). */
@@ -415,6 +415,42 @@ export const shots = [
     },
   },
   { name: 'merge-merged', path: '/merge?tab=merged' },
+  // The Dolby Vision of a WEB-DL into the UHD of a disc (issue #272): the two files chosen, a join, one refused, and the plan
+  {
+    name: 'merge-disc-dv-pick',
+    path: '/merge',
+    viewport: { width: 1440, height: 860 },
+    route: withDiscDv,
+    prepare: async (page, tx) => {
+      await page.getByRole('button', { name: tx('Dolby Vision from a WEB-DL…') }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByText('Il Molo Sud (2019).mkv').click();
+      await dialog.getByText('Il Molo Sud_2019.Netflix.mkv').click();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'merge-disc-dv',
+    path: '/merge',
+    viewport: { width: 1440, height: 560 },
+    route: withDiscDv,
+    prepare: async (page, tx) => {
+      await page.getByText(tx('Video and tracks')).first().scrollIntoViewIfNeeded();
+      await page.getByText('Il Faro Spento (2021)', { exact: true }).evaluate((el) => el.closest('section').scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: 'merge-disc-dv-refused',
+    path: '/merge?tab=refused',
+    viewport: { width: 1440, height: 560 },
+    route: withDiscDv,
+    prepare: async (page) => {
+      await page.getByText('La Baia Sommersa (2020)', { exact: true }).evaluate((el) => el.closest('section').scrollIntoView({ block: 'end' }));
+      await page.waitForTimeout(400);
+    },
+  },
+  { name: 'publish-plan-disc-dv', path: '/publish/plan', viewport: { width: 1440, height: 1120 }, route: withDiscDv },
   // The history of the reports, and the one of a join for Dolby Vision 8.1 (issue #271)
   { name: 'merge-reports', path: '/merge/reports', viewport: { width: 1440, height: 620 }, route: withReports },
   { name: 'merge-report-dovi', path: '/merge/reports/r1', viewport: { width: 1440, height: 980 }, route: withReports },

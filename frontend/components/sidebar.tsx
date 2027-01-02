@@ -61,7 +61,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const setFilters = useAppStore((s) => s.setFilters);
   const ripsToChoose = useAppStore((s) => s.rips.filter((r) => r.status === 'NEEDS_ATTENTION').length);
   // The held files not in a pair, as on the Merge page
-  const heldForMerge = useAppStore((s) => unpairedHeld(s.uploads, s.mergePairs).length);
+  const heldForMerge = useAppStore((s) => unpairedHeld(s.uploads, s.mergePairs, s.dvPairs).length);
   const admin = useIsAdmin();
   const publish = useAppStore((s) => s.publishStatus);
   // A red dot on Settings while a module waits for its settings (issue #223)

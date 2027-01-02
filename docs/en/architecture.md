@@ -152,6 +152,7 @@ scripts/                      Docker helpers, logos, screenshots of the docs
 | `PublishSeriesName` / `PublishSeriesFile` | The titles read in the file names, each tied to its TMDB series or ignored, and the files of the WEB-DL folder that are episodes: episode, service, their `Upload` once started; the files of a season pack share one, which lists them in `packFiles` (JSON) |
 | `PublishWebFilm` | The films that arrived as a WEB-DL, each with its `Upload`: title, year and TMDB id, the service of the file name, the signs of a disc found in the file |
 | `PublishDoviJoin` | Two versions joined into one with Dolby Vision 8.1 (`dyadrr dovi`), of an episode or of a WEB-DL film: the two files, the joined one, how far it is, why it did not go, Dyadrr's warnings |
+| `PublishDvPair` | A disc that takes the Dolby Vision of a WEB-DL (#272): the two `Upload`s, chosen on the Merge page or by the plan, their join (`PublishDoviJoin`) and the `Upload` of the joined file |
 | `PublishBestResolution` / `PublishDiscSearch` | The best version found on Prowlarr of each film, and the last search of the full discs of a film |
 | `ListoAccount` / `ListoEntry` | The list on ListO of each user: its address, the token, whose it is and the last error; and each entry there with what was sent last (JSON), so that only the changes go. `addedById` of a film or a series of the plan says whose list it goes to |
 | `Setting` | Key/value: the session key, the access settings saved on the Access page, rip exclusions, merge choices, the publishing settings and options (`publish_*`) |

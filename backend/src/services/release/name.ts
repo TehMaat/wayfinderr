@@ -237,9 +237,11 @@ export const buildReleaseName = (
   flags: ReleaseFlags,
   analysis: ReleaseAnalysis,
   extension: string,
-  tag?: string | null
+  tag?: string | null,
+  // A disc and a WEB-DL together (issue #272): a hybrid whatever the rest says
+  mixed = false
 ): string => {
-  const hybrid = isAutoHybrid(flags, analysis);
+  const hybrid = mixed || isAutoHybrid(flags, analysis);
   const vu = flags.remux && !hybrid;
   const { video } = analysis;
 

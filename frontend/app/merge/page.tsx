@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CalendarPlus, Cpu, FileText, Languages, Link2, Merge, RefreshCw } from 'lucide-react';
+import { CalendarPlus, Combine, Cpu, FileText, Languages, Link2, Merge, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/empty-state';
 import { HeldNotice } from '@/components/held-notice';
 import { MergePairCard } from '@/components/merge-pair-card';
 import { MergePairDialog } from '@/components/merge-pair-dialog';
+import { DiscDvCard, DiscDvDialog } from '@/components/disc-dv';
 import { MergedTable } from '@/components/merge-table';
 import { MergePlanCard, MergePlanDialog } from '@/components/merge-plan';
 import { Switch } from '@/components/ui/switch';
@@ -20,7 +21,7 @@ import { Tooltip } from '@/components/ui/tooltip';
 import { mergeApi } from '@/lib/api';
 import { isMergeTab, MERGE_TABS, mergeTabHref, unpairedHeld, type MergeTab } from '@/lib/merge';
 import { languageName } from '@/lib/rips';
-import { useAppStore, type MergePair, type MergePairStatus, type MergePlan, type MergeStatus, type Upload } from '@/lib/store';
+import { useAppStore, type DvPair, type MergePair, type MergePairStatus, type MergePlan, type MergeStatus, type Upload } from '@/lib/store';
 import { cn, errorMessage } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 
@@ -197,11 +198,32 @@ function TabEmpty({ title, description }: { title: string; description: string }
   );
 }
 
+/** The discs that get the Dolby Vision of a WEB-DL (issue #272), by the tab their join is in */
+const dvInTab = (pairs: DvPair[], tab: MergeTab): DvPair[] =>
+  pairs.filter((p) => tab === (p.join.status === 'JOINING' ? 'active' : p.join.status === 'JOINED' ? 'merged' : 'refused'));
+
+function DvPairs({ pairs }: { pairs: DvPair[] }) {
+  if (pairs.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <GroupTitle
+        title={t('Dolby Vision from a WEB-DL')}
+        count={pairs.length}
+        hint={t('The video and the tracks are those of the first file, the Dolby Vision is the one of the second')}
+      />
+      {pairs.map((pair) => (
+        <DiscDvCard key={pair.id} pair={pair} />
+      ))}
+    </section>
+  );
+}
+
 /** One tab: the pairs to follow and the held files, the pairs stuck, or the merged ones in a table */
 function TabContent({
   tab,
   pairs,
   plans = [],
+  dvPairs,
   held,
   runnerAlive,
   onPair,
@@ -209,6 +231,7 @@ function TabContent({
   tab: MergeTab;
   pairs: MergePair[];
   plans?: MergePlan[];
+  dvPairs: DvPair[];
   held: Upload[];
   runnerAlive: boolean;
   onPair?: (uploadId: string) => void;
@@ -218,7 +241,8 @@ function TabContent({
 
   if (tab === 'refused') {
     const list = inGroup(pairs, 'stuck');
-    if (list.length === 0) {
+    const dv = dvInTab(dvPairs, 'refused');
+    if (list.length === 0 && dv.length === 0) {
       return <TabEmpty title={t('Nothing refused')} description={t('A pair Dyadrr refuses, or whose analysis fails or is stopped, shows here.')} />;
     }
     return (
@@ -226,20 +250,25 @@ function TabContent({
         <p className="text-xs text-muted-foreground">
           {t('Refused, failed or stopped: open the report to see why, analyze again once sorted out. Their files stay held until you pair them with another, upload them as they are, or delete them.')}</p>
         {cards(list)}
+        <DvPairs pairs={dv} />
       </section>
     );
   }
 
   if (tab === 'merged') {
     const list = inGroup(pairs, 'merged');
-    if (list.length === 0) return <TabEmpty title={t('Nothing merged yet')} description={t('Once merged, a pair shows here.')} />;
+    const dv = dvInTab(dvPairs, 'merged');
+    if (list.length === 0 && dv.length === 0) return <TabEmpty title={t('Nothing merged yet')} description={t('Once merged, a pair shows here.')} />;
     return (
       <section className="flex flex-col gap-3">
         <p className="text-xs text-muted-foreground">
           {t('Newest first; a row opens the pair, with its reports and logs. The merged file is held until you upload it, unless the merge settings say to upload it at once.')}</p>
-        <Card className="overflow-hidden">
-          <MergedTable pairs={list} />
-        </Card>
+        {list.length > 0 && (
+          <Card className="overflow-hidden">
+            <MergedTable pairs={list} />
+          </Card>
+        )}
+        <DvPairs pairs={dv} />
       </section>
     );
   }
@@ -257,7 +286,8 @@ function TabContent({
   };
   const active = section('active');
   const ready = section('ready');
-  if (!active && !ready && plans.length === 0 && held.length === 0) {
+  const joining = dvInTab(dvPairs, 'active');
+  if (!active && !ready && joining.length === 0 && plans.length === 0 && held.length === 0) {
     return (
       <TabEmpty
         title={t('Nothing held for a merge')}
@@ -269,6 +299,7 @@ function TabContent({
     <>
       {active}
       {ready}
+      <DvPairs pairs={joining} />
       {plans.length > 0 && <PlannedPairs plans={plans} />}
       {held.length > 0 && <HeldFiles uploads={held} onPair={onPair} />}
     </>
@@ -282,18 +313,20 @@ export default function MergePage() {
   const allUploads = useAppStore((s) => s.uploads);
   const pairs = useAppStore((s) => s.mergePairs);
   // A held file in a pair still on the page is followed on the pair's card
-  const held = unpairedHeld(allUploads, pairs);
+  const dvPairs = useAppStore((s) => s.dvPairs);
+  const held = unpairedHeld(allUploads, pairs, dvPairs);
   // Paired plans are in the pairs: only the ones still waiting or not paired
   const allPlans = useAppStore((s) => s.mergePlans);
   const plans = allPlans.filter((p) => p.status !== 'PAIRED');
   const [pairOpen, setPairOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [dvOpen, setDvOpen] = useState(false);
   const [pairFirst, setPairFirst] = useState<string | null>(null);
   const [tab, setTab] = useState<MergeTab>('active');
   const counts: Record<MergeTab, number> = {
-    active: inGroup(pairs, 'active').length + inGroup(pairs, 'ready').length + plans.length + held.length,
-    refused: inGroup(pairs, 'stuck').length,
-    merged: inGroup(pairs, 'merged').length,
+    active: inGroup(pairs, 'active').length + inGroup(pairs, 'ready').length + plans.length + held.length + dvInTab(dvPairs, 'active').length,
+    refused: inGroup(pairs, 'stuck').length + dvInTab(dvPairs, 'refused').length,
+    merged: inGroup(pairs, 'merged').length + dvInTab(dvPairs, 'merged').length,
   };
 
   // /merge?tab=refused, /merge?tab=merged (the back link of a pair's page): that tab; else Active
@@ -340,6 +373,7 @@ export default function MergePage() {
         .catch(() => undefined),
       useAppStore.getState().loadMergePairs(),
       useAppStore.getState().loadMergePlans(),
+      useAppStore.getState().loadDvPairs(),
     ]);
     setRefreshing(false);
   };
@@ -361,6 +395,11 @@ export default function MergePage() {
             </Tooltip>
             {status?.enabled && (
               <>
+                <Tooltip content={t('A UHD in HDR10 from a disc takes the Dolby Vision of a WEB-DL of the same film, without re-encoding')}>
+                  <Button variant="outline" size="sm" onClick={() => setDvOpen(true)}>
+                    <Combine />
+                    {t('Dolby Vision from a WEB-DL…')}</Button>
+                </Tooltip>
                 <Tooltip content="Two downloads that will become a pair: each file is held as it arrives">
                   <Button variant="outline" size="sm" onClick={() => setPlanOpen(true)} disabled={!status.languageSupported}>
                     <CalendarPlus />
@@ -402,6 +441,7 @@ export default function MergePage() {
             tab={tab}
             pairs={pairs}
             plans={plans}
+            dvPairs={dvPairs}
             held={held}
             runnerAlive={status.runnerAlive}
             onPair={status.languageSupported ? openPair : undefined}
@@ -425,15 +465,16 @@ export default function MergePage() {
       )}
 
       {/* Held and paired while merging was on: still here to upload, delete or look at */}
-      {status && !status.enabled && (held.length > 0 || pairs.length > 0 || plans.length > 0) && (
+      {status && !status.enabled && (held.length > 0 || pairs.length > 0 || plans.length > 0 || dvPairs.length > 0) && (
         <>
           <MergeTabBar tab={tab} onTab={openTab} counts={counts} />
-          <TabContent tab={tab} pairs={pairs} plans={plans} held={held} runnerAlive={status.runnerAlive} />
+          <TabContent tab={tab} pairs={pairs} plans={plans} dvPairs={dvPairs} held={held} runnerAlive={status.runnerAlive} />
         </>
       )}
 
       <MergePairDialog open={pairOpen} onOpenChange={setPairOpen} firstId={pairFirst} />
       <MergePlanDialog open={planOpen} onOpenChange={setPlanOpen} />
+      <DiscDvDialog open={dvOpen} onOpenChange={setDvOpen} />
     </div>
   );
 }

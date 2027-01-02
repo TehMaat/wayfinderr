@@ -16,7 +16,9 @@ const fakeDb = (data: {
   planOfPair?: Record<string, { version: string | null; origin: string | null }>;
   uploads?: Record<string, Upload>;
   webFilms?: Record<string, string>;
+  discs?: Record<string, Upload>;
 }) => {
+  mock.method(db, 'getDvBaseOf', async (id: string) => data.discs?.[id] ?? null);
   mock.method(db, 'getRipsByOutputFile', async (f: string) => data.rips?.[f] ?? []);
   mock.method(db, 'getSourceTorrentVersion', async (h: string) => data.torrents?.[h] ?? null);
   mock.method(db, 'getMergePlansOfUpload', async (id: string) => data.plans?.[id] ?? []);
@@ -67,6 +69,16 @@ test("a merged file: its plan's version and its two files'", async () => {
     v.sources.map((s) => s.origin),
     ['plan', 'merge']
   );
+});
+
+test("a disc's file with the Dolby Vision of a WEB-DL: the version of the disc's one (issue #272)", async () => {
+  const disc = upload({ id: 'disc', filename: 'Orbita.mkv', filepath: '/rip/Orbita.mkv' });
+  fakeDb({ rips: { '/rip/Orbita.mkv': [{ version: 'Extended', downloadName: 'Orbita.2010' }] }, discs: { out: disc } });
+  const v = await releaseVersionOf(upload({ id: 'out', filepath: '/merge/Orbita - DV 8.1.mkv' }));
+  assert.deepEqual([v.version, v.origin, v.toChoose], ['Extended', 'merge', false]);
+  // Chosen on the disc's upload before the join
+  disc.version = 'Theatrical';
+  assert.equal((await releaseVersionOf(upload({ id: 'out', filepath: '/merge/Orbita - DV 8.1.mkv' }))).version, 'Theatrical');
 });
 
 test('a WEB-DL film: the version of its film in the plan', async () => {

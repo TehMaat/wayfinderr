@@ -494,6 +494,8 @@ model PublishPlanEntry {
   webDl         Boolean   @default(false)
   // Its two WEB-DL versions are joined for Dolby Vision 8.1 (issue #238)
   dv            Boolean   @default(false)
+  // Made from a disc, and the Dolby Vision of a WEB-DL goes into it (issue #272)
+  discDv        Boolean   @default(false)
   bookrrId      Int?      @unique // its id in bookrr, for an import done again
   doneAt        DateTime?
   downloadedAt  DateTime? // when its .torrent files were complete on a client
@@ -644,8 +646,28 @@ model PublishDoviJoin {
   startedAt  DateTime  @default(now())
   endedAt    DateTime?
 
+  discPair   PublishDvPair?
+
   @@index([outputPath])
   @@index([status])
+}
+
+// The Dolby Vision of a WEB-DL put into the UHD in HDR10 of a disc (issue #272): the two uploads, chosen
+// on the Merge page or by the release plan, and the join of them under way or ended last
+model PublishDvPair {
+  id             String   @id @default(cuid())
+  baseUploadId   String   // the HDR10 or HDR10+ file: its video and its tracks
+  dvUploadId     String   // the one that gives the Dolby Vision
+  joinId         String   @unique
+  join           PublishDoviJoin @relation(fields: [joinId], references: [id], onDelete: Cascade)
+  title          String   @default("") // the film, as the joined file is named after it
+  tmdbId         Int?
+  outputUploadId String?  // the upload of the joined file
+  createdAt      DateTime @default(now())
+
+  @@unique([baseUploadId, dvUploadId])
+  @@index([outputUploadId])
+  @@index([tmdbId])
 }
 
 // A film that arrived ready as a WEB-DL (issue #237), told by its name: what the name says, and the

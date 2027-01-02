@@ -63,6 +63,7 @@ export const HOLD_LABELS: Record<HoldKind, string> = {
   POSSIBLE_TWIN: t('Possible twin'),
   MANUAL: t('Held by hand'),
   PLANNED: t('Planned pair'),
+  DV: t('For Dolby Vision 8.1'),
 };
 
 /**

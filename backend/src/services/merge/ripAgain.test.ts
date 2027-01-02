@@ -187,6 +187,7 @@ const pairSetUp = (status: string, over: Partial<MergePair> = {}) => {
   const merged = { ...pair, id: 'm', status: 'MERGED' } as MergePair;
   mock.method(db, 'getMergePairById', async (id: string) => (id === 'p' ? pair : merged));
   mock.method(db, 'getMergePairsOfUpload', async () => [pair, merged]);
+  mock.method(db, 'uploadInDvJoin', async () => false);
   mock.method(db, 'updateMergePair', async (id: string, data: Partial<MergePair>) => {
     assert.equal(id, 'p', 'a merged pair stays as it is');
     return (pair = { ...pair, ...data });

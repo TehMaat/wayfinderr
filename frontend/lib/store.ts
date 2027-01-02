@@ -14,7 +14,7 @@ export type UploadStatus = 'PENDING' | 'QUEUED' | 'UPLOADING' | 'COMPLETED' | 'F
 
 // Why a file is held: no Italian audio, a twin of the same film around, or maybe one;
 // by hand (the upload, its rip, or "hold every new file"), or a side of a planned pair
-export type HoldKind = 'NO_ITALIAN' | 'TWIN' | 'POSSIBLE_TWIN' | 'MANUAL' | 'PLANNED';
+export type HoldKind = 'NO_ITALIAN' | 'TWIN' | 'POSSIBLE_TWIN' | 'MANUAL' | 'PLANNED' | 'DV';
 
 /** The twin of a held file in a search-only client of another machine (issue #85) */
 export interface RemoteTwin {
@@ -531,6 +531,37 @@ export interface MergePlan {
   updatedAt: string;
 }
 
+// The Dolby Vision of a WEB-DL put into the UHD in HDR10 of a disc (issue #272, GET /api/merge/dv)
+export interface DvFile {
+  uploadId: string;
+  filename: string;
+  status: UploadStatus | null; // null: its upload was removed
+}
+export interface DvPair {
+  id: string;
+  title: string;
+  tmdbId: number | null;
+  base: DvFile;
+  dv: DvFile;
+  join: Join;
+  output: { id: string; filename: string; status: UploadStatus } | null;
+  createdAt: string;
+}
+// The files that can be chosen (GET /api/merge/dv/candidates)
+export interface DvCandidate {
+  id: string;
+  filename: string;
+  status: UploadStatus;
+  hdr: string;
+  size: string;
+  hasItalianAudio: boolean;
+}
+export interface DvCandidates {
+  video: DvCandidate[];
+  dv: DvCandidate[];
+  problem: string; // why nothing can be joined, "" when it can
+}
+
 // What a pair can be planned with (GET /api/merge/plans/candidates)
 export interface MergePlanCandidates {
   rips: { id: string; downloadName: string; status: RipStatus; title: string | null; year: number | null }[];
@@ -712,6 +743,7 @@ interface AppState {
   mergePairs: MergePair[];
   mergePairsLoaded: boolean;
   mergePlans: MergePlan[];
+  dvPairs: DvPair[];
   // Merging on (MERGE_ENABLED, RIP_LANGUAGE=it): the hold actions are offered
   mergeStatus: MergeStatus | null;
   // The publishing module (PUBLISH_ENABLED, issue #205): whether it is on and what its check is doing
@@ -747,6 +779,7 @@ interface AppState {
   refreshMergePair: (id: string) => Promise<void>;
   removeMergePair: (id: string) => void;
   loadMergePlans: () => Promise<void>;
+  loadDvPairs: () => Promise<void>;
   loadMergeStatus: () => Promise<void>;
   loadFolders: () => Promise<void>;
   loadReleaseSettings: () => Promise<void>;
@@ -778,6 +811,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   mergePairs: [],
   mergePairsLoaded: false,
   mergePlans: [],
+  dvPairs: [],
   mergeStatus: null,
   publishStatus: null,
   folders: null,
@@ -865,6 +899,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().loadRips(),
       get().loadMergePairs(),
       get().loadMergePlans(),
+      get().loadDvPairs(),
       get().loadMergeStatus(),
       get().loadFolders(),
       get().loadReleaseSettings(),
@@ -970,6 +1005,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const { data } = await mergeApi.listPlans();
       set({ mergePlans: data });
+    } catch {
+      // Kept as they were: the next event or refresh loads them
+    }
+  },
+
+  loadDvPairs: async () => {
+    try {
+      const { data } = await mergeApi.listDvPairs();
+      set({ dvPairs: data });
     } catch {
       // Kept as they were: the next event or refresh loads them
     }

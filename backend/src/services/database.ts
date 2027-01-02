@@ -544,6 +544,21 @@ export class DatabaseService {
     return (await this.prisma.publishPlanEntry.findUnique({ where: { tmdbId: web.tmdbId }, select: { version: true } }))?.version ?? null;
   }
 
+  /** Whether its file is being joined for Dolby Vision 8.1 with a disc's, or a WEB-DL's (issue #272): it must stay. */
+  async uploadInDvJoin(uploadId: string): Promise<boolean> {
+    return (await this.prisma.publishDvPair.count({ where: { OR: [{ baseUploadId: uploadId }, { dvUploadId: uploadId }], join: { status: 'JOINING' } } })) > 0;
+  }
+
+  /** The upload of the disc's file a joined one was made from (issue #272); null for any other upload. */
+  async getDvBaseOf(outputUploadId: string): Promise<Upload | null> {
+    const pair = await this.prisma.publishDvPair.findFirst({ where: { outputUploadId }, select: { baseUploadId: true } });
+    return pair ? this.getUploadById(pair.baseUploadId) : null;
+  }
+
+  async isDvOutput(uploadId: string): Promise<boolean> {
+    return (await this.prisma.publishDvPair.count({ where: { outputUploadId: uploadId } })) > 0;
+  }
+
   // The plans an upload is a side of
   async getMergePlansOfUpload(uploadId: string): Promise<MergePlan[]> {
     return this.prisma.mergePlan.findMany({ where: { OR: [{ uploadAId: uploadId }, { uploadBId: uploadId }] } });

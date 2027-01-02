@@ -22,6 +22,12 @@ export const versionSources = async (upload: Upload, depth = 0): Promise<Version
   // A WEB-DL film: what the release plan says of it
   const planned = await db.getWebFilmVersion(upload.id);
   if (planned !== null) sources.push({ origin: 'film', version: planned, from: 'plan' });
+  // A disc's file with the Dolby Vision of a WEB-DL (issue #272): what the disc's one was going to be
+  const disc = await db.getDvBaseOf(upload.id);
+  if (disc) {
+    const known = resolveVersion(disc.version, await versionSources(disc, depth));
+    if (known.version !== null) sources.push({ origin: 'merge', version: known.version, from: disc.filename });
+  }
   // A merged file: its plan, and what its two files were going to be
   if (depth === 0) {
     for (const pair of await db.getMergePairsByOutputUpload(upload.id)) {
