@@ -45,13 +45,15 @@ function install(dir, { cert, key }) {
 // --- settings ---
 
 test('without HTTPS_DOMAIN there is no HTTPS: the app on PORT, as always', () => {
-  assert.deepEqual(readConfig({}, '/app'), { port: 3000, https: null, ignored: [] });
-  assert.deepEqual(readConfig({ HTTPS_DOMAIN: '  ', PORT: '3200' }, '/app'), { port: 3200, https: null, ignored: [] });
+  assert.deepEqual(readConfig({}, '/app'), { port: 3000, host: null, https: null, ignored: [] });
+  assert.deepEqual(readConfig({ HTTPS_DOMAIN: '  ', PORT: '3200' }, '/app'), { port: 3200, host: null, https: null, ignored: [] });
+  // Installed on Windows it answers this machine only (issue #199)
+  assert.equal(readConfig({ LISTEN_HOST: ' 127.0.0.1 ' }, '/app').host, '127.0.0.1');
 });
 
 test('with HTTPS_DOMAIN the app port speaks HTTPS, Next.js on an inner port', () => {
   const settings = readConfig({ HTTPS_DOMAIN: ' Wayfinderr.Example.com. ' }, '/app');
-  assert.deepEqual(settings, { port: 3000, ignored: [], https: { domain: DOMAIN, certDir: '/app/certs', nextPort: 3100 } });
+  assert.deepEqual(settings, { port: 3000, host: null, ignored: [], https: { domain: DOMAIN, certDir: '/app/certs', nextPort: 3100 } });
   const custom = readConfig({ HTTPS_DOMAIN: DOMAIN, HTTPS_CERT_DIR: 'my-certs', PORT: '3100' }, '/app');
   assert.equal(custom.https.certDir, '/app/my-certs');
   assert.equal(custom.port, 3100);

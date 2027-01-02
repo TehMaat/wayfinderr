@@ -1,0 +1,21 @@
+<service>
+  <id>WayfinderrFrontend</id>
+  <name>Wayfinderr web interface</name>
+  <description>The web interface of Wayfinderr, on http://localhost:3000.</description>
+  <executable>%BASE%\..\node\node.exe</executable>
+  <arguments>"%BASE%\start-frontend.js"</arguments>
+  <workingdirectory>%ProgramData%\Wayfinderr</workingdirectory>
+  <env name="NODE_ENV" value="production"/>
+  <!-- From this machine only -->
+  <env name="LISTEN_HOST" value="127.0.0.1"/>
+  <startmode>Automatic</startmode>
+  <!-- Ctrl+C, then this long to close what is under way -->
+  <stoptimeout>40 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <logpath>%ProgramData%\Wayfinderr\services</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+</service>

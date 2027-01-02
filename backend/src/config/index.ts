@@ -48,6 +48,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   return {
     NODE_ENV: (env.NODE_ENV as 'development' | 'production') || 'development',
     PORT: parseInt(env.PORT || '3001', 10),
+    LISTEN_HOST: (env.LISTEN_HOST || '').trim() || undefined,
     DATABASE_URL: databaseUrl,
     DATA_DIR: root,
     WATCH_DIR: watchDir,

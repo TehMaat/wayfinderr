@@ -29,4 +29,5 @@ jobs:
           python3 .github/standard/bump.py note "$version" > notes.md
           gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
           gh workflow run docker-publish.yml --ref "$tag"
+          gh workflow run windows-installer.yml --ref "$tag"
           echo "Release $tag creata; immagini in pubblicazione." >> "$GITHUB_STEP_SUMMARY"
