@@ -38,6 +38,10 @@ npm test                    # node:test, the built-in HTTPS (https/https.test.js
 npm run build
 ```
 
+The [`Tests`](../../.github/workflows/test.yml) workflow runs the types and the tests of the backend
+and of the frontend on every pull request and on `main`, with the Node version of the images and with
+`ffmpeg`: without it the tests on real files are skipped. The build is done by the `Docker images` workflow.
+
 `npm start` runs `server.js`: `next start`, plus the [built-in HTTPS](deployment.md#built-in-https)
 when `HTTPS_DOMAIN` is set. To try it locally, with a self-signed
 certificate for a made-up name (the app's port then speaks HTTPS):

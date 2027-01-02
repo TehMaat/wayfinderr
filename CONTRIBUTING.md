@@ -98,9 +98,10 @@ cd backend
 npm run typecheck
 npm test
 
-# Frontend: types and build
+# Frontend: types, tests and build
 cd frontend
 npx tsc --noEmit
+npm test
 npm run build
 
 # Docker images, built from source
@@ -255,7 +256,7 @@ changelog notes, and starts the Docker workflow on the tag: the images are publi
 3. Update `CHANGELOG.md` with notes on your changes
 4. Raise the version if the pull request changes Wayfinderr
 5. Add tests if applicable
-6. Ensure all checks pass
+6. Ensure all checks pass: the **Tests** workflow runs the types and the tests, **Docker images** the build
 7. Request review from maintainers
 8. Address feedback and comments
 

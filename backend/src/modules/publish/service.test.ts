@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
+import logger from '../../config/logger.js';
 import { PublishService, type PublishStatus, type ServiceOptions } from './service.js';
 import type { PublishSettings } from './settings.js';
 
@@ -74,20 +75,32 @@ const starts = (s: PublishService, n: number, sendsState = false) =>
     s.on('status', on);
   });
 
+/** The waits the service chooses before each restart: how long they really last depends on the machine. */
+const waits = () => {
+  const chosen: number[] = [];
+  mock.method(logger, 'warn', (obj: { restartInMs?: number }) => {
+    if (obj?.restartInMs !== undefined) chosen.push(obj.restartInMs);
+  });
+  return chosen;
+};
+
 const gaps = (times: number[]) => times.slice(1).map((t, i) => t - times[i]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('publish service', () => {
+  afterEach(() => mock.restoreAll());
+
   it('starts a worker that stops again, waiting twice as long each time', async () => {
+    const chosen = waits();
     const s = service({ workerFile: crashing });
     const seen = starts(s, 4);
     await s.start();
     const g = gaps(await seen);
     await s.stop();
-    // 40, 80, 160 ms, plus the time a worker takes to start and stop
+    assert.deepEqual(chosen.slice(0, 3), [40, 80, 160]);
+    // Each start comes after its wait, plus the time a worker takes to start and stop
     assert.equal(g.length, 3);
     for (const [i, gap] of g.entries()) assert.ok(gap >= 40 * 2 ** i, `wait ${i + 1}: ${gap} ms`);
-    assert.ok(g[2] > g[0], `the wait grows: ${g.join(', ')} ms`);
     // Stopped: no other start
     let more = 0;
     s.on('status', () => more++);
@@ -97,14 +110,15 @@ describe('publish service', () => {
   });
 
   it('waits the shortest time again once the worker worked', async () => {
+    const chosen = waits();
     const s = service({ workerFile: workingThenCrashing });
     const seen = starts(s, 4, true);
     await s.start();
-    const g = gaps(await seen);
+    await seen;
     await s.stop();
     assert.equal(s.status().check?.lastResult, 'started');
-    // Never 160 ms: each start said it worked, so each wait is the first one
-    for (const gap of g) assert.ok(gap < 160, `waits: ${g.join(', ')} ms`);
+    // Each start said it worked, so each wait is the first one
+    assert.deepEqual(chosen.slice(0, 3), [40, 40, 40]);
   });
 
   it('starts no worker while a setting is missing', async () => {
