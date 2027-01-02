@@ -23,7 +23,7 @@
     },
     "mkvtoolnix": {
       "url": "https://mkvtoolnix.download/windows/releases/92.0/mkvtoolnix-64-bit-92.0.zip",
-      "sha256": "",
+      "sha256": "dbc9f15979df40ffee7023d197ac3ad8cea037903783bd31afc87542111ac423",
       "files": {
         "mkvmerge.exe": "tools/mkvmerge.exe",
         "mkvextract.exe": "tools/mkvextract.exe",
