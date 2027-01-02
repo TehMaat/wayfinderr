@@ -68,6 +68,7 @@ const VARIABLES: Variable[] = [
   { key: 'LOG_DIR', group: 'logs', read: (c) => c.LOGS.DIR },
   { key: 'PORT', group: 'other', read: (c) => c.PORT },
   { key: 'WAYFINDERR_SETUP_CODE', group: 'other', secret: true, read: (_, env) => env.WAYFINDERR_SETUP_CODE },
+  { key: 'MAKEMKVCON_PATH', group: 'other', read: (c) => c.RIP.MAKEMKVCON_PATH },
   { key: 'UNRAR_PATH', group: 'other', read: (c) => c.RIP.UNRAR_PATH },
   { key: 'MKVMERGE_PATH', group: 'other', read: (c) => c.RIP.MKVMERGE_PATH },
   { key: 'SEVENZIP_PATH', group: 'other', read: (c) => c.RIP.SEVENZIP_PATH },

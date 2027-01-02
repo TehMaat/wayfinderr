@@ -1087,7 +1087,7 @@ GET /api/rips
 ```json
 {
   "status": {
-    "enabled": true, "runnerAlive": true, "tmdbConfigured": true, "language": "it", "minLength": 2700, "exclusions": ["Serie TV/"], "ignoredFolders": ["torrents"], "arriveComplete": true,
+    "enabled": true, "runnerAlive": true, "runnerLocal": false, "tmdbConfigured": true, "language": "it", "minLength": 2700, "exclusions": ["Serie TV/"], "ignoredFolders": ["torrents"], "arriveComplete": true,
     "unpack": {
       "unrar": true,
       "disks": [{ "disk": "watch", "freeBytes": 412316860416 }, { "disk": "downloads", "freeBytes": 1288490188800 }],
@@ -1256,6 +1256,27 @@ Ogni campo è facoltativo: uno lasciato fuori resta com'è.
 `patterns` sostituisce le regole di esclusione (elencate anche in `status.exclusions`). Un disco il cui percorso nella cartella dei download contiene una regola non passa al rip: si crea come `SKIPPED` con il motivo `Excluded by the rule “…”`. Maiuscole e minuscole sono uguali e `*` vale per qualsiasi testo. Salvare salta i rip `WAITING`, `QUEUED` e `NEEDS_ATTENTION` presi da una regola nuova, e rimette a `WAITING` i rip saltati da una regola che nessuna regola prende più; i rip saltati a mano restano come sono. Le regole si ripuliscono dagli spazi, quelle vuote e i doppioni si tolgono; al massimo 100, di 200 caratteri ciascuna.
 
 **Risposta:** 200 OK: `{ "exclusions": ["Serie TV/", "S0*E"], "ignoredFolders": ["torrents"], "arriveComplete": true, "removed": 3, "skipped": 2, "restored": 0 }`. 400 quando `patterns` o `folders` non è un array di stringhe, è troppo lungo o contiene una cartella non valida, o `arriveComplete` non è un booleano.
+
+### Chiavi
+
+```
+GET /api/rips/keys
+PUT /api/rips/keys
+```
+
+```json
+{ "tmdb": { "isSet": true, "fromEnv": false }, "makemkv": { "isSet": true, "installed": true } }
+```
+
+```json
+{ "makemkv": "T-…" }
+```
+
+Le chiavi di TMDB e di MakeMKV date nelle Impostazioni, solo per gli amministratori: si legge solo se ci sono. `tmdb.fromEnv`: data con `TMDB_API_KEY`, e allora qui non si cambia. `makemkv` è `null` quando MakeMKV gira nel suo container; altrimenti `installed` dice se è stato trovato su questo PC.
+
+Il `PUT` cambia solo le chiavi presenti; una vuota si toglie.
+
+**Risposta:** 200 OK, come il `GET`. 400 quando una chiave non ha la forma giusta, o quella di TMDB viene da `TMDB_API_KEY`.
 
 ### Cartelle dei download
 

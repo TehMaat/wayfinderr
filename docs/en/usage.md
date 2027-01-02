@@ -260,6 +260,10 @@ For films downloaded as discs: every `.iso`, Blu-ray folder (`BDMV`) or DVD fold
 1. In `.env`: `RIP_ENABLED=true`, `TMDB_API_KEY` ([themoviedb.org](https://www.themoviedb.org/settings/api) API key or read access token) and `MAKEMKV_KEY` (your registration key, or `BETA`).
 2. Start the MakeMKV service too: `docker compose --profile makemkv up -d`. Its image, `wayfinderr-makemkv`, is [jlesage/makemkv](https://github.com/jlesage/docker-makemkv) (web GUI on port 5800) plus a runner that executes the rips Wayfinderr asks for.
 
+**On Windows, with [the installer](installation.md#d-windows-with-the-installer)**, neither `.env` nor Docker is needed: install [MakeMKV](https://www.makemkv.com/download/) and write the two keys in **Settings** → *Rips*. The free key of MakeMKV's beta changes every month or two: update it there.
+
+![The keys of the rips, on Windows](../img/screenshot/en/settings-rips-dark.png)
+
 For each disc Wayfinderr:
 
 1. waits until the download is complete (no `.!qB`/`.part` files, nothing changed for `RIP_QUIET_MINUTES`);
@@ -832,7 +836,7 @@ If the [Plan webhook](#plan-webhook) calls ListO already, empty its address: wit
 
 ## Settings
 
-**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping)) with ripping on; **Local release** ([where the films go and ITTUP](#with-ittup)), **Folders** and **Compose** ([below](#folders)) for administrators. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
+**Settings** in the sidebar holds the settings of each part of Wayfinderr, a tab each: **Publishing** (tracker, MDBList, Prowlarr, the nightly check and the import from bookrr), **Series** ([their names and what they do](#series-in-the-plan)), **Webhook** (the [Plan webhook](#plan-webhook)) and **ListO** ([its address](#listo)), for administrators and with the publishing module on; **Merge** (the [merge choices](#merge-with-dyadrr)) with merging on; **Rips** (the [exclusions](#automatic-ripping) and, for administrators, the TMDB key and on Windows MakeMKV's) with ripping on; **Local release** ([where the films go and ITTUP](#with-ittup)), **Folders** and **Compose** ([below](#folders)) for administrators. The pages of the modules have no settings button: when something must be set before a module works, its tab and **Settings** in the sidebar have a red dot, and the page links to the tab. A tab can be opened from a link (`/settings?tab=webhook`). **Access** stays a page of its own, with a button at the top of Settings for administrators. Each tab has **Save** and **Undo the changes**; a setting given in compose wins and is locked there.
 
 ![The Settings page, on the Rips tab](../img/screenshot/en/settings-rips-dark.png)
 

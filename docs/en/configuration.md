@@ -97,7 +97,7 @@ See [Automatic ripping](usage.md#automatic-ripping). Needs the `makemkv` service
 | `RIP_QUIET_MINUTES` | `10` | A download is complete when nothing in it changed for this long |
 | `RIP_MIN_LENGTH` | `2700` | Seconds: shorter titles are never the film |
 | `RIP_LANGUAGE` | `it` | Language always kept (ISO 639-1), besides the film's original one. Merging needs `it` |
-| `TMDB_API_KEY` | – | themoviedb.org API key (v3) or read access token. Without it every rip waits for a choice, and torrents are matched only by names in the same language |
+| `TMDB_API_KEY` | – | themoviedb.org API key (v3) or read access token. Empty, it is set in **Settings** → *Rips*. Without it every rip waits for a choice, and torrents are matched only by names in the same language |
 | `TMDB_LANGUAGE` | `it-IT` | Language of the title used for the file name |
 | `TMDB_API_URL` | `https://api.themoviedb.org/3` | TMDB API address (a proxy, tests) |
 
@@ -108,6 +108,7 @@ All of them are in the Docker image; for a local run install them, or point thes
 | Variable | Default | Description |
 |---|---|---|
 | `UNRAR_PATH` | `unrar` | unrar, for RAR archives (Windows: `C:/Program Files/WinRAR/UnRAR.exe`) |
+| `MAKEMKVCON_PATH` | – | Only for the Windows service, which sets it by itself: the `makemkvcon` of MakeMKV installed on this PC, instead of the container; `auto` looks where it installs itself. It changes the MakeMKV settings of the user Wayfinderr runs as |
 | `MKVMERGE_PATH` | `mkvmerge` | mkvmerge (MKVToolNix): rip a Blu-ray without MakeMKV, join discs |
 | `SEVENZIP_PATH` | `7zz` | 7-Zip: read an ISO without MakeMKV |
 | `FFMPEG_PATH` | `ffmpeg` | ffmpeg 7+ with the `dvdvideo` input: rip a DVD without MakeMKV |

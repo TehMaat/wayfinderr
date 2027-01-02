@@ -260,6 +260,10 @@ Per i film scaricati come dischi: ogni `.iso`, cartella Blu-ray (`BDMV`) o carte
 1. In `.env`: `RIP_ENABLED=true`, `TMDB_API_KEY` (chiave API o token di accesso in lettura di [themoviedb.org](https://www.themoviedb.org/settings/api)) e `MAKEMKV_KEY` (la tua chiave di registrazione, o `BETA`).
 2. Avvia anche il servizio MakeMKV: `docker compose --profile makemkv up -d`. La sua immagine, `wayfinderr-makemkv`, è [jlesage/makemkv](https://github.com/jlesage/docker-makemkv) (interfaccia web sulla porta 5800) più un runner che esegue i rip chiesti da Wayfinderr.
 
+**Su Windows, con [l'installatore](installation.md#d-windows-con-linstallatore)**, non serve né `.env` né Docker: installa [MakeMKV](https://www.makemkv.com/download/) e scrivi le due chiavi in **Impostazioni** → *Rip*. La chiave gratuita della beta di MakeMKV cambia ogni mese o due: si aggiorna lì.
+
+![Le chiavi dei rip, su Windows](../img/screenshot/it/settings-rips-dark.png)
+
 Per ogni disco Wayfinderr:
 
 1. aspetta che il download sia completo (niente file `.!qB`/`.part`, niente cambiato per `RIP_QUIET_MINUTES`);
@@ -833,7 +837,7 @@ Se il [Webhook del Piano](#webhook-del-piano) chiama già ListO, svuota il suo i
 
 ## Impostazioni
 
-**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico)) con i rip accesi; **Pubblicazione locale** ([dove vanno i film e ITTUP](#con-ittup)), **Cartelle** e **Compose** ([qui sotto](#cartelle)) per gli amministratori. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
+**Impostazioni** nella barra laterale raccoglie le impostazioni di ogni parte di Wayfinderr, una scheda ciascuna: **Pubblicazione** (tracker, MDBList, Prowlarr, il controllo notturno e l'import da bookrr), **Serie** ([i loro nomi e cosa fanno](#le-serie-nel-piano)), **Webhook** (il [Webhook del Piano](#webhook-del-piano)) e **ListO** ([il suo indirizzo](#listo)), per gli amministratori e con il modulo della pubblicazione acceso; **Merge** (le [scelte del merge](#merge-con-dyadrr)) con il merge acceso; **Rip** (le [esclusioni](#rip-automatico) e, per gli amministratori, la chiave di TMDB e su Windows quella di MakeMKV) con i rip accesi; **Pubblicazione locale** ([dove vanno i film e ITTUP](#con-ittup)), **Cartelle** e **Compose** ([qui sotto](#cartelle)) per gli amministratori. Le pagine dei moduli non hanno un pulsante delle impostazioni: quando qualcosa va impostato perché un modulo funzioni, la sua scheda e **Impostazioni** nella barra laterale hanno un pallino rosso, e la pagina porta alla scheda. Una scheda si apre anche da un link (`/settings?tab=webhook`). **Accesso** resta una pagina a sé, con un pulsante in cima alle Impostazioni per gli amministratori. Ogni scheda ha **Salva** e **Annulla le modifiche**; un'impostazione data nel compose vince e lì è bloccata.
 
 ![La pagina Impostazioni, sulla scheda Rip](../img/screenshot/it/settings-rips-dark.png)
 

@@ -452,6 +452,7 @@ export interface RipAgainState {
 export interface RipperStatus {
   enabled: boolean;
   runnerAlive: boolean;
+  runnerLocal?: boolean; // MakeMKV installed on this machine, not in its container (issue #198)
   tmdbConfigured: boolean;
   language: string; // ISO 639-1, kept with the film's original language
   minLength: number; // seconds

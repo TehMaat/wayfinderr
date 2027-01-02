@@ -30,7 +30,7 @@ export function useSettingsTabs(): { tabs: SettingsTabView[]; loaded: boolean } 
     tabs.push({ key: 'listo', label: tk('ListO'), needsSetup: false });
   }
   if (merge?.enabled) tabs.push({ key: 'merge', label: tk('Merge'), needsSetup: false });
-  if (rip?.enabled) tabs.push({ key: 'rips', label: tk('Rips'), needsSetup: false });
+  if (rip?.enabled) tabs.push({ key: 'rips', label: tk('Rips'), needsSetup: Boolean(admin && rip.runnerLocal && (!rip.runnerAlive || !rip.tmdbConfigured)) });
   // The release on this machine (issue #285): to set up only once a client is to use ITTUP
   if (admin) {
     const used = release?.clients.some((c) => c.via === 'ITTUP') ?? false;

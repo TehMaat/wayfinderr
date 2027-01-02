@@ -284,6 +284,12 @@ export const sourceTorrentsApi = {
   fileUrl: (infoHash: string) => `/api/source-torrents/${infoHash}/file`,
 };
 
+/** The keys of the rips (issue #198): only whether they are set. makemkv is null with MakeMKV in its container. */
+export interface RipKeys {
+  tmdb: { isSet: boolean; fromEnv: boolean };
+  makemkv: { isSet: boolean; installed: boolean } | null;
+}
+
 // Rips API (film discs ripped with MakeMKV)
 export const ripsApi = {
   listRips: () => apiClient.get<{ status: RipperStatus; rips: Rip[] }>('/api/rips'),
@@ -301,6 +307,9 @@ export const ripsApi = {
   setVersion: (id: string, version: string | null) => apiClient.put<Rip>(`/api/rips/${id}/version`, { version }),
   removeRip: (id: string) => apiClient.delete(`/api/rips/${id}`),
   joinRips: (ripIds: string[], tmdbId?: number) => apiClient.post<Rip[]>('/api/rips/join', { ripIds, tmdbId }),
+  getKeys: () => apiClient.get<RipKeys>('/api/rips/keys'),
+  // One left out stays as it is, an empty one is removed
+  setKeys: (keys: { tmdb?: string; makemkv?: string }) => apiClient.put<RipKeys>('/api/rips/keys', keys),
   clearSkippedRips: () => apiClient.post<{ removed: number }>('/api/rips/clear-skipped'),
   setExclusions: (settings: { patterns?: string[]; folders?: string[]; arriveComplete?: boolean }) =>
     apiClient.put<{

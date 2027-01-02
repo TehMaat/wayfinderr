@@ -17,6 +17,7 @@ import { ReleasePanel } from '@/components/settings/release-panel';
 import { FoldersPanel } from '@/components/settings/folders-panel';
 import { ComposePanel } from '@/components/settings/compose-panel';
 import { RipExclusionsPanel } from '@/components/settings/rip-exclusions';
+import { RipKeysPanel } from '@/components/settings/rip-keys';
 import { useIsAdmin } from '@/lib/auth';
 import { SETTINGS_TABS, useSettingsTabs, type SettingsTab } from '@/lib/settings';
 import { cn } from '@/lib/utils';
@@ -100,7 +101,12 @@ export default function SettingsPage() {
             {tab === 'webhook' && <WebhookPanel />}
             {tab === 'listo' && <ListoPanel />}
             {tab === 'merge' && <MergeChoicesPanel />}
-            {tab === 'rips' && <RipExclusionsPanel />}
+            {tab === 'rips' && (
+              <div className="space-y-4">
+                {admin && <RipKeysPanel />}
+                <RipExclusionsPanel />
+              </div>
+            )}
             {tab === 'release' && <ReleasePanel />}
             {tab === 'folders' && <FoldersPanel />}
             {tab === 'compose' && <ComposePanel />}

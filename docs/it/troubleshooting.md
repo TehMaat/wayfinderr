@@ -349,6 +349,9 @@ montata. Un download passa al rip solo quando dentro non cambia niente per `RIP_
 download già presenti quando il rip è stato acceso compaiono come saltati (*Fai il rip comunque*). Un
 percorso che corrisponde a una regola di esclusione viene saltato apposta (**Impostazioni** → *Rip*).
 
+Su Windows con l'installatore, «MakeMKV non trovato» vuol dire che MakeMKV non è installato nella sua
+cartella solita (`C:\Program Files (x86)\MakeMKV`): appena lo installi i rip in attesa partono.
+
 ### "Needs attention"
 
 Il rip non ha indovinato: più titoli lunghi, un riconoscimento TMDB incerto, nessuna traccia
@@ -361,6 +364,9 @@ Una chiave `BETA` scaduta, un crash, un download rovinato. Il menu del rip → *
 fa invece il rip di un disco non cifrato con mkvmerge o ffmpeg (vedi
 [Rip senza MakeMKV](usage.md#rip-senza-makemkv)). L'interfaccia di MakeMKV sulla porta 5800 mostra
 il suo log.
+
+Su Windows la chiave da rinnovare è quella in **Impostazioni** → *Rip*: il servizio ha un account suo e
+non vede quella inserita nella finestra di MakeMKV.
 
 ### Un Blu-ray rippato senza MakeMKV ha tutte le tracce `und`
 

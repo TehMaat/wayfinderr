@@ -334,6 +334,9 @@ A download is ripped only once nothing in it changed for `RIP_QUIET_MINUTES`; th
 there when ripping was turned on are listed as skipped (*Rip anyway*). A path matching an
 exclusion rule is skipped on purpose (**Settings** → *Rips*).
 
+On Windows with the installer, "MakeMKV not found" means that MakeMKV is not installed in its usual
+folder (`C:\Program Files (x86)\MakeMKV`): as soon as you install it the waiting rips start.
+
 ### "Needs attention"
 
 The rip did not guess: several long titles, an unsure TMDB match, no Italian track, several discs.
@@ -345,6 +348,9 @@ The rip did not guess: several long titles, an unsure TMDB match, no Italian tra
 An expired `BETA` key, a crash, a damaged download. The rip's menu → *Rip without MakeMKV* rips an
 unencrypted disc with mkvmerge or ffmpeg instead (see [Rip without MakeMKV](usage.md#rip-without-makemkv)).
 The MakeMKV GUI on port 5800 shows its own log.
+
+On Windows the key to renew is the one in **Settings** → *Rips*: the service has an account of its own
+and does not see the one typed in MakeMKV's window.
 
 ### A Blu-ray ripped without MakeMKV has every track `und`
 

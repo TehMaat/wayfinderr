@@ -846,6 +846,8 @@ export const fixedResponse = (url, method) => {
   }
   if (url.pathname === '/api/publish/web-films/try') return { film: { title: 'Il Faro Spento', year: 2021, service: 'Amazon', tag: 'AMZN', suffix: '' }, error: '' };
   if (method !== 'GET') return undefined;
+  // MakeMKV installed on this PC, as on Windows (issue #198)
+  if (url.pathname === '/api/rips/keys') return { tmdb: { isSet: true, fromEnv: false }, makemkv: { isSet: true, installed: true } };
   // ITTUP in its container (issue #285): the demo has none
   if (url.pathname === '/api/system/release') return releaseFixture();
   if (url.pathname === '/api/uploads/local-1') return localReleaseFixture();
