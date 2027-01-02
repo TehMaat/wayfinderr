@@ -63,6 +63,8 @@ More in the [User guide](docs/en/usage.md).
 
 ## Quick start
 
+**On Windows**, without Docker: download `Wayfinderr-Setup.exe` from the [latest release](https://github.com/TehMaat/wayfinderr/releases/latest) and open it ([how it works](docs/en/installation.md#d-windows-with-the-installer)). With Docker:
+
 1. Get the Compose file and set the folder that holds your downloads and your films:
    ```bash
    git clone https://github.com/TehMaat/wayfinderr.git && cd wayfinderr
@@ -72,7 +74,7 @@ More in the [User guide](docs/en/usage.md).
 3. Create the administrator account with the setup code from `docker compose logs wayfinderr-backend | grep "setup code"`, then **Servers** → **Add server** → **Test**.
 
 Every new `.mkv` in the watch folder (`rip` in `DATA_DIR`, or the one chosen in **Settings** → *Folders*) is then uploaded. Other ways to install it (built from
-source, local run on Windows without Docker), MakeMKV and Dyadrr in Docker, updates:
+source, locally without Docker), MakeMKV and Dyadrr in Docker, updates:
 **[Installation](docs/en/installation.md)**.
 
 ## Documentation

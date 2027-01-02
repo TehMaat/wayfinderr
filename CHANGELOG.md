@@ -4,6 +4,13 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.98.0] - 2027-01-02
+
+### New
+
+- **An installer for Windows, without Docker**: `Wayfinderr-Setup.exe`, attached to every release, installs Wayfinderr, Dyadrr and the programs they need. You choose one folder for the films; it starts with Windows and opens from that PC only. Updating is opening the new installer: the settings stay and the database is copied first. Automatic ripping with MakeMKV is not there yet on Windows (#199).
+- `LISTEN_HOST`: the address the backend and the web interface answer on; empty, every one, as before (#199).
+
 ## [0.97.0] - 2027-01-02
 
 ### New

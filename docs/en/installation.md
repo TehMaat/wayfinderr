@@ -2,14 +2,15 @@
 
 [Italiano](../it/installation.md)
 
-Three ways to run Wayfinderr. Pick one, then [create the account](#create-the-account)
+Four ways to run Wayfinderr. Pick one, then [create the account](#create-the-account)
 and [add the servers](#add-the-servers).
 
 | Method | For | Builds anything? |
 |---|---|---|
 | [A. Docker Compose, prebuilt images](#a-docker-compose-prebuilt-images) | a Linux server or NAS, Docker Desktop | no: images from `ghcr.io` |
 | [B. Docker Compose, built from source](#b-docker-compose-built-from-source) | changes of your own, an architecture without images | yes, locally |
-| [C. Local run, no Docker](#c-local-run-no-docker) | the Windows PC where MakeMKV runs, development | `npm` only |
+| [C. Local run, no Docker](#c-local-run-no-docker) | development, a PC without Docker | `npm` only |
+| [D. Windows, with the installer](#d-windows-with-the-installer) | a Windows PC or server | no |
 
 Every setting is listed in [Configuration](configuration.md). To publish it on a domain with
 HTTPS, built into the frontend or behind a reverse proxy, see [Deployment](deployment.md#built-in-https).
@@ -155,7 +156,7 @@ docker build --build-arg BACKEND_URL=http://my-backend:3001 -t wayfinderr-fronte
 
 ## C. Local run (no Docker)
 
-The simplest on the Windows PC where MakeMKV runs. Requirements: [Node.js 20.19+](https://nodejs.org)
+For who works on the code (on Windows there is [the installer](#d-windows-with-the-installer)). Requirements: [Node.js 20.19+](https://nodejs.org)
 and ffmpeg/ffprobe on the `PATH`.
 
 ```bash
@@ -183,6 +184,34 @@ update (`git pull`), run `npm install`, `npm run db:deploy` (backend) and the bu
 The optional tools are not bundled here: install `unrar` for RAR archives, MKVToolNix, 7-Zip and
 ffmpeg 7+ to rip without MakeMKV, or point `UNRAR_PATH`, `MKVMERGE_PATH`, `SEVENZIP_PATH`,
 `FFMPEG_PATH`, `FFPROBE_PATH` at them ([Configuration](configuration.md#tools)).
+
+## D. Windows, with the installer
+
+For 64-bit Windows 11 (or Windows Server 2022 and later), without Docker, git or a terminal.
+
+1. Download `Wayfinderr-Setup.exe` from the [latest release](https://github.com/TehMaat/wayfinderr/releases/latest)
+   and open it. It is not signed: if Windows says "Windows protected your PC", choose **More info** →
+   **Run anyway**.
+2. Choose the folder of the films, on the disk with the most free space. The folders of the downloads,
+   the rips, the WEB-DL files and the merged films go in it; their names change in **Settings** → *Folders*.
+3. At the end the installer shows the setup code and opens http://localhost:3000:
+   [create the account](#create-the-account).
+
+It also installs Dyadrr, ffmpeg, MKVToolNix and 7-Zip, used by Wayfinderr only. Automatic ripping with
+MakeMKV is not there yet on Windows ([#198](https://github.com/TehMaat/wayfinderr/issues/198)).
+
+- **It starts with Windows**, even when nobody signs in: the three services `WayfinderrBackend`,
+  `WayfinderrFrontend` and `WayfinderrDyadrr`, each with an account of its own without administrator rights.
+- **It opens from that PC only.** To use it from elsewhere, put a reverse proxy with HTTPS in front of it
+  ([Deployment](deployment.md)).
+- **Where things are**: the programs in `C:\Program Files\Wayfinderr`; the settings (`.env`), the database,
+  its copies and the logs in `C:\ProgramData\Wayfinderr`, which only administrators can read.
+- **Updating**: open the installer of the new version. The folder, the account and the settings stay, and
+  before it touches the database it saves a copy in `backups` (the last three).
+- **Uninstalling**: from **Installed apps** in Windows. The films and `C:\ProgramData\Wayfinderr` stay.
+- Network folders do not work: the services do not see the drives mapped by your user.
+
+If something goes wrong, look at `setup.log` and the `services` folder in `C:\ProgramData\Wayfinderr`.
 
 ## Create the account
 

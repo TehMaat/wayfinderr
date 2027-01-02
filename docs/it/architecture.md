@@ -133,6 +133,7 @@ frontend/
 └── lib/                      client dell'API, store Zustand, hook del WebSocket, funzioni di supporto
 
 makemkv/                      l'immagine wayfinderr-makemkv: jlesage/makemkv + il runner dei rip
+windows/                      Wayfinderr-Setup.exe: come si costruisce, i servizi, le versioni dei programmi dentro
 ittup/                        l'immagine wayfinderr-ittup: ITTUP + il runner della pubblicazione locale
 scripts/                      aiuti per Docker, loghi, diagrammi e screenshot delle docs
 ```
