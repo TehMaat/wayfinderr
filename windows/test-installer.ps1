@@ -48,6 +48,54 @@ Assert ([bool]((& "$env:ProgramFiles\Wayfinderr\tools\ffmpeg.exe" -hide_banner -
 Assert ([bool]((& "$env:ProgramFiles\Wayfinderr\tools\unrar.exe") -match 'UNRAR 7')) 'unrar starts'
 Assert ([bool]((& "$env:ProgramFiles\Wayfinderr\tools\mkvmerge.exe" --version) -match 'mkvmerge v')) 'mkvmerge starts'
 
+# The rips (issue #198), with a made-up MakeMKV installed after Wayfinderr: it prints its arguments and
+# the settings its account has in the registry, and goes on for ever with the disc "slow"
+$source = @'
+using System; using System.IO; using System.Threading; using Microsoft.Win32;
+static class MakeMKV {
+  static void Main(string[] args) {
+    Console.WriteLine("ARGS:" + string.Join("|", args));
+    using (RegistryKey key = Registry.CurrentUser.OpenSubKey("Software\\MakeMKV"))
+      foreach (string name in key.GetValueNames()) Console.WriteLine(name + "=" + key.GetValue(name));
+    Console.Out.Flush();
+    if (Array.IndexOf(args, "mkv") >= 0) File.WriteAllText(Path.Combine(args[args.Length - 1], "title_t00.mkv"), "film");
+    if (string.Join("|", args).Contains("slow")) Thread.Sleep(Timeout.Infinite);
+  }
+}
+'@
+$makemkv = "${env:ProgramFiles(x86)}\MakeMKV"
+New-Item -ItemType Directory -Force $makemkv | Out-Null
+Set-Content "$env:TEMP\makemkv.cs" $source
+# Windows PowerShell 5 compiles a program, PowerShell 7 only libraries
+powershell.exe -NoProfile -Command "Add-Type -Path '$env:TEMP\makemkv.cs' -OutputAssembly '$makemkv\makemkvcon64.exe' -OutputType ConsoleApplication"
+$work = "$films\.wayfinderr"
+
+function Wait-For([string]$File, [string]$What) {
+  $end = (Get-Date).AddSeconds(60)
+  while (-not (Test-Path $File) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
+  Assert (Test-Path $File) $What
+}
+function Start-Rip([string]$Id, [string]$Disc) {
+  Set-Content "$work\jobs\$Id.tmp" "action=mkv", "source=iso:$Disc", 'minLength=2700', 'title=0', 'selection=-sel:all,+sel:(ita|eng)'
+  Rename-Item "$work\jobs\$Id.tmp" "$Id.job"
+}
+
+Wait-For "$work\runner.alive" 'MakeMKV is found, also when it comes later'
+Start-Rip 'ci-rip' 'Il Faro (1999)/disco.iso'
+Wait-For "$work\jobs\ci-rip.exit" 'a rip ends'
+$log = Get-Content "$work\jobs\ci-rip.log" -Raw
+Write-Host $log
+Assert ((Get-Content "$work\jobs\ci-rip.exit" -Raw).Trim() -eq '0') 'the rip ends well'
+Assert (Test-Path "$work\rips\ci-rip\title_t00.mkv") 'its film is there'
+Assert ($log.Contains('app_DefaultSelectionString=-sel:all,+sel:(ita|eng)')) 'the service gives MakeMKV the tracks to keep'
+Assert (-not (Test-Path 'HKCU:\Software\MakeMKV')) 'the settings of who uses the PC are not touched'
+Start-Rip 'ci-slow' 'slow.iso'
+Wait-For "$work\rips\ci-slow\title_t00.mkv" 'another rip starts'
+Set-Content "$work\jobs\ci-slow.cancel" ''
+Wait-For "$work\jobs\ci-slow.exit" 'cancelled, it ends'
+Assert ((Get-Content "$work\jobs\ci-slow.exit" -Raw).Trim() -eq '130') 'it ends as cancelled'
+Assert (-not (Get-Process makemkvcon64 -ErrorAction SilentlyContinue)) 'MakeMKV is closed'
+
 # An update: the settings and the films stay, and the database of another version is copied first
 Set-Content "$films\film.txt" 'kept'
 Stop-Service WayfinderrBackend
