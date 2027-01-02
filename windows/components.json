@@ -1,5 +1,5 @@
 {
-  "dyadrr": { "repository": "https://github.com/TehMaat/dyadrr.git", "ref": "639bebbba76e002babe05ed351d48d9612707aec" },
+  "dyadrr": { "repository": "https://github.com/TehMaat/dyadrr.git", "ref": "v0.45.0" },
   "downloads": {
     "node": {
       "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip",
