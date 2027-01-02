@@ -1,0 +1,65 @@
+name: Windows installer
+
+# Builds Wayfinderr-Setup.exe (windows/, issue #199), installs it on a clean Windows, updates it and
+# uninstalls it. On a tag, where release.yml starts it, the installer is attached to the release.
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['windows/**', 'backend/**', 'frontend/**', '.github/workflows/windows-installer.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  installer:
+    name: Wayfinderr-Setup.exe
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          # The one of the images, and of components.json
+          node-version: 26
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - name: Install Inno Setup when missing
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - name: Build
+        shell: pwsh
+        run: ./windows/build.ps1 -Output "$env:RUNNER_TEMP\installer"
+      - name: Install, update, uninstall
+        shell: pwsh
+        run: ./windows/test-installer.ps1 -Setup "$env:RUNNER_TEMP\installer\Wayfinderr-Setup.exe"
+      - name: Logs of the installation
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem $env:ProgramData\Wayfinderr\setup.log, $env:ProgramData\Wayfinderr\services\* -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Get-Content $_ -Tail 80 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wayfinderr-Setup
+          path: ${{ runner.temp }}/installer/
+          retention-days: 7
+
+  publish:
+    name: attach to the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Wayfinderr-Setup
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" Wayfinderr-Setup.exe Wayfinderr-Setup.exe.sha256 --clobber --repo "$GITHUB_REPOSITORY"

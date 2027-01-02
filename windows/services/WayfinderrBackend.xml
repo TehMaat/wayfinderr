@@ -1,0 +1,21 @@
+<service>
+  <id>WayfinderrBackend</id>
+  <name>Wayfinderr</name>
+  <description>Wayfinderr: rips, checks, merges and uploads the films.</description>
+  <executable>%BASE%\..\node\node.exe</executable>
+  <arguments>"%BASE%\start-backend.js"</arguments>
+  <workingdirectory>%ProgramData%\Wayfinderr</workingdirectory>
+  <env name="NODE_ENV" value="production"/>
+  <env name="PATH" value="%BASE%\..\tools;%PATH%"/>
+  <env name="SEVENZIP_PATH" value="7z"/>
+  <startmode>Automatic</startmode>
+  <!-- Ctrl+C, then this long to close what is under way -->
+  <stoptimeout>40 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <logpath>%ProgramData%\Wayfinderr\services</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+</service>

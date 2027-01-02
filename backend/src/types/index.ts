@@ -119,6 +119,7 @@ export interface LocalDiskReport {
 export interface Config {
   NODE_ENV: 'development' | 'production';
   PORT: number;
+  LISTEN_HOST?: string; // the address the API answers on (issue #199); unset: every one, as in the container
   DATABASE_URL: string;
   /** The one folder that holds all the others (issue #284, services/folders.ts); '' when they are mounted apart. */
   DATA_DIR: string;

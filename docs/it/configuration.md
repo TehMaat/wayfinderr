@@ -53,6 +53,7 @@ le cartelle allora si vedono soltanto. Per passare a `DATA_DIR`:
 | `WATCH_USE_POLLING` | `false` | Controlla la cartella a intervalli invece di usare gli eventi sui file: serve su Docker Desktop (Windows/macOS) e sulle condivisioni di rete |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | File SQLite, relativo a `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fissa nel compose*: `/app/data`, il volume `wayfinderr-data` |
 | `PORT` | `3001` | Porta del backend. *Fissa nel compose* (non pubblicata) |
+| `LISTEN_HOST` | – | L'indirizzo su cui risponde il backend, per esempio `127.0.0.1` per il solo PC; vuoto: tutti. L'installatore per Windows lo imposta. *Non nel compose* |
 | `NODE_ENV` | `development` | `production` nell'immagine Docker |
 | `MAX_CONCURRENT_UPLOADS` | `2` | Caricamenti in corso insieme (mai più di uno per server) |
 | `DELETE_AFTER_UPLOAD` | `false` | Cancella il `.mkv` locale quando è arrivato sul server |
@@ -178,6 +179,7 @@ con il certificato copiato a mano. Vedi [HTTPS integrato](deployment.md#https-in
 | `HTTPS_DOMAIN` | – | Il dominio dell'app, per esempio `wayfinderr.example.com` (un nome host, senza wildcard né porta): accende l'HTTPS. Il certificato deve coprirlo. Un valore sbagliato ferma il frontend con il motivo nel log |
 | `HTTPS_CERT_DIR` | `certs` nella cartella del frontend (`/app/certs`, il volume `wayfinderr-certs`, nell'immagine) | Cartella con `fullchain.pem` e `privkey.pem`, ricaricati quando cambiano |
 | `PORT` | `3000` | La porta dell'app: HTTP semplice, o HTTPS con `HTTPS_DOMAIN` (Next.js gira allora sulla 3100, solo su `127.0.0.1`). In Docker, pubblicala sulla porta dell'host che preferisci (`"8443:3000"`) |
+| `LISTEN_HOST` | – | L'indirizzo su cui risponde l'app in HTTP semplice; vuoto: tutti |
 
 `HTTPS_CERT_SOURCE`, `ACME_*`, `HTTPS_PORT` e `HTTP_PORT` (Let's Encrypt e le porte 443 e 80, fino
 alla 0.41) non si leggono più: se una è ancora impostata, il log lo dice.

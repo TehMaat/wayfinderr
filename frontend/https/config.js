@@ -28,14 +28,16 @@ function port(env, name, fallback) {
  * clear message instead of serving something else.
  * @param {NodeJS.ProcessEnv} env
  * @param {string} baseDir the frontend folder (/app in the image)
- * @returns {{ port: number, https: null | { domain: string, certDir: string, nextPort: number }, ignored: string[] }}
+ * @returns {{ port: number, host: string | null, https: null | { domain: string, certDir: string, nextPort: number }, ignored: string[] }}
  */
 function readConfig(env, baseDir) {
   // The app's port (3000 by default): plain HTTP, or HTTPS with HTTPS_DOMAIN
   const appPort = port(env, 'PORT', 3000);
+  // The address the app answers on, over plain HTTP; unset: every one (issue #199)
+  const host = (env.LISTEN_HOST || '').trim() || null;
   const ignored = GONE.filter((name) => (env[name] || '').trim() !== '');
   const rawDomain = (env.HTTPS_DOMAIN || '').trim().toLowerCase().replace(/\.$/, '');
-  if (!rawDomain) return { port: appPort, https: null, ignored };
+  if (!rawDomain) return { port: appPort, host, https: null, ignored };
 
   if (rawDomain.includes('*')) {
     throw new Error(`HTTPS_DOMAIN is the address of the app (wayfinderr.example.com), not a wildcard: "${env.HTTPS_DOMAIN}"`);
@@ -46,6 +48,7 @@ function readConfig(env, baseDir) {
   const certDir = (env.HTTPS_CERT_DIR || '').trim() || path.join(baseDir, 'certs');
   return {
     port: appPort,
+    host,
     ignored,
     https: {
       domain: rawDomain,

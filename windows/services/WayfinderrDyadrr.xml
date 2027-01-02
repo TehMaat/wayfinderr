@@ -1,0 +1,19 @@
+<service>
+  <id>WayfinderrDyadrr</id>
+  <name>Wayfinderr merges (Dyadrr)</name>
+  <description>Dyadrr: joins the Italian audio of a rip to the better video of another.</description>
+  <executable>%BASE%\..\dyadrr\node\node.exe</executable>
+  <arguments>"%BASE%\start-dyadrr.js"</arguments>
+  <workingdirectory>%ProgramData%\Wayfinderr</workingdirectory>
+  <env name="PATH" value="%BASE%\..\dyadrr\tools;%BASE%\..\tools;%PATH%"/>
+  <startmode>Automatic</startmode>
+  <!-- Ctrl+C, then this long to close what is under way -->
+  <stoptimeout>40 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <logpath>%ProgramData%\Wayfinderr\services</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+</service>

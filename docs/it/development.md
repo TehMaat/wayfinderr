@@ -63,6 +63,12 @@ curl --resolve wayfinderr.example.com:8443:127.0.0.1 --cacert certs/fullchain.pe
 Il workflow [`Docker images`](../../.github/workflows/docker-publish.yml) costruisce le tre immagini a
 ogni pull request verso `main`.
 
+Il workflow [`Windows installer`](../../.github/workflows/windows-installer.yml) costruisce
+`Wayfinderr-Setup.exe` con `windows/build.ps1` quando cambiano `windows/`, il backend o il frontend, poi lo
+installa, lo aggiorna e lo disinstalla su un Windows pulito (`windows/test-installer.ps1`). Versioni e
+impronte dei programmi che contiene, Dyadrr compreso, sono in `windows/components.json`. Sul tag di una
+release lo allega alla release.
+
 ## Documentazione e screenshot
 
 **Ogni modifica aggiorna, nella stessa pull request, la documentazione e gli screenshot che tocca.**

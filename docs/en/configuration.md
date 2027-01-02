@@ -52,6 +52,7 @@ is, with these variables, until the next major version; the folders are then onl
 | `WATCH_USE_POLLING` | `false` | Poll the folder instead of using file events: needed on Docker Desktop (Windows/macOS) and network shares |
 | `DATABASE_URL` | `file:./data/wayfinderr.db` | SQLite file, relative to `backend/prisma/` (`file:../data/wayfinderr.db` in `backend/.env.example`). *Fixed in compose*: `/app/data`, the `wayfinderr-data` volume |
 | `PORT` | `3001` | Backend port. *Fixed in compose* (not published) |
+| `LISTEN_HOST` | – | The address the backend answers on, for example `127.0.0.1` for this machine only; empty: every one. The Windows installer sets it. *Not in compose* |
 | `NODE_ENV` | `development` | `production` in the Docker image |
 | `MAX_CONCURRENT_UPLOADS` | `2` | Uploads running at the same time (never more than one per server) |
 | `DELETE_AFTER_UPLOAD` | `false` | Delete the local `.mkv` once it is on the server |
@@ -177,6 +178,7 @@ the certificate copied in by hand. See [Built-in HTTPS](deployment.md#built-in-h
 | `HTTPS_DOMAIN` | – | The app's domain, e.g. `wayfinderr.example.com` (a host name, no wildcard, no port): turns HTTPS on. The certificate must cover it. A wrong value stops the frontend with the reason in the log |
 | `HTTPS_CERT_DIR` | `certs` in the frontend folder (`/app/certs`, the `wayfinderr-certs` volume, in the image) | Folder with `fullchain.pem` and `privkey.pem`, reloaded when they change |
 | `PORT` | `3000` | The app's port: plain HTTP, or HTTPS with `HTTPS_DOMAIN` (Next.js then runs on 3100, on `127.0.0.1` only). In Docker, publish it on the host port you like (`"8443:3000"`) |
+| `LISTEN_HOST` | – | The address the app answers on over plain HTTP; empty: every one |
 
 `HTTPS_CERT_SOURCE`, `ACME_*`, `HTTPS_PORT` and `HTTP_PORT` (Let's Encrypt and the ports 443 and 80,
 up to 0.41) are no longer read: the log says so when one is still set.

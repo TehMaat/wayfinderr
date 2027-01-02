@@ -37,7 +37,7 @@ if (config.ignored.length) {
 }
 
 // With HTTPS, Next.js listens on its inner port, from this container only
-const nextArgs = config.https ? ['start', '-H', '127.0.0.1', '-p', String(config.https.nextPort)] : ['start'];
+const nextArgs = config.https ? ['start', '-H', '127.0.0.1', '-p', String(config.https.nextPort)] : ['start', ...(config.host ? ['-H', config.host] : [])];
 const next = spawn(process.execPath, [require.resolve('next/dist/bin/next'), ...nextArgs], {
   stdio: 'inherit',
   env: config.https ? { ...process.env, PORT: String(config.https.nextPort) } : process.env,

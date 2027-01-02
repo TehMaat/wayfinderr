@@ -823,9 +823,9 @@ const startServer = async () => {
     spaceGuard.start();
 
     // Start HTTP server
-    httpServer.listen(config.PORT, () => {
+    httpServer.listen({ port: config.PORT, host: config.LISTEN_HOST }, () => {
       logger.info(
-        { port: config.PORT, env: config.NODE_ENV },
+        { port: config.PORT, host: config.LISTEN_HOST, env: config.NODE_ENV },
         'Server started successfully'
       );
     });
