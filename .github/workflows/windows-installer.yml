@@ -28,6 +28,8 @@ jobs:
         with:
           # The one of the images, and of components.json
           node-version: 26
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
       - name: Install Inno Setup when missing
         shell: pwsh
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }

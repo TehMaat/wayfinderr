@@ -12,9 +12,20 @@
       "files": { "node.exe": "dyadrr/node/node.exe" }
     },
     "ffmpeg": {
-      "url": "https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-essentials_build.zip",
-      "sha256": "db580001caa24ac104c8cb856cd113a87b0a443f7bdf47d8c12b1d740584a2ec",
-      "files": { "ffmpeg.exe": "tools/ffmpeg.exe", "ffprobe.exe": "tools/ffprobe.exe", "LICENSE": "licenses/ffmpeg.txt" }
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-full_build-shared.zip",
+      "sha256": "274923c68904a9b76c73b908f57923dafba81155856cd742138515ded570d066",
+      "files": {
+        "ffmpeg.exe": "tools/ffmpeg.exe",
+        "ffprobe.exe": "tools/ffprobe.exe",
+        "avcodec-62.dll": "tools/avcodec-62.dll",
+        "avdevice-62.dll": "tools/avdevice-62.dll",
+        "avfilter-11.dll": "tools/avfilter-11.dll",
+        "avformat-62.dll": "tools/avformat-62.dll",
+        "avutil-60.dll": "tools/avutil-60.dll",
+        "swresample-6.dll": "tools/swresample-6.dll",
+        "swscale-9.dll": "tools/swscale-9.dll",
+        "LICENSE": "licenses/ffmpeg.txt"
+      }
     },
     "ffmpeg-dyadrr": {
       "url": "https://github.com/GyanD/codexffmpeg/releases/download/6.1.1/ffmpeg-6.1.1-essentials_build.zip",
