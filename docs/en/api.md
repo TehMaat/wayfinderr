@@ -764,7 +764,7 @@ Deletes the file from this machine (one unpacked from an archive next to the dow
 
 **Ripped again** (issue #184). A held file whose film is ripped again (`POST /api/rips/:id/rip-again`) has `ripAgainId` and `ripAgain`: `{ ripId, ripStatus, reason, discPresent }` (the rip's status and why it stopped, `ripStatus: null` when the rip is no longer there; `discPresent`: its disc is still in the downloads, so *Retry* can work); `ripAgain` is `null` otherwise. Until its new file is here, `/hold/upload`, `/file`, `/clip`, `/frame` and `/media` answer 409 `The file is being ripped again: wait for its rip to end`, and pairing it or analyzing its pairs answers 409 `<file> is being ripped again: wait for its new file`.
 
-`holdKind` is also `MANUAL` (held by hand: with the request below, because its rip was marked *Hold for merge*, or while *Hold every new file* is on; `holdMessage` says which) or `PLANNED` (a file of a planned pair, see *Planned Pairs* in the Merge API).
+`holdKind` is also `MANUAL` (held by hand: with the request below, because its rip was marked *Hold for merge*, or while *Hold every new file* is on; `holdMessage` says which) or `PLANNED` (a file of a planned pair, see *Planned Pairs* in the Merge API), or `DV` (the file of a disc that waits for the Dolby Vision of a WEB-DL, #272).
 
 ```
 POST /api/uploads/:id/hold
@@ -928,7 +928,7 @@ Content-Type: application/json
 { "title": "La città sommersa", "year": "2019", "version": "Extended", "remux": true }
 ```
 
-Nothing changes. Returns `{ filename, folder, path, autoHybrid, error }`: `autoHybrid` when a REMUX has a Dolby Vision profile 8 layer (HYBRID, no VU); `error` when the name or the year is missing, or when a *Theatrical* version (`Theatrical`, `Theatrical Cut`…) comes without `theatrical`: `"write"` puts `THEATRICAL` in the name, `"omit"` leaves the name without a version. It is asked every time, never remembered.
+Nothing changes. Returns `{ filename, folder, path, autoHybrid, error }`: `autoHybrid` when a REMUX has a Dolby Vision profile 8 layer (HYBRID, no VU), and always for a disc with the Dolby Vision of a WEB-DL (#272); `error` when the name or the year is missing, or when a *Theatrical* version (`Theatrical`, `Theatrical Cut`…) comes without `theatrical`: `"write"` puts `THEATRICAL` in the name, `"omit"` leaves the name without a version. It is asked every time, never remembered.
 
 ### Rename and Upload to the Tracker
 
@@ -1379,6 +1379,38 @@ A pair:
 
 `PUT /api/merge/pairs/:id/marks` (#175) saves the points marked by hand, `{ "creditsStartMs", "commonStartMs", "commonEndMs" }` as with `/analyze` (each a whole number of ms, `null` for the measured one, left out to keep the pair's; the same checks and 400s), never with an analysis (#194): on an `ELIGIBLE` pair; on a `MERGED` one whose files are kept, which is opened again as with `/analyze` (#173) and stays `ELIGIBLE`; and on a `REFUSED`, `ERROR` or `CANCELLED` one, which keeps its status until `/analyze` is called (only an `ELIGIBLE` pair is merged). 409 while it is `ANALYZING` or `MERGING`, and when the pair has no analysis report yet. Every pair has `analyzedMarks` (the marks its last analysis used, from its report's `arguments`; `null` without a report) and `marksPending` (`true` when `creditsStartMs`, `commonStartMs` or `commonEndMs` differ from them: saved and not analyzed, the merge checks them).
 
+### The Dolby Vision of a WEB-DL into a disc
+
+The video and the tracks of a file in HDR10 or HDR10+ with the Dolby Vision of another one (#272, [how it works](usage.md#the-dolby-vision-of-a-web-dl-into-a-disc)).
+
+```
+GET    /api/merge/dv/candidates
+GET    /api/merge/dv
+POST   /api/merge/dv
+POST   /api/merge/dv/:id/retry
+POST   /api/merge/dv/:id/stop
+DELETE /api/merge/dv/:id
+```
+
+`candidates`: the files that can be chosen, `{ "video": [...], "dv": [...], "problem": "" }`, each `{ "id", "filename", "status", "hdr", "size", "hasItalianAudio" }`; `problem` says why nothing can be joined. They are films held, paused, completed, skipped, failed or stopped, with their file still readable.
+
+`POST /api/merge/dv` sends two files to Dyadrr: `{ "videoId": "upload1", "dvId": "upload2" }`, two upload ids. **Response:** `201` the pair; `400` when a file is missing, they are the same, the first one is not in HDR10 or the second one has no Dolby Vision profile 5 or 8; `404` an unknown upload; `409` when Dyadrr is off, or a file is gone, in use or already being joined. The same two again are tried again in the same pair.
+
+```json
+{
+  "id": "pair1",
+  "title": "Il Faro Spento (2021)",
+  "tmdbId": 900909,
+  "base": { "uploadId": "upload1", "filename": "Il Faro Spento (2021).mkv", "status": "HELD" },
+  "dv": { "uploadId": "upload2", "filename": "Il Faro Spento_2021.Amazon.mkv", "status": "PAUSED" },
+  "join": { "status": "REFUSED", "code": "DOVI_FRAMING_DIFFERS", "message": "…", "phase": null, "progress": null, "since": null, "job": "…", "warnings": [] },
+  "output": null,
+  "createdAt": "2027-01-02T10:00:00.000Z"
+}
+```
+
+`join` is as [for the episodes](#plan-the-series); `output` is the upload of the joined file (`{ "id", "filename", "status" }`). Once it is ready, the two uploads not `COMPLETED` yet become `MERGED`. `retry` sends again two files that were not joined, `stop` stops the join, `DELETE` forgets the pair and leaves the files as they are (409 while they are being joined, or as long as the joined file is there). While Dyadrr works, the other requests that change one of the two uploads answer 409, but for one already `COMPLETED`.
+
 ### Planned Pairs
 
 A pair planned before its two files arrive: by hand (*Plan a pair…* on the Merge page), by the release plan (`origin: "plan"`) when it sends the two torrents of a merge to the client, or by a script. Each file is held as it arrives (`holdKind: "PLANNED"`), without looking for a twin; once both are there the pair is created and analyzed as with `POST /api/merge/pairs`. The merge itself still waits for a confirmation.
@@ -1689,7 +1721,7 @@ GET /api/publish/plan
 }
 ```
 
-`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the qualities others have on the tracker, each once (`["2160p Remux DV HDR ITA ENG"]`, `""` when unknown), from the last check of sagas and lists. `webDl`: the film is made from a WEB-DL (#237); `web`: its upload once arrived, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` why it waits. `dv`: its two WEB-DL versions are joined for Dolby Vision 8.1 (#238), `toJoin` in `web` whether it waits for that, `join` how it goes ([as for the episodes](#plan-the-series)); `PUT` with `{ "dv": true }` sets `webDl` too, 409 when Dyadrr is off.
+`status`: `todo`, `doing` (sent to a client), `downloaded` (its .torrent files complete on a client), `done` (your upload is on the tracker, or by hand), `dropped`. Each .torrent is a source .torrent (`GET /api/source-torrents/:hash`); `missing` when it was deleted. For the films still open, `downloads` (read from the enabled clients every minute), `rip` (by the download's name) and `upload` (by the info hash); `merge` is its planned pair (`GET /api/merge/plans`), with `error` when it could not be planned. `best`: the best version found on Prowlarr, `better` when it beats your best on the tracker; `uploads`: yours (read from the tracker every hour, the last ones kept when the tracker does not answer: `tracker.error`); `others`: the qualities others have on the tracker, each once (`["2160p Remux DV HDR ITA ENG"]`, `""` when unknown), from the last check of sagas and lists. `webDl`: the film is made from a WEB-DL (#237); `web`: its upload once arrived, `{ "id", "filename", "status", "progress", "server", "service", "message" }`, `message` why it waits. `dv`: its two WEB-DL versions are joined for Dolby Vision 8.1 (#238), `toJoin` in `web` whether it waits for that, `join` how it goes ([as for the episodes](#plan-the-series)); `PUT` with `{ "dv": true }` sets `webDl` too, 409 when Dyadrr is off. `discDv`: made from a disc, with the Dolby Vision of a WEB-DL (#272); it excludes `webDl` and `dv`, which go off when it is turned on and the other way round. `disc` (`null` without) is where it stands: `{ "base", "dv", "pairId", "join", "output" }`, the two files while they wait (`{ "id", "filename" }`), their [pair](#the-dolby-vision-of-a-web-dl-into-a-disc), `join` as above and the upload of the joined file. `PUT` with `{ "discDv": true }`: 409 when Dyadrr is off; `joinDisabled`, next to `entries`, says why nothing can be joined (`""` when it can).
 
 ```
 GET    /api/publish/plan/films
@@ -1940,6 +1972,9 @@ Also sent when a file is held by hand (`POST /api/uploads/:id/hold`) or for a pl
 
 #### upload-ripped-again
 A held file whose film is ripped again (issue #184): sent when its file is deleted for the new rip, and when the new file comes back to it (`{ "type": "upload-ripped-again", "uploadId": "upload123" }`).
+
+#### dv-pairs
+A pair of a disc and a WEB-DL changed (`{ "type": "dv-pairs" }`, #272): read `GET /api/merge/dv` again.
 
 #### merge-plan-updated, merge-plan-removed
 A planned pair changed (`{ "type": "merge-plan-updated", "planId": "plan123", "status": "PAIRED" }`: a file arrived, the pair was created or could not be), or was removed.

@@ -38,8 +38,9 @@ import { describeRemoteTwin, parseRemoteTwin, RemoteTwin, resolveRemoteTwin } fr
  * user uploads them as they are or deletes them.
  */
 
-// MANUAL: held by hand (the upload, its rip, or "hold every new file"); PLANNED: a side of a planned pair (plans.ts)
-export type HoldKind = 'NO_ITALIAN' | 'TWIN' | 'POSSIBLE_TWIN' | 'MANUAL' | 'PLANNED';
+// MANUAL: held by hand (the upload, its rip, or "hold every new file"); PLANNED: a side of a planned pair (plans.ts);
+// DV: it waits for the Dolby Vision of a WEB-DL (modules/publish/discDvService.ts, issue #272)
+export type HoldKind = 'NO_ITALIAN' | 'TWIN' | 'POSSIBLE_TWIN' | 'MANUAL' | 'PLANNED' | 'DV';
 
 export interface HoldDecision {
   kind: HoldKind;

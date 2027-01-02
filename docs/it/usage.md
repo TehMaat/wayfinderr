@@ -701,6 +701,33 @@ Di un film si chiede nel suo caricamento e nel Piano. Di una serie si chiede nel
 
 ![Una stagione con tre episodi in Dolby Vision profilo 5: si chiede una volta sola](../img/screenshot/it/publish-plan-series-dv5-dark.png)
 
+### Il Dolby Vision di un WEB-DL in un disco
+
+Un UHD da disco spesso è solo in HDR10, mentre il WEB-DL dello stesso film ha il Dolby Vision. [Dyadrr](#merge-con-dyadrr) può tenere il video e le tracce del disco e metterci il Dolby Vision del WEB-DL, senza ricodificare. Il WEB-DL dev'essere in Dolby Vision profilo 5 o 8, il file del disco in HDR10 o HDR10+.
+
+**Spesso non si può fare.** Se il WEB-DL ha altre bande nere o un altro montaggio, Dyadrr rifiuta i due file: conviene saperlo prima di scaricare il secondo. Nessuno può dirlo prima, quindi Wayfinderr non lo fa mai di sua iniziativa. Si chiede in due modi:
+
+- **nella pagina Merge**: **Dolby Vision da un WEB-DL…**, poi si scelgono il video da tenere e il file da cui prendere il Dolby Vision;
+- **su un film del Piano**: … → **Prendi il Dolby Vision da un WEB-DL**. Il file del disco, appena arriva, aspetta; quando nella cartella dei WEB-DL c'è anche quello con il Dolby Vision, i due si uniscono da soli. Vale anche al contrario, se arriva prima il WEB-DL. Vale una sola scelta: due WEB-DL, oppure un disco e un WEB-DL.
+
+![La scelta dei due file](../img/screenshot/it/merge-disc-dv-pick-dark.png)
+
+![Nel Piano: un film che aspetta il WEB-DL, uno in unione, uno rifiutato](../img/screenshot/it/publish-plan-disc-dv-dark.png)
+
+**Le cartelle.** I due file restano dove sono (`rip` e `webdl`) e si leggono soltanto. Solo il file unito è nuovo: sta nella cartella dei film uniti (`merge`), con il nome del film e ` - DV 8.1`. Da lì segue la strada di un [file unito](#merge-con-dyadrr): aspetta te o parte da solo, come dicono le impostazioni del merge, che decidono anche se dopo l'unione i due file si tengono o si cancellano. Un file già su un server o pubblicato in locale resta com'è.
+
+**Il nome** della pubblicazione dice sempre `HYBRID`, perché il Dolby Vision non è del disco. La versione del film è quella del file del disco.
+
+**Se serve anche l'audio italiano**, prima si fa il merge, poi si mette il Dolby Vision nel file unito. Con un film del Piano succede da solo: il file senza italiano aspetta il suo merge, e quello unito aspetta il WEB-DL.
+
+**Quando Dyadrr li rifiuta**, la scheda *Rifiutata* della pagina Merge e il film nel Piano dicono perché, con il report. I due file restano com'erano: **Riprova a unire**, oppure metti un altro WEB-DL nella cartella (un film del Piano lo prova da solo), oppure carica il file del disco così com'è. Togliendo l'opzione dal film, il file del disco che aspettava va avanti.
+
+![Due file rifiutati, nella pagina Merge](../img/screenshot/it/merge-disc-dv-refused-dark.png)
+
+Se il WEB-DL viene da un altro master, Dyadrr unisce lo stesso e lascia un avviso sulla luminosità: confronta il file sul televisore con l'originale.
+
+![Un'unione in corso, nella pagina Merge](../img/screenshot/it/merge-disc-dv-dark.png)
+
 ### Le serie nel Piano
 
 La metà **Serie** del Piano (l'interruttore in alto) segue le serie che pubblichi da WEB-DL, un episodio alla volta o una stagione alla volta. I file arrivano da soli, da un tuo programma, in una cartella separata (**Episodi WEB-DL**, [Cartelle](#cartelle)); Wayfinderr li riconosce dal nome, li rinomina e li manda.
@@ -819,7 +846,7 @@ Se il [Webhook del Piano](#webhook-del-piano) chiama già ListO, svuota il suo i
 | **Download** | `downloads` | I full disc e gli archivi RAR, dal client torrent |
 | **Rip** | `rip` | La cartella osservata: gli `.mkv` fatti dai dischi |
 | **WEB-DL** | `webdl` | I [film](#i-film-da-un-web-dl) che arrivano come WEB-DL e gli episodi delle [serie del Piano](#le-serie-nel-piano). Due versioni unite per il Dolby Vision 8.1 restano qui, e ci sta anche il file unito |
-| **Film uniti** | `merge` | I film che unisce Dyadrr, e i suoi file temporanei mentre lavora. I due file di una coppia restano dove sono |
+| **Film uniti** | `merge` | I film che unisce Dyadrr, e i suoi file temporanei mentre lavora. I due file di una coppia restano dove sono. Ci va anche un disco unito al [Dolby Vision di un WEB-DL](#il-dolby-vision-di-un-web-dl-in-un-disco) |
 | **Seeding** | `seeding` | I film pubblicati su questa macchina, dove sono in seeding |
 
 Devono stare sullo stesso disco, nessuna dentro un'altra. Una cartella può essere più in fondo (`media/rip`), e se manca viene creata. Cambiare una cartella non sposta i file: prima rinominala sul disco, poi qui. I caricamenti, i rip e le coppie la seguono; un file rimasto nella cartella di prima resta lì e si legge da lì. Non si cambia niente mentre è in corso un rip, un merge o un caricamento. Con un'altra cartella dei download, i dischi che ci sono già si elencano ma non si rippano, come la prima volta.

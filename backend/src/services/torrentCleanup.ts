@@ -144,16 +144,23 @@ const recentMkvActivity = async (): Promise<string | null> => {
   return null;
 };
 
-/** Whether the upload is the merged file of a pair (its sources are the pair's two inputs) */
+/** Whether the upload is the merged file of a pair (its sources are the pair's two inputs), or a disc's joined with a WEB-DL (issue #272) */
 const isMergeOutput = async (uploadId: string): Promise<boolean> =>
+  (await db.isDvOutput(uploadId)) ||
   (await db.getMergePairsByStatus(['MERGING', 'MERGED'])).some((p) => p.outputUploadId === uploadId);
 
 /**
  * The inputs of a merged file, once it is done (on a server, or released locally): the
  * ones counted as done through the merge (MERGED). An input already on a server had its
- * torrent cleaned up after its own upload.
+ * torrent cleaned up after its own upload. Of a disc's joined with a WEB-DL (issue #272), the
+ * disc's one, which may be a merged file itself: a WEB-DL has no source torrent.
  */
 const mergedInputsOf = async (uploadId: string): Promise<Upload[]> => {
+  const base = await db.getDvBaseOf(uploadId);
+  if (base) {
+    if (base.status !== 'MERGED') return [];
+    return (await isMergeOutput(base.id)) ? mergedInputsOf(base.id) : [base];
+  }
   const pair = (await db.getMergePairsByStatus(['MERGED'])).find((p) => p.outputUploadId === uploadId);
   if (!pair) return [];
   const inputs: Upload[] = [];

@@ -39,8 +39,11 @@ test('the best of the MKV names and torrent titles counts', () => {
 });
 
 // Uploads and merge pairs in memory; findTorrent records the uploads it is asked for
-const cleanupWith = (uploads: Partial<Upload>[], pairs: Partial<MergePair>[]) => {
+// discs: the disc's file each one joined with a WEB-DL was made from (issue #272)
+const cleanupWith = (uploads: Partial<Upload>[], pairs: Partial<MergePair>[], discs: Record<string, string> = {}) => {
   mock.restoreAll();
+  mock.method(db, 'isDvOutput', async (id: string) => id in discs);
+  mock.method(db, 'getDvBaseOf', async (id: string) => (uploads.find((u) => u.id === discs[id]) as Upload) ?? null);
   mock.method(db, 'getUploadById', async (id: string) => (uploads.find((u) => u.id === id) as Upload) ?? null);
   mock.method(db, 'getMergePairsByStatus', async (statuses: string[]) =>
     pairs.filter((p) => statuses.includes(p.status!)) as MergePair[]
@@ -64,6 +67,24 @@ test('a merged file done (uploaded or released locally): the torrents of its mer
   );
   await torrentCleanup.handleUploadCompleted('out');
   assert.deepEqual(looked, ['a']);
+  mock.restoreAll();
+});
+
+test("a disc's file joined with a WEB-DL (issue #272): the disc's torrent, or those of the two it was merged from", async () => {
+  const done = { id: 'out', status: 'COMPLETED' };
+  let looked = cleanupWith([done, { id: 'disc', status: 'MERGED' }], [], { out: 'disc' });
+  await torrentCleanup.handleUploadCompleted('out');
+  assert.deepEqual(looked, ['disc']);
+
+  const pair = { id: 'p', status: 'MERGED', outputUploadId: 'disc', uploadAId: 'a', uploadBId: 'b' };
+  looked = cleanupWith([done, { id: 'disc', status: 'MERGED' }, { id: 'a', status: 'MERGED' }, { id: 'b', status: 'MERGED' }], [pair], { out: 'disc' });
+  await torrentCleanup.handleUploadCompleted('out');
+  assert.deepEqual(looked, ['a', 'b']);
+
+  // Already on a server by itself: its torrent went after its own upload
+  looked = cleanupWith([done, { id: 'disc', status: 'COMPLETED' }], [], { out: 'disc' });
+  await torrentCleanup.handleUploadCompleted('out');
+  assert.deepEqual(looked, []);
   mock.restoreAll();
 });
 

@@ -581,6 +581,8 @@ Aspetta una tua risposta, nel suo caricamento o nel Piano: **Aspetta la versione
 - Dyadrr non trova un episodio: al suo container serve la stessa `DATA_DIR` del backend (con un compose di prima della 0.93.0: la cartella delle serie, `SERIES_DIR`, su `/data/series`). Aggiorna il tuo `docker-compose.yml` e riavvia i container.
 - «Il container dyadrr non è in esecuzione, o è più vecchio della 0.44.0»: con `DATA_DIR` un Dyadrr più vecchio si ferma all'avvio (`/data/watch is missing`). Aggiorna la sua immagine.
 - «I cambi di scena dei due video non corrispondono», «I due video non hanno gli stessi fotogrammi per tutta la durata»: il servizio ha dato due montaggi diversi. Non si possono unire senza rischiare un Dolby Vision sulle scene sbagliate.
+- Un [disco e un WEB-DL](usage.md#il-dolby-vision-di-un-web-dl-in-un-disco) rifiutati sono un caso comune: «risoluzione o bande nere diverse» vuol dire che il WEB-DL ha un altro taglio dell'immagine. Prova il WEB-DL di un altro servizio, o carica il file del disco così com'è.
+- Il file di un disco resta fermo «Per il Dolby Vision 8.1»: nel Piano il suo film prende il Dolby Vision da un WEB-DL, che non è ancora arrivato o non è in profilo 5 o 8. … → **Non prendere il Dolby Vision da un WEB-DL** lo fa andare avanti.
 
 ### Un episodio chiede il suo nome
 

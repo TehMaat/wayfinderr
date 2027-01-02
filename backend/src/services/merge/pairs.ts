@@ -671,7 +671,7 @@ class MergePairs extends EventEmitter {
   }
 
   /** The film's usual name from its files, the first one first: its rip, its TMDB title, else its file name. */
-  private async filmName(files: { file: string; uploadPath: string }[]): Promise<string> {
+  async filmName(files: { file: string; uploadPath: string }[]): Promise<string> {
     for (const { uploadPath } of files) {
       const rip = await db.getRipByOutputFile(uploadPath);
       if (rip) return outputName(rip);
@@ -836,6 +836,10 @@ class MergePairs extends EventEmitter {
     const report = parseJson<DyadrrReport & Record<string, any>>(pair.report);
     if (!report) throw new MergeError('The analysis report is missing: analyze again');
     for (const uploadId of [pair.uploadAId, pair.uploadBId]) await this.pairable(uploadId, pair.id);
+    // Its merged file is being read for a Dolby Vision (issue #272): it is not replaced meanwhile
+    if (pair.outputUploadId && (await db.uploadInDvJoin(pair.outputUploadId))) {
+      throw new MergeError('The merged file is being joined for Dolby Vision 8.1: wait for it to end, or stop it');
+    }
     // Marks saved and not analyzed (#175): Dyadrr 0.38.0 or later checks the files itself
     // (--expect-scope inputs); an older one merges without --expect, so they are checked here
     if (marksPending(pair, analyzedMarks(report)) && !expectsInputsOnly(pair)) {
@@ -1206,6 +1210,7 @@ class MergePairs extends EventEmitter {
     }
     const busy = (await db.getMergePairsOfUpload(uploadId)).find((p) => p.id !== pairId && ACTIVE.includes(p.status));
     if (busy) throw new MergeError(`${upload.filename} is already in another pair being analyzed or merged`);
+    if (await db.uploadInDvJoin(uploadId)) throw new MergeError(`${upload.filename} is being joined for Dolby Vision 8.1: wait for it to end, or stop it`);
     try {
       dyadrr.toJobPath(file.path);
     } catch {

@@ -4,6 +4,12 @@ Every version of Wayfinderr, newest first. Versions follow [semver](https://semv
 
 ## [Unreleased]
 
+## [0.97.0] - 2027-01-02
+
+### New
+
+- **The Dolby Vision of a WEB-DL into the UHD of a disc**: a disc in HDR10 keeps its video and its tracks and takes the Dolby Vision of a WEB-DL of the same film, without re-encoding. Choose the two files with **Dolby Vision from a WEB-DL…** on the Merge page, or turn on **Take the Dolby Vision from a WEB-DL** on a film of the plan: its disc waits for the WEB-DL and the two are joined by themselves. The release name says `HYBRID`. When Dyadrr refuses the two it says why, and both files stay as they were (#272).
+
 ## [0.96.0] - 2027-01-01
 
 ### New

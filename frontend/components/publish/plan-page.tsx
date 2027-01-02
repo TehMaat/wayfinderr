@@ -53,12 +53,13 @@ import { AddFilmDialog, BestBadge, DiscsDialog, SendDialog } from '@/components/
 import { downloadOf, isOpen, planApi, roleOf, yearOf, type PlanEntry, type PlanResult, type PlanStatus, type PlanTorrent } from '@/lib/plan';
 import { type Side } from '@/lib/publish';
 import { versionLabel } from '@/lib/release';
+import { mergeApi } from '@/lib/api';
 import { answerDv5 } from '@/lib/actions';
 import { useAppStore } from '@/lib/store';
 import { cn, errorMessage, formatBytes, formatDate, formatSpeed, timeAgo } from '@/lib/utils';
 import { Dv5Answers, Dv5Problem } from '@/components/publish/dv5-question';
 import { JoinInfo } from '@/components/publish/join-info';
-import { joinStep, joinWarnings } from '@/lib/series';
+import { joinReason, joinStep, joinWarnings } from '@/lib/series';
 import { t, tk, tn, tr } from '@/lib/i18n';
 
 type Tab = 'open' | 'better' | 'done' | 'dropped' | 'all';
@@ -79,10 +80,13 @@ const STATUS: Record<PlanStatus, { label: string; variant: NonNullable<BadgeProp
   dropped: { label: tk('Dropped'), variant: 'secondary' },
 };
 
+/** Whether one of the two files of a disc that takes the Dolby Vision of a WEB-DL is here (issue #272). */
+const discStarted = (e: PlanEntry) => e.discDv && Boolean(e.disc?.base || e.disc?.dv || e.disc?.join);
+
 /** Where its sources stand: sent to a client, or downloaded. */
 /** Whether a film went through Wayfinderr: a rip, an upload or a pair of its .torrent files. */
 const passedHere = (e: PlanEntry) => e.torrents.some((x) => x.rip || x.upload) || Boolean(e.web) || Boolean(e.merge?.pair || e.merge?.output);
-const working = (e: PlanEntry) => e.status === 'downloaded' || (e.status === 'doing' && e.torrents.length > 0) || (e.webDl && Boolean(e.web)) || e.torrents.some((x) => x.sentAt);
+const working = (e: PlanEntry) => e.status === 'downloaded' || (e.status === 'doing' && e.torrents.length > 0) || (e.webDl && Boolean(e.web)) || discStarted(e) || e.torrents.some((x) => x.sentAt);
 
 /** The source of a film in words: "Saga: Harbor Collection". */
 function sourceLine(e: PlanEntry) {
@@ -142,6 +146,7 @@ function phasesOf(e: PlanEntry, x: PlanTorrent): Phase[] {
       : { label: t('Rip'), state: 'waiting', progress: 0, detail: t('only for discs') };
   }
 
+  if (e.discDv) return [download, rip, ...discPhases(e)];
   return [download, rip, uploadPhase(x.upload), trackerPhase(e)];
 }
 
@@ -163,11 +168,11 @@ const trackerPhase = (e: PlanEntry): Phase =>
 /** Waits for its other version or is being joined: nothing to do. */
 const joinWaits = ({ join: j, toJoin }: NonNullable<PlanEntry['web']>): boolean => toJoin && (!j || j.status === 'JOINING');
 
-function joinPhase({ join: j, toJoin }: NonNullable<PlanEntry['web']>): Phase {
+function joinPhase({ join: j, toJoin }: Pick<NonNullable<PlanEntry['web']>, 'join' | 'toJoin'>, wait = t('once both versions are here')): Phase {
   const label = t('DV 8.1');
   // 8.1 already, or sent on without: there is nothing to wait for
   if (!j && !toJoin) return { label, state: 'skipped', progress: 0, detail: t('not needed') };
-  if (!j) return { label, state: 'waiting', progress: 0, detail: t('once both versions are here') };
+  if (!j) return { label, state: 'waiting', progress: 0, detail: wait };
   if (j.status === 'JOINED') return { label, state: 'done', progress: 100, detail: t('joined') };
   if (j.status === 'JOINING') return { label, state: 'active', progress: j.progress ?? 0, detail: joinStep(j) };
   return { label, state: 'error', progress: 0, detail: t('not joined') };
@@ -182,6 +187,64 @@ const webPhases = (e: PlanEntry, web: NonNullable<PlanEntry['web']>): Phase[] =>
   trackerPhase(e),
 ];
 
+/** The last steps of a disc that takes the Dolby Vision of a WEB-DL (issue #272): joined, uploaded, on the tracker. */
+function discPhases(e: PlanEntry): Phase[] {
+  const { base, dv, join, output } = e.disc ?? { base: null, dv: null, join: null, output: null };
+  const wait = base ? t('waits for the WEB-DL') : dv ? t('waits for the disc') : t('once both files are here');
+  return [joinPhase({ join, toJoin: true }, wait), uploadPhase(output), trackerPhase(e)];
+}
+
+/** Where the two files of such a film are, while they wait or Dyadrr refused them. */
+function DiscDvNote({ e, busy, onRetry }: { e: PlanEntry; busy: boolean; onRetry: (pairId: string) => void }) {
+  const d = e.disc;
+  if (!d) return null;
+  const fell = d.join && d.join.status !== 'JOINING' && d.join.status !== 'JOINED' ? d.join : null;
+  const file = (label: string, f: { id: string; filename: string } | null) => (
+    <p className="flex min-w-0 items-center gap-1.5">
+      {f ? <CircleCheck className="h-3.5 w-3.5 shrink-0 text-success" /> : <Circle className="h-3.5 w-3.5 shrink-0" />}
+      <span className="shrink-0">{label}:</span>
+      {f ? (
+        <Link href={uploadHref(f.id)} className="min-w-0 truncate text-foreground hover:underline" title={f.filename}>
+          {f.filename}
+        </Link>
+      ) : (
+        <span>{t('not here yet')}</span>
+      )}
+    </p>
+  );
+  return (
+    <div className="space-y-1.5 text-sm text-muted-foreground">
+      {!d.output && d.join?.status !== 'JOINING' && (
+        <>
+          {file(t('Disc, in HDR10'), d.base)}
+          {file(t('WEB-DL, with the Dolby Vision'), d.dv)}
+        </>
+      )}
+      {fell && (
+        <div className="flex flex-wrap items-center gap-2 text-warning">
+          <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 flex-1">
+            {fell.status === 'STOPPED' ? t('Stopped by hand: the two files are as they were.') : t('Not joined: {why}. The two files are as they were: another WEB-DL is tried when it arrives.', { why: joinReason(fell) })}
+          </span>
+          {d.pairId && d.base && d.dv && (
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => onRetry(d.pairId!)}>
+              <RefreshCw />
+              {t('Try joining again')}
+            </Button>
+          )}
+        </div>
+      )}
+      <JoinInfo join={d.join} />
+      {joinWarnings(d.join).map((w) => (
+        <p key={w} className="flex items-start gap-1.5 text-warning">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {t('Joined for DV 8.1: {warning}', { warning: w })}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 const STEP_BAR: Record<Step, string> = {
   done: 'bg-success',
   active: 'bg-primary',
@@ -192,7 +255,7 @@ const STEP_BAR: Record<Step, string> = {
 
 function Pipeline({ phases }: { phases: Phase[] }) {
   return (
-    <div className={cn('grid gap-3', phases.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4')}>
+    <div className={cn('grid gap-3', phases.length === 3 ? 'sm:grid-cols-3' : phases.length === 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
       {phases.map((p, i) => (
         <div key={i} className="min-w-0 space-y-1.5">
           <div className="relative h-1 overflow-hidden rounded-full bg-muted">
@@ -242,6 +305,8 @@ function WayfinderrLinks({ e, torrents, pair = true }: { e: PlanEntry; torrents:
   const m = e.merge;
   if (pair && m?.pair) links.push({ href: `/merge/pairs/${m.pair.id}`, label: t('Merge'), title: t('The pair in Merge'), icon: <Merge className="h-3.5 w-3.5" /> });
   if (pair && m?.output) links.push({ href: uploadHref(m.output.id), label: t('Merged upload'), title: m.output.filename, icon: <UploadIcon className="h-3.5 w-3.5" /> });
+  const joined = e.disc?.output;
+  if (pair && joined) links.push({ href: uploadHref(joined.id), label: t('Joined upload'), title: joined.filename, icon: <UploadIcon className="h-3.5 w-3.5" /> });
   if (links.length === 0) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -352,7 +417,7 @@ interface Actions {
   remove: (e: PlanEntry) => void;
 }
 
-function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: boolean; actions: Actions }) {
+function FilmCard({ e, searchEnabled, joinDisabled, actions }: { e: PlanEntry; searchEnabled: boolean; joinDisabled: string; actions: Actions }) {
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const open = isOpen(e);
@@ -477,6 +542,13 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
               </span>
             </Tooltip>
           )}
+          {e.discDv && (
+            <Tooltip content={t('Made from a disc, with the Dolby Vision of a WEB-DL')}>
+              <span className="inline-flex">
+                <Badge variant="outline">{t('Disc + DV of a WEB-DL')}</Badge>
+              </span>
+            </Tooltip>
+          )}
           {!e.released && e.releaseDate && (
             <Badge variant="outline">
               <CalendarClock />
@@ -560,6 +632,18 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
                   {t('Do not join for DV 8.1')}
                 </DropdownMenuItem>
               )}
+              {open && !e.discDv && !e.web && (
+                <DropdownMenuItem disabled={Boolean(joinDisabled)} title={tr(joinDisabled) || undefined} onSelect={() => run(() => planApi.update(e.id, { discDv: true }))}>
+                  <Combine />
+                  {t('Take the Dolby Vision from a WEB-DL')}
+                </DropdownMenuItem>
+              )}
+              {open && e.discDv && !e.disc?.output && (
+                <DropdownMenuItem onSelect={() => run(() => planApi.update(e.id, { discDv: false }))}>
+                  <Combine />
+                  {t('Do not take the Dolby Vision from a WEB-DL')}
+                </DropdownMenuItem>
+              )}
               {inWork && !e.webDl && e.torrents.length < 2 && (
                 <DropdownMenuItem onSelect={() => file.current?.click()}>
                   <FileUp />
@@ -634,6 +718,21 @@ function FilmCard({ e, searchEnabled, actions }: { e: PlanEntry; searchEnabled: 
         </>
       )}
       {inWork && !merge && e.torrents[0] && <Pipeline phases={phasesOf(e, e.torrents[0])} />}
+
+      {inWork && e.discDv && (merge || !e.torrents[0]) && <Pipeline phases={discPhases(e)} />}
+      {inWork && e.discDv && <DiscDvNote e={e} busy={busy} onRetry={(id) => run(() => mergeApi.retryDvPair(id))} />}
+      {open && e.discDv && joinDisabled && !e.disc?.output && (
+        <p className="flex items-start gap-1.5 text-sm text-warning">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {tr(joinDisabled)}
+        </p>
+      )}
+      {/* Before the second file is downloaded: many films are refused */}
+      {open && e.discDv && !e.disc?.join && !(e.disc?.base && e.disc.dv) && (
+        <p className="text-sm text-muted-foreground">
+          {t('The file of the disc waits for a WEB-DL with Dolby Vision (profile 5 or 8) in the WEB-DL folder; then the two are joined by themselves. It often cannot be done: with other black bars or another edit Dyadrr refuses them, and both files stay as they are.')}
+        </p>
+      )}
 
       {inWork && e.webDl && e.web && (
         <>
@@ -859,7 +958,7 @@ export function PlanPage() {
   const inWork = shown.filter((e) => isOpen(e) && working(e));
   const toDo = shown.filter((e) => isOpen(e) && !working(e));
   const closed = shown.filter((e) => !isOpen(e));
-  const card = (e: PlanEntry) => <FilmCard key={e.id} e={e} searchEnabled={plan?.searchEnabled ?? false} actions={actions} />;
+  const card = (e: PlanEntry) => <FilmCard key={e.id} e={e} searchEnabled={plan?.searchEnabled ?? false} joinDisabled={plan?.joinDisabled ?? ''} actions={actions} />;
 
   return (
     <div className="mx-auto max-w-7xl space-y-4 p-4 md:p-6">

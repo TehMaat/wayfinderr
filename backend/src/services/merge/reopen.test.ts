@@ -66,6 +66,7 @@ const setUp = (over: { pair?: Partial<MergePair>; uploads?: (fileA: string, file
   mock.method(db, 'getMergePairById', async () => pair);
   mock.method(db, 'getMergePairs', async () => [pair]);
   mock.method(db, 'getMergePairsOfUpload', async () => [pair]);
+  mock.method(db, 'uploadInDvJoin', async () => false);
   mock.method(db, 'updateMergePair', async (_id: string, data: Partial<MergePair>) => (pair = { ...pair, ...data }));
   mock.method(db, 'getUploadById', async (id: string) => uploads.find((u) => u.id === id) ?? null);
   mock.method(db, 'updateUpload', async (id: string, data: Partial<Upload>) => {
@@ -411,6 +412,18 @@ test('the merged film never has the name of one of its files, in either folder (
     (config.MERGE as { OUTPUT_DIR: string }).OUTPUT_DIR = path.join(path.dirname(t.fileA), 'altrove');
     (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
     await assert.rejects(mergePairs.merge('p', { outputName: path.basename(t.fileA) }), /must not have the name of one of the two files/);
+    assert.equal(t.jobs.length, 0);
+  } finally {
+    t.done();
+  }
+});
+
+test('a merge done again waits while Dyadrr reads its merged file for a Dolby Vision (#272)', async () => {
+  const t = setUp({ pair: { status: 'ELIGIBLE' }, uploads: heldUploads });
+  try {
+    (t.pair() as { report: string }).report = await eligibleReport(t.fileA, t.fileB);
+    mock.method(db, 'uploadInDvJoin', async (id: string) => id === 'm');
+    await assert.rejects(mergePairs.merge('p', { replaceExisting: true }), /merged file is being joined for Dolby Vision 8\.1/);
     assert.equal(t.jobs.length, 0);
   } finally {
     t.done();

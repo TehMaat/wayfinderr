@@ -1,4 +1,4 @@
-import type { MergeChoiceName, MergeInputsAfter, MergeMergedUpload, MergePair, MergePairStatus, MergeSettingChoiceName, MergeVideoCheck, Upload } from './store';
+import type { DvPair, MergeChoiceName, MergeInputsAfter, MergeMergedUpload, MergePair, MergePairStatus, MergeSettingChoiceName, MergeVideoCheck, Upload } from './store';
 import { t } from '@/lib/i18n';
 
 // Dyadrr's choices (its docs/en/cli.md, "Choices"): what each one decides and what each value does
@@ -230,10 +230,12 @@ export const pairedUploadIds = (pairs: MergePair[]): Set<string> =>
 /**
  * The held files not in a pair: the ones listed in "Held for a merge" (and counted in the sidebar).
  * A merged file held until uploaded by hand is in the Merged tab, with its pair (#172).
+ * So are the two files being joined for Dolby Vision 8.1, and the joined one (issue #272).
  */
-export const unpairedHeld = (uploads: Upload[], pairs: MergePair[]): Upload[] => {
+export const unpairedHeld = (uploads: Upload[], pairs: MergePair[], dvPairs: DvPair[] = []): Upload[] => {
   const paired = pairedUploadIds(pairs);
-  const merged = new Set(pairs.map((p) => p.outputUploadId).filter(Boolean));
+  const merged = new Set([...pairs.map((p) => p.outputUploadId), ...dvPairs.map((p) => p.output?.id)].filter(Boolean));
+  for (const p of dvPairs) if (p.join.status === 'JOINING') [p.base, p.dv].forEach((f) => paired.add(f.uploadId));
   return uploads.filter((u) => u.status === 'HELD' && !paired.has(u.id) && !merged.has(u.id));
 };
 

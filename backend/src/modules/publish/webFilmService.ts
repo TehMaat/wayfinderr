@@ -17,7 +17,8 @@ import type { ReleaseAnalysis } from '../../services/release/name.js';
 import { buildWebName, WebName } from '../../services/release/webName.js';
 import { normalizeTitle } from '../../services/ripper/tmdb.js';
 import type { MediaInfo } from '../../types/index.js';
-import { DV5_MESSAGE, Dv5Question, dv5Question, hdrOf, isDv5, isToJoin, DoviJoins, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
+import { WAITS_DISC } from './discDvService.js';
+import { DV5_MESSAGE, Dv5Question, dv5Question, givesDv, hdrOf, isDv5, isToJoin, DoviJoins, joinFell, JoinOwner, JoinView, joinView, videoKind, waitMessage } from './doviJoins.js';
 import { parseServices, Service, serviceTag } from './episodeName.js';
 import { FilmName, parseFilmName, strayService } from './filmName.js';
 import { isOpen, PLAN_DOING, PLAN_TODO, PlanError } from './plan.js';
@@ -152,10 +153,10 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
   private async toPlan(tmdbId: number): Promise<void> {
     const entry = await this.prisma.publishPlanEntry.findUnique({ where: { tmdbId }, include: { torrents: { select: { position: true } } } });
     if (!entry || !isOpen(entry)) return;
-    const webDl = entry.webDl || entry.torrents.length === 0;
+    const webDl = entry.webDl || (entry.torrents.length === 0 && !entry.discDv);
     await this.prisma.publishPlanEntry.update({
       where: { id: entry.id },
-      data: { webDl, ...(entry.status === PLAN_TODO && webDl ? { status: PLAN_DOING } : {}) },
+      data: { webDl, ...(entry.status === PLAN_TODO && (webDl || entry.discDv) ? { status: PLAN_DOING } : {}) },
     });
     if (webDl && !entry.webDl) logger.info({ film: entry.title, tmdbId }, 'Film of the plan made from a WEB-DL: its file arrived');
     this.emit('plan');
@@ -169,6 +170,7 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
       await this.pause(uploadId, `The name says WEB-DL, but the file has the signs of a disc: ${film.signs}`);
       return;
     }
+    if (await this.givesToDisc(film)) return;
     if (await this.waitsToJoin(film)) return;
     if (await this.asksDv5(film, next)) {
       await this.pause(uploadId, DV5_MESSAGE);
@@ -192,6 +194,18 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
     } catch (error) {
       await this.pause(uploadId, `Not released locally: ${(error as Error).message}`);
     }
+  }
+
+  /** Whether its Dolby Vision goes into the UHD of its film (issue #272): it waits, and discDvService.ts joins the two. */
+  private async givesToDisc(film: PublishWebFilm & { upload: { mediaInfo: string | null } }): Promise<boolean> {
+    if (!film.tmdbId || film.joinedId || film.dvAlone || !givesDv(hdrOf(film.upload.mediaInfo))) return false;
+    const entry = await this.prisma.publishPlanEntry.findUnique({ where: { tmdbId: film.tmdbId }, select: { status: true, discDv: true } });
+    if (!entry?.discDv || !isOpen(entry)) return false;
+    // Done already with another one
+    if ((await this.prisma.publishDvPair.count({ where: { tmdbId: film.tmdbId, join: { status: { in: ['JOINING', 'JOINED'] } } } })) > 0) return false;
+    await this.pause(film.uploadId, this.joins.problem() || WAITS_DISC);
+    this.emit('for-disc', { tmdbId: film.tmdbId });
+    return true;
   }
 
   /** The other files of a film, but those that came to nothing. */
@@ -364,7 +378,9 @@ export class WebFilmService extends EventEmitter implements JoinOwner {
   async dvChanged(tmdbId: number): Promise<void> {
     const films = await this.prisma.publishWebFilm.findMany({ where: { tmdbId, signs: '', joinedId: null, dvAlone: false, upload: { status: 'PAUSED' } }, include: { upload: { select: { mediaInfo: true } } }, orderBy: { createdAt: 'asc' } });
     const joins = new Map((await this.joins.byIds(films.map((f) => f.joinId))).map((j) => [j.id, j]));
-    const free = films.filter((f) => !f.joinId || joinFell(joins.get(f.joinId)));
+    // One whose Dolby Vision goes into a disc's file now stays as it is (issue #272)
+    const busy = new Set((await this.prisma.publishDvPair.findMany({ where: { dvUploadId: { in: films.map((f) => f.uploadId) }, join: { status: 'JOINING' } }, select: { dvUploadId: true } })).map((p) => p.dvUploadId));
+    const free = films.filter((f) => !busy.has(f.uploadId) && (!f.joinId || joinFell(joins.get(f.joinId))));
     await this.prisma.publishWebFilm.updateMany({ where: { id: { in: free.map((f) => f.id) } }, data: { joinId: null } });
     // One at a time: the first starts, or finds the other. Without the join the HDR10 one is the first
     const kindOf = (f: (typeof free)[number]) => Number(videoKind(hdrOf(f.upload.mediaInfo)) !== 'hdr');

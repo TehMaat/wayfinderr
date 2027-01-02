@@ -559,6 +559,8 @@ It waits for your answer, in its upload or in the plan: **Wait for the HDR10 ver
 - Dyadrr does not find an episode: its container needs the same `DATA_DIR` as the backend (with a compose from before 0.93.0: the folder of the series, `SERIES_DIR`, on `/data/series`). Update your `docker-compose.yml` and start the containers again.
 - "The dyadrr container is not running, or is older than 0.44.0": with `DATA_DIR` an older Dyadrr stops at start (`/data/watch is missing`). Update its image.
 - "The scene changes of the two videos do not match", "The two videos do not have the same frames all along": the services gave two different edits. It cannot be joined without risking a Dolby Vision on the wrong scenes.
+- A [disc and a WEB-DL](usage.md#the-dolby-vision-of-a-web-dl-into-a-disc) refused is a common case: "another resolution or other black bars" means the WEB-DL has another crop of the picture. Try the WEB-DL of another service, or upload the disc's file as it is.
+- The file of a disc stays held "For Dolby Vision 8.1": in the plan its film takes the Dolby Vision from a WEB-DL, which has not arrived yet or is not in profile 5 or 8. … → **Do not take the Dolby Vision from a WEB-DL** lets it go on.
 
 ### An episode asks for its name
 

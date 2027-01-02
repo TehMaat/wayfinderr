@@ -77,6 +77,8 @@ export interface PlanEntry {
   webDl: boolean;
   /** Its two WEB-DL versions are joined for Dolby Vision 8.1 (issue #238). */
   dv: boolean;
+  /** Made from a disc, with the Dolby Vision of a WEB-DL (issue #272). */
+  discDv: boolean;
   createdAt: string;
   doneAt: string | null;
   downloadedAt: string | null;
@@ -92,6 +94,14 @@ export interface PlanEntry {
   merge: PlanMerge | null;
   /** The upload of its WEB-DL, once arrived; message: why it waits. */
   web: (NonNullable<PlanTorrent['upload']> & { service: string; message: string | null; toJoin: boolean; join: Join | null; dv5: Dv5Question | null }) | null;
+  /** With discDv: its two files while they wait, their join and the joined file. */
+  disc: {
+    base: { id: string; filename: string } | null;
+    dv: { id: string; filename: string } | null;
+    pairId: string | null;
+    join: Join | null;
+    output: PlanTorrent['upload'];
+  } | null;
   suggestedVersion: string;
 }
 
@@ -109,6 +119,8 @@ export interface PlanResult {
   searchEnabled: boolean;
   searchDisabledReason: string;
   mergeEnabled: boolean;
+  /** Why no Dolby Vision can be joined, "" when it can. */
+  joinDisabled: string;
   search: SearchState | null;
   tracker: { readAt: string | null; error: string; errorAt: string | null; uploads: number };
   downloads: { readAt: string | null; problems: string[] };
@@ -202,7 +214,7 @@ export const planApi = {
   films: () => apiClient.get<{ tmdbIds: number[] }>('/api/publish/plan/films'),
   addBulk: (body: { tmdbIds: number[]; source?: string; sourceTitle?: string }) =>
     apiClient.post<{ added: number; skipped: number; errors: string[] }>('/api/publish/plan/bulk', body, { timeout: 120000 }),
-  update: (id: string, body: { status?: PlanStatus; note?: string; version?: string | null; webDl?: boolean; dv?: boolean }) => apiClient.put<PlanEntry>(`/api/publish/plan/${enc(id)}`, body),
+  update: (id: string, body: { status?: PlanStatus; note?: string; version?: string | null; webDl?: boolean; dv?: boolean; discDv?: boolean }) => apiClient.put<PlanEntry>(`/api/publish/plan/${enc(id)}`, body),
   remove: (id: string) => apiClient.delete(`/api/publish/plan/${enc(id)}`),
   search: (id: string) => apiClient.post(`/api/publish/plan/${enc(id)}/search`),
   loadTorrent: (id: string, file: Blob, opts: { position?: number; name?: string; label?: string } = {}) =>

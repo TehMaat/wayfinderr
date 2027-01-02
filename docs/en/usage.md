@@ -700,6 +700,33 @@ For a film it is asked in its upload and in the plan. For a series it is asked i
 
 ![A season with three episodes in Dolby Vision profile 5: it is asked only once](../img/screenshot/en/publish-plan-series-dv5-dark.png)
 
+### The Dolby Vision of a WEB-DL into a disc
+
+The UHD of a disc is often only in HDR10, while the WEB-DL of the same film has Dolby Vision. [Dyadrr](#merge-with-dyadrr) can keep the video and the tracks of the disc and put the Dolby Vision of the WEB-DL in them, without re-encoding. The WEB-DL must be in Dolby Vision profile 5 or 8, the file of the disc in HDR10 or HDR10+.
+
+**It often cannot be done.** With other black bars or another edit in the WEB-DL, Dyadrr refuses the two files: worth knowing before you download the second one. Nobody can tell beforehand, so Wayfinderr never does it on its own. It is asked for in two ways:
+
+- **on the Merge page**: **Dolby Vision from a WEB-DL…**, then choose the video to keep and the file its Dolby Vision is taken from;
+- **on a film of the plan**: … → **Take the Dolby Vision from a WEB-DL**. The file of the disc waits as it arrives; once the one with Dolby Vision is in the WEB-DL folder too, the two are joined by themselves. It works the other way round as well, with the WEB-DL first. It is one or the other: two WEB-DL, or a disc and a WEB-DL.
+
+![The choice of the two files](../img/screenshot/en/merge-disc-dv-pick-dark.png)
+
+![In the plan: a film that waits for the WEB-DL, one being joined, one refused](../img/screenshot/en/publish-plan-disc-dv-dark.png)
+
+**The folders.** The two files stay where they are (`rip` and `webdl`) and are only read. Only the joined file is new: it is in the folder of the merged films (`merge`), with the name of the film and ` - DV 8.1`. From there it goes the way of a [merged file](#merge-with-dyadrr): it waits for you or goes on its own, as the merge settings say; they also decide whether the two files are kept or deleted after the join. A file already on a server, or released locally, stays as it is.
+
+**The name** of the release always says `HYBRID`, since the Dolby Vision is not the disc's. The version of the film is the one of the disc's file.
+
+**When the Italian audio is needed too**, the merge comes first, then the Dolby Vision goes into the merged file. With a film of the plan this happens by itself: the file without Italian waits for its merge, and the merged one waits for the WEB-DL.
+
+**When Dyadrr refuses them**, the *Refused* tab of the Merge page and the film in the plan say why, with the report. The two files are as they were: **Try joining again**, or put another WEB-DL in the folder (a film of the plan tries it by itself), or upload the disc's file as it is. With the option turned off on the film, the file of the disc that waited goes on.
+
+![Two files refused, on the Merge page](../img/screenshot/en/merge-disc-dv-refused-dark.png)
+
+With a WEB-DL from another master Dyadrr joins the two all the same, and leaves a warning about the brightness: compare the file on the TV with the original.
+
+![A join at work, on the Merge page](../img/screenshot/en/merge-disc-dv-dark.png)
+
 ### Series in the Plan
 
 The **Series** half of the Plan (the switch at the top) follows the series you release from WEB-DL, one episode at a time or a season at a time. The files arrive on their own, from a program of yours, in a folder apart (**WEB-DL episodes**, [Folders](#folders)); Wayfinderr recognises them by name, renames them and sends them.
@@ -818,7 +845,7 @@ If the [Plan webhook](#plan-webhook) calls ListO already, empty its address: wit
 | **Downloads** | `downloads` | The full discs and the RAR archives, from the torrent client |
 | **Rips** | `rip` | The watch folder: the `.mkv` files made from the discs |
 | **WEB-DL** | `webdl` | The [films](#films-from-a-web-dl) that arrive as a WEB-DL and the episodes of the [series of the plan](#series-in-the-plan). Two versions joined for Dolby Vision 8.1 stay here, and so does the joined file |
-| **Merged films** | `merge` | The films Dyadrr merges, and its temporary files while it works. The two files of a pair stay where they are |
+| **Merged films** | `merge` | The films Dyadrr merges, and its temporary files while it works. The two files of a pair stay where they are. A disc joined with [the Dolby Vision of a WEB-DL](#the-dolby-vision-of-a-web-dl-into-a-disc) goes here too |
 | **Seeding** | `seeding` | The films released on this machine, where they seed |
 
 They must be on the same disk, none inside another. A folder can be deeper (`media/rip`), and one that is missing is created. Changing a folder does not move its files: rename it on the disk first, then here. The uploads, the rips and the pairs follow it; a file still in the folder of before stays there and is read from there. Nothing can be changed while a rip, a merge or an upload is running. With another downloads folder the discs already in it are listed but not ripped, as the first time.

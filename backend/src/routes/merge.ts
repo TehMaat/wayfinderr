@@ -7,6 +7,8 @@ import { jobReports, MergeError, mergePairs, OutputExistsError } from '../servic
 import { HoldError, manualHolds } from '../services/merge/manual.js';
 import { mergePlans } from '../services/merge/plans.js';
 import type { DyadrrReport } from '../services/merge/jobs.js';
+import { discDv } from '../modules/publish/discDv.js';
+import { PlanError } from '../modules/publish/plan.js';
 import { attachmentHeader, reportFileName, type ReportStep } from '../services/merge/reportName.js';
 
 const router = Router();
@@ -24,7 +26,7 @@ const fail = (res: Response, error: unknown, what: string) => {
     });
     return;
   }
-  if (error instanceof MergeError || error instanceof HoldError) {
+  if (error instanceof MergeError || error instanceof HoldError || error instanceof PlanError) {
     res.status(error.status).json({ error: error.message });
     return;
   }
@@ -338,5 +340,29 @@ router.delete('/plans/:id', async (req: Request, res: Response) => {
     fail(res, error, 'remove the planned pair');
   }
 });
+
+// The Dolby Vision of a WEB-DL into the UHD in HDR10 of a disc (issue #272)
+
+const dvRoute = (work: (req: Request) => Promise<unknown>, what: string, status = 200) => async (req: Request, res: Response) => {
+  try {
+    res.status(status).json(await work(req));
+  } catch (error) {
+    fail(res, error, what);
+  }
+};
+
+// GET the pairs, and the files that can be chosen: { video, dv, problem }
+router.get('/dv', dvRoute(() => discDv.list(), 'list the discs with a Dolby Vision'));
+router.get('/dv/candidates', dvRoute(() => discDv.candidates(), 'list the files to join'));
+// POST joins two files: { videoId, dvId }
+router.post('/dv', dvRoute((req) => discDv.create(req.body?.videoId, req.body?.dvId), 'join the two files', 201));
+// POST sends again two that were not joined; stops the join
+router.post('/dv/:id/retry', dvRoute((req) => discDv.retry(req.params.id), 'join the two files again'));
+router.post('/dv/:id/stop', dvRoute((req) => discDv.stop(req.params.id), 'stop the join'));
+// DELETE forgets the pair: its files stay as they are
+router.delete('/dv/:id', dvRoute(async (req) => {
+  await discDv.remove(req.params.id);
+  return { ok: true };
+}, 'remove the pair'));
 
 export default router;

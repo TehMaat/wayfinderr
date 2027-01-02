@@ -814,9 +814,11 @@ class ReleaseManager extends EventEmitter {
 
     // A ripped disc: its TMDB title (in TMDB_LANGUAGE) and year, and a remux.
     // Otherwise what the file name says.
-    const rip = await db.getRipByOutputFile(upload.filepath);
+    // One with the Dolby Vision of a WEB-DL (issue #272): the disc's file it was made from
+    const disc = await db.getDvBaseOf(uploadId);
+    const rip = await db.getRipByOutputFile((disc ?? upload).filepath);
     const parsed = parseReleaseName(upload.releaseName ?? upload.filename);
-    const remux = rip ? rip.contentType !== 'MKV' : /\bremux\b/i.test(upload.filename.replace(/[._]/g, ' '));
+    const remux = rip ? rip.contentType !== 'MKV' : Boolean(disc) || /\bremux\b/i.test(upload.filename.replace(/[._]/g, ' '));
     const version = await releaseVersionOf(upload);
     const names = [upload.releaseName ?? upload.filename, rip?.downloadName, upload.torrentName];
     const suggestedVersion = names.map((n) => (n ? parseReleaseName(n).version : null)).find(Boolean) ?? null;
@@ -861,20 +863,21 @@ class ReleaseManager extends EventEmitter {
       const error = webNameProblem(folder, 'pack') ?? (twice ? `Two files of the pack would have the same name: ${twice.name}` : null);
       return { analysis, filename: folder, folder, episode: true, pack: names, error };
     }
-    const filename = buildReleaseName(flags, analysis, extension, server.releaseTag);
+    const mixed = await db.isDvOutput(upload.id);
+    const filename = buildReleaseName(flags, analysis, extension, server.releaseTag, mixed);
     const folder = filename.slice(0, filename.length - extension.length - 1);
-    return { analysis, filename, folder, episode: false, pack: null, error: validateFlags(flags) };
+    return { analysis, filename, folder, episode: false, pack: null, mixed, error: validateFlags(flags) };
   }
 
   async preview(uploadId: string, flags: ReleaseFlags, local = false): Promise<Preview> {
     const { upload, server } = await this.load(uploadId, local);
-    const { analysis, filename, folder, episode, pack, error } = await this.name(upload, server, flags);
+    const { analysis, filename, folder, episode, pack, mixed, error } = await this.name(upload, server, flags);
     return {
       filename,
       folder,
       path: pack ? path.posix.join(releaseDirOf(server), folder) : path.posix.join(releaseDirOf(server), folder, filename),
       ...(pack ? { files: pack.map((f) => f.name) } : {}),
-      autoHybrid: !episode && isAutoHybrid(flags, analysis),
+      autoHybrid: !episode && (Boolean(mixed) || isAutoHybrid(flags, analysis)),
       error,
     };
   }
