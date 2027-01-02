@@ -8,7 +8,7 @@ flowchart LR
     DB[("SQLite<br/><i>Prisma · data volume</i><br/>uploads, rips, servers, users")]
     W["/data<br/><i>downloads, rip, webdl, merge, seeding</i><br/>+ .wayfinderr/ job files"]
     MK["MakeMKV container<br/><i>optional · rips the discs</i><br/>GUI on port 5800"]:::opt
-    DY["Dyadrr container<br/><i>optional · merges</i><br/>two rips of a film"]:::opt
+    DY["Dyadrr container<br/><i>optional · merges</i><br/>two rips of a film,<br/>or the DV of a WEB-DL"]:::opt
     IT["ITTUP container<br/><i>optional · release on this machine</i><br/>its keys in a volume of their own"]:::opt
   end
   subgraph NET["On the network"]
