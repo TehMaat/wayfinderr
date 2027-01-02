@@ -17,8 +17,11 @@ flowchart TB
     H["Tenuto per un merge<br/><i>senza italiano, o con un gemello</i>"]:::opt
     N["Analisi di Dyadrr<br/><i>lo spostamento, il film in comune</i>"]:::opt
     M["Merge con Dyadrr<br/><i>video migliore + audio italiano</i>"]:::opt
+    V["Dolby Vision da un WEB-DL<br/><i>nel disco in HDR10, con Dyadrr</i>"]:::opt
     W --> T
     T -.-> H -. "in coppia" .-> N -. "punti a mano<br/>(salvati, li verifica il merge)" .-> M
+    M -. "se lo chiedi" .-> V
+    T -.-> V
   end
   subgraph UP["3 · Caricamento"]
     direction LR

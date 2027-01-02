@@ -17,8 +17,11 @@ flowchart TB
     H["Held for a merge<br/><i>no Italian, or a twin around</i>"]:::opt
     N["Analysis by Dyadrr<br/><i>the offset, the film in common</i>"]:::opt
     M["Merge with Dyadrr<br/><i>better video + Italian audio</i>"]:::opt
+    V["Dolby Vision from a WEB-DL<br/><i>into the HDR10 disc, with Dyadrr</i>"]:::opt
     W --> T
     T -.-> H -. "paired" .-> N -. "points by hand<br/>(saved, checked by the merge)" .-> M
+    M -. "if you ask for it" .-> V
+    T -.-> V
   end
   subgraph UP["3 · Upload"]
     direction LR
